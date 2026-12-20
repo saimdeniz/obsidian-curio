@@ -235,7 +235,6 @@ export function renderSpaceModulesSubTab(ctx: SpaceModulesSubTabContext): void {
 			const extraCol = notesBody.createDiv();
 			mkSubLabel(extraCol, t('set_notes_extra_headings'));
 			const box = extraCol.createDiv('bc-multi-val-box bc-w-full');
-			const chipsHost = box.createDiv('bc-multi-val-chips');
 			const extraIn = box.createEl('input', {
 				type: 'text',
 				cls: 'bc-multi-val-in bc-mono',
@@ -269,11 +268,11 @@ export function renderSpaceModulesSubTab(ctx: SpaceModulesSubTabContext): void {
 			};
 
 			const renderChips = () => {
-				chipsHost.empty();
+				box.querySelectorAll('.bc-multi-val-chip').forEach(el => el.remove());
 				const vals = getExtraList();
 				extraIn.placeholder = vals.length === 0 ? t('set_notes_extra_ph') : t('base_multi_val_ph');
 				for (const h of vals) {
-					const chip = chipsHost.createSpan('bc-multi-val-chip bc-mono');
+					const chip = createSpan({ cls: 'bc-multi-val-chip bc-mono' });
 					chip.createSpan({ text: `## ${h}`, cls: 'bc-multi-val-chip-txt' });
 					const rm = chip.createEl('button', {
 						type: 'button',
@@ -285,13 +284,14 @@ export function renderSpaceModulesSubTab(ctx: SpaceModulesSubTabContext): void {
 						ev.stopPropagation();
 						syncExtra(getExtraList().filter(x => x !== h));
 					};
+					box.insertBefore(chip, extraIn);
 				}
 			};
 
 			renderChips();
 
 			box.onclick = (ev) => {
-				if (ev.target === box || ev.target === chipsHost) extraIn.focus();
+				if (ev.target === box) extraIn.focus();
 			};
 			extraIn.addEventListener('keydown', (ev) => {
 				if (ev.key === 'Enter' || ev.key === ',') {

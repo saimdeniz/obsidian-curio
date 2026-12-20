@@ -562,10 +562,6 @@
 	border-color: var(--bc-accent);
 }
 
-.bc-multi-val-chips {
-	display: contents;
-}
-
 .bc-multi-val-chip {
 	display: inline-flex;
 	align-items: center;

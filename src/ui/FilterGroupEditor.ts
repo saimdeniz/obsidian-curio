@@ -265,7 +265,6 @@ export function renderFilterGroupEditor(params: {
 			} else if (isMultiOp) {
 				// Obsidian Bases-style Multi-Chip Value Picker (Owned × · Family Share × · Subscription ×)
 				const box = row.createDiv('bc-multi-val-box bc-flex-1');
-				const chipsHost = box.createDiv('bc-multi-val-chips');
 				const valIn = box.createEl('input', {
 					type: 'text',
 					cls: 'bc-multi-val-in bc-mono',
@@ -294,11 +293,11 @@ export function renderFilterGroupEditor(params: {
 				};
 
 				const renderChips = () => {
-					chipsHost.empty();
+					box.querySelectorAll('.bc-multi-val-chip').forEach(el => el.remove());
 					const vals = rule.values ?? [];
 					valIn.placeholder = vals.length === 0 ? t('base_multi_val_ph') : '';
 					for (const v of vals) {
-						const chip = chipsHost.createSpan('bc-multi-val-chip bc-mono');
+						const chip = createSpan({ cls: 'bc-multi-val-chip bc-mono' });
 						chip.createSpan({ text: v, cls: 'bc-multi-val-chip-txt' });
 						const rm = chip.createEl('button', {
 							type: 'button',
@@ -310,13 +309,14 @@ export function renderFilterGroupEditor(params: {
 							ev.stopPropagation();
 							syncValues((rule.values ?? []).filter(x => x !== v));
 						};
+						box.insertBefore(chip, valIn);
 					}
 				};
 
 				renderChips();
 
 				box.onclick = (ev) => {
-					if (ev.target === box || ev.target === chipsHost) {
+					if (ev.target === box) {
 						valIn.focus();
 					}
 				};
