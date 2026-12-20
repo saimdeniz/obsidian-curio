@@ -601,9 +601,17 @@
 }
 
 .bc-home-shelf-rail > * {
-	flex: 0 0 var(--bc-poster-w, 148px);
-	width: var(--bc-poster-w, 148px);
+	flex: 0 0 var(--bc-home-card-w, 148px);
+	width: var(--bc-home-card-w, 148px);
 	scroll-snap-align: start;
+}
+
+.bc-home-stream .bc-poster-frame {
+	aspect-ratio: var(--bc-home-aspect, 0.6667);
+}
+
+.bc-home-stream .bc-poster-img {
+	object-fit: var(--bc-home-fit, cover);
 }
 
 .bc-home-widgets-band {
