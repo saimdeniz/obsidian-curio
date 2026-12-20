@@ -587,8 +587,7 @@ export class ProfilePane {
 			const sec = wrap.createDiv(`bc-home-block bc-prof-mod ${editMode ? 'is-editing' : ''}`);
 			const favHead = sec.createDiv('bc-wt-sec-head');
 			const favTitleWrap = favHead.createDiv('bc-prof-sec-title-wrap');
-			const favBar = favTitleWrap.createSpan('bc-wt-sec-bar');
-			favBar.style.setProperty('--bc-sec-c', 'var(--bc-hue-5)');
+			favTitleWrap.createSpan('bc-wt-sec-bar is-hue-5');
 			favTitleWrap.createSpan({ text: t('prof_favorites'), cls: 'bc-prof-sec-title' });
 			if (favRecords.length > 0) {
 				favTitleWrap.createSpan({ text: String(favRecords.length), cls: 'bc-mono bc-wt-sec-meta' });

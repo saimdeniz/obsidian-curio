@@ -378,6 +378,9 @@
 	background: var(--bc-sec-c, var(--bc-accent));
 }
 
+.bc-wt-sec-bar.is-hue-2 { background: var(--bc-hue-2); }
+.bc-wt-sec-bar.is-hue-5 { background: var(--bc-hue-5); }
+
 .bc-wt-sec-meta {
 	font-size: 11px;
 	color: var(--bc-ink-faint);

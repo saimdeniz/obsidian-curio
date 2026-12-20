@@ -40,10 +40,10 @@ export interface LocalImageUploadOptions {
 /** Opens a native image picker and saves the chosen file cleanly inside the user's Obsidian Vault. */
 export function openLocalImageUploader(opts: LocalImageUploadOptions): void {
 	const { app, folder, prefix, onUploaded } = opts;
-	const doc = typeof activeDocument !== 'undefined' ? activeDocument : document;
-	const input = doc.createElement('input');
-	input.type = 'file';
-	input.accept = 'image/png,image/jpeg,image/webp,image/gif,image/avif';
+	const input = createEl('input', {
+		type: 'file',
+		attr: { accept: 'image/png,image/jpeg,image/webp,image/gif,image/avif' },
+	});
 
 	input.addEventListener('change', () => {
 		const file = input.files?.[0];

@@ -913,7 +913,7 @@ export function renderInspectorFieldSections(params: InspectorFieldSectionsParam
 
 		const techBody = techWrap.createDiv('bc-insp-tech-body');
 		techBodyEl = techBody;
-		techBody.style.display = expanded ? '' : 'none';
+		techBody.classList.toggle('bc-hidden', !expanded);
 		for (const key of technicalKeys) renderPropRow(techBody, key);
 
 		techToggle.onclick = () => {
@@ -922,7 +922,7 @@ export function renderInspectorFieldSections(params: InspectorFieldSectionsParam
 			techToggle.setAttribute('aria-expanded', String(expanded));
 			chevWrap.empty();
 			createIcon(chevWrap, expanded ? 'chevron-down' : 'chevron-right', 13);
-			techBody.style.display = expanded ? '' : 'none';
+			techBody.classList.toggle('bc-hidden', !expanded);
 		};
 	}
 
@@ -931,7 +931,7 @@ export function renderInspectorFieldSections(params: InspectorFieldSectionsParam
 		for (const s of collapsibleSections) s.setCollapsed(allCollapsed);
 		if (techBodyEl && techChevWrap && techToggleBtn) {
 			const openTech = !allCollapsed && technicalExpanded;
-			techBodyEl.style.display = openTech ? '' : 'none';
+			techBodyEl.classList.toggle('bc-hidden', !openTech);
 			techToggleBtn.setAttribute('aria-expanded', String(openTech));
 			techChevWrap.empty();
 			createIcon(techChevWrap, openTech ? 'chevron-down' : 'chevron-right', 13);
@@ -949,7 +949,7 @@ export function renderInspectorFieldSections(params: InspectorFieldSectionsParam
 		});
 		if (q) {
 			for (const s of collapsibleSections) s.setCollapsed(false);
-			if (techBodyEl) techBodyEl.style.display = '';
+			techBodyEl?.classList.remove('bc-hidden');
 		}
 	});
 

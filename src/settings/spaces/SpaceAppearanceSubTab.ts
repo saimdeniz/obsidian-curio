@@ -224,8 +224,7 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 		if (!studio.progress?.enabled) return;
 		const barWrap = host.createDiv('bc-cs-prog-wrap');
 		const track = barWrap.createDiv('bc-cs-prog-track');
-		const fill = track.createDiv('bc-cs-prog-fill');
-		fill.style.setProperty('--bc-prog-pct', '68%');
+		track.createDiv('bc-cs-prog-fill is-demo');
 		if (studio.progress.showLabel !== false) {
 			barWrap.createSpan({ text: '68%', cls: 'bc-cs-prog-lbl bc-mono' });
 		}

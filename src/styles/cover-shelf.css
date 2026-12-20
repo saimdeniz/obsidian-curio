@@ -163,6 +163,10 @@
 	transition: width 0.2s ease;
 }
 
+.bc-cs-prog-fill.is-demo {
+	width: 68%;
+}
+
 .bc-cs-prog-lbl {
 	font-size: 9px;
 	color: rgba(255, 255, 255, 0.9);

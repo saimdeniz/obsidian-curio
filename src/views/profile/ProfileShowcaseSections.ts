@@ -505,8 +505,7 @@ export function renderProfileShowcaseModules(ctx: ProfileShowcaseContext): void 
 
 				const rBox = split.createDiv('bc-prof-panel-col');
 				const rHead = rBox.createDiv('bc-prof-sec-title-wrap');
-				const rBar = rHead.createSpan('bc-wt-sec-bar');
-				rBar.style.setProperty('--bc-sec-c', 'var(--bc-hue-2)');
+				rHead.createSpan('bc-wt-sec-bar is-hue-2');
 				rHead.createSpan({ text: t('nav_ratings'), cls: 'bc-prof-sec-title' });
 
 				const rCard = rBox.createDiv('bc-prof-bk-card');
