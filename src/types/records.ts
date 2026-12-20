@@ -29,7 +29,11 @@ export type FilterOperator =
 	| 'is'
 	| 'is_not'
 	| 'contains'
+	| 'contains_any'
+	| 'contains_all'
 	| 'not_contains'
+	| 'not_contains_any'
+	| 'not_contains_all'
 	| 'gt'
 	| 'gte'
 	| 'lt'
@@ -43,6 +47,7 @@ export interface FilterRule {
 	property: string;
 	operator: FilterOperator;
 	value: string;
+	values?: string[];
 }
 
 export interface DrilldownFilter {

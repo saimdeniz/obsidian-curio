@@ -7,6 +7,7 @@ import {
 	createEditorialDropdown,
 	createEditorialSegmented,
 	createEditorialToggle,
+	createIcon,
 	openPropertyPickerPopover,
 } from '../../ui/primitives';
 import { t } from '../../i18n';
@@ -233,19 +234,90 @@ export function renderSpaceModulesSubTab(ctx: SpaceModulesSubTabContext): void {
 
 			const extraCol = notesBody.createDiv();
 			mkSubLabel(extraCol, t('set_notes_extra_headings'));
-			const extraIn = extraCol.createEl('input', {
+			const box = extraCol.createDiv('bc-multi-val-box bc-w-full');
+			const chipsHost = box.createDiv('bc-multi-val-chips');
+			const extraIn = box.createEl('input', {
 				type: 'text',
-				cls: 'bc-input bc-mono bc-w-full',
+				cls: 'bc-multi-val-in bc-mono',
 				placeholder: t('set_notes_extra_ph'),
-				value: (activeSpace.features.notesHeadings ?? []).join(', '),
 			});
-			extraIn.addEventListener('change', () => {
-				const parsed = extraIn.value
-					.split(',')
-					.map(s => s.trim())
-					.filter(Boolean);
-				activeSpace.features.notesHeadings = parsed.length ? Array.from(new Set(parsed)) : undefined;
+
+			const getExtraList = (): string[] =>
+				(activeSpace.features.notesHeadings ?? []).map(s => s.trim()).filter(Boolean);
+
+			const syncExtra = (next: string[]) => {
+				const unique = Array.from(new Set(next.map(s => s.trim()).filter(Boolean)));
+				activeSpace.features.notesHeadings = unique.length ? unique : undefined;
+				renderChips();
 				void onSave(false);
+			};
+
+			const addHeadingChip = (rawVal: string) => {
+				const parts = rawVal.split(',').map(s => s.trim()).filter(Boolean);
+				extraIn.value = '';
+				if (!parts.length) return;
+				const cur = getExtraList();
+				const seen = new Set(cur.map(v => v.toLowerCase()));
+				const merged = [...cur];
+				for (const p of parts) {
+					if (!seen.has(p.toLowerCase())) {
+						seen.add(p.toLowerCase());
+						merged.push(p);
+					}
+				}
+				if (merged.length !== cur.length) syncExtra(merged);
+			};
+
+			const renderChips = () => {
+				chipsHost.empty();
+				const vals = getExtraList();
+				extraIn.placeholder = vals.length === 0 ? t('set_notes_extra_ph') : t('base_multi_val_ph');
+				for (const h of vals) {
+					const chip = chipsHost.createSpan('bc-multi-val-chip bc-mono');
+					chip.createSpan({ text: `## ${h}`, cls: 'bc-multi-val-chip-txt' });
+					const rm = chip.createEl('button', {
+						type: 'button',
+						cls: 'bc-multi-val-chip-rm',
+						attr: { 'aria-label': `Remove ${h}` },
+					});
+					createIcon(rm, 'x', 11);
+					rm.onclick = (ev) => {
+						ev.stopPropagation();
+						syncExtra(getExtraList().filter(x => x !== h));
+					};
+				}
+			};
+
+			renderChips();
+
+			box.onclick = (ev) => {
+				if (ev.target === box || ev.target === chipsHost) extraIn.focus();
+			};
+			extraIn.addEventListener('keydown', (ev) => {
+				if (ev.key === 'Enter' || ev.key === ',') {
+					ev.preventDefault();
+					if (extraIn.value.trim()) addHeadingChip(extraIn.value);
+				} else if (ev.key === 'Backspace' && extraIn.value === '' && getExtraList().length > 0) {
+					ev.preventDefault();
+					syncExtra(getExtraList().slice(0, -1));
+				}
+			});
+			extraIn.addEventListener('blur', () => {
+				if (extraIn.value.trim()) addHeadingChip(extraIn.value);
+			});
+			attachEditorialSuggester({
+				input: extraIn,
+				anchor: box,
+				getCandidates: () => {
+					const primary = (activeSpace.features.notesHeading ?? 'Notes').trim().toLowerCase();
+					const chosen = new Set([primary, ...getExtraList().map(v => v.toLowerCase())]);
+					return getCommonHeadings(app, spaceIndex.getBaseRecords(activeSpace).map(r => r.filePath))
+						.filter(h => !chosen.has(h.toLowerCase()));
+				},
+				onSelect: (picked) => {
+					addHeadingChip(picked);
+					extraIn.focus();
+				},
 			});
 		} else if (mode === 'property') {
 			const pCol = notesBody.createDiv();

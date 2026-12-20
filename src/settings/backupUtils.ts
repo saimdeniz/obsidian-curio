@@ -481,7 +481,7 @@ function sanitizePinnedLinkProperties(val: unknown): PinnedLinkConfig[] | undefi
 export function sanitizeImportedSettings(rawJson: string): BeaconSettings {
 	const parsedRaw = safeJsonParse(rawJson);
 	if (!isPlainObject(parsedRaw) || !Array.isArray(parsedRaw.spaces)) {
-		throw new Error('Invalid Beacon settings JSON');
+		throw new Error('Invalid Curio settings JSON');
 	}
 	const parsed = parsedRaw;
 	const rawSpaces = parsedRaw.spaces;

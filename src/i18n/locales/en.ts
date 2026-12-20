@@ -264,7 +264,11 @@ export const en = {
 	op_is: 'is',
 	op_is_not: 'is not',
 	op_contains: 'contains',
+	op_contains_any: 'contains any of',
+	op_contains_all: 'contains all of',
 	op_not_contains: 'does not contain',
+	op_not_contains_any: 'does not contain any of',
+	op_not_contains_all: 'does not contain all of',
 	op_gt: '>',
 	op_gte: '>=',
 	op_lt: '<',
@@ -272,6 +276,7 @@ export const en = {
 	op_empty: 'is empty',
 	op_not_empty: 'is not empty',
 	op_weekday: 'weekday is',
+	base_multi_val_ph: 'Add value…',
 
 	// Table Summaries
 	sum_rows: '{count} rows',

@@ -35,7 +35,7 @@ import {
 } from './studio/StudioNavigationController';
 import { t } from '../i18n';
 
-export const VIEW_TYPE_BEACON = 'obsidian-beacon-studio';
+export const VIEW_TYPE_BEACON = 'curio';
 
 const VALID_STUDIO_VIEWS: readonly StudioViewMode[] = [
 	'home', 'dashboard', 'profile_stats', 'profile', 'records', 'calendar', 'diary', 'collection', 'notes', 'tags', 'ratings', 'awards', 'lists', 'activity', 'settings', 'addon',

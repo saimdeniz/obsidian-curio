@@ -614,13 +614,3 @@
 	color: var(--bc-ink);
 	border-color: var(--bc-border-strong);
 }
-
-.bc-notes-htab-rm {
-	opacity: 0.65;
-	padding: 0 2px;
-}
-
-.bc-notes-htab-rm:hover {
-	opacity: 1;
-	color: var(--bc-danger);
-}

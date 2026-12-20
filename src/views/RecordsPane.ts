@@ -391,7 +391,7 @@ export class RecordsPane {
 				spaceIndex.invalidate(space.id);
 				new Notice(t('inspector_saved'), 1200);
 			} catch (err) {
-				console.error('[Beacon] Inline cell edit failed for', item.filePath, err);
+				console.error('[Curio] Inline cell edit failed for', item.filePath, err);
 			}
 		};
 

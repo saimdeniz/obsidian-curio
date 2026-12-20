@@ -254,7 +254,7 @@ export class SideInspector {
 							else fm[key] = nextValue;
 						});
 					} catch (err) {
-						console.error('[Beacon] Failed to update frontmatter:', err);
+						console.error('[Curio] Failed to update frontmatter:', err);
 						new Notice(t('err_save_prop_failed', { key, err: err instanceof Error ? err.message : String(err) }));
 						return;
 					}

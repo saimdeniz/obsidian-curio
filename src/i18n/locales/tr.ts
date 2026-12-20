@@ -266,7 +266,11 @@ export const tr: LocaleDictionary = {
 	op_is: 'eşittir',
 	op_is_not: 'eşit değil',
 	op_contains: 'içerir',
+	op_contains_any: 'herhangi birini içerir',
+	op_contains_all: 'hepsini içerir',
 	op_not_contains: 'içermez',
+	op_not_contains_any: 'hiçbirini içermez',
+	op_not_contains_all: 'hepsini birden içermez',
 	op_gt: '>',
 	op_gte: '>=',
 	op_lt: '<',
@@ -274,6 +278,7 @@ export const tr: LocaleDictionary = {
 	op_empty: 'boş',
 	op_not_empty: 'dolu',
 	op_weekday: 'gün',
+	base_multi_val_ph: 'Değer ekle…',
 
 	// Table Summaries
 	sum_rows: '{count} satır',

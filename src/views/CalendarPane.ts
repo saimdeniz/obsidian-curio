@@ -676,7 +676,7 @@ export class CalendarPane {
 				fm[payload.dateField] = targetIso;
 			});
 		} catch (err) {
-			console.error('[Beacon] Calendar drag-to-reschedule failed:', err);
+			console.error('[Curio] Calendar drag-to-reschedule failed:', err);
 			return;
 		}
 
@@ -736,7 +736,7 @@ export class CalendarPane {
 					}, win);
 				}
 			} catch (err) {
-				console.error('[Beacon] Calendar undo reschedule failed:', err);
+				console.error('[Curio] Calendar undo reschedule failed:', err);
 				undone = false;
 				undoBtn.disabled = false;
 			}

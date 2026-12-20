@@ -350,4 +350,35 @@ describe('ColorEngine, WidgetRegistry & i18n', () => {
 		expect(t('missing_footnote', { count: 4, field: 'rating' })).toBe('4 notta rating eksik');
 		setLocale('en');
 	});
+
+	it('evaluates Bases multi-value operators (contains_any, contains_all, not_contains_any, not_contains_all)', () => {
+		const mkRec = (name: string, fields: Record<string, unknown>): VaultRecord => ({
+			filePath: `Games/${name}.md`,
+			basename: name,
+			title: name,
+			fields,
+			fileFields: { 'file.name': name, 'file.folder': 'Games' },
+		});
+		const recs: VaultRecord[] = [
+			mkRec('a', { ownership: ['Owned'], genres: ['Action', 'RPG'] }),
+			mkRec('b', { ownership: ['Family Share'], genres: ['Action'] }),
+			mkRec('c', { ownership: ['Subscription'], genres: ['Puzzle'] }),
+			mkRec('d', { ownership: ['Wishlist'], genres: ['RPG'] }),
+			mkRec('e', { ownership: 'Owned', genres: [] }),
+		];
+
+		const run = (property: string, operator: 'contains_any' | 'contains_all' | 'not_contains_any' | 'not_contains_all', values: string[]) =>
+			QueryEngine.filterRecords(recs, {
+				viewFilters: {
+					logic: 'and',
+					rules: [{ id: 'r1', property, operator, value: values[0] ?? '', values }],
+				},
+			}).map(r => r.title);
+
+		expect(run('ownership', 'contains_any', ['Owned', 'Family Share', 'Subscription'])).toEqual(['a', 'b', 'c', 'e']);
+		expect(run('ownership', 'not_contains_any', ['Owned', 'Family Share'])).toEqual(['c', 'd']);
+		expect(run('genres', 'contains_all', ['Action', 'RPG'])).toEqual(['a']);
+		expect(run('genres', 'not_contains_all', ['Action', 'RPG'])).toEqual(['b', 'c', 'd', 'e']);
+		expect(run('ownership', 'contains_any', [])).toEqual(['a', 'b', 'c', 'd', 'e']);
+	});
 });

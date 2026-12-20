@@ -224,7 +224,7 @@ export function renderFilterPopoverButton(
 	btn.onclick = (e) => {
 		e.stopPropagation();
 		if (closePopoverForHost(wrap, 'records-filter')) return;
-		const pop = createAnchoredPopover({ host: wrap, key: 'records-filter', align: 'right', width: '460px' });
+		const pop = createAnchoredPopover({ host: wrap, key: 'records-filter', align: 'right', width: '510px' });
 		const suggestionCache = new Map<string, string[]>();
 
 		const draw = () => {

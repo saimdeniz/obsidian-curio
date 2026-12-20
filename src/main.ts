@@ -63,13 +63,13 @@ export default class BeaconPlugin extends Plugin {
 		});
 
 		this.addCommand({
-			id: 'open-beacon',
+			id: 'open-studio',
 			name: t('cmd_open_studio'),
 			callback: () => void this.openStudio(),
 		});
 
 		this.addCommand({
-			id: 'beacon-quick-switch',
+			id: 'quick-switch',
 			name: t('cmd_quick_switch'),
 			callback: () => {
 				new BeaconQuickSwitcherModal(
@@ -89,49 +89,49 @@ export default class BeaconPlugin extends Plugin {
 		});
 
 		this.addCommand({
-			id: 'open-beacon-home',
+			id: 'open-home',
 			name: t('cmd_open_home'),
 			callback: () => void this.openStudio('home'),
 		});
 
 		this.addCommand({
-			id: 'open-beacon-profile',
+			id: 'open-profile',
 			name: t('cmd_open_profile'),
 			callback: () => void this.openStudio('profile'),
 		});
 
 		this.addCommand({
-			id: 'open-beacon-dashboard',
+			id: 'open-dashboard',
 			name: t('cmd_open_dashboard'),
 			callback: () => void this.openStudio('dashboard'),
 		});
 
 		this.addCommand({
-			id: 'open-beacon-stats-overview',
+			id: 'open-stats-overview',
 			name: t('cmd_open_stats_overview'),
 			callback: () => void this.openStudio('dashboard', undefined, undefined, { statsOverview: true }),
 		});
 
 		this.addCommand({
-			id: 'open-beacon-records',
+			id: 'open-records',
 			name: t('cmd_open_library'),
 			callback: () => void this.openStudio('records'),
 		});
 
 		this.addCommand({
-			id: 'open-beacon-calendar',
+			id: 'open-calendar',
 			name: t('cmd_open_calendar'),
 			callback: () => void this.openStudio('calendar'),
 		});
 
 		this.addCommand({
-			id: 'open-beacon-diary',
+			id: 'open-diary',
 			name: t('cmd_open_history'),
 			callback: () => void this.openStudio('diary'),
 		});
 
 		this.addCommand({
-			id: 'open-beacon-notes',
+			id: 'open-notes',
 			name: t('cmd_open_notes'),
 			callback: () => {
 				const activeSp = this.settings.spaces.find(s => s.id === this.settings.activeSpaceId);
@@ -143,7 +143,7 @@ export default class BeaconPlugin extends Plugin {
 		});
 
 		this.addCommand({
-			id: 'open-beacon-shelves',
+			id: 'open-shelves',
 			name: t('cmd_open_shelves'),
 			callback: () => {
 				const activeSp = this.settings.spaces.find(s => s.id === this.settings.activeSpaceId);
@@ -155,13 +155,13 @@ export default class BeaconPlugin extends Plugin {
 		});
 
 		this.addCommand({
-			id: 'open-beacon-settings',
+			id: 'open-settings',
 			name: t('cmd_open_settings'),
 			callback: () => void this.openStudio('settings'),
 		});
 
 		this.addCommand({
-			id: 'toggle-beacon-edit-mode',
+			id: 'toggle-edit-mode',
 			name: t('cmd_toggle_edit'),
 			callback: () => {
 				const leaf = this.getActiveBeaconLeaf();
@@ -173,7 +173,7 @@ export default class BeaconPlugin extends Plugin {
 		});
 
 		this.addCommand({
-			id: 'pick-beacon-random',
+			id: 'pick-random',
 			name: t('cmd_pick_random'),
 			callback: async () => {
 				await this.openStudio('records');
@@ -185,7 +185,7 @@ export default class BeaconPlugin extends Plugin {
 		});
 
 		this.addCommand({
-			id: 'beacon-jump-today',
+			id: 'jump-today',
 			name: t('cmd_jump_today'),
 			callback: () => {
 				const leaf = this.getActiveBeaconLeaf();
@@ -196,7 +196,7 @@ export default class BeaconPlugin extends Plugin {
 		});
 
 		this.addCommand({
-			id: 'beacon-period-prev',
+			id: 'period-prev',
 			name: t('cmd_period_prev'),
 			callback: () => {
 				const leaf = this.getActiveBeaconLeaf();
@@ -207,7 +207,7 @@ export default class BeaconPlugin extends Plugin {
 		});
 
 		this.addCommand({
-			id: 'beacon-period-next',
+			id: 'period-next',
 			name: t('cmd_period_next'),
 			callback: () => {
 				const leaf = this.getActiveBeaconLeaf();

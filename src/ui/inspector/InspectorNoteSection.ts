@@ -147,7 +147,7 @@ export function renderInspectorNoteSection(params: InspectorNoteSectionParams): 
 					onRecordMutated();
 					paintNoteBox(trimmed);
 				} catch (err) {
-					console.error('[Beacon] Failed to save note content:', err);
+					console.error('[Curio] Failed to save note content:', err);
 					new Notice(t('err_save_note_failed', { err: err instanceof Error ? err.message : String(err) }));
 					saving = false;
 					if (saveBtn.isConnected) saveBtn.disabled = false;
@@ -212,7 +212,7 @@ export function renderInspectorNoteSection(params: InspectorNoteSectionParams): 
 		if (loadToken !== getLoadToken() || !noteBox.isConnected) return;
 		paintNoteBox(text ?? '');
 	}).catch((err) => {
-		console.error('[Beacon] Failed to read note content:', err);
+		console.error('[Curio] Failed to read note content:', err);
 		if (loadToken !== getLoadToken() || !noteBox.isConnected) return;
 		paintNoteBox('');
 	});

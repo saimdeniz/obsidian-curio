@@ -182,17 +182,6 @@ export class NotesPane {
 				const tb = tabsBar.createEl('button', { type: 'button', cls: 'bc-notes-htab bc-mono' });
 				tb.dataset.active = String(hName === this.activeHeadingTab);
 				tb.createSpan({ text: `## ${hName}` });
-				if (headingList.length > 1 && hName !== primaryHeading) {
-					const rm = tb.createSpan({ text: '×', cls: 'bc-notes-htab-rm' });
-					rm.onclick = async (ev) => {
-						ev.stopPropagation();
-						space.features.notesHeadings = (space.features.notesHeadings ?? []).filter(x => x.trim() !== hName);
-						if (this.activeHeadingTab === hName) this.activeHeadingTab = primaryHeading;
-						await this.cb.onSave?.(false);
-						container.empty();
-						this.render(container, heroRightHost);
-					};
-				}
 				tb.onclick = () => {
 					this.activeHeadingTab = hName;
 					this.currentPage = 1;
@@ -572,7 +561,7 @@ export class NotesPane {
 							saving = false;
 							saveBtn.disabled = false;
 							cancelBtn.disabled = false;
-							console.error('[Beacon] Failed to save note:', err);
+							console.error('[Curio] Failed to save note:', err);
 							new Notice(t('err_save_note_failed', { err: err instanceof Error ? err.message : String(err) }));
 						}
 					};

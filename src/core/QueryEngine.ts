@@ -93,11 +93,27 @@ export interface CompiledFilterRule {
 	property: string;
 	operator: FilterRule['operator'];
 	targetLower: string;
+	targetList: string[];
 	targetIso: string | null;
 	targetDateRange?: { startIso: string; endIso: string } | null;
 	targetNum: number;
 	targetTime: number;
 	targetDay: number;
+}
+
+export function isMultiValueOperator(op: FilterRule['operator']): boolean {
+	return op === 'contains_any'
+		|| op === 'contains_all'
+		|| op === 'not_contains_any'
+		|| op === 'not_contains_all';
+}
+
+export function getFilterRuleValues(rule: FilterRule): string[] {
+	if (Array.isArray(rule.values)) {
+		return rule.values.map(v => String(v ?? '').trim()).filter(Boolean);
+	}
+	const single = (rule.value ?? '').trim();
+	return single ? [single] : [];
 }
 
 interface CompiledFilterGroup {
@@ -196,7 +212,11 @@ export function isValueEmpty(val: unknown): boolean {
 export function cloneFilterGroup(g: FilterGroup, regenerateIds = false): FilterGroup {
 	return {
 		logic: g.logic,
-		rules: g.rules.map(r => (regenerateIds ? { ...r, id: uid('f') } : { ...r })),
+		rules: g.rules.map(r => ({
+			...r,
+			...(regenerateIds ? { id: uid('f') } : {}),
+			...(r.values ? { values: [...r.values] } : {}),
+		})),
 		...(g.groups?.length ? { groups: g.groups.map(sub => cloneFilterGroup(sub, regenerateIds)) } : {}),
 	};
 }
@@ -211,6 +231,7 @@ export function cloneFilterGroup(g: FilterGroup, regenerateIds = false): FilterG
 export class QueryEngine {
 	static compileRule(rule: FilterRule): CompiledFilterRule {
 		let targetLower = '';
+		let targetList: string[] = [];
 		let targetIso: string | null = null;
 		let targetDateRange: { startIso: string; endIso: string } | null = null;
 		let targetNum = NaN;
@@ -240,6 +261,13 @@ export class QueryEngine {
 				targetLower = rule.value.trim().toLowerCase();
 				break;
 			}
+			case 'contains_any':
+			case 'contains_all':
+			case 'not_contains_any':
+			case 'not_contains_all': {
+				targetList = getFilterRuleValues(rule).map(v => v.toLowerCase());
+				break;
+			}
 			case 'gt':
 			case 'gte':
 			case 'lt':
@@ -267,6 +295,7 @@ export class QueryEngine {
 			property: rule.property,
 			operator: rule.operator,
 			targetLower,
+			targetList,
 			targetIso,
 			targetDateRange,
 			targetNum,
@@ -361,6 +390,30 @@ export class QueryEngine {
 					return true;
 				}
 				return !safeStr(raw).toLowerCase().includes(rule.targetLower);
+			}
+			case 'contains_any':
+			case 'contains_all':
+			case 'not_contains_any':
+			case 'not_contains_all': {
+				const targets = rule.targetList;
+				if (targets.length === 0) return true;
+				if (isValueEmpty(raw)) {
+					return rule.operator === 'not_contains_any' || rule.operator === 'not_contains_all';
+				}
+				const isArr = Array.isArray(raw);
+				const arrItems = isArr
+					? raw.map(v => String(v ?? '').trim().toLowerCase()).filter(Boolean)
+					: [];
+				const scalarLower = isArr ? '' : safeStr(raw).trim().toLowerCase();
+				const matchesOne = (target: string): boolean =>
+					isArr
+						? arrItems.some(it => it === target)
+						: scalarLower === target || scalarLower.includes(target);
+
+				if (rule.operator === 'contains_any') return targets.some(matchesOne);
+				if (rule.operator === 'contains_all') return targets.every(matchesOne);
+				if (rule.operator === 'not_contains_any') return !targets.some(matchesOne);
+				return !targets.every(matchesOne);
 			}
 			case 'gt':
 			case 'gte':

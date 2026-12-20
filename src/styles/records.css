@@ -527,12 +527,98 @@
 	row-gap: 6px;
 }
 
+.bc-filter-row.is-multi {
+	align-items: flex-start;
+}
+
+.bc-filter-row.is-multi > .bc-s-75 {
+	padding-top: 6px;
+}
+
 .beacon-root.beacon-root .bc-filter-row > input.bc-input {
 	min-width: 96px;
 }
 
 .beacon-root.beacon-root .bc-filter-row > div:not(.bc-dropdown) {
 	min-width: 112px;
+}
+
+.bc-multi-val-box {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+	min-height: 28px;
+	min-width: 140px;
+	padding: 3px 6px;
+	background: var(--bc-surface-subtle);
+	border: 1px solid var(--bc-border);
+	border-radius: var(--bc-radius);
+	cursor: text;
+	transition: border-color 0.14s ease;
+}
+
+.bc-multi-val-box:focus-within {
+	border-color: var(--bc-accent);
+}
+
+.bc-multi-val-chips {
+	display: contents;
+}
+
+.bc-multi-val-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	max-width: 100%;
+	padding: 2px 6px;
+	font-size: 11px;
+	line-height: 1.3;
+	color: var(--bc-ink);
+	background: var(--bc-surface-elevated);
+	border: 1px solid var(--bc-border-strong);
+	border-radius: var(--bc-radius);
+}
+
+.bc-multi-val-chip-txt {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.beacon-root.beacon-root button.bc-multi-val-chip-rm {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: 0;
+	width: 14px;
+	height: 14px;
+	min-height: 14px;
+	border: none;
+	border-radius: 2px;
+	background: transparent;
+	color: var(--bc-ink-faint);
+	box-shadow: none;
+	cursor: pointer;
+}
+
+.beacon-root.beacon-root button.bc-multi-val-chip-rm:hover {
+	color: var(--bc-danger);
+	background: color-mix(in srgb, var(--bc-danger) 14%, transparent);
+}
+
+.beacon-root.beacon-root input.bc-multi-val-in {
+	flex: 1 1 64px;
+	min-width: 56px;
+	height: 20px;
+	min-height: 20px;
+	padding: 0 2px;
+	border: none;
+	background: transparent;
+	box-shadow: none;
+	font-size: 11.5px;
+	color: var(--bc-ink);
+	outline: none;
 }
 
 /* Drag-Reorderable Columns inside Properties Popover */

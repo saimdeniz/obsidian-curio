@@ -5,7 +5,7 @@ import type {
 	VaultRecord,
 } from '../types';
 import { FormulaEngine } from '../core/FormulaEngine';
-import { isValueEmpty } from '../core/QueryEngine';
+import { getFilterRuleValues, isMultiValueOperator, isValueEmpty } from '../core/QueryEngine';
 import { uid } from '../settings/SettingsRenderer';
 import {
 	attachEditorialSuggester,
@@ -17,10 +17,20 @@ import {
 } from './primitives';
 import { t, type I18nKey } from '../i18n';
 
-const FILTER_OPERATORS: readonly FilterOperator[] = [
-	'is', 'is_not', 'contains', 'not_contains', 'gt', 'gte', 'lt', 'lte', 'empty', 'not_empty',
+const LIST_TEXT_OPERATORS: readonly FilterOperator[] = [
+	'is', 'is_not', 'contains', 'contains_any', 'contains_all',
+	'not_contains', 'not_contains_any', 'not_contains_all', 'empty', 'not_empty',
+];
+const NUMERIC_DATE_OPERATORS: readonly FilterOperator[] = [
+	'is', 'is_not', 'gt', 'gte', 'lt', 'lte', 'empty', 'not_empty',
 ];
 const BOOLEAN_OPERATORS: readonly FilterOperator[] = ['is', 'is_not', 'empty', 'not_empty'];
+
+function getOperatorsForPropertyType(type?: PropertyDescriptor['type']): readonly FilterOperator[] {
+	if (type === 'boolean') return BOOLEAN_OPERATORS;
+	if (type === 'number' || type === 'date') return NUMERIC_DATE_OPERATORS;
+	return LIST_TEXT_OPERATORS;
+}
 const RELATIVE_DATE_CHIPS: readonly { token: string; key: I18nKey; isRange: boolean }[] = [
 	{ token: 'today',        key: 'rel_today',      isRange: false },
 	{ token: 'last_7_days',  key: 'rel_last_7',     isRange: true },
@@ -155,10 +165,12 @@ export function renderFilterGroupEditor(params: {
 		const propDesc = schemaMap.get(rule.property);
 		const isBool = propDesc?.type === 'boolean';
 		const isDate = propDesc?.type === 'date';
-		const ops = isBool ? BOOLEAN_OPERATORS : FILTER_OPERATORS;
-		if (isBool && !ops.includes(rule.operator)) {
+		const ops = getOperatorsForPropertyType(propDesc?.type);
+		if (!ops.includes(rule.operator)) {
 			rule.operator = 'is';
 		}
+		const isMultiOp = isMultiValueOperator(rule.operator);
+		if (isMultiOp) row.classList.add('is-multi');
 
 		createEditorialDropdown({
 			parent: row,
@@ -170,8 +182,13 @@ export function renderFilterGroupEditor(params: {
 			onChange: async (prop) => {
 				rule.property = prop;
 				const nextDesc = schemaMap.get(prop);
+				const nextOps = getOperatorsForPropertyType(nextDesc?.type);
+				if (!nextOps.includes(rule.operator)) {
+					rule.operator = 'is';
+					rule.values = undefined;
+				}
 				if (nextDesc?.type === 'boolean') {
-					if (!BOOLEAN_OPERATORS.includes(rule.operator)) rule.operator = 'is';
+					rule.values = undefined;
 					if (rule.value !== 'true' && rule.value !== 'false') rule.value = 'true';
 				}
 				await onChanged();
@@ -181,12 +198,24 @@ export function renderFilterGroupEditor(params: {
 
 		createEditorialDropdown({
 			parent: row,
-			minWidth: '80px',
+			minWidth: '112px',
 			mono: true,
+			searchable: ops.length > 6,
 			value: rule.operator,
 			options: ops.map(op => ({ value: op, label: t(`op_${op}` as I18nKey) })),
 			onChange: async (op) => {
+				const wasMulti = isMultiValueOperator(rule.operator);
+				const willBeMulti = isMultiValueOperator(op);
 				rule.operator = op;
+				if (!wasMulti && willBeMulti) {
+					const seed = getFilterRuleValues(rule);
+					rule.values = seed;
+					rule.value = seed[0] ?? '';
+				} else if (wasMulti && !willBeMulti) {
+					const cur = getFilterRuleValues(rule);
+					rule.value = cur[0] ?? '';
+					rule.values = undefined;
+				}
 				await onChanged();
 				onRedraw();
 			},
@@ -233,6 +262,87 @@ export function renderFilterGroupEditor(params: {
 						},
 					});
 				};
+			} else if (isMultiOp) {
+				// Obsidian Bases-style Multi-Chip Value Picker (Owned × · Family Share × · Subscription ×)
+				const box = row.createDiv('bc-multi-val-box bc-flex-1');
+				const chipsHost = box.createDiv('bc-multi-val-chips');
+				const valIn = box.createEl('input', {
+					type: 'text',
+					cls: 'bc-multi-val-in bc-mono',
+					placeholder: t('base_multi_val_ph'),
+				});
+
+				if (!Array.isArray(rule.values)) {
+					rule.values = getFilterRuleValues(rule);
+				}
+
+				const syncValues = (nextVals: string[]) => {
+					rule.values = nextVals;
+					rule.value = nextVals[0] ?? '';
+					renderChips();
+					void onChanged();
+				};
+
+				const addChip = (rawVal: string) => {
+					const clean = rawVal.trim();
+					if (!clean) return;
+					const cur = rule.values ?? [];
+					const exists = cur.some(v => v.toLowerCase() === clean.toLowerCase());
+					valIn.value = '';
+					if (exists) return;
+					syncValues([...cur, clean]);
+				};
+
+				const renderChips = () => {
+					chipsHost.empty();
+					const vals = rule.values ?? [];
+					valIn.placeholder = vals.length === 0 ? t('base_multi_val_ph') : '';
+					for (const v of vals) {
+						const chip = chipsHost.createSpan('bc-multi-val-chip bc-mono');
+						chip.createSpan({ text: v, cls: 'bc-multi-val-chip-txt' });
+						const rm = chip.createEl('button', {
+							type: 'button',
+							cls: 'bc-multi-val-chip-rm',
+							attr: { 'aria-label': `Remove ${v}` },
+						});
+						createIcon(rm, 'x', 11);
+						rm.onclick = (ev) => {
+							ev.stopPropagation();
+							syncValues((rule.values ?? []).filter(x => x !== v));
+						};
+					}
+				};
+
+				renderChips();
+
+				box.onclick = (ev) => {
+					if (ev.target === box || ev.target === chipsHost) {
+						valIn.focus();
+					}
+				};
+
+				valIn.addEventListener('keydown', (ev) => {
+					if (ev.key === 'Enter') {
+						ev.preventDefault();
+						if (valIn.value.trim()) addChip(valIn.value);
+					} else if (ev.key === 'Backspace' && valIn.value === '' && (rule.values?.length ?? 0) > 0) {
+						ev.preventDefault();
+						syncValues((rule.values ?? []).slice(0, -1));
+					}
+				});
+
+				attachEditorialSuggester({
+					input: valIn,
+					anchor: box,
+					getCandidates: () => {
+						const chosen = new Set((rule.values ?? []).map(v => v.toLowerCase()));
+						return getSuggestions(rule.property).filter(c => !chosen.has(c.toLowerCase()));
+					},
+					onSelect: (picked) => {
+						addChip(picked);
+						valIn.focus();
+					},
+				});
 			} else {
 				const valIn = row.createEl('input', {
 					type: 'text',
