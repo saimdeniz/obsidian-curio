@@ -356,6 +356,47 @@ export class CalendarPane {
 				await this.cb.onSave(false);
 				this.rerender(container);
 			},
+			onApplyPreset: async (preset) => {
+				this.navAnim = 'rise';
+				space.calendarDateField = preset.dateField;
+				space.secondaryDateField = preset.secondaryDateField && preset.secondaryDateField !== preset.dateField
+					? preset.secondaryDateField
+					: undefined;
+				if (preset.layout) {
+					space.calendarLayout = preset.layout;
+					if (this.mode === 'year') this.mode = 'month';
+				}
+				if (preset.showCovers !== undefined) space.calendarShowCovers = preset.showCovers;
+				if (preset.hideEmptyDays !== undefined) space.calendarHideEmptyDays = preset.hideEmptyDays;
+				space.calendarDimRule = preset.dimRule ? { ...preset.dimRule } : undefined;
+				await this.cb.onSave(false);
+				this.rerender(container);
+			},
+			onSavePreset: async (name) => {
+				const presets = [...(space.calendarPresets ?? [])];
+				const existingIdx = presets.findIndex(p => p.name.toLowerCase() === name.toLowerCase());
+				const entry = {
+					id: existingIdx >= 0 ? presets[existingIdx].id : `cp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+					name,
+					dateField: activeDateField,
+					secondaryDateField: secondaryField || undefined,
+					layout,
+					showCovers,
+					hideEmptyDays,
+					dimRule: space.calendarDimRule ? { ...space.calendarDimRule } : undefined,
+				};
+				if (existingIdx >= 0) presets[existingIdx] = entry;
+				else presets.push(entry);
+				space.calendarPresets = presets.slice(0, 16);
+				await this.cb.onSave(false);
+				this.rerender(container);
+			},
+			onDeletePreset: async (presetId) => {
+				space.calendarPresets = (space.calendarPresets ?? []).filter(p => p.id !== presetId);
+				if (!space.calendarPresets.length) space.calendarPresets = undefined;
+				await this.cb.onSave(false);
+				this.rerender(container);
+			},
 			onToggleHideEmpty: async (hide) => {
 				this.navAnim = 'rise';
 				space.calendarHideEmptyDays = hide;
@@ -510,6 +551,7 @@ export class CalendarPane {
 					layout,
 					anchorDate: this.anchorDate,
 					activeDateField,
+					showCovers,
 					hideEmptyDays,
 					byIso: filteredIndex,
 					secondary: secondaryLayer,

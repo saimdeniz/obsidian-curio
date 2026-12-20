@@ -15,6 +15,8 @@ import type {
 import { DEFAULT_PROFILE } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
 import { Aggregator } from '../core/Aggregator';
+import { getSpaceFavorites } from '../core/FavoritesUtils';
+import { renderCoverStudioOverlays } from '../core/CoverStudio';
 import { FormulaEngine } from '../core/FormulaEngine';
 import { extractDate, formatDateUTC } from '../core/DateUtils';
 import { resolvePropertyFormat } from '../core/NumberFormat';
@@ -27,6 +29,7 @@ import { attachListDragReorder, createEditorialToggle, createIcon } from '../ui/
 import { formatLocaleNumber, t } from '../i18n';
 import { resolveSpacePosterStyle } from './calendar/CalendarHelpers';
 import { getCategoryCandidateFields, pickSmartCategoryField } from './home/HomeHelpers';
+import { renderProfileAllTimeHero, renderProfileShowcaseModules } from './profile/ProfileShowcaseSections';
 
 export interface ProfilePaneCallbacks {
 	app: App;
@@ -44,6 +47,7 @@ export interface ProfilePaneCallbacks {
 }
 
 const MAX_BENTO_CARDS = 6;
+const FAV_INITIAL_CAP = 6;
 
 function defaultProfileBento(): ProfileBentoItem[] {
 	return [
@@ -139,6 +143,20 @@ export class ProfilePane {
 		const curYear = now.getUTCFullYear();
 		const curMonth = now.getUTCMonth() + 1;
 
+		// ── 0. Full-Bleed Atmospheric All-Time Hero & Latest Highlights Ribbon ──
+		renderProfileAllTimeHero({
+			parent: wrap,
+			space,
+			records,
+			schema,
+			spaceIndex,
+			bio: profile.bio,
+			editMode,
+			onSaveAndRerender: () => saveAndRerender(),
+			onOpenInspector: this.cb.onOpenInspector,
+			onDrillToRecords: this.cb.onDrillToRecords,
+		});
+
 		// ── Edit Mode Toolbar ──────────────────────────────────────────────
 		if (editMode) {
 			const eBar = wrap.createDiv('bc-edit-mode-bar');
@@ -152,7 +170,7 @@ export class ProfilePane {
 			bentoTgl.createSpan({ text: t('edit_block_bento'), cls: 'bc-mono' });
 			createEditorialToggle({
 				parent: bentoTgl,
-				checked: space.profileShowBento !== false,
+				checked: space.profileShowBento === true,
 				onChange: async (on) => { space.profileShowBento = on; await saveAndRerender(); },
 			});
 
@@ -189,8 +207,8 @@ export class ProfilePane {
 			doneBtn.onclick = () => this.cb.onToggleEdit(false);
 		}
 
-		// ── 1. Customizable 1–6 Summary Bento Cards (Default 4 Profile Presets + Custom Metrics) ──
-		if (space.profileShowBento !== false) {
+		// ── 1. Optional Summary Bento Cards (Opt-in via Edit Mode so default Profile stays clean & unified) ──
+		if (space.profileShowBento === true) {
 			let completedCount = 0;
 			let activeCount = 0;
 			let lastLogged: { rec: VaultRecord; date: Date } | null = null;
@@ -426,10 +444,34 @@ export class ProfilePane {
 					const iconName = ix.aggregation === 'formula' ? 'sigma' : ix.aggregation === 'percent_true' ? 'percent' : 'gauge';
 					renderCardTop(lbl, iconName);
 					card.createDiv({ text: res.display, cls: 'bc-display bc-bento-big bc-ellipsis', attr: { title: res.display } });
-					card.createDiv({ text: ix.field || space.name, cls: 'bc-mono bc-bento-sub bc-ellipsis' });
-					if (!editMode && ix.field) {
-						card.classList.add('bc-s-97');
-						card.onclick = () => this.cb.onDrillToRecords(space.id, ix.field, '', false, 'not_empty');
+					let subText = ix.field || space.name;
+					if (ix.aggregation === 'percent_true' && ix.field) {
+						let trueCnt = 0;
+						for (const r of records) {
+							const v = FormulaEngine.getRecordValue(r, ix.field, space.formulas);
+							if (v === true || safeStr(v).toLowerCase() === 'true') trueCnt++;
+						}
+						subText = `${ix.field} · ${formatLocaleNumber(trueCnt)} / ${formatLocaleNumber(records.length)}`;
+					} else if (ix.aggregation === 'formula' && ix.formulaExpr) {
+						subText = ix.formulaExpr;
+					}
+					card.createDiv({ text: subText, cls: 'bc-mono bc-bento-sub bc-ellipsis', attr: { title: subText } });
+					if (!editMode) {
+						const isPercentTrue = ix.aggregation === 'percent_true' && Boolean(ix.field);
+						const isFieldFiltered = Boolean(ix.field && ix.field !== 'file.name' && ix.aggregation !== 'formula');
+						if (isPercentTrue || isFieldFiltered) {
+							card.classList.add('bc-s-97');
+							card.onclick = () => this.cb.onDrillToRecords(
+								space.id,
+								ix.field,
+								isPercentTrue ? 'true' : '',
+								false,
+								isPercentTrue ? 'is' : 'not_empty',
+							);
+						} else {
+							card.classList.add('bc-s-97');
+							card.onclick = () => this.cb.onNavigateView('records');
+						}
 					}
 				} else if (item.preset === 'about') {
 					renderCardTop(t('prof_about'), 'user');
@@ -481,6 +523,10 @@ export class ProfilePane {
 					if (cardTopItem && cardCatField) {
 						card.createDiv({ text: cardTopItem.label, cls: 'bc-display bc-bento-big bc-ellipsis' });
 						card.createDiv({ text: `${Math.round(cardTopItem.percent)}% · ${cardCatField}`, cls: 'bc-mono bc-bento-sub' });
+						if (!editMode) {
+							card.classList.add('bc-s-97');
+							card.onclick = () => this.cb.onDrillToRecords(space.id, cardCatField, cardTopItem.label, false, 'contains');
+						}
 					} else {
 						card.createDiv({ text: '—', cls: 'bc-display bc-bento-big' });
 					}
@@ -534,65 +580,73 @@ export class ProfilePane {
 			}
 		}
 
-		// ── 2. Heart-Driven Zero-YAML Favorites (Profile-native) ───────────
+		// ── 2. Favorites — Clean WeTrakr Portrait Poster Strip with ← → Scroll & Show All ──
 		if (space.profileShowFavorites !== false) {
-			const byPath = new Map(records.map(r => [r.filePath, r]));
-			const favRecords = (space.pinnedFavorites ?? [])
-				.map(fp => byPath.get(fp))
-				.filter((r): r is VaultRecord => Boolean(r));
+			const favRecords = getSpaceFavorites(space, records);
 
-			const sec = wrap.createDiv(`bc-home-block ${editMode ? 'is-editing' : ''}`);
-			const favHead = sec.createDiv('bc-home-sec-head');
-			const favTitleWrap = favHead.createDiv('bc-home-sec-title-wrap');
-			favTitleWrap.createEl('h2', { text: t('prof_favorites'), cls: 'bc-display bc-home-sec-title' });
+			const sec = wrap.createDiv(`bc-home-block bc-prof-mod ${editMode ? 'is-editing' : ''}`);
+			const favHead = sec.createDiv('bc-wt-sec-head');
+			const favTitleWrap = favHead.createDiv('bc-prof-sec-title-wrap');
+			const favBar = favTitleWrap.createSpan('bc-wt-sec-bar');
+			favBar.style.setProperty('--bc-sec-c', 'var(--bc-hue-5)');
+			favTitleWrap.createSpan({ text: t('prof_favorites'), cls: 'bc-prof-sec-title' });
 			if (favRecords.length > 0) {
-				favTitleWrap.createSpan({ text: String(favRecords.length), cls: 'bc-mono bc-home-sec-meta' });
+				favTitleWrap.createSpan({ text: String(favRecords.length), cls: 'bc-mono bc-wt-sec-meta' });
 			}
 
 			if (favRecords.length > 0) {
-				const favGrid = sec.createDiv('bc-fav-grid');
-				const smartCat = catCandidates[0];
-				for (const r of favRecords) {
-					const cardWrap = favGrid.createDiv('bc-fav-card-wrap');
-					const card = cardWrap.createEl('button', { type: 'button', cls: 'bc-fav-card' });
-					card.onclick = () => this.cb.onOpenInspector(space, favRecords, r.filePath);
+				const favTools = favHead.createDiv('bc-lst-sh-r');
+				const prevBtn = favTools.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-btn-icon', attr: { 'aria-label': 'Scroll left' } });
+				createIcon(prevBtn, 'chevron-left', 13);
+				const nextBtn = favTools.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-btn-icon', attr: { 'aria-label': 'Scroll right' } });
+				createIcon(nextBtn, 'chevron-right', 13);
 
+				if (favRecords.length > FAV_INITIAL_CAP) {
+					const showAllBtn = favTools.createEl('button', {
+						type: 'button',
+						text: t('diary_show_all', { count: favRecords.length }),
+						cls: 'bc-btn bc-btn-ghost bc-mono',
+					});
+					showAllBtn.onclick = () => {
+						if (this.cb.onDrillRulesToRecords) {
+							this.cb.onDrillRulesToRecords(space.id, {
+								rules: [{ id: 'prof-fav', property: 'file.favorite', operator: 'is', value: 'true' }],
+								label: t('prof_favorites'),
+							});
+						} else {
+							this.cb.onDrillToRecords(space.id, 'file.favorite', 'true', false, 'is');
+						}
+					};
+				}
+
+				const rail = sec.createDiv('bc-lst-sh-rail bc-scroll');
+				prevBtn.onclick = () => rail.scrollBy({ left: -460, behavior: 'smooth' });
+				nextBtn.onclick = () => rail.scrollBy({ left: 460, behavior: 'smooth' });
+
+				for (const r of favRecords.slice(0, 24)) {
+					const cardWrap = rail.createDiv('bc-lst-sh-card bc-fav-card-wrap');
+					cardWrap.onclick = () => this.cb.onOpenInspector(space, favRecords, r.filePath);
+
+					const media = cardWrap.createDiv('bc-lst-sh-media bc-card-media');
 					const src = space.roles.coverImage ? spaceIndex.resolveImageSrc(r.fields[space.roles.coverImage]) : null;
 					if (src) {
-						card.classList.add('has-cover');
-						card.createEl('img', {
-							cls: 'bc-fav-bg',
-							attr: { src, loading: 'lazy', decoding: 'async', alt: '' },
-						});
-						card.createDiv('bc-fav-scrim');
-					}
-
-					const inner = card.createDiv('bc-fav-inner');
-					const thumbWrap = inner.createDiv('bc-fav-thumb');
-					if (src) {
-						const img = thumbWrap.createEl('img', { cls: 'bc-poster-img', attr: { src, loading: 'lazy', decoding: 'async', alt: r.title } });
+						const img = media.createEl('img', { attr: { src, loading: 'lazy', decoding: 'async', alt: r.title } });
 						img.style.objectFit = posterStyle.imageFit;
 					} else {
-						createIcon(thumbWrap, 'file-text', 18);
+						media.createDiv({ text: r.title.slice(0, 2).toUpperCase(), cls: 'bc-rat-ph bc-display' });
 					}
+					renderCoverStudioOverlays(media, r, space, spaceIndex);
 
-					const info = inner.createDiv('bc-fav-info');
-					info.createDiv({ text: r.title, cls: 'bc-display bc-fav-title' });
-
-					const badges = info.createDiv('bc-fav-badges bc-mono');
-					if (smartCat) {
-						const rawCat = r.fields[smartCat];
-						const list = Array.isArray(rawCat) ? rawCat.slice(0, 2).map(safeStr) : rawCat ? [safeStr(rawCat)] : [];
-						for (const b of list) {
-							if (b.trim()) badges.createSpan({ text: b.trim(), cls: 'bc-fav-pill' });
-						}
-					}
 					const recRating = extractRecordRating(r, space);
 					if (recRating) {
-						appendStarRating(info, recRating.raw, recRating.scale, 12);
+						const bar = cardWrap.createDiv('bc-lst-sh-bar bc-mono');
+						const stWrap = bar.createSpan('bc-rat-stars');
+						appendStarRating(stWrap, recRating.raw, recRating.scale, 10);
+						bar.createSpan({ text: String(recRating.raw), cls: 'bc-lst-sh-score' });
 					}
+					cardWrap.createDiv({ text: r.title, cls: 'bc-lst-sh-name', attr: { title: r.title } });
 
-					if (editMode) {
+					if (editMode && (space.pinnedFavorites ?? []).includes(r.filePath)) {
 						const unpin = cardWrap.createEl('button', {
 							type: 'button',
 							cls: 'bc-fav-unpin-btn',
@@ -602,6 +656,7 @@ export class ProfilePane {
 						unpin.onclick = async (e) => {
 							e.stopPropagation();
 							space.pinnedFavorites = (space.pinnedFavorites ?? []).filter(fp => fp !== r.filePath);
+							spaceIndex.invalidate(space.id);
 							await saveAndRerender();
 						};
 					}
@@ -610,6 +665,19 @@ export class ProfilePane {
 				sec.createDiv({ text: t('fav_empty_heart'), cls: 'bc-fav-empty bc-mono' });
 			}
 		}
+
+		// ── 2b. Zero-Hardcoded WeTrakr Showcase Modules (#1 Spotlight, 3-Col Breakdowns, Habits + Ratings) ──
+		renderProfileShowcaseModules({
+			parent: wrap,
+			space,
+			records,
+			schema,
+			spaceIndex,
+			editMode,
+			onSaveAndRerender: () => saveAndRerender(),
+			onOpenInspector: this.cb.onOpenInspector,
+			onDrillToRecords: this.cb.onDrillToRecords,
+		});
 
 		// ── 3. Shared 12-Column Stats Widget Grid (Full WidgetBuilderModal!) ──
 		if (profileWidgets.length > 0) {

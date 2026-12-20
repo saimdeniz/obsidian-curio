@@ -35,6 +35,14 @@ function cleanupAreaObservers(currentContainer: HTMLElement): void {
 	}
 }
 
+/** Disconnects all tracked Activity Area ResizeObservers (call on Studio leaf close). */
+export function cleanupActivityObservers(): void {
+	for (const entry of trackedAreaObservers) {
+		entry.ro.disconnect();
+		trackedAreaObservers.delete(entry);
+	}
+}
+
 /** 10. Activity Timeline (Monthly / Weekly / Yearly, Bar or Area, Count/Avg/Sum Y-axis, optional Stack By + summary strip) */
 export function renderActivityWidget(ctx: WidgetRenderContext): number {
 	const { container, config, records, schema, space, year, timeScope, onDrillFilter, onDrillRules, onUpdateConfig } = ctx;

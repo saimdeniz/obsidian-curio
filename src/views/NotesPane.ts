@@ -6,6 +6,8 @@ import { appendStarRating } from '../core/RatingUtils';
 import { clamp } from '../core/utils';
 import {
 	attachBatchLoader,
+	closePopoverForHost,
+	createAnchoredPopover,
 	createEditorialDropdown,
 	createIcon,
 	renderPaginationBar,
@@ -14,6 +16,7 @@ import {
 	applyPosterDisplayVars,
 	openPosterDisplayPopover,
 } from '../ui/primitives/PosterDisplayPopover';
+import { renderPageHeroBand } from '../ui/PageHeroBand';
 import { formatLocaleNumber, t } from '../i18n';
 import {
 	cleanExtractedMarkdown,
@@ -67,6 +70,7 @@ export class NotesPane {
 	private searchQuery = '';
 	private currentPage = 1;
 	private lastSpaceId = '';
+	private activeHeadingTab = '';
 	private observers: IntersectionObserver[] = [];
 	private listComponent: Component | null = null;
 	private searchTimer: number | null = null;
@@ -101,7 +105,7 @@ export class NotesPane {
 		this.observers = [];
 	}
 
-	render(container: HTMLElement): void {
+	render(container: HTMLElement, heroRightHost?: HTMLElement): void {
 		this.clearSearchTimer();
 		this.clearObservers();
 		this.listComponent?.unload();
@@ -113,24 +117,52 @@ export class NotesPane {
 
 		if (this.lastSpaceId !== space.id) {
 			this.lastSpaceId = space.id;
+			this.searchQuery = '';
 			this.currentPage = 1;
+			this.activeHeadingTab = '';
 		}
 
 		const mode = space.features.notesSourceMode ?? 'heading';
+		const primaryHeading = (space.features.notesHeading || 'Notes').trim();
+		const headingList = Array.from(
+			new Set([
+				primaryHeading,
+				...(space.features.notesHeadings ?? []).map(h => h.trim()).filter(Boolean),
+			]),
+		);
+		if (!this.activeHeadingTab || !headingList.includes(this.activeHeadingTab)) {
+			this.activeHeadingTab = headingList[0] ?? 'Notes';
+		}
+		const effectiveSpace: SpaceConfig = mode === 'heading'
+			? { ...space, features: { ...space.features, notesHeading: this.activeHeadingTab } }
+			: space;
+
 		const propKey = (space.features.notesProperty ?? '').trim();
 		const srcLabel = mode === 'heading'
-			? `## ${space.features.notesHeading || 'Notes'}`
+			? `## ${this.activeHeadingTab}`
 			: mode === 'property'
 			? (propKey || '—')
 			: t('set_notes_src_body');
 
 		const wrap = container.createDiv('bc-notes-container');
-		const subbar = wrap.createDiv('bc-subbar bc-diary-subbar');
-		const subLeft = subbar.createDiv('bc-subbar-left');
-		subLeft.createEl('h1', { text: `${space.name} · ${t('nav_notes')}`, cls: 'bc-page-title' });
-		const metaEl = subLeft.createSpan({ text: t('notes_source_tag', { source: srcLabel }), cls: 'bc-subbar-meta' });
-
-		const subRight = subbar.createDiv('bc-subbar-right bc-diary-tools');
+		let metaEl: HTMLElement | null = null;
+		let subRight!: HTMLElement;
+		if (heroRightHost) {
+			heroRightHost.empty();
+			subRight = heroRightHost;
+		} else {
+			renderPageHeroBand({
+				parent: wrap,
+				title: t('nav_notes'),
+				subtitle: t('notes_source_tag', { source: srcLabel }),
+				accentColor: 'var(--bc-hue-4)',
+				renderRight: (r) => {
+					metaEl = r.createSpan({ text: t('notes_source_tag', { source: srcLabel }), cls: 'bc-subbar-meta' });
+				},
+			});
+			const subbar = wrap.createDiv('bc-subbar bc-diary-subbar');
+			subRight = subbar.createDiv('bc-subbar-right bc-diary-tools');
+		}
 		const ratingKey = space.features.diaryRatingField;
 		const ratingScale = space.features.diaryRatingScale ?? 10;
 
@@ -143,6 +175,61 @@ export class NotesPane {
 		if (!ratingKey && this.sortMode === 'rating') this.sortMode = 'mtime';
 
 		const listHost = wrap.createDiv();
+		if (mode === 'heading') {
+			const tabsBar = wrap.createDiv('bc-notes-heading-tabs');
+			wrap.insertBefore(tabsBar, listHost);
+			for (const hName of headingList) {
+				const tb = tabsBar.createEl('button', { type: 'button', cls: 'bc-notes-htab bc-mono' });
+				tb.dataset.active = String(hName === this.activeHeadingTab);
+				tb.createSpan({ text: `## ${hName}` });
+				if (headingList.length > 1 && hName !== primaryHeading) {
+					const rm = tb.createSpan({ text: '×', cls: 'bc-notes-htab-rm' });
+					rm.onclick = async (ev) => {
+						ev.stopPropagation();
+						space.features.notesHeadings = (space.features.notesHeadings ?? []).filter(x => x.trim() !== hName);
+						if (this.activeHeadingTab === hName) this.activeHeadingTab = primaryHeading;
+						await this.cb.onSave?.(false);
+						container.empty();
+						this.render(container, heroRightHost);
+					};
+				}
+				tb.onclick = () => {
+					this.activeHeadingTab = hName;
+					this.currentPage = 1;
+					container.empty();
+					this.render(container, heroRightHost);
+				};
+			}
+			const addTabBtn = tabsBar.createEl('button', {
+				type: 'button',
+				cls: 'bc-notes-htab-add bc-mono',
+				attr: { 'aria-label': t('notes_add_tab') },
+			});
+			createIcon(addTabBtn, 'plus', 11);
+			addTabBtn.createSpan({ text: t('notes_add_tab') });
+			addTabBtn.onclick = (ev) => {
+				ev.stopPropagation();
+				if (closePopoverForHost(addTabBtn, 'notes-add-htab')) return;
+				const pop = createAnchoredPopover({ host: addTabBtn, key: 'notes-add-htab', align: 'left', width: '230px' });
+				const sec = pop.el.createDiv('bc-pop-section');
+				const inp = sec.createEl('input', { type: 'text', cls: 'bc-input bc-mono bc-w-full', placeholder: t('notes_tab_ph') });
+				const ok = sec.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-accent bc-mono bc-w-full', text: t('save') });
+				const commit = async () => {
+					const clean = inp.value.trim();
+					if (!clean) return;
+					const next = Array.from(new Set([...(space.features.notesHeadings ?? []), clean]));
+					space.features.notesHeadings = next;
+					this.activeHeadingTab = clean;
+					pop.close();
+					await this.cb.onSave?.(false);
+					container.empty();
+					this.render(container, heroRightHost);
+				};
+				ok.onclick = () => void commit();
+				inp.addEventListener('keydown', (ke) => { if (ke.key === 'Enter') void commit(); });
+				inp.focus();
+			};
+		}
 		let allEntries: ExtractedNoteEntry[] = [];
 
 		const applyLiveDisplayVars = () => {
@@ -162,6 +249,7 @@ export class NotesPane {
 		};
 
 		const updateHeaderCount = (shownCount: number, totalCount: number) => {
+			if (!metaEl) return;
 			const baseTag = t('notes_source_tag', { source: srcLabel });
 			const countText = this.searchQuery.trim()
 				? `${formatLocaleNumber(shownCount)} / ${formatLocaleNumber(totalCount)}`
@@ -181,37 +269,6 @@ export class NotesPane {
 				this.currentPage = 1;
 				renderFiltered();
 			},
-		});
-
-		const win = container.ownerDocument.defaultView ?? window;
-		const searchInput = subRight.createEl('input', {
-			type: 'text',
-			cls: 'bc-input bc-notes-search',
-			placeholder: t('notes_search_ph'),
-			value: this.searchQuery,
-		});
-		searchInput.classList.add('bc-s-202');
-		searchInput.addEventListener('input', () => {
-			this.searchQuery = searchInput.value;
-			this.clearSearchTimer();
-			this.timerWin = win;
-			this.searchTimer = win.setTimeout(() => {
-				this.searchTimer = null;
-				this.timerWin = null;
-				if (!listHost.isConnected) return;
-				this.currentPage = 1;
-				renderFiltered();
-			}, 150);
-		});
-		searchInput.addEventListener('keydown', (e) => {
-			if (e.key !== 'Escape' || searchInput.value.length === 0) return;
-			e.preventDefault();
-			e.stopPropagation();
-			this.clearSearchTimer();
-			searchInput.value = '';
-			this.searchQuery = '';
-			this.currentPage = 1;
-			renderFiltered();
 		});
 
 		// Display Popover (Feed / Grid, Cover size, Image Fit, Aspect Ratio, Show covers, Inherit Library defaults)
@@ -288,6 +345,38 @@ export class NotesPane {
 				},
 			});
 		};
+
+		// Search input always far-right (unified 200px alignment across Collection tabs)
+		const win = container.ownerDocument.defaultView ?? window;
+		const searchInput = subRight.createEl('input', {
+			type: 'text',
+			cls: 'bc-input bc-notes-search',
+			placeholder: t('notes_search_ph'),
+			value: this.searchQuery,
+		});
+		searchInput.classList.add('bc-s-202');
+		searchInput.addEventListener('input', () => {
+			this.searchQuery = searchInput.value;
+			this.clearSearchTimer();
+			this.timerWin = win;
+			this.searchTimer = win.setTimeout(() => {
+				this.searchTimer = null;
+				this.timerWin = null;
+				if (!listHost.isConnected) return;
+				this.currentPage = 1;
+				renderFiltered();
+			}, 150);
+		});
+		searchInput.addEventListener('keydown', (e) => {
+			if (e.key !== 'Escape' || searchInput.value.length === 0) return;
+			e.preventDefault();
+			e.stopPropagation();
+			this.clearSearchTimer();
+			searchInput.value = '';
+			this.searchQuery = '';
+			this.currentPage = 1;
+			renderFiltered();
+		});
 
 		const renderFiltered = () => {
 			this.clearObservers();
@@ -369,13 +458,19 @@ export class NotesPane {
 				}
 
 				const headActions = head.createDiv('bc-note-head-actions');
-				const editBtn = headActions.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-note-open-btn' });
-				createIcon(editBtn, 'pencil', 11);
-				editBtn.createSpan({ text: t('notes_edit_btn') });
+				const editBtn = headActions.createEl('button', {
+					type: 'button',
+					cls: 'bc-rec-icon-btn bc-note-open-btn',
+					attr: { 'aria-label': t('notes_edit_btn') },
+				});
+				createIcon(editBtn, 'pencil', 13);
 
-				const openBtn = headActions.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-note-open-btn' });
-				openBtn.createSpan({ text: t('notes_open_heading') });
-				createIcon(openBtn, 'arrow-up-right', 12);
+				const openBtn = headActions.createEl('button', {
+					type: 'button',
+					cls: 'bc-rec-icon-btn bc-note-open-btn',
+					attr: { 'aria-label': t('notes_open_heading') },
+				});
+				createIcon(openBtn, 'arrow-up-right', 13);
 				openBtn.onclick = () => this.cb.onOpenFile(item.rec.filePath, item.headingTarget);
 
 				const contentHost = body.createDiv();
@@ -456,10 +551,10 @@ export class NotesPane {
 						cancelBtn.disabled = true;
 						try {
 							const nextRaw = ta.value;
-							await writeNoteContent(app, file, space, nextRaw);
+							await writeNoteContent(app, file, effectiveSpace, nextRaw);
 							const cleaned = cleanExtractedMarkdown(nextRaw);
 							const nextMtime = file.stat.mtime || Date.now();
-							this.extractor.updateCacheEntry(item.rec.filePath, nextMtime, space, cleaned);
+							this.extractor.updateCacheEntry(item.rec.filePath, nextMtime, effectiveSpace, cleaned);
 							item.markdown = cleaned;
 							item.mtime = nextMtime;
 							item.haystack = `${item.rec.title} ${cleaned}`.toLowerCase();
@@ -548,7 +643,7 @@ export class NotesPane {
 
 		const token = ++this.renderToken;
 		const records = spaceIndex.getBaseRecords(space);
-		void this.extractor.extractForSpace(app, space, records).then((entries) => {
+		void this.extractor.extractForSpace(app, effectiveSpace, records).then((entries) => {
 			if (token !== this.renderToken || !listHost.isConnected) return;
 			allEntries = entries;
 			renderFiltered();

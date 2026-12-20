@@ -110,30 +110,6 @@
 	filter: brightness(1.14);
 }
 
-/* Funnel Spotlight Hover + Entrance */
-.bc-funnel-row {
-	transition: opacity 0.16s ease, transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.bc-funnel-fill {
-	transform-origin: center;
-	transition: filter 0.14s ease, transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
-	animation: bc-bar-enter-x 280ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
-}
-
-.bc-funnel-list:hover .bc-funnel-row {
-	opacity: 0.40;
-}
-
-.bc-funnel-list .bc-funnel-row:hover {
-	opacity: 1;
-	transform: translateY(-1px);
-}
-
-.bc-funnel-row:hover .bc-funnel-fill {
-	filter: brightness(1.14);
-}
-
 /* Activity SVG Area Dot Spotlight Hover */
 .bc-act-dot {
 	transform-box: fill-box;
@@ -271,57 +247,55 @@
 	}
 
 	.beacon-root.beacon-root.bc-chart-tooltip,
-	.beacon-root.beacon-root .bc-bar-fill,
-	.beacon-root.beacon-root .bc-ranking-row,
-	.beacon-root.beacon-root .bc-hist-col,
-	.beacon-root.beacon-root .bc-hist-bar,
-	.beacon-root.beacon-root .bc-score-col,
-	.beacon-root.beacon-root .bc-score-bar,
-	.beacon-root.beacon-root .bc-l30-col,
-	.beacon-root.beacon-root .bc-l30-fill,
-	.beacon-root.beacon-root .bc-funnel-row,
-	.beacon-root.beacon-root .bc-funnel-fill,
-	.beacon-root.beacon-root .bc-act-dot,
-	.beacon-root.beacon-root button.bc-act-col,
-	.beacon-root.beacon-root .bc-act-bar-stack,
-	.beacon-root.beacon-root .bc-act-seg,
-	.beacon-root.beacon-root .bc-wk-seg,
-	.beacon-root.beacon-root .bc-donut-svg,
-	.beacon-root.beacon-root .bc-donut-seg,
-	.beacon-root.beacon-root .bc-legend-row,
-	.beacon-root.beacon-root .bc-legend-bar-fill,
-	.beacon-root.beacon-root .bc-treemap-tile,
-	.beacon-root.beacon-root .bc-heat-cell,
-	.beacon-root.beacon-root .bc-ribbon-seg,
-	.beacon-root.beacon-root .bc-coverage-item,
-	.beacon-root.beacon-root button.bc-tag-pill,
-	.beacon-root.beacon-root .bc-score-stat,
-	.beacon-root.beacon-root button.bc-score-stat,
-	.beacon-root.beacon-root .bc-ribbon-legend button.bc-ribbon-cell,
-	.beacon-root.beacon-root button.bc-xact-pill {
+.beacon-root.beacon-root .bc-bar-fill,
+.beacon-root.beacon-root .bc-ranking-row,
+.beacon-root.beacon-root .bc-hist-col,
+.beacon-root.beacon-root .bc-hist-bar,
+.beacon-root.beacon-root .bc-score-col,
+.beacon-root.beacon-root .bc-score-bar,
+.beacon-root.beacon-root .bc-l30-col,
+.beacon-root.beacon-root .bc-l30-fill,
+.beacon-root.beacon-root .bc-funnel-fill,
+.beacon-root.beacon-root .bc-act-dot,
+.beacon-root.beacon-root button.bc-act-col,
+.beacon-root.beacon-root .bc-act-bar-stack,
+.beacon-root.beacon-root .bc-act-seg,
+.beacon-root.beacon-root .bc-wk-seg,
+.beacon-root.beacon-root .bc-donut-svg,
+.beacon-root.beacon-root .bc-donut-seg,
+.beacon-root.beacon-root .bc-legend-row,
+.beacon-root.beacon-root .bc-legend-bar-fill,
+.beacon-root.beacon-root .bc-treemap-tile,
+.beacon-root.beacon-root .bc-heat-cell,
+.beacon-root.beacon-root .bc-ribbon-seg,
+.beacon-root.beacon-root .bc-coverage-item,
+.beacon-root.beacon-root button.bc-tag-pill,
+.beacon-root.beacon-root .bc-score-stat,
+.beacon-root.beacon-root button.bc-score-stat,
+.beacon-root.beacon-root .bc-ribbon-legend button.bc-ribbon-cell,
+.beacon-root.beacon-root button.bc-xact-pill {
 		transition: none;
 	}
 
 	.beacon-root.beacon-root .bc-ranking-row:hover,
-	.beacon-root.beacon-root .bc-hist-col:hover .bc-hist-bar,
-	.beacon-root.beacon-root .bc-score-col:not(:disabled):hover .bc-score-bar,
-	.beacon-root.beacon-root .bc-l30-col:not(:disabled):hover .bc-l30-fill,
-	.beacon-root.beacon-root .bc-funnel-row:hover,
-	.beacon-root.beacon-root .bc-act-dot:hover,
-	.beacon-root.beacon-root .bc-act-col:not(:disabled):hover .bc-act-bar-stack,
-	.beacon-root.beacon-root .bc-wk-seg:hover,
-	.beacon-root.beacon-root .bc-donut-seg.is-active,
-	.beacon-root.beacon-root .bc-donut-seg:hover,
-	.beacon-root.beacon-root .bc-legend-row.is-active,
-	.beacon-root.beacon-root .bc-legend-row:hover,
-	.beacon-root.beacon-root .bc-treemap-tile:hover,
-	.beacon-root.beacon-root .bc-heat-cell:hover,
-	.beacon-root.beacon-root .bc-coverage-item.bc-clickable:hover,
-	.beacon-root.beacon-root button.bc-tag-pill[data-clickable="true"]:hover,
-	.beacon-root.beacon-root .bc-score-stat:hover,
-	.beacon-root.beacon-root button.bc-score-stat.is-clickable:hover,
-	.beacon-root.beacon-root .bc-ribbon-legend button.bc-ribbon-cell:hover,
-	.beacon-root.beacon-root .bc-ribbon-legend button.bc-ribbon-cell.is-active {
+.beacon-root.beacon-root .bc-hist-col:hover .bc-hist-bar,
+.beacon-root.beacon-root .bc-score-col:not(:disabled):hover .bc-score-bar,
+.beacon-root.beacon-root .bc-l30-col:not(:disabled):hover .bc-l30-fill,
+.beacon-root.beacon-root .bc-act-dot:hover,
+.beacon-root.beacon-root .bc-act-col:not(:disabled):hover .bc-act-bar-stack,
+.beacon-root.beacon-root .bc-wk-seg:hover,
+.beacon-root.beacon-root .bc-donut-seg.is-active,
+.beacon-root.beacon-root .bc-donut-seg:hover,
+.beacon-root.beacon-root .bc-legend-row.is-active,
+.beacon-root.beacon-root .bc-legend-row:hover,
+.beacon-root.beacon-root .bc-treemap-tile:hover,
+.beacon-root.beacon-root .bc-heat-cell:hover,
+.beacon-root.beacon-root .bc-coverage-item.bc-clickable:hover,
+.beacon-root.beacon-root button.bc-tag-pill[data-clickable="true"]:hover,
+.beacon-root.beacon-root .bc-score-stat:hover,
+.beacon-root.beacon-root button.bc-score-stat.is-clickable:hover,
+.beacon-root.beacon-root .bc-ribbon-legend button.bc-ribbon-cell:hover,
+.beacon-root.beacon-root .bc-ribbon-legend button.bc-ribbon-cell.is-active {
 		transform: none;
 	}
 }

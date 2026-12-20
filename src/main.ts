@@ -2,6 +2,7 @@ import { Plugin, type TAbstractFile } from 'obsidian';
 import './styles/index.css';
 import { DEFAULT_BACKGROUND, DEFAULT_SETTINGS, type BeaconSettings, type DrilldownFilter, type SpaceConfig, type VaultRecord } from './types';
 import { SpaceIndex } from './core/SpaceIndex';
+import { resolveThemeMode } from './core/ColorEngine';
 import { beaconExtensions, type BeaconExtensionAPI } from './core/ExtensionRegistry';
 import { renderSharedCollectionView } from './views/records/CollectionViewHost';
 import { setLocale, t } from './i18n';
@@ -25,7 +26,7 @@ export default class BeaconPlugin extends Plugin {
 
 		beaconExtensions.configureHost({
 			getTheme: () => ({
-				mode: this.settings.themeMode,
+				mode: resolveThemeMode(this.settings.themeMode),
 				accentHex: this.settings.accentHex,
 				locale: this.settings.locale,
 				background: { ...DEFAULT_BACKGROUND, ...(this.settings.background ?? {}) },
@@ -37,10 +38,17 @@ export default class BeaconPlugin extends Plugin {
 			openAddonSettings: (addonId) => {
 				void this.openStudioAddonSettings(addonId);
 			},
+			openStatsTab: (spaceId, dashboardTabId) => {
+				void this.openStudio('dashboard', spaceId, dashboardTabId);
+			},
 			renderCollectionView: (opts) => renderSharedCollectionView(
 				{ settings: this.settings, spaceIndex: this.spaceIndex },
 				opts,
 			),
+			getListPaginationConfig: () => ({
+				mode: this.settings.listNavigationMode ?? 'scroll',
+				pageSize: Math.max(12, this.settings.listPageSize ?? 48),
+			}),
 		});
 
 		// Invalidate SpaceIndex whenever addons register/update virtual fields or data changes
@@ -68,7 +76,9 @@ export default class BeaconPlugin extends Plugin {
 					this.app,
 					this.settings,
 					(target) => {
-						void this.openStudio(target.view, target.spaceId, target.dashboardTabId);
+						void this.openStudio(target.view, target.spaceId, target.dashboardTabId, {
+							baseViewId: target.baseViewId,
+						});
 					},
 					this.spaceIndex,
 					(space, records, filePath) => {
@@ -223,17 +233,39 @@ export default class BeaconPlugin extends Plugin {
 			}, 1200);
 		};
 
+		this.registerEvent(this.app.workspace.on('css-change', () => {
+			if (this.settings.themeMode === 'system') {
+				this.refreshLiveTheme();
+			}
+		}));
 		this.registerEvent(this.app.metadataCache.on('changed', file => scheduleFileRefresh(file)));
 		this.registerEvent(this.app.vault.on('create', file => scheduleFileRefresh(file)));
 		this.registerEvent(this.app.vault.on('delete', file => scheduleFileRefresh(file)));
 		this.registerEvent(this.app.vault.on('rename', (file, oldPath) => {
 			let changed = false;
 			for (const space of this.settings.spaces) {
-				if (!Array.isArray(space.pinnedFavorites) || space.pinnedFavorites.length === 0) continue;
-				const updated = space.pinnedFavorites.map(p => (p === oldPath ? file.path : p));
-				if (updated.some((p, idx) => p !== space.pinnedFavorites![idx])) {
-					space.pinnedFavorites = Array.from(new Set(updated));
-					changed = true;
+				if (Array.isArray(space.pinnedFavorites) && space.pinnedFavorites.length > 0) {
+					const updated = space.pinnedFavorites.map(p => (p === oldPath ? file.path : p));
+					if (updated.some((p, idx) => p !== space.pinnedFavorites![idx])) {
+						space.pinnedFavorites = Array.from(new Set(updated));
+						changed = true;
+					}
+				}
+				if (Array.isArray(space.lists)) {
+					for (const lst of space.lists) {
+						if (!Array.isArray(lst.itemPaths) || !lst.itemPaths.includes(oldPath)) continue;
+						lst.itemPaths = Array.from(new Set(lst.itemPaths.map(p => (p === oldPath ? file.path : p))));
+						changed = true;
+					}
+				}
+				if (space.awardsByYear) {
+					for (const yrMap of Object.values(space.awardsByYear)) {
+						for (const [cat, paths] of Object.entries(yrMap)) {
+							if (!Array.isArray(paths) || !paths.includes(oldPath)) continue;
+							yrMap[cat] = Array.from(new Set(paths.map(p => (p === oldPath ? file.path : p))));
+							changed = true;
+						}
+					}
 				}
 			}
 			if (changed) {
@@ -311,7 +343,7 @@ export default class BeaconPlugin extends Plugin {
 		targetView?: BeaconSettings['activeView'],
 		targetSpaceId?: string,
 		targetDashboardTabId?: string,
-		options?: { statsOverview?: boolean },
+		options?: { statsOverview?: boolean; baseViewId?: string },
 	): Promise<void> {
 		let dirty = false;
 		const wantStatsOverview = options?.statsOverview === true
@@ -333,6 +365,13 @@ export default class BeaconPlugin extends Plugin {
 				dirty = true;
 			}
 		}
+		if (options?.baseViewId) {
+			const sp = this.settings.spaces.find(s => s.id === this.settings.activeSpaceId);
+			if (sp && sp.baseViews.some(v => v.id === options.baseViewId)) {
+				sp.activeBaseViewId = options.baseViewId;
+				dirty = true;
+			}
+		}
 		if (targetView) {
 			this.settings.activeView = targetView;
 			dirty = true;
@@ -344,10 +383,15 @@ export default class BeaconPlugin extends Plugin {
 			this.app.workspace.setActiveLeaf(existing[0], { focus: true });
 			if (existing[0].view instanceof BeaconStudioView) {
 				const view = existing[0].view;
-				if (explicitStatsOverview !== undefined) {
-					view.setStatsOverviewMode(explicitStatsOverview, !dirty);
-				}
-				if (dirty) {
+				if (targetView || targetSpaceId || targetDashboardTabId || explicitStatsOverview !== undefined || options?.baseViewId) {
+					view.openTarget({
+						view: targetView,
+						spaceId: targetSpaceId,
+						dashboardTabId: targetDashboardTabId,
+						statsOverview: explicitStatsOverview,
+						baseViewId: options?.baseViewId,
+					});
+				} else if (dirty) {
 					view.refresh();
 				}
 			}

@@ -1,5 +1,5 @@
 import type { App } from 'obsidian';
-import type { BeaconSettings } from '../types';
+import type { BannerStickerConfig, BeaconSettings } from '../types';
 import { DEFAULT_PROFILE } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
 import {
@@ -7,9 +7,20 @@ import {
 	createEditorialSegmented,
 	createEditorialSlider,
 	createEditorialToggle,
+	createIcon,
 } from '../ui/primitives';
+import {
+	appendBannerSticker,
+	applyBannerStickerVars,
+	DEFAULT_BANNER_STICKER,
+	STICKER_MAX_HEIGHT,
+	STICKER_MAX_Y,
+	STICKER_MIN_HEIGHT,
+	STICKER_MIN_Y,
+} from '../views/home/BannerSticker';
 import { t } from '../i18n';
-import { getVaultImages } from './VaultSuggester';
+import { getVaultFolders, getVaultImages } from './VaultSuggester';
+import { openLocalImageUploader, resolveDefaultMediaFolder } from './ProfileMediaUpload';
 
 export interface ProfileTabParams {
 	parent: HTMLElement;
@@ -27,9 +38,21 @@ export interface ProfileTabParams {
  * Live Banner & Focal-Point preview card, Identity & Visual Media cards, and Framing controls.
  */
 export function renderProfileTab(params: ProfileTabParams): void {
-	const { parent, app, settings, spaceIndex, previewMode, onSelectPreviewMode, onSave, rerender } = params;
+	const { parent, app, settings, spaceIndex, previewMode, onSelectPreviewMode, onSave } = params;
 	const profile = settings.profile ?? { ...DEFAULT_PROFILE };
 	settings.profile = profile;
+	if (!profile.bannerSticker) {
+		profile.bannerSticker = { ...DEFAULT_BANNER_STICKER };
+	} else {
+		profile.bannerSticker.path ??= DEFAULT_BANNER_STICKER.path;
+		profile.bannerSticker.enabled ??= DEFAULT_BANNER_STICKER.enabled;
+		profile.bannerSticker.x ??= DEFAULT_BANNER_STICKER.x;
+		profile.bannerSticker.y ??= DEFAULT_BANNER_STICKER.y;
+		profile.bannerSticker.height ??= DEFAULT_BANNER_STICKER.height;
+		profile.bannerSticker.flipX ??= DEFAULT_BANNER_STICKER.flipX;
+	}
+	const sticker: BannerStickerConfig = profile.bannerSticker;
+	let syncStickerControls: (() => void) | null = null;
 
 	const sec = parent.createDiv('bc-settings-section');
 
@@ -57,6 +80,7 @@ export function renderProfileTab(params: ProfileTabParams): void {
 		onChange: (mode) => {
 			onSelectPreviewMode(mode);
 			previewBox.dataset.mode = mode;
+			syncPreview();
 		},
 	});
 
@@ -66,6 +90,7 @@ export function renderProfileTab(params: ProfileTabParams): void {
 	previewBox.dataset.hidden = String(profile.showBanner === false);
 
 	const focalTag = previewBox.createSpan({ cls: 'bc-prof-preview-tag' });
+	const stickerHost = previewBox.createDiv('bc-prof-preview-sticker-host');
 	const contentRow = previewBox.createDiv('bc-prof-preview-content');
 	const avatarEl = contentRow.createDiv('bc-prof-preview-avatar');
 	const textCol = contentRow.createDiv();
@@ -90,6 +115,29 @@ export function renderProfileTab(params: ProfileTabParams): void {
 				? `${t('set_prof_focal_y', { n: focusY })} · ${t('set_prof_banner_off')}`
 				: t('set_prof_focal_y', { n: focusY }),
 		);
+
+		stickerHost.empty();
+		const previewScale = previewBox.dataset.mode === 'slim' ? 0.34 : 0.56;
+		const stImg = appendBannerSticker(
+			stickerHost,
+			sticker,
+			spaceIndex,
+			sticker.enabled
+				? {
+					scale: previewScale,
+					onLiveChange: () => {
+						syncStickerControls?.();
+					},
+					onCommit: async () => {
+						syncStickerControls?.();
+						await onSave(false);
+					},
+				}
+				: undefined,
+		);
+		if (stImg) {
+			applyBannerStickerVars(stImg, sticker, previewScale);
+		}
 
 		const displayName = (profile.displayName || DEFAULT_PROFILE.displayName).trim();
 		namePreviewEl.setText(displayName);
@@ -124,6 +172,7 @@ export function renderProfileTab(params: ProfileTabParams): void {
 		mono = false,
 		suggestImages = false,
 		maxLength?: number,
+		uploadPrefix?: string,
 	) => {
 		const block = parentEl.createDiv();
 		const lblRow = block.createDiv();
@@ -143,7 +192,8 @@ export function renderProfileTab(params: ProfileTabParams): void {
 			syncCounter(value.length);
 		}
 
-		const inp = block.createEl('input', {
+		const inputRow = uploadPrefix ? block.createDiv('bc-media-input-row') : block;
+		const inp = inputRow.createEl('input', {
 			type: 'text',
 			cls: `bc-input ${mono ? 'bc-mono' : ''}`,
 			placeholder,
@@ -171,6 +221,27 @@ export function renderProfileTab(params: ProfileTabParams): void {
 				getCandidates: () => getVaultImages(app),
 				onSelect: (v) => { inp.value = v; onLive(v); void onCommit(v); },
 			});
+		}
+		if (uploadPrefix) {
+			const upBtn = inputRow.createEl('button', {
+				type: 'button',
+				cls: 'bc-btn bc-btn-ghost bc-media-upload-btn',
+				attr: { 'aria-label': t('set_media_upload') },
+			});
+			createIcon(upBtn, 'upload', 13);
+			upBtn.createSpan({ text: t('set_media_upload') });
+			upBtn.onclick = () => {
+				openLocalImageUploader({
+					app,
+					folder: resolveDefaultMediaFolder(app, profile.mediaFolder),
+					prefix: uploadPrefix,
+					onUploaded: async (vaultPath) => {
+						inp.value = vaultPath;
+						onLive(vaultPath);
+						await onCommit(vaultPath);
+					},
+				});
+			};
 		}
 		return inp;
 	};
@@ -224,6 +295,8 @@ export function renderProfileTab(params: ProfileTabParams): void {
 		async (v) => { profile.avatarPath = v; syncPreview(); await onSave(true); },
 		true,
 		true,
+		undefined,
+		'avatar',
 	);
 
 	mkField(
@@ -235,7 +308,35 @@ export function renderProfileTab(params: ProfileTabParams): void {
 		async (v) => { profile.bannerPath = v; syncPreview(); await onSave(true); },
 		true,
 		true,
+		undefined,
+		'banner',
 	);
+
+	// Vault Upload Folder (for local image uploads)
+	const folderBlock = mediaBody.createDiv();
+	const folderLblRow = folderBlock.createDiv();
+	folderLblRow.classList.add('bc-s-20');
+	folderLblRow.createSpan({ text: t('set_media_folder') }).classList.add('bc-s-21');
+	const folderIn = folderBlock.createEl('input', {
+		type: 'text',
+		cls: 'bc-input bc-mono bc-w-full',
+		placeholder: resolveDefaultMediaFolder(app),
+		value: profile.mediaFolder ?? '',
+	});
+	folderIn.addEventListener('change', () => {
+		profile.mediaFolder = folderIn.value.trim() || undefined;
+		void onSave(false);
+	});
+	attachEditorialSuggester({
+		input: folderIn,
+		cacheCandidates: true,
+		getCandidates: () => getVaultFolders(app),
+		onSelect: (v) => {
+			folderIn.value = v;
+			profile.mediaFolder = v;
+			void onSave(false);
+		},
+	});
 
 	// ── Card 3: Banner Framing & Behavior ───────────────────────────────────
 	const frameCard = sec.createDiv('bc-set-card');
@@ -271,8 +372,110 @@ export function renderProfileTab(params: ProfileTabParams): void {
 		onChange: async (on) => {
 			profile.showBanner = on;
 			syncPreview();
-			await onSave(true);
-			rerender();
+			await onSave(false);
 		},
 	});
+
+	// ── Card 4: Banner Mascot / Sticker (MyAnimeList-inspired) ──────────────
+	const stickerCard = sec.createDiv('bc-set-card');
+	const stickerHead = stickerCard.createDiv('bc-set-card-head');
+	const stGrp = stickerHead.createDiv('bc-set-card-title-group');
+	stGrp.createDiv({ text: t('set_sticker_heading'), cls: 'bc-set-card-title' });
+	stGrp.createDiv({ text: t('set_sticker_desc'), cls: 'bc-set-card-desc' });
+
+	const stickerBodyHost = stickerCard.createDiv();
+	const renderStickerBody = () => {
+		stickerBodyHost.empty();
+		syncStickerControls = null;
+		if (!sticker.enabled) return;
+
+		const stBody = stickerBodyHost.createDiv('bc-set-card-body');
+		mkField(
+			stBody,
+			t('set_sticker_image'),
+			sticker.path ?? '',
+			t('set_profile_banner_ph'),
+			(v) => { sticker.path = v.trim(); syncPreview(); },
+			async (v) => { sticker.path = v; syncPreview(); await onSave(false); },
+			true,
+			true,
+			undefined,
+			'sticker',
+		);
+
+		const stGrid = stBody.createDiv('bc-field-grid-2');
+		const xSliderWrap = createEditorialSlider({
+			parent: stGrid.createDiv(),
+			label: t('set_sticker_x'),
+			value: sticker.x,
+			min: 0,
+			max: 100,
+			step: 1,
+			formatValue: (v) => `${v}%`,
+			onInput: (v) => { sticker.x = v; syncPreview(); },
+			onChange: async (v) => { sticker.x = v; syncPreview(); await onSave(false); },
+		});
+
+		const ySliderWrap = createEditorialSlider({
+			parent: stGrid.createDiv(),
+			label: t('set_sticker_y'),
+			value: sticker.y,
+			min: STICKER_MIN_Y,
+			max: STICKER_MAX_Y,
+			step: 2,
+			formatValue: (v) => `${v}px`,
+			onInput: (v) => { sticker.y = v; syncPreview(); },
+			onChange: async (v) => { sticker.y = v; syncPreview(); await onSave(false); },
+		});
+
+		const hSliderWrap = createEditorialSlider({
+			parent: stGrid.createDiv(),
+			label: t('set_sticker_height'),
+			value: sticker.height,
+			min: STICKER_MIN_HEIGHT,
+			max: STICKER_MAX_HEIGHT,
+			step: 4,
+			formatValue: (v) => `${v}px`,
+			onInput: (v) => { sticker.height = v; syncPreview(); },
+			onChange: async (v) => { sticker.height = v; syncPreview(); await onSave(false); },
+		});
+
+		const flipRow = stGrid.createDiv('bc-set-row-box');
+		flipRow.createDiv({ text: t('set_sticker_flip'), cls: 'bc-set-row-title' });
+		const flipToggleBtn = createEditorialToggle({
+			parent: flipRow,
+			checked: Boolean(sticker.flipX),
+			onChange: async (on) => {
+				sticker.flipX = on;
+				syncPreview();
+				await onSave(false);
+			},
+		});
+
+		const syncSliderDom = (wrap: HTMLElement, val: number, fmt: (n: number) => string) => {
+			const inp = wrap.querySelector<HTMLInputElement>('input.bc-range');
+			const lbl = wrap.querySelector<HTMLElement>('.bc-slider-head .bc-mono');
+			if (inp) inp.value = String(val);
+			if (lbl) lbl.setText(fmt(val));
+		};
+		syncStickerControls = () => {
+			syncSliderDom(xSliderWrap, sticker.x, (v) => `${v}%`);
+			syncSliderDom(ySliderWrap, sticker.y, (v) => `${v}px`);
+			syncSliderDom(hSliderWrap, sticker.height, (v) => `${v}px`);
+			flipToggleBtn.dataset.on = String(Boolean(sticker.flipX));
+			flipToggleBtn.setAttribute('aria-checked', String(Boolean(sticker.flipX)));
+		};
+	};
+
+	createEditorialToggle({
+		parent: stickerHead,
+		checked: Boolean(sticker.enabled),
+		onChange: async (on) => {
+			sticker.enabled = on;
+			renderStickerBody();
+			syncPreview();
+			await onSave(false);
+		},
+	});
+	renderStickerBody();
 }

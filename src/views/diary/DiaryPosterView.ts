@@ -106,33 +106,31 @@ export function renderDiaryPosterView(params: DiaryPosterViewParams): void {
 				const day = String(grp.date.getUTCDate()).padStart(2, '0');
 				const wk = daysShort[getIsoWeekdayIndex(grp.date)];
 
-				const sec = host.createDiv('bc-hist-day-group');
-				const head = sec.createDiv('bc-hist-day-head');
-
-				const left = head.createDiv('bc-hist-day-left');
-				const moBtn = left.createEl('button', {
+				const sec = host.createDiv('bc-hist-day-group bc-hist-rail-row');
+				const railCol = sec.createDiv('bc-hist-rail-col');
+				const dotBtn = railCol.createEl('button', {
 					type: 'button',
-					text: `${monthsShort[mo - 1].toUpperCase()} ${day}`,
-					cls: 'bc-hist-date-btn bc-display',
+					cls: 'bc-hist-rail-date',
 					attr: { title: t('diary_filter_month_tip', { month: monthsShort[mo - 1], year: yr }) },
 				});
-				moBtn.onclick = () => onFilterMonth(yr, mo);
+				dotBtn.createSpan({ text: day, cls: 'bc-hist-rail-day bc-display' });
+				dotBtn.createSpan({ text: `${monthsShort[mo - 1]} · ${wk}`, cls: 'bc-hist-rail-mo bc-mono' });
+				dotBtn.onclick = () => onFilterMonth(yr, mo);
 
-				const yrBtn = left.createEl('button', {
+				const yrBtn = railCol.createEl('button', {
 					type: 'button',
 					text: String(yr),
 					cls: 'bc-hist-yr-btn bc-mono',
 					attr: { title: t('diary_filter_year_tip', { year: yr }) },
 				});
 				yrBtn.onclick = () => onFilterYear(yr);
+				railCol.createDiv('bc-hist-rail-line');
 
-				left.createSpan({ text: `· ${wk}`, cls: 'bc-mono bc-hist-wk' });
-				head.createSpan({
-					text: t('cal_entries_count', { count: grp.items.length }),
-					cls: 'bc-mono bc-hist-cnt',
-				});
+				const mainCol = sec.createDiv('bc-hist-rail-main');
+				const head = mainCol.createDiv('bc-hist-rail-head bc-mono');
+				head.createSpan({ text: t('cal_entries_count', { count: grp.items.length }) });
 
-				const strip = sec.createDiv('bc-hist-poster-strip');
+				const strip = mainCol.createDiv('bc-hist-poster-strip');
 				for (const ev of grp.items) {
 					const ratingVal = ev.ratingRaw !== null && Number.isFinite(ev.ratingRaw) ? ev.ratingRaw : null;
 					const badge = ev.durationDays

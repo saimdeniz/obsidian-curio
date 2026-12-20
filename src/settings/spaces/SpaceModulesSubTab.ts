@@ -99,7 +99,7 @@ export function renderSpaceModulesSubTab(ctx: SpaceModulesSubTabContext): void {
 		const histRow2 = histBody.createDiv('bc-field-grid-2');
 		histRow2.classList.add('bc-s-37');
 
-		// Searchable Ledger Columns Picker (up to 3) via shared openPropertyPickerPopover
+		// Searchable Ledger Columns Picker (up to 4) via shared openPropertyPickerPopover
 		const metaCol = histRow2.createDiv();
 		mkSubLabel(metaCol, t('set_diary_columns'));
 		const candidateMeta = noteProps.filter(p =>
@@ -116,9 +116,10 @@ export function renderSpaceModulesSubTab(ctx: SpaceModulesSubTabContext): void {
 			pickerBtn.empty();
 			const txt = pickerBtn.createSpan({
 				text: sel.length ? sel.join(', ') : t('set_history_cols_pick'),
+				cls: sel.length ? 'bc-ellipsis' : 'bc-ellipsis bc-ink-faint',
 			});
-			txt.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:' + (sel.length ? 'var(--bc-ink)' : 'var(--bc-ink-faint)');
-			const badge = pickerBtn.createSpan({ text: `${sel.length}/3 ▾`, cls: 'bc-set-pill' });
+			txt.title = sel.join(', ');
+			const badge = pickerBtn.createSpan({ text: `${sel.length}/4 ▾`, cls: 'bc-set-pill' });
 			badge.classList.add('bc-s-41');
 		};
 		updatePickerLabel();
@@ -133,14 +134,14 @@ export function renderSpaceModulesSubTab(ctx: SpaceModulesSubTabContext): void {
 				title: t('set_diary_columns'),
 				align: 'left',
 				width: '272px',
-				maxSelected: 3,
+				maxSelected: 4,
 				items: () => candidateMeta.map(p => ({ key: p.key, label: p.key, type: p.type })),
 				getSelected: () => activeSpace.features.diaryDisplayFields ?? [],
 				onToggle: async (key, checked) => {
 					const cur = [...(activeSpace.features.diaryDisplayFields ?? [])];
 					if (checked) {
 						if (!cur.includes(key)) {
-							if (cur.length >= 3) cur.shift();
+							if (cur.length >= 4) cur.shift();
 							cur.push(key);
 						}
 					} else {
@@ -152,11 +153,11 @@ export function renderSpaceModulesSubTab(ctx: SpaceModulesSubTabContext): void {
 					await onSave(false);
 				},
 				onReset: async () => {
-					activeSpace.features.diaryDisplayFields = [];
+					activeSpace.features.diaryDisplayFields = undefined;
 					updatePickerLabel();
 					await onSave(false);
 				},
-				isResetDisabled: () => !(activeSpace.features.diaryDisplayFields?.length),
+				isResetDisabled: () => activeSpace.features.diaryDisplayFields === undefined,
 			});
 		};
 
@@ -229,6 +230,23 @@ export function renderSpaceModulesSubTab(ctx: SpaceModulesSubTabContext): void {
 				getCandidates: () => getCommonHeadings(app, spaceIndex.getBaseRecords(activeSpace).map(r => r.filePath)),
 				onSelect: (v) => { hInput.value = v; void commitHeading(v); },
 			});
+
+			const extraCol = notesBody.createDiv();
+			mkSubLabel(extraCol, t('set_notes_extra_headings'));
+			const extraIn = extraCol.createEl('input', {
+				type: 'text',
+				cls: 'bc-input bc-mono bc-w-full',
+				placeholder: t('set_notes_extra_ph'),
+				value: (activeSpace.features.notesHeadings ?? []).join(', '),
+			});
+			extraIn.addEventListener('change', () => {
+				const parsed = extraIn.value
+					.split(',')
+					.map(s => s.trim())
+					.filter(Boolean);
+				activeSpace.features.notesHeadings = parsed.length ? Array.from(new Set(parsed)) : undefined;
+				void onSave(false);
+			});
 		} else if (mode === 'property') {
 			const pCol = notesBody.createDiv();
 			mkSubLabel(pCol, t('set_notes_prop_name'));
@@ -251,5 +269,49 @@ export function renderSpaceModulesSubTab(ctx: SpaceModulesSubTabContext): void {
 		t('set_enable_tags_desc'),
 		activeSpace.features.tagsEnabled !== false,
 		async (on) => { activeSpace.features.tagsEnabled = on; await onSave(true); rerender(); },
+	);
+
+	// 5. Ratings & Favorites Module
+	mkModCard(
+		t('nav_ratings'),
+		t('set_enable_ratings_desc'),
+		activeSpace.features.ratingsEnabled !== false,
+		async (on) => { activeSpace.features.ratingsEnabled = on; await onSave(true); rerender(); },
+	);
+
+	// 6. Awards Module
+	const awardsBody = mkModCard(
+		t('nav_awards'),
+		t('set_enable_awards_desc'),
+		activeSpace.features.awardsEnabled !== false,
+		async (on) => { activeSpace.features.awardsEnabled = on; await onSave(true); rerender(); },
+	);
+	if (awardsBody && dateProps.length) {
+		const awCol = awardsBody.createDiv();
+		mkSubLabel(awCol, t('aw_date_field'));
+		createEditorialDropdown({
+			parent: awCol,
+			fullWidth: true,
+			mono: true,
+			value: activeSpace.features.awardsDateField ?? activeSpace.roles.primaryDate ?? '',
+			options: [{ value: '', label: t('none') }, ...dateProps.map(p => ({ value: p.key, label: p.key }))],
+			onChange: async (v) => { activeSpace.features.awardsDateField = v || undefined; await onSave(false); },
+		});
+	}
+
+	// 7. Lists Module
+	mkModCard(
+		t('nav_lists'),
+		t('set_enable_lists_desc'),
+		activeSpace.features.listsEnabled !== false,
+		async (on) => { activeSpace.features.listsEnabled = on; await onSave(true); rerender(); },
+	);
+
+	// 8. Activity Module
+	mkModCard(
+		t('nav_activity'),
+		t('set_enable_activity_desc'),
+		activeSpace.features.activityEnabled !== false,
+		async (on) => { activeSpace.features.activityEnabled = on; await onSave(true); rerender(); },
 	);
 }

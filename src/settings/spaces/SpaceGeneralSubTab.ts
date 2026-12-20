@@ -6,6 +6,7 @@ import type {
 	SpaceConfig,
 	SpaceSourceMode,
 	VaultRecord,
+	WikilinkModifierKey,
 } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import {
@@ -249,6 +250,106 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 		void onSave(false);
 	});
 
+	const collectPropValueCandidates = (targetProp: string): string[] => {
+		const propMeta = noteProps.find(p => p.key === targetProp);
+		if (propMeta?.type === 'boolean') return ['true', 'false'];
+		const uniq = new Set<string>();
+		for (const rec of baseRecords) {
+			const raw = rec.fields[targetProp];
+			if (raw === null || raw === undefined) continue;
+			if (Array.isArray(raw)) {
+				for (const item of raw) {
+					const s = String(item ?? '').replace(/^\[\[(?:[^\]|]+\|)?([^\]]+)\]\]$/, '$1').trim();
+					if (s) uniq.add(s);
+				}
+			} else if (typeof raw === 'string' || typeof raw === 'number' || typeof raw === 'boolean') {
+				const s = String(raw).replace(/^\[\[(?:[^\]|]+\|)?([^\]]+)\]\]$/, '$1').trim();
+				if (s) uniq.add(s);
+			}
+			if (uniq.size >= 80) break;
+		}
+		return uniq.size > 0 ? Array.from(uniq).sort((a, b) => a.localeCompare(b)) : getVaultPropertyValues(app, targetProp);
+	};
+
+	// Flexible YAML Favorite Property + Value Matcher (supports boolean true/false, text, list, number with live autocomplete!)
+	const favCandidates = [
+		...noteProps.filter(p => p.type === 'boolean'),
+		...noteProps.filter(p => p.type !== 'boolean'),
+	];
+	const favBlock = rolesBlock.createDiv();
+	mkSubLabel(favBlock, t('set_favorite_prop'));
+	const favRow = favBlock.createDiv('bc-filter-row bc-s-33');
+	const curFavProp = activeSpace.features.favoriteProperty ?? '';
+	const favPropMeta = noteProps.find(p => p.key === curFavProp);
+
+	createEditorialDropdown({
+		parent: favRow,
+		minWidth: '150px',
+		mono: true,
+		searchable: favCandidates.length > 6,
+		value: curFavProp,
+		options: [
+			{ value: '', label: t('set_favorite_prop_none') },
+			...favCandidates.map(p => ({ value: p.key, label: p.key, meta: p.type })),
+		],
+		onChange: async (v) => {
+			activeSpace.features.favoriteProperty = v || undefined;
+			const nextMeta = noteProps.find(p => p.key === v);
+			activeSpace.features.favoriteValue = v ? (nextMeta?.type === 'boolean' ? 'true' : undefined) : undefined;
+			spaceIndex.invalidate(activeSpace.id);
+			await onSave(true);
+			rerender();
+		},
+	});
+
+	const favIsSpan = favRow.createSpan({ text: t('op_is'), cls: 'bc-mono bc-s-34' });
+	if (!curFavProp) favIsSpan.classList.add('bc-dim-50');
+
+	if (curFavProp && favPropMeta?.type === 'boolean') {
+		createEditorialDropdown({
+			parent: favRow,
+			minWidth: '110px',
+			mono: true,
+			value: (activeSpace.features.favoriteValue?.trim().toLowerCase() === 'false') ? 'false' : 'true',
+			options: [
+				{ value: 'true', label: 'true' },
+				{ value: 'false', label: 'false' },
+			],
+			onChange: async (val) => {
+				activeSpace.features.favoriteValue = val;
+				spaceIndex.invalidate(activeSpace.id);
+				await onSave(true);
+			},
+		});
+	} else {
+		const favValInput = favRow.createEl('input', {
+			type: 'text',
+			cls: 'bc-input bc-mono bc-s-35',
+			placeholder: curFavProp ? t('base_val_placeholder') : 'true',
+			value: activeSpace.features.favoriteValue ?? '',
+		});
+		favValInput.disabled = !curFavProp;
+		if (!curFavProp) favValInput.classList.add('bc-dim-50');
+		const commitFavVal = (val: string) => {
+			if (!curFavProp) return;
+			activeSpace.features.favoriteValue = val.trim() || undefined;
+			spaceIndex.invalidate(activeSpace.id);
+			void onSave(true);
+		};
+		favValInput.addEventListener('change', () => commitFavVal(favValInput.value));
+		if (curFavProp) {
+			attachEditorialSuggester({
+				input: favValInput,
+				cacheCandidates: true,
+				getCandidates: () => collectPropValueCandidates(curFavProp),
+				onSelect: (v) => {
+					favValInput.value = v;
+					commitFavVal(v);
+				},
+			});
+		}
+	}
+
 	// Period Inclusion Rule
 	const pfBlock = rolesBlock.createDiv();
 	mkSubLabel(pfBlock, t('set_role_period_filter'));
@@ -282,10 +383,57 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 	pfValInput.classList.add('bc-s-35');
 	pfValInput.disabled = !curRule.property;
 	if (!curRule.property) pfValInput.classList.add('bc-dim-50');
-	pfValInput.addEventListener('change', () => {
-		if (curRule.property) {
-			activeSpace.roles.periodFilter = { ...curRule, value: pfValInput.value.trim() };
-			void onSave(false);
-		}
+	const commitPfVal = (val: string) => {
+		if (!curRule.property) return;
+		activeSpace.roles.periodFilter = { ...curRule, value: val.trim() };
+		void onSave(false);
+	};
+	pfValInput.addEventListener('change', () => commitPfVal(pfValInput.value));
+	if (curRule.property) {
+		const targetProp = curRule.property;
+		attachEditorialSuggester({
+			input: pfValInput,
+			cacheCandidates: true,
+			getCandidates: () => collectPropValueCandidates(targetProp),
+			onSelect: (v) => {
+				pfValInput.value = v;
+				commitPfVal(v);
+			},
+		});
+	}
+
+	// Wikilink Click Behavior + Modifier Key (Side Inspector)
+	const wlGrid = rolesBlock.createDiv('bc-field-grid-2 bc-s-37');
+	const wlActCol = wlGrid.createDiv();
+	mkSubLabel(wlActCol, t('set_wikilink_default'));
+	createEditorialSegmented<'open' | 'filter'>({
+		parent: wlActCol,
+		fullWidth: true,
+		value: activeSpace.wikilinkDefaultAction ?? 'open',
+		options: [
+			{ value: 'open', label: t('set_wikilink_open') },
+			{ value: 'filter', label: t('set_wikilink_filter') },
+		],
+		onChange: async (mode) => {
+			activeSpace.wikilinkDefaultAction = mode;
+			await onSave(false);
+		},
+	});
+
+	const wlModCol = wlGrid.createDiv();
+	mkSubLabel(wlModCol, t('set_wikilink_modifier'));
+	createEditorialSegmented<WikilinkModifierKey>({
+		parent: wlModCol,
+		fullWidth: true,
+		value: activeSpace.wikilinkModifierKey ?? 'ctrl',
+		options: [
+			{ value: 'ctrl', label: 'Ctrl / Cmd' },
+			{ value: 'alt', label: 'Alt' },
+			{ value: 'shift', label: 'Shift' },
+		],
+		onChange: async (key) => {
+			activeSpace.wikilinkModifierKey = key;
+			await onSave(false);
+		},
 	});
 }

@@ -8,6 +8,7 @@ import type {
 	VaultRecord,
 } from '../types';
 import { daysBetweenInclusive, extractDate, formatDateUTC, isStrictDateString, toNumber } from './DateUtils';
+import { isRecordFavorite } from './FavoritesUtils';
 import { beaconExtensions } from './ExtensionRegistry';
 import { evaluateFormula, FormulaEngine } from './FormulaEngine';
 import { QueryEngine } from './QueryEngine';
@@ -442,6 +443,7 @@ export class SpaceIndex {
 				'file.links': outLinks,
 				'file.backlinks': linkCounts.incoming.get(file.path) ?? 0,
 				'file.outlinks': linkCounts.outgoing.get(file.path) ?? 0,
+				'file.favorite': isRecordFavorite(space, { filePath: file.path, fields }),
 			};
 
 			rawRecords.push({
@@ -518,7 +520,7 @@ export class SpaceIndex {
 		const total = Math.max(1, files.length);
 		const noteSchema: PropertyDescriptor[] = [];
 		for (const [key, stat] of fieldStats.entries()) {
-			const type = this.dominantTypeFromCounts(stat.typeCounts);
+			const type = this.resolveSchemaPropertyType(key, stat.typeCounts);
 			noteSchema.push({
 				key,
 				kind: 'note',
@@ -542,6 +544,7 @@ export class SpaceIndex {
 			{ key: 'file.backlinks', kind: 'file', type: 'number', coverage: 1, sampleValues: [] },
 			{ key: 'file.outlinks',  kind: 'file', type: 'number', coverage: 1, sampleValues: [] },
 			{ key: 'file.size',   kind: 'file', type: 'number', coverage: 1, sampleValues: [] },
+			{ key: 'file.favorite', kind: 'file', type: 'boolean', coverage: 1, sampleValues: ['true', 'false'] },
 		];
 
 		const folderClean = space.source.mode === 'folder'
@@ -620,6 +623,57 @@ export class SpaceIndex {
 			return 'text';
 		}
 		return 'text';
+	}
+
+	private getObsidianAssignedType(key: string): PropertyType | null {
+		const mgr = (this.app as {
+			metadataTypeManager?: {
+				getAssignedType?: (k: string) => string | undefined;
+				properties?: Record<string, { type?: string }>;
+			};
+		}).metadataTypeManager;
+		if (!mgr) return null;
+		const raw = mgr.getAssignedType?.(key) ?? mgr.properties?.[key.toLowerCase()]?.type;
+		switch (raw) {
+			case 'multitext':
+			case 'tags':
+			case 'aliases':
+				return 'list';
+			case 'date':
+			case 'datetime':
+				return 'date';
+			case 'number':
+				return 'number';
+			case 'checkbox':
+				return 'boolean';
+			case 'text':
+				return 'text';
+			default:
+				return null;
+		}
+	}
+
+	private resolveSchemaPropertyType(key: string, counts: Map<PropertyType, number>): PropertyType {
+		const assigned = this.getObsidianAssignedType(key);
+		if (counts.size === 0) {
+			return assigned ?? 'text';
+		}
+		if (assigned === 'list' || assigned === 'date' || assigned === 'boolean') {
+			// Respect Obsidian's explicit multitext/date/checkbox type when present alongside plain text or nulls
+			if (assigned === 'list' && (counts.get('list') ?? 0) > 0) return 'list';
+			if (assigned === 'date' && (counts.get('date') ?? 0) > 0) return 'date';
+			if (assigned === 'boolean' && (counts.get('boolean') ?? 0) > 0) return 'boolean';
+			if (counts.size === 1 && counts.has('text') && assigned === 'list') return 'list';
+		}
+		// If a property contains YAML arrays alongside plain strings, prefer 'list' so multi-item editors stay intact
+		const listCount = counts.get('list') ?? 0;
+		const textCount = counts.get('text') ?? 0;
+		if (listCount > 0 && listCount + textCount >= Array.from(counts.values()).reduce((a, b) => a + b, 0)) {
+			if (assigned === 'list' || listCount >= Math.max(1, Math.floor((listCount + textCount) * 0.15))) {
+				return 'list';
+			}
+		}
+		return this.dominantTypeFromCounts(counts);
 	}
 
 	private dominantTypeFromCounts(counts: Map<PropertyType, number>): PropertyType {

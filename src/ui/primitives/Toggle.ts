@@ -20,7 +20,7 @@ export function createEditorialToggle(params: {
 	btn.dataset.on = String(state);
 	btn.createSpan('bc-toggle-knob');
 	btn.addEventListener('click', () => {
-		state = !state;
+		state = btn.dataset.on !== 'true';
 		btn.dataset.on = String(state);
 		btn.setAttribute('aria-checked', String(state));
 		void onChange(state);

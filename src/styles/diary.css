@@ -78,6 +78,7 @@
 	overflow: hidden;
 }
 
+.beacon-root.beacon-root .bc-diary-stamp-mo,
 .beacon-root.beacon-root button.bc-diary-stamp-mo {
 	width: 100%;
 	height: 20px;
@@ -96,13 +97,14 @@
 	justify-content: center;
 }
 
+.beacon-root.beacon-root .bc-diary-stamp-yr,
 .beacon-root.beacon-root button.bc-diary-stamp-yr {
 	width: 100%;
 	height: 17px;
 	min-height: 17px;
 	font-family: var(--bc-font-mono);
 	font-size: 10px;
-	color: var(--bc-ink-faint);
+	color: var(--bc-ink-muted);
 	background: transparent;
 	border: none;
 	cursor: pointer;
@@ -231,47 +233,28 @@
 	margin-bottom: 30px;
 }
 
-.bc-diary-month-head {
-	display: flex;
-	align-items: baseline;
-	justify-content: space-between;
-	gap: 12px;
-	padding-bottom: 8px;
-	border-bottom: 1.5px solid var(--bc-border-strong);
-}
-
-.bc-diary-month-head.bc-diary-active-head {
-	border-bottom-color: var(--bc-accent);
-}
-
-.bc-diary-row {
-	display: flex;
+.bc-diary-inprog-head-right {
+	display: inline-flex;
 	align-items: center;
-	justify-content: space-between;
-	gap: 16px;
-	padding: 12px 8px;
-	border-bottom: 1px solid var(--bc-border);
-	cursor: pointer;
-	content-visibility: auto;
-	contain-intrinsic-size: 100% 64px;
-	transition: background-color 0.12s ease;
+	gap: 6px;
 }
 
-.bc-diary-row:hover {
-	background: var(--bc-surface-elevated);
+.beacon-root.beacon-root button.bc-diary-rule-btn {
+	width: 24px;
+	height: 24px;
+	min-height: 24px;
+	padding: 0;
+	color: var(--bc-ink-muted);
 }
 
-.bc-diary-row-left {
-	display: flex;
-	align-items: center;
-	gap: 14px;
-	min-width: 0;
+.beacon-root.beacon-root button.bc-diary-rule-btn:hover {
+	color: var(--bc-ink);
 }
 
-.bc-diary-day-col {
-	width: 48px;
-	text-align: center;
-	flex-shrink: 0;
+.bc-diary-inprog-hint {
+	font-size: 11px;
+	color: var(--bc-ink-faint);
+	padding: 4px 2px;
 }
 
 .bc-diary-thumb {
@@ -280,16 +263,6 @@
 	object-fit: cover;
 	border: 1px solid var(--bc-border);
 	flex-shrink: 0;
-}
-
-.bc-diary-row-right {
-	display: flex;
-	align-items: center;
-	gap: 16px;
-	flex-shrink: 0;
-	font-family: var(--bc-font-mono);
-	font-size: 12px;
-	color: var(--bc-ink-muted);
 }
 
 .bc-diary-subbar {
@@ -305,16 +278,6 @@
 	max-width: 100%;
 }
 
-.bc-diary-span-row {
-	display: flex;
-	align-items: center;
-	flex-wrap: wrap;
-	gap: 6px;
-	margin-top: 4px;
-	font-family: var(--bc-font-mono);
-	font-size: 11px;
-}
-
 .bc-diary-span-text {
 	color: var(--bc-ink-muted);
 }
@@ -325,14 +288,6 @@
 	color: var(--bc-accent);
 	border-radius: 1px;
 	font-size: 10px;
-}
-
-.bc-diary-pill {
-	padding: 2px 7px;
-	background: var(--bc-accent-soft);
-	color: var(--bc-accent);
-	border-radius: 1px;
-	font-size: 11px;
 }
 
 .bc-diary-kind-start {
@@ -367,15 +322,11 @@
 	border-bottom: 1px solid var(--bc-border-strong);
 }
 .bc-hist-day-left { display: inline-flex; align-items: baseline; gap: 8px; }
-.beacon-root.beacon-root button.bc-hist-date-btn {
-	background: transparent; border: none; padding: 0; font-size: 17px; color: var(--bc-ink); cursor: pointer; box-shadow: none;
-}
-.beacon-root.beacon-root button.bc-hist-date-btn:hover { color: var(--bc-accent); }
 .beacon-root.beacon-root button.bc-hist-yr-btn {
 	background: transparent; border: none; padding: 0; font-size: 11px; color: var(--bc-ink-faint); cursor: pointer; box-shadow: none;
 }
 .beacon-root.beacon-root button.bc-hist-yr-btn:hover { color: var(--bc-accent); }
-.bc-hist-wk, .bc-hist-cnt { font-size: 10.5px; color: var(--bc-ink-faint); }
+.bc-hist-wk { font-size: 10.5px; color: var(--bc-ink-faint); }
 
 .bc-hist-poster-strip,
 .bc-hist-poster-grid {
@@ -430,6 +381,7 @@
 .bc-otd-ledger-sec {
 	margin-bottom: 14px;
 }
+.bc-otd-ledger-head,
 .beacon-root.beacon-root button.bc-otd-ledger-head {
 	width: 100%;
 	height: auto;
@@ -483,22 +435,6 @@
 	font-size: 10px;
 	font-weight: 600;
 	flex-shrink: 0;
-}
-
-@container beacon (max-width: 480px) {
-	.bc-diary-row {
-		flex-wrap: wrap;
-		gap: 8px 12px;
-	}
-
-	.bc-diary-row-left {
-		flex: 1 1 200px;
-	}
-
-	.bc-diary-row-right {
-		margin-left: auto;
-		gap: 10px;
-	}
 }
 
 @media (pointer: coarse), (hover: none) {

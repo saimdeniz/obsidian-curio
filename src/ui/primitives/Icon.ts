@@ -42,6 +42,9 @@ export function setButtonContent(
 	btn.empty();
 	createIcon(btn, iconName, iconSize);
 	if (label) {
-		btn.createSpan({ text: label });
+		btn.createSpan({ text: label, cls: 'bc-btn-lbl' });
+		if (!btn.getAttribute('aria-label')) {
+			btn.setAttribute('aria-label', label);
+		}
 	}
 }

@@ -1,4 +1,17 @@
-import type { CanvasBackgroundConfig, ThemeMode } from '../types';
+import type { CanvasBackgroundConfig, ResolvedThemeMode, ThemeMode } from '../types';
+
+/** Resolves `'system'` against Obsidian's live `theme-light` / `theme-dark` body class (with OS fallback). */
+export function resolveThemeMode(mode: ThemeMode, doc?: Document | null): ResolvedThemeMode {
+	if (mode === 'dark' || mode === 'light') return mode;
+	const targetDoc = doc ?? (typeof activeDocument !== 'undefined' ? activeDocument : null);
+	const bodyCls = targetDoc?.body?.classList;
+	if (bodyCls?.contains('theme-light')) return 'light';
+	if (bodyCls?.contains('theme-dark')) return 'dark';
+	if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+		return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+	}
+	return 'dark';
+}
 
 export interface HSL {
 	h: number; // 0..360
@@ -82,7 +95,7 @@ export function hslToHex(h: number, s: number, l: number): string {
 export function deriveAccentPalette(hex: string, mode: ThemeMode): DerivedAccentPalette {
 	const parsed = hexToHsl(hex) ?? { h: 11, s: 66, l: 47 };
 	const { h, s, l } = parsed;
-	const isDark = mode === 'dark';
+	const isDark = resolveThemeMode(mode) === 'dark';
 
 	const safeS = Math.max(25, Math.min(82, s));
 	const safeL = isDark
@@ -139,9 +152,10 @@ export function applyStudioTheme(
 	accentHex: string,
 	background?: CanvasBackgroundConfig,
 ): void {
-	el.dataset.mode = mode;
+	const resolved = resolveThemeMode(mode, el.ownerDocument);
+	el.dataset.mode = resolved;
 	el.dataset.bgMode = background?.mode ?? 'default';
-	const derived = deriveAccentPalette(accentHex, mode);
+	const derived = deriveAccentPalette(accentHex, resolved);
 	el.style.setProperty('--bc-accent', derived.accent);
 	el.style.setProperty('--bc-s1', derived.accent);
 	el.style.setProperty('--bc-accent-soft', derived.accentSoft);
@@ -153,7 +167,7 @@ export function applyStudioTheme(
 
 	// Derive harmonious vibrant multi-hue series (--bc-s2..s6) shifted cleanly from user accent
 	const baseHsl = hexToHsl(accentHex) ?? { h: 11, s: 66, l: 47 };
-	const isDark = mode === 'dark';
+	const isDark = resolved === 'dark';
 	const sat = isDark ? 64 : 58;
 	const lit = isDark ? 63 : 42;
 	const offsets = [150, 215, 290, 35, 335];
@@ -175,7 +189,6 @@ export function applyStudioTheme(
 	if (background.mode === 'solid') {
 		const hsl = hexToHsl(background.colorA);
 		if (hsl) {
-			const isDark = mode === 'dark';
 			const baseL = isDark ? Math.min(26, hsl.l) : Math.max(82, hsl.l);
 			const baseHex = hslToHex(hsl.h, Math.min(48, hsl.s), baseL);
 			const elevHex = hslToHex(hsl.h, Math.min(44, hsl.s), isDark ? Math.min(32, baseL + 4) : Math.min(99, baseL + 4));
@@ -202,7 +215,6 @@ export function applyStudioTheme(
 			? `radial-gradient(circle at 16% 12%, ${cA} 0%, transparent 56%), radial-gradient(circle at 84% 84%, ${cB} 0%, transparent 58%)`
 			: `radial-gradient(ellipse 85% 48% at 50% 0%, ${cA} 0%, transparent 72%), radial-gradient(ellipse 65% 45% at 85% 100%, ${cB} 0%, transparent 70%)`;
 		el.style.setProperty('--bc-canvas-bg', `${gradientCss}, var(--bc-bg)`);
-		const isDark = mode === 'dark';
 		// Subtle translucent studio cells, while overlays/drawers/popovers stay 100% opaque via --bc-panel-solid!
 		el.style.setProperty('--bc-surface', isDark ? 'rgba(20, 19, 17, 0.56)' : 'rgba(246, 243, 236, 0.62)');
 		el.style.setProperty('--bc-surface-elevated', isDark ? 'rgba(28, 26, 23, 0.82)' : 'rgba(251, 249, 244, 0.86)');
@@ -241,8 +253,9 @@ export function applyWidgetAccentVars(
 		for (const p of WIDGET_ACCENT_PROPS) el.style.removeProperty(p);
 		return;
 	}
-	const derived = deriveAccentPalette(accentHex, mode);
-	const isDark = mode === 'dark';
+	const resolved = resolveThemeMode(mode, el.ownerDocument);
+	const derived = deriveAccentPalette(accentHex, resolved);
+	const isDark = resolved === 'dark';
 	el.style.setProperty('--bc-accent', derived.accent);
 	el.style.setProperty('--bc-accent-soft', derived.accentSoft);
 	el.style.setProperty('--bc-accent-fg', derived.accentFg);

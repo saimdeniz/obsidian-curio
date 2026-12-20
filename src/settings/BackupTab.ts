@@ -51,7 +51,13 @@ export function renderBackupTab(params: BackupTabParams): void {
 		? t('set_bg_gradient')
 		: settings.background?.mode === 'solid'
 			? t('set_bg_solid')
-			: t('set_theme_' + settings.themeMode as 'set_theme_dark' | 'set_theme_light');
+			: t(
+				settings.themeMode === 'light'
+					? 'set_theme_light'
+					: settings.themeMode === 'system'
+						? 'set_theme_system'
+						: 'set_theme_dark',
+			);
 
 	// ── Card 1: Archive Snapshot Summary ────────────────────────────────────
 	const snapCard = sec.createDiv('bc-set-card');

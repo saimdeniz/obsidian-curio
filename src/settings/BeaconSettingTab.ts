@@ -57,6 +57,7 @@ export class BeaconSettingTab extends PluginSettingTab {
 		new Setting(containerEl)
 			.setName(t('set_theme_mode'))
 			.addDropdown(dd => {
+				dd.addOption('system', t('set_theme_system'));
 				dd.addOption('dark', t('set_theme_dark'));
 				dd.addOption('light', t('set_theme_light'));
 				dd.setValue(settings.themeMode);

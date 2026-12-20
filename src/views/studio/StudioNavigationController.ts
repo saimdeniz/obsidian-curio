@@ -7,10 +7,20 @@ import type {
 } from '../../types';
 import { closeAllPopovers } from '../../ui/primitives';
 
+export interface NavSubState {
+	collectionSub?: string;
+	listId?: string | null;
+	awardsYear?: string | null;
+	dashboardTabId?: string;
+	statsOverviewMode?: boolean;
+	addonViewId?: string | null;
+}
+
 export interface NavSnapshot {
 	spaceId: string;
 	view: StudioViewMode;
 	drillFilter: DrilldownFilter | null;
+	subState?: NavSubState;
 }
 
 export type DrilldownTarget =
@@ -20,8 +30,10 @@ export type DrilldownTarget =
 export interface StudioNavigationHost {
 	getSettings: () => BeaconSettings;
 	getDrilldownFilter: () => DrilldownFilter | null;
+	getSubState?: () => NavSubState | undefined;
 	applyDrilldownTarget: (target: DrilldownTarget) => void;
 	restoreDrilldownFilter: (filter: DrilldownFilter | null) => void;
+	restoreSubState?: (sub?: NavSubState) => void;
 	onExitEditModeIfUnsupported: (view: StudioViewMode) => void;
 	onCommitNavigation: () => void;
 }
@@ -30,7 +42,7 @@ export interface StudioNavigationHost {
  * Returns true if the given Studio view supports Layout Edit Mode.
  */
 export function viewSupportsEditMode(view: StudioViewMode): boolean {
-	return view === 'dashboard' || view === 'home' || view === 'profile';
+	return view === 'dashboard' || view === 'profile_stats' || view === 'home' || view === 'profile';
 }
 
 /**
@@ -48,6 +60,11 @@ export function resolveValidStudioState(settings: BeaconSettings): SpaceConfig |
 
 	const activeSpace = settings.spaces.find(s => s.id === settings.activeSpaceId) ?? null;
 
+	// Normalize legacy duplicate Stats view ID into single unified 'dashboard'
+	if (settings.activeView === 'profile_stats') {
+		settings.activeView = 'dashboard';
+	}
+
 	if (settings.spaces.length === 0) {
 		if (settings.activeView !== 'settings') {
 			settings.activeView = 'dashboard';
@@ -64,6 +81,18 @@ export function resolveValidStudioState(settings: BeaconSettings): SpaceConfig |
 		}
 		if (settings.activeView === 'tags' && activeSpace && activeSpace.features.tagsEnabled === false) {
 			settings.activeView = 'home';
+		}
+		if (settings.activeView === 'ratings' && activeSpace && activeSpace.features.ratingsEnabled === false) {
+			settings.activeView = 'profile';
+		}
+		if (settings.activeView === 'awards' && activeSpace && activeSpace.features.awardsEnabled === false) {
+			settings.activeView = 'profile';
+		}
+		if (settings.activeView === 'lists' && activeSpace && activeSpace.features.listsEnabled === false) {
+			settings.activeView = 'profile';
+		}
+		if (settings.activeView === 'activity' && activeSpace && activeSpace.features.activityEnabled === false) {
+			settings.activeView = 'profile';
 		}
 	}
 
@@ -94,13 +123,15 @@ export class StudioNavigationController {
 			spaceId: s.activeSpaceId,
 			view: s.activeView,
 			drillFilter: s.activeView === 'records' ? this.host.getDrilldownFilter() : null,
+			subState: this.host.getSubState?.(),
 		};
 		const cur = this.history[this.historyIdx];
 		if (
 			cur &&
 			cur.spaceId === snap.spaceId &&
 			cur.view === snap.view &&
-			JSON.stringify(cur.drillFilter) === JSON.stringify(snap.drillFilter)
+			JSON.stringify(cur.drillFilter) === JSON.stringify(snap.drillFilter) &&
+			JSON.stringify(cur.subState ?? null) === JSON.stringify(snap.subState ?? null)
 		) {
 			return;
 		}
@@ -112,10 +143,11 @@ export class StudioNavigationController {
 
 	navigateTo(spaceId: string, view: StudioViewMode, drillFilter?: DrilldownTarget): void {
 		closeAllPopovers();
+		const normalizedView: StudioViewMode = view === 'profile_stats' ? 'dashboard' : view;
 		const settings = this.host.getSettings();
 		settings.activeSpaceId = spaceId;
-		settings.activeView = view;
-		this.host.onExitEditModeIfUnsupported(view);
+		settings.activeView = normalizedView;
+		this.host.onExitEditModeIfUnsupported(normalizedView);
 
 		if (drillFilter) {
 			this.host.applyDrilldownTarget(drillFilter);
@@ -159,6 +191,7 @@ export class StudioNavigationController {
 		settings.activeView = snap.view;
 		this.host.onExitEditModeIfUnsupported(snap.view);
 		this.host.restoreDrilldownFilter(snap.drillFilter);
+		this.host.restoreSubState?.(snap.subState);
 		this.host.onCommitNavigation();
 	}
 }

@@ -1,12 +1,15 @@
 import { Component, Notice, TFile, type App } from 'obsidian';
-import type { InspectorSortMode, PropertyDescriptor, SpaceConfig, VaultRecord } from '../types';
+import type { InspectorSortMode, InspectorViewMode, PropertyDescriptor, SpaceConfig, VaultRecord } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
+import { extractDate } from '../core/DateUtils';
 import { clamp, isEditableFocused } from '../core/utils';
 import { closeAllPopovers, createIcon } from './primitives';
 import { renderInspectorHeader, renderInspectorHero } from './inspector/InspectorHeroSection';
 import { renderInspectorReadoutsSection } from './inspector/InspectorReadoutsSection';
 import { renderInspectorNoteSection } from './inspector/InspectorNoteSection';
 import { buildSpaceValuePool, renderInspectorFieldSections } from './inspector/InspectorFieldOrganizer';
+import { renderInspectorLayoutBuilder } from './inspector/InspectorLayoutBuilder';
+import { renderInspectorStudioView } from './inspector/InspectorStudioView';
 import { beaconExtensions } from '../core/ExtensionRegistry';
 import { getIncomingBacklinks } from '../core/WikilinkResolver';
 import { t } from '../i18n';
@@ -18,7 +21,10 @@ export interface SideInspectorCallbacks {
 	index: number;
 	schema: PropertyDescriptor[];
 	sortMode: InspectorSortMode;
+	viewMode?: InspectorViewMode;
 	onChangeSortMode: (mode: InspectorSortMode) => void;
+	onChangeViewMode?: (mode: InspectorViewMode) => void;
+	onOpenHistory?: (space: SpaceConfig, rec: VaultRecord) => void;
 	onRecordMutated: () => void;
 	onSpaceUpdated?: () => void;
 	onSave?: () => void | Promise<void>;
@@ -59,6 +65,7 @@ export class SideInspector {
 	private pendingPush: InspectorBackEntry | null = null;
 	private restoringBack = false;
 	private addonCleanups: (() => void)[] = [];
+	private valuePoolCache = new WeakMap<VaultRecord[], Map<string, string[]>>();
 
 	constructor(private app: App, private spaceIndex: SpaceIndex) {}
 
@@ -147,6 +154,8 @@ export class SideInspector {
 
 		let curIdx = clamp(params.index, 0, records.length - 1);
 		let curSortMode: InspectorSortMode = params.sortMode || 'note';
+		let curViewMode: InspectorViewMode = params.viewMode ?? 'studio';
+		let customizeOpen = false;
 		let organizeOpen = false;
 		let organizeSearch = '';
 		let organizeScrollTop = 0;
@@ -155,7 +164,12 @@ export class SideInspector {
 		let cancelActiveNoteEdit: (() => void) | null = null;
 		let lastRenderedPath: string | null = null;
 
-		const valuePool = buildSpaceValuePool(this.spaceIndex.getBaseRecords(space));
+		const baseSpaceRecs = this.spaceIndex.getBaseRecords(space);
+		let valuePool = this.valuePoolCache.get(baseSpaceRecs);
+		if (!valuePool) {
+			valuePool = buildSpaceValuePool(baseSpaceRecs);
+			this.valuePoolCache.set(baseSpaceRecs, valuePool);
+		}
 		const draftKeysByFile = new Map<string, Set<string>>();
 
 		const overlay = studioRoot.createDiv('bc-inspector-overlay');
@@ -197,11 +211,26 @@ export class SideInspector {
 
 			drawer.empty();
 
-			// ── Fixed Header ───────────────────────────────────────────────
+			// ── Fixed Header (0px shift across Studio <-> YAML) ────────────
+			const hasHistoryEntry = Boolean(
+				params.onOpenHistory &&
+				space.features.diaryEnabled &&
+				(
+					(space.features.diaryStartDate && extractDate(rec.fields[space.features.diaryStartDate])) ||
+					(space.features.diaryEndDate && extractDate(rec.fields[space.features.diaryEndDate]))
+				),
+			);
 			renderInspectorHeader({
 				drawer,
 				rec,
 				space,
+				viewMode: curViewMode,
+				onChangeViewMode: (nextMode) => {
+					curViewMode = nextMode;
+					if (nextMode !== 'studio') customizeOpen = false;
+					params.onChangeViewMode?.(nextMode);
+					renderDrawer();
+				},
 				onOpenNote: () => {
 					this.close();
 					void this.app.workspace.openLinkText(rec.filePath, '', true);
@@ -275,21 +304,48 @@ export class SideInspector {
 				spaceIndex: this.spaceIndex,
 				writeProp,
 				onToggleFavorite: persistSpace,
+				onListsChanged: persistSpace,
 				onLinksChanged: () => {
 					persistSpace();
 					renderDrawer();
 				},
+				onOpenHistory: hasHistoryEntry
+					? () => {
+						this.close();
+						params.onOpenHistory?.(space, rec);
+					}
+					: undefined,
 			});
 
-			// ── LAYER 1.5: Pinned Formatted Readouts Strip (Space Formats / Formulas) ─
-			renderInspectorReadoutsSection({
-				body,
-				rec,
-				space,
-				schema,
-				persistSpace,
-				renderDrawer,
-			});
+			// ── LAYER 1.5: Pinned Formatted Readouts Strip (YAML mode; Studio uses customizable stats_strip!) ─
+			if (curViewMode === 'yaml') {
+				renderInspectorReadoutsSection({
+					body,
+					rec,
+					space,
+					schema,
+					persistSpace,
+					renderDrawer,
+				});
+			}
+
+			// ── Inline Studio Layout Builder (when Customize is toggled) ───
+			if (curViewMode === 'studio' && customizeOpen) {
+				renderInspectorLayoutBuilder({
+					parent: body,
+					space,
+					schema,
+					valuePool,
+					rec,
+					onPersist: () => {
+						persistSpace();
+					},
+					onDone: () => {
+						customizeOpen = false;
+						renderDrawer();
+					},
+				});
+			}
 
 			// ── LAYER 1.75: Opt-in Addon Inspector Sections & Hero Badges (0 addons = 0 DOM) ─
 			const addonSections = beaconExtensions.getInspectorSectionsFor(
@@ -344,43 +400,69 @@ export class SideInspector {
 				}
 			}
 
-			// ── LAYERS 2 & 3: Quick Fields, Organize Panel, Details & Tech ─
-			const orgListEl = renderInspectorFieldSections({
-				body,
-				app: this.app,
-				rec,
-				space,
-				schema,
-				valuePool,
-				draftKeysByFile,
-				curSortMode,
-				organizeOpen,
-				technicalExpanded,
-				getOrganizeSearch: () => organizeSearch,
-				setOrganizeSearch: (q) => { organizeSearch = q; },
-				setOrganizeScrollTop: (top) => { organizeScrollTop = top; },
-				onToggleOrganize: () => {
-					organizeOpen = !organizeOpen;
-					if (!organizeOpen) {
-						organizeSearch = '';
-						organizeScrollTop = 0;
-					}
-					renderDrawer();
-				},
-				onChangeSortMode: (nextMode) => {
-					curSortMode = nextMode;
-					onChangeSortMode(nextMode);
-					renderDrawer();
-				},
-				onSetTechnicalExpanded: (expanded) => { technicalExpanded = expanded; },
-				writeProp,
-				persistSpace,
-				renderDrawer,
-				closeInspector: () => this.close(),
-				onDrillToRecords,
-				onOpenWikilink,
-				resolveWikilinkSpaceName,
-			});
+			// ── LAYERS 2 & 3: Studio View OR Classic YAML Properties ───────
+			let orgListEl: HTMLElement | null = null;
+			if (curViewMode === 'studio') {
+				renderInspectorStudioView({
+					body,
+					app: this.app,
+					rec,
+					space,
+					schema,
+					valuePool,
+					technicalExpanded,
+					customizeOpen,
+					onToggleCustomize: () => {
+						customizeOpen = !customizeOpen;
+						renderDrawer();
+					},
+					onSetTechnicalExpanded: (expanded) => { technicalExpanded = expanded; },
+					writeProp,
+					persistSpace,
+					renderDrawer,
+					closeInspector: () => this.close(),
+					onDrillToRecords,
+					onOpenWikilink,
+					resolveWikilinkSpaceName,
+				});
+			} else {
+				orgListEl = renderInspectorFieldSections({
+					body,
+					app: this.app,
+					rec,
+					space,
+					schema,
+					valuePool,
+					draftKeysByFile,
+					curSortMode,
+					organizeOpen,
+					technicalExpanded,
+					getOrganizeSearch: () => organizeSearch,
+					setOrganizeSearch: (q) => { organizeSearch = q; },
+					setOrganizeScrollTop: (top) => { organizeScrollTop = top; },
+					onToggleOrganize: () => {
+						organizeOpen = !organizeOpen;
+						if (!organizeOpen) {
+							organizeSearch = '';
+							organizeScrollTop = 0;
+						}
+						renderDrawer();
+					},
+					onChangeSortMode: (nextMode) => {
+						curSortMode = nextMode;
+						onChangeSortMode(nextMode);
+						renderDrawer();
+					},
+					onSetTechnicalExpanded: (expanded) => { technicalExpanded = expanded; },
+					writeProp,
+					persistSpace,
+					renderDrawer,
+					closeInspector: () => this.close(),
+					onDrillToRecords,
+					onOpenWikilink,
+					resolveWikilinkSpaceName,
+				});
+			}
 
 			// ── Bidirectional Graph: "Referenced by" (incoming backlinks grouped by Space) ──
 			const backlinkGroups = getIncomingBacklinks(this.app, rec.filePath, params.spaces ?? [space], this.spaceIndex);

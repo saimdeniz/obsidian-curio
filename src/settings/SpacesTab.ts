@@ -7,8 +7,10 @@ import { cloneSpaceConfig, openSpaceWizardModal } from './spaces/SpaceWizardModa
 import { renderSpaceGeneralSubTab } from './spaces/SpaceGeneralSubTab';
 import { renderSpaceModulesSubTab } from './spaces/SpaceModulesSubTab';
 import { renderSpaceFormulasSubTab } from './spaces/SpaceFormulasSubTab';
+import { renderSpaceAppearanceSubTab } from './spaces/SpaceAppearanceSubTab';
+import { renderSpaceAwardsSubTab } from './spaces/SpaceAwardsSubTab';
 
-export type SpaceSubTabId = 'general' | 'modules' | 'formulas';
+export type SpaceSubTabId = 'general' | 'modules' | 'appearance' | 'awards' | 'formulas';
 
 export interface SpacesTabParams {
 	parent: HTMLElement;
@@ -220,12 +222,18 @@ function renderSpaceDetailCard(params: {
 		activeSpace.features.diaryEnabled,
 		Boolean(activeSpace.features.notesEnabled),
 		activeSpace.features.tagsEnabled !== false,
+		activeSpace.features.ratingsEnabled !== false,
+		activeSpace.features.awardsEnabled !== false,
+		activeSpace.features.listsEnabled !== false,
+		activeSpace.features.activityEnabled !== false,
 	].filter(Boolean).length;
 
 	const subTabsBar = cardHead.createDiv('bc-set-subtabs');
 	const subDefs: { id: SpaceSubTabId; label: string; count?: string }[] = [
 		{ id: 'general', label: t('set_subtab_general') },
-		{ id: 'modules', label: t('set_subtab_modules'), count: `${activeModCount}/4` },
+		{ id: 'modules', label: t('set_subtab_modules'), count: `${activeModCount}/8` },
+		{ id: 'appearance', label: t('set_subtab_appearance') },
+		{ id: 'awards', label: t('nav_awards'), count: String(activeSpace.features.awardsCategories?.length || 1) },
 		{ id: 'formulas', label: t('set_subtab_formulas'), count: String(noteProps.length) },
 	];
 	for (const st of subDefs) {
@@ -252,6 +260,14 @@ function renderSpaceDetailCard(params: {
 	} else if (activeSubTab === 'modules') {
 		renderSpaceModulesSubTab({
 			cardBody, app, activeSpace, spaceIndex, noteProps, dateProps, mkSubLabel, rerender, onSave,
+		});
+	} else if (activeSubTab === 'appearance') {
+		renderSpaceAppearanceSubTab({
+			cardBody, app, settings, activeSpace, spaceIndex, schema, baseRecords, noteProps, mkSubLabel, rerender, onSave,
+		});
+	} else if (activeSubTab === 'awards') {
+		renderSpaceAwardsSubTab({
+			cardBody, activeSpace, dateProps, mkSubLabel, rerender, onSave,
 		});
 	} else {
 		renderSpaceFormulasSubTab({

@@ -26,15 +26,16 @@ export function pickJsonFileText(): Promise<string | null> {
 		});
 		input.classList.add('bc-hidden');
 
+		const hostWin = (typeof activeDocument !== 'undefined' ? activeDocument.defaultView : null) ?? window;
 		let settled = false;
 		let focusTimer: number | null = null;
 
 		const cleanup = () => {
 			if (focusTimer !== null) {
-				window.clearTimeout(focusTimer);
+				hostWin.clearTimeout(focusTimer);
 				focusTimer = null;
 			}
-			window.removeEventListener('focus', onWindowFocus);
+			hostWin.removeEventListener('focus', onWindowFocus);
 			input.remove();
 		};
 
@@ -75,7 +76,7 @@ export function pickJsonFileText(): Promise<string | null> {
 		});
 
 		input.addEventListener('cancel', () => finish(null));
-		window.addEventListener('focus', onWindowFocus);
+		hostWin.addEventListener('focus', onWindowFocus);
 
 		input.click();
 	});

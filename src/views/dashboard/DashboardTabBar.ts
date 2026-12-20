@@ -15,6 +15,7 @@ import {
 	setButtonContent,
 } from '../../ui/primitives';
 import { countFilterRules, renderFilterGroupEditor } from '../../ui/FilterGroupEditor';
+import { buildStatsInsightPropertyOptions } from './StatsSectionBands';
 import { t } from '../../i18n';
 
 /**
@@ -32,7 +33,11 @@ export function renderDashboardTabBar(params: {
 	schema: PropertyDescriptor[];
 	spaceRecords: VaultRecord[];
 	editMode: boolean;
+	showOverviewToggle?: boolean;
+	statsOverviewActive?: boolean;
+	onToggleOverview?: () => void;
 	onSave: (fullRefresh?: boolean) => Promise<void>;
+	onFastTabSwitch?: () => void;
 	onLiveBodyRefresh: () => void;
 	onActiveTabChanged?: (tabId: string) => void;
 }): void {
@@ -44,22 +49,26 @@ export function renderDashboardTabBar(params: {
 		schema,
 		spaceRecords,
 		editMode,
+		showOverviewToggle,
+		statsOverviewActive,
+		onToggleOverview,
 		onSave,
+		onFastTabSwitch,
 		onLiveBodyRefresh,
 		onActiveTabChanged,
 	} = params;
 
-	// Quiet by default: hide tab strip in View Mode when only 1 tab exists
-	if (!editMode && tabs.length <= 1) return;
+	// Quiet by default: hide tab strip in View Mode when only 1 tab exists and no Overview toggle
+	if (!editMode && tabs.length <= 1 && !showOverviewToggle) return;
 
 	const doc = parent.ownerDocument;
 	const win = doc.defaultView ?? window;
-	const strip = parent.createDiv('bc-dash-tab-strip');
+	const strip = parent.createDiv('bc-dash-tab-strip bc-action-band bc-fullbleed-band bc-dash-tab-merged');
 	const leftList = strip.createDiv('bc-dash-tab-list');
 	let draggedTabId: string | null = null;
 
 	for (const tab of tabs) {
-		const isActive = tab.id === activeTab.id;
+		const isActive = !statsOverviewActive && tab.id === activeTab.id;
 		const ruleCount = countFilterRules(tab.filter);
 
 		const tabBtn = leftList.createEl('button', { type: 'button', cls: 'bc-dash-tab' });
@@ -93,8 +102,20 @@ export function renderDashboardTabBar(params: {
 			if (isActive) return;
 			space.activeDashboardTabId = tab.id;
 			onActiveTabChanged?.(tab.id);
-			await onSave(true);
+			if (onFastTabSwitch) {
+				onFastTabSwitch();
+			} else {
+				await onSave(true);
+			}
 		};
+	}
+
+	if (showOverviewToggle && onToggleOverview) {
+		const ovBtn = leftList.createEl('button', { type: 'button', cls: 'bc-dash-tab bc-dash-tab-ov' });
+		ovBtn.dataset.active = String(Boolean(statsOverviewActive));
+		createIcon(ovBtn, 'layers', 12);
+		ovBtn.createSpan({ text: t('ov_tab_label') });
+		ovBtn.onclick = onToggleOverview;
 	}
 
 	if (!editMode) return;
@@ -217,7 +238,7 @@ export function renderDashboardTabBar(params: {
 			host: editWrap,
 			key: 'dtab-edit',
 			align: 'right',
-			width: addonViews.length > 0 ? '260px' : '240px',
+			width: '268px',
 		});
 		const sec = pop.el.createDiv('bc-pop-section');
 		const lbl = sec.createDiv({ text: t('dtab_name_label'), cls: 'bc-mono' });
@@ -243,6 +264,24 @@ export function renderDashboardTabBar(params: {
 		inp.addEventListener('keydown', (e) => {
 			if (e.key === 'Enter') { e.preventDefault(); void commit(); }
 			if (e.key === 'Escape') pop.close();
+		});
+
+		const insightWrap = sec.createDiv('bc-pop-divider');
+		insightWrap.classList.add('bc-s-178');
+		const insightLbl = insightWrap.createDiv({ text: t('stats_hero_insight_lbl'), cls: 'bc-mono' });
+		insightLbl.classList.add('bc-s-177');
+		createEditorialDropdown({
+			parent: insightWrap,
+			fullWidth: true,
+			searchable: true,
+			mono: true,
+			value: activeTab.insightProperty ?? '',
+			options: buildStatsInsightPropertyOptions(space, schema),
+			onChange: (val) => {
+				activeTab.insightProperty = val || undefined;
+				onLiveBodyRefresh();
+				void onSave(false);
+			},
 		});
 
 		if (addonViews.length > 0) {

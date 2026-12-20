@@ -54,42 +54,6 @@
 }
 
 /* Metric & Formula Cards */
-.bc-metric-main {
-	display: flex;
-	align-items: flex-end;
-	justify-content: space-between;
-	gap: 14px;
-	margin: auto 0;
-}
-
-.bc-metric-value {
-	font-family: var(--bc-font-display);
-	font-variant-numeric: tabular-nums;
-	font-size: 38px;
-	line-height: 1;
-	color: var(--bc-ink);
-}
-
-.bc-metric-sub {
-	font-size: 12px;
-	color: var(--bc-ink-muted);
-	margin-top: 8px;
-}
-
-.bc-formula-chip {
-	display: inline-block;
-	margin-top: 10px;
-	padding: 3px 8px;
-	font-family: var(--bc-font-mono);
-	font-size: 12px;
-	background: var(--bc-accent-soft);
-	color: var(--bc-accent);
-	border-radius: var(--bc-radius);
-	max-width: 100%;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
 
 .bc-bar-track {
 	width: 100%;
@@ -226,67 +190,6 @@
 	background-color: var(--bc-accent-soft);
 	color: var(--bc-accent);
 	font-weight: 600;
-}
-
-.bc-ov-year-nav {
-	display: inline-flex;
-	align-items: center;
-	gap: 2px;
-	height: 22px;
-	padding: 0 2px;
-	background: var(--bc-bg);
-	border: 1px solid var(--bc-border);
-	border-radius: var(--bc-radius);
-	font-size: 10.5px;
-	color: var(--bc-ink-muted);
-}
-
-.beacon-root.beacon-root button.bc-ov-year-btn {
-	width: 18px;
-	height: 18px;
-	min-height: 18px;
-	padding: 0;
-	background: transparent;
-	background-color: transparent;
-	border: none;
-	color: var(--bc-ink-faint);
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	cursor: pointer;
-	box-shadow: none;
-}
-
-.beacon-root.beacon-root button.bc-ov-year-btn:hover {
-	color: var(--bc-ink);
-}
-
-.bc-ov-year-val {
-	padding: 0 3px;
-	color: var(--bc-ink);
-	font-weight: 600;
-}
-
-.beacon-root.beacon-root button.bc-ov-sources-chip {
-	height: 22px;
-	min-height: 22px;
-	padding: 0 7px;
-	display: inline-flex;
-	align-items: center;
-	gap: 5px;
-	font-size: 10.5px;
-	color: var(--bc-ink-muted);
-	background: var(--bc-bg);
-	background-color: var(--bc-bg);
-	border: 1px solid var(--bc-border);
-	border-radius: var(--bc-radius);
-	cursor: pointer;
-	box-shadow: none;
-}
-
-.beacon-root.beacon-root button.bc-ov-sources-chip:hover {
-	border-color: var(--bc-accent);
-	color: var(--bc-ink);
 }
 
 .bc-xanalytics-grid {
@@ -936,13 +839,23 @@
 }
 
 .bc-vbar-col {
+	flex: 1 1 0;
+	min-width: 12px;
 	gap: 6px;
 }
 
+.bc-vbar-bars.bc-vbar-dense {
+	gap: 4px;
+}
+
+.bc-vbar-bars.bc-vbar-dense .bc-vbar-lbl {
+	font-size: 9px;
+}
+
 .bc-vbar-bars.bc-vbar-scrollable .bc-vbar-col {
-	flex: 1 0 48px;
-	min-width: 48px;
-	max-width: 82px;
+	flex: 1 0 26px;
+	min-width: 26px;
+	max-width: 56px;
 }
 
 .bc-vbar-track {
@@ -1068,24 +981,6 @@
 }
 
 /* Funnel */
-.bc-funnel-list {
-	display: flex;
-	flex-direction: column;
-	gap: 12px;
-	max-height: 196px;
-	overflow-y: auto;
-	padding-right: 2px;
-	margin: auto 0;
-}
-
-.bc-funnel-bar-bg {
-	width: 100%;
-	height: 12px;
-	background: var(--bc-surface-subtle);
-	display: flex;
-	justify-content: center;
-	margin-top: 4px;
-}
 
 /* Coverage Matrix */
 .bc-coverage-grid {
@@ -1508,13 +1403,11 @@
 
 /* Coarse Pointer (Touch) Target Expansion */
 @media (pointer: coarse) {
-	.bc-heat-year-nav,
-	.bc-ov-year-nav {
+	.bc-heat-year-nav {
 		height: auto;
 		min-height: 36px;
 	}
-	.beacon-root.beacon-root button.bc-heat-yr-btn,
-	.beacon-root.beacon-root button.bc-ov-year-btn {
+	.beacon-root.beacon-root button.bc-heat-yr-btn {
 		width: 36px;
 		height: 36px;
 		min-width: 36px;
@@ -1526,7 +1419,6 @@
 		padding: 0 6px;
 	}
 }
-
 
 /* ── Cross-tab matrix ────────────────────────────────────────── */
 .bc-xtab-wrap {
@@ -1807,6 +1699,8 @@
 .beacon-root.beacon-root .bc-streak-stat {
 	display: flex;
 	flex-direction: column;
+	align-items: stretch;
+	justify-content: flex-start;
 	gap: 3px;
 	width: 100%;
 	height: auto;
@@ -1915,7 +1809,10 @@
 	flex-direction: column;
 	gap: 6px;
 	flex: 1;
-	justify-content: center;
+	justify-content: flex-start;
+	max-height: 310px;
+	overflow-y: auto;
+	padding-right: 4px;
 	min-width: 0;
 }
 .bc-rank-item {

@@ -1,14 +1,36 @@
 import { computeDateStreaks } from '../core/aggregation/TimeAggregator';
 import { heatmapLevelFor } from '../core/utils';
 import { bindChartTooltip, createIcon } from '../ui/primitives';
-import { formatLocaleNumber, t } from '../i18n';
+import { formatLocaleNumber, t, tList } from '../i18n';
 import type { WidgetRenderContext } from './MetricWidgets';
 import { renderWidgetSummaryStrip, shouldShowSummary } from './SummaryStrip';
 
+function formatReadableIso(iso: string, monthsShort: readonly string[], includeYear = false): string {
+	const parts = iso.split('-').map(Number);
+	if (parts.length !== 3 || !Number.isFinite(parts[1]) || !Number.isFinite(parts[2])) return iso;
+	const mon = monthsShort[parts[1] - 1] ?? String(parts[1]);
+	return includeYear ? `${mon} ${parts[2]}, ${parts[0]}` : `${mon} ${parts[2]}`;
+}
+
 function formatShortIsoRange(start: string | null, end: string | null): string {
 	if (!start || !end) return '';
-	if (start === end) return start;
-	return `${start} – ${end}`;
+	const ms = tList('months_short');
+	const sp = start.split('-').map(Number);
+	const ep = end.split('-').map(Number);
+	if (sp.length !== 3 || ep.length !== 3) return start === end ? start : `${start} – ${end}`;
+	const curYear = new Date().getUTCFullYear();
+	const showYr = sp[0] !== curYear || ep[0] !== curYear;
+	if (start === end) return formatReadableIso(start, ms, showYr);
+	if (sp[0] === ep[0] && sp[1] === ep[1]) {
+		const mon = ms[sp[1] - 1] ?? String(sp[1]);
+		return showYr ? `${mon} ${sp[2]} – ${ep[2]}, ${sp[0]}` : `${mon} ${sp[2]} – ${ep[2]}`;
+	}
+	if (sp[0] === ep[0]) {
+		return showYr
+			? `${formatReadableIso(start, ms)} – ${formatReadableIso(end, ms, true)}`
+			: `${formatReadableIso(start, ms)} – ${formatReadableIso(end, ms)}`;
+	}
+	return `${formatReadableIso(start, ms, true)} – ${formatReadableIso(end, ms, true)}`;
 }
 
 /**
@@ -20,7 +42,22 @@ function formatShortIsoRange(start: string | null, end: string | null): string {
 export function renderStreakWidget(ctx: WidgetRenderContext): number {
 	const { container, config, records, space, onDrillRules, onDrillFilter } = ctx;
 	const field = config.field;
-	const data = computeDateStreaks(records, field, new Date(), space.formulas);
+	const now = new Date();
+	const curYear = now.getUTCFullYear();
+	const curMonth = now.getUTCMonth() + 1;
+	// For historical year/month scopes, anchor the 30-day pulse window to the end of that period instead of empty "today"
+	let anchorDate = now;
+	if (ctx.timeScope === 'year' && ctx.year && ctx.year < curYear) {
+		anchorDate = new Date(Date.UTC(ctx.year, 11, 31));
+	} else if (
+		ctx.timeScope === 'month' &&
+		ctx.year &&
+		ctx.month &&
+		(ctx.year < curYear || (ctx.year === curYear && ctx.month < curMonth))
+	) {
+		anchorDate = new Date(Date.UTC(ctx.year, ctx.month, 0));
+	}
+	const data = computeDateStreaks(records, field, anchorDate, space.formulas);
 
 	if (data.activeDays === 0) {
 		container.createDiv({ text: t('empty_chart_data'), cls: 'bc-widget-empty' });
@@ -108,7 +145,7 @@ export function renderStreakWidget(ctx: WidgetRenderContext): number {
 	const firstIso = data.last30Days[0]?.iso ?? '';
 	const lastIso = data.last30Days[data.last30Days.length - 1]?.iso ?? '';
 	if (firstIso && lastIso) {
-		ribbonHead.createSpan({ text: `${firstIso} → ${lastIso}` });
+		ribbonHead.createSpan({ text: formatShortIsoRange(firstIso, lastIso) });
 	}
 
 	const cellsHost = ribbonWrap.createDiv('bc-streak-cells');

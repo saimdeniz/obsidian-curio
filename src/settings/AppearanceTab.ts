@@ -1,8 +1,10 @@
 import type {
+	ArchiveBannerMode,
 	BackgroundMode,
 	BeaconSettings,
 	GradientStyle,
 	ListPaginationMode,
+	PageWidthMode,
 	SeasonTheme,
 	ThemeMode,
 } from '../types';
@@ -62,8 +64,9 @@ export function renderAppearanceTab(params: AppearanceTabParams): void {
 		parent: themeBox,
 		value: settings.themeMode,
 		options: [
-			{ value: 'dark', label: t('set_theme_dark'), minWidth: '62px' },
-			{ value: 'light', label: t('set_theme_light'), minWidth: '62px' },
+			{ value: 'system', label: t('set_theme_system'), minWidth: '58px' },
+			{ value: 'dark', label: t('set_theme_dark'), minWidth: '54px' },
+			{ value: 'light', label: t('set_theme_light'), minWidth: '54px' },
 		],
 		onChange: async (mode) => {
 			settings.themeMode = mode;
@@ -133,6 +136,48 @@ export function renderAppearanceTab(params: AppearanceTabParams): void {
 		],
 		onChange: async (val) => {
 			settings.listPageSize = Number(val) || 48;
+			await onSave(true);
+		},
+	});
+
+	// Content Width (Full vs Centered Editorial)
+	const widthMode: PageWidthMode = settings.pageWidth ?? 'full';
+	const widthBox = ifaceGrid.createDiv('bc-set-row-box bc-set-row-stack');
+	const widthLeft = widthBox.createDiv();
+	widthLeft.createDiv({ text: t('set_page_width'), cls: 'bc-set-row-title' });
+	widthLeft.createDiv({ text: t('set_page_width_desc'), cls: 'bc-set-row-desc' });
+	createEditorialSegmented<PageWidthMode>({
+		parent: widthBox,
+		fullWidth: true,
+		value: widthMode,
+		options: [
+			{ value: 'full', label: t('set_page_width_full') },
+			{ value: 'centered', label: t('set_page_width_centered') },
+		],
+		onChange: async (mode) => {
+			settings.pageWidth = mode;
+			applyLiveTheme();
+			await onSave(false);
+		},
+	});
+
+	// Archive Banner Visibility Mode
+	const bannerMode: ArchiveBannerMode = settings.archiveBannerMode ?? 'default';
+	const bannerBox = ifaceGrid.createDiv('bc-set-row-box bc-set-row-stack');
+	const bannerLeft = bannerBox.createDiv();
+	bannerLeft.createDiv({ text: t('set_banner_mode'), cls: 'bc-set-row-title' });
+	bannerLeft.createDiv({ text: t('set_banner_mode_desc'), cls: 'bc-set-row-desc' });
+	createEditorialSegmented<ArchiveBannerMode>({
+		parent: bannerBox,
+		fullWidth: true,
+		value: bannerMode,
+		options: [
+			{ value: 'default', label: t('set_banner_mode_default') },
+			{ value: 'profile_only', label: t('set_banner_mode_profile') },
+			{ value: 'hidden', label: t('set_banner_mode_hidden') },
+		],
+		onChange: async (mode) => {
+			settings.archiveBannerMode = mode;
 			await onSave(true);
 		},
 	});

@@ -720,6 +720,8 @@ export function renderWidgetDisplayTab(ctx: WidgetConfigTabsContext): void {
 			{ value: 'donut', label: t('chart_donut') },
 		];
 		if (hasPills) styleOptions.push({ value: 'pills', label: t('chart_pills') });
+		if (draft.type === 'ranking') styleOptions.push({ value: 'spotlight', label: t('chart_spotlight') });
+		if (draft.type === 'score_dist') styleOptions.push({ value: 'gauge', label: t('chart_gauge') });
 		const currentStyle = styleOptions.some(o => o.value === draft.chartStyle) ? draft.chartStyle! : defaultStyle;
 		createEditorialSegmented<DistributionChartStyle>({
 			parent: styleSec,

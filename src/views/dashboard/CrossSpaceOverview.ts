@@ -204,7 +204,6 @@ export function renderCrossSpaceOverviewPanels(params: CrossSpaceOverviewParams)
 	const dailyTotals: Record<string, number> = {};
 	const dailyBySpace: Record<string, Map<string, number>> = {};
 	const allYearsSet = new Set<number>();
-	let activeSourceSpaces = 0;
 
 	spaces.forEach((sp, idx) => {
 		const recs = spaceIndex.getBaseRecords(sp);
@@ -212,7 +211,6 @@ export function renderCrossSpaceOverviewPanels(params: CrossSpaceOverviewParams)
 		const dates: Date[] = [];
 
 		if (!excluded && dateKey) {
-			activeSourceSpaces++;
 			for (const rec of recs) {
 				const d = extractDate(FormulaEngine.getRecordValue(rec, dateKey, sp.formulas));
 				if (!d) continue;
@@ -332,14 +330,14 @@ export function renderCrossSpaceOverviewPanels(params: CrossSpaceOverviewParams)
 	const visibleBuiltins = builtins.filter(b => !b.hidden);
 	if (!visibleBuiltins.length) return;
 
-	const grid = container.createDiv('bc-grid bc-xanalytics-grid');
+	const bandsHost = container.createDiv('bc-ov-bands');
 	let draggedId: OverviewBuiltinId | null = null;
 
 	const attachEditChrome = (cell: HTMLElement, head: HTMLElement, cfg: OverviewBuiltinCardConfig) => {
 		if (!editMode) return;
 		attachListDragReorder({
 			el: cell,
-			container: grid,
+			container: bandsHost,
 			id: cfg.id,
 			getDraggedId: () => draggedId,
 			setDraggedId: (id) => { draggedId = id as OverviewBuiltinId | null; },
@@ -356,7 +354,7 @@ export function renderCrossSpaceOverviewPanels(params: CrossSpaceOverviewParams)
 		});
 
 		const controls = head.createDiv('bc-cell-edit-tools');
-		const spans: WidgetSpan[] = cfg.id === 'unified_heatmap' ? [6, 8, 12] : [4, 6, 8, 12];
+		const spans: WidgetSpan[] = cfg.id === 'unified_heatmap' ? [6, 8, 12] : [4, 5, 6, 7, 8, 12];
 		for (const sp of spans) {
 			const sBtn = controls.createEl('button', {
 				type: 'button',
@@ -387,71 +385,106 @@ export function renderCrossSpaceOverviewPanels(params: CrossSpaceOverviewParams)
 	};
 
 	const renderYearNav = (parent: HTMLElement) => {
-		const nav = parent.createDiv('bc-ov-year-nav bc-mono');
-		const prev = nav.createEl('button', { type: 'button', cls: 'bc-ov-year-btn', attr: { title: String(targetYear - 1) } });
-		createIcon(prev, 'chevron-left', 12);
-		prev.onclick = () => onChangeYear(targetYear - 1);
+		const nav = parent.createDiv('bc-heat-year-nav');
+		const prev = nav.createEl('button', { type: 'button', cls: 'bc-heat-yr-btn', attr: { 'aria-label': String(targetYear - 1) } });
+		createIcon(prev, 'chevron-left', 11);
+		prev.onclick = (e) => { e.stopPropagation(); onChangeYear(targetYear - 1); };
 
-		nav.createSpan({ text: String(targetYear), cls: 'bc-ov-year-val' });
+		const nowYr = new Date().getUTCFullYear();
+		const yrLbl = nav.createEl('button', {
+			type: 'button',
+			text: String(targetYear),
+			cls: 'bc-heat-yr-lbl bc-mono',
+			attr: { title: String(nowYr) },
+		});
+		yrLbl.onclick = (e) => { e.stopPropagation(); if (targetYear !== nowYr) onChangeYear(nowYr); };
 
-		const next = nav.createEl('button', { type: 'button', cls: 'bc-ov-year-btn', attr: { title: String(targetYear + 1) } });
-		createIcon(next, 'chevron-right', 12);
-		next.onclick = () => onChangeYear(targetYear + 1);
+		const next = nav.createEl('button', { type: 'button', cls: 'bc-heat-yr-btn', attr: { 'aria-label': String(targetYear + 1) } });
+		createIcon(next, 'chevron-right', 11);
+		next.onclick = (e) => { e.stopPropagation(); onChangeYear(targetYear + 1); };
 	};
 
-	for (const cfg of visibleBuiltins) {
-		if (cfg.id === 'archive_mix') {
-			renderArchiveMixPanel({
-				grid,
-				cfg,
-				editMode,
-				timeScope,
-				scopeBadgeText,
-				summaries,
-				totalMixRecords,
-				attachEditChrome,
-				onSwitchSpace,
-				onSave,
-				onRedraw,
-			});
-		} else if (cfg.id === 'cross_activity') {
-			renderCrossActivityPanel({
-				grid,
-				cfg,
-				title: getBuiltinTitle('cross_activity', timeScope, targetYear, monthLabelShort),
-				editMode,
-				timeScope,
-				summaries,
-				bucketLabels,
-				bucketTooltipPrefix,
-				renderYearNav,
-				attachEditChrome,
-				onSwitchSpace,
-			});
+	// Band 1 (Soft Indigo Full-Bleed): Archive Mix + Cross-Space Activity balanced to 12 cols (zero right void!)
+	const topCards = visibleBuiltins.filter(b => b.id !== 'unified_heatmap');
+	const heatCard = visibleBuiltins.find(b => b.id === 'unified_heatmap');
+
+	const effectiveTopSpans = new Map<OverviewBuiltinId, WidgetSpan>();
+	if (topCards.length === 1) {
+		effectiveTopSpans.set(topCards[0].id, 12);
+	} else if (topCards.length === 2) {
+		const [a, b] = topCards;
+		if (a.span === 12 || b.span === 12) {
+			effectiveTopSpans.set(a.id, a.span);
+			effectiveTopSpans.set(b.id, b.span);
+		} else if (a.span + b.span === 12) {
+			effectiveTopSpans.set(a.id, a.span);
+			effectiveTopSpans.set(b.id, b.span);
 		} else {
-			renderUnifiedHeatmapPanel({
-				grid,
-				cfg,
-				editMode,
-				timeScope,
-				targetYear,
-				targetMonth,
-				monthsShort,
-				daysShort,
-				activeSourceSpaces,
-				totalSpaces: spaces.length,
-				dailyTotals,
-				dailyBySpace,
-				renderYearNav,
-				attachEditChrome,
-				onOpenDateSources: (host) => openOverviewDateSourcesPopover({
-					host,
-					settings,
-					spaceIndex,
+			const clampedA = Math.max(4, Math.min(8, a.span)) as WidgetSpan;
+			const clampedB = Math.max(4, Math.min(8, 12 - clampedA)) as WidgetSpan;
+			effectiveTopSpans.set(a.id, clampedA);
+			effectiveTopSpans.set(b.id, clampedB);
+		}
+	}
+
+	if (topCards.length > 0) {
+		const band1 = bandsHost.createEl('section', { cls: 'bc-stats-band bc-fullbleed-band bc-ov-band' });
+		band1.dataset.tint = 'indigo';
+		const grid1 = band1.createDiv('bc-grid bc-xanalytics-grid');
+		for (const cfg of topCards) {
+			const effectiveSpan = effectiveTopSpans.get(cfg.id) ?? cfg.span;
+			const renderCfg: OverviewBuiltinCardConfig = effectiveSpan === cfg.span ? cfg : { ...cfg, span: effectiveSpan };
+			const boundEditChrome = (cell: HTMLElement, head: HTMLElement) => attachEditChrome(cell, head, cfg);
+			if (cfg.id === 'archive_mix') {
+				renderArchiveMixPanel({
+					grid: grid1,
+					cfg: renderCfg,
+					editMode,
+					timeScope,
+					scopeBadgeText,
+					summaries,
+					totalMixRecords,
+					attachEditChrome: boundEditChrome,
+					onSwitchSpace,
 					onSave,
 					onRedraw,
-				}),
-			});
+				});
+			} else {
+				renderCrossActivityPanel({
+					grid: grid1,
+					cfg: renderCfg,
+					title: getBuiltinTitle('cross_activity', timeScope, targetYear, monthLabelShort),
+					editMode,
+					timeScope,
+					summaries,
+					bucketLabels,
+					bucketTooltipPrefix,
+					renderYearNav,
+					attachEditChrome: boundEditChrome,
+					onSwitchSpace,
+				});
+			}
 		}
+	}
+
+	// Band 2 (Charcoal Full-Bleed): Unified Activity Heatmap full 12-col width
+	if (heatCard) {
+		const band2 = bandsHost.createEl('section', { cls: 'bc-stats-band bc-fullbleed-band bc-ov-band' });
+		band2.dataset.tint = 'charcoal';
+		const grid2 = band2.createDiv('bc-grid bc-xanalytics-grid');
+		renderUnifiedHeatmapPanel({
+			grid: grid2,
+			cfg: heatCard,
+			editMode,
+			timeScope,
+			targetYear,
+			targetMonth,
+			monthsShort,
+			daysShort,
+			dailyTotals,
+			dailyBySpace,
+			renderYearNav,
+			attachEditChrome,
+		});
 	}
 }

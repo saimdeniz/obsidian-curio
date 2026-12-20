@@ -1,8 +1,9 @@
 import type { App, TFile } from 'obsidian';
-import type { PropertyType } from '../types';
-import { extractDate, formatDateUTC } from '../core/DateUtils';
+import type { PropertyType, SpaceConfig } from '../types';
+import { extractDate, formatDateUTC, toNumber } from '../core/DateUtils';
+import { resolvePropertyFormat } from '../core/NumberFormat';
 import { safeStr } from '../core/utils';
-import { resolveExistingWikilink } from '../core/WikilinkResolver';
+import { resolveExistingWikilink, resolveWikilinkClickAction } from '../core/WikilinkResolver';
 import {
 	attachEditorialSuggester,
 	createEditorialToggle,
@@ -10,6 +11,7 @@ import {
 	openEditorialDatePicker,
 } from './primitives';
 import { isExternalLinkValue } from './InspectorLinksBar';
+import { openDurationCalculatorPopover } from './inspector/DurationCalculatorPopover';
 import { t } from '../i18n';
 
 /**
@@ -23,12 +25,14 @@ export function renderInspectorFieldEditor(params: {
 	val: unknown;
 	valuePool: Map<string, string[]>;
 	writeProp: (key: string, nextVal: unknown, redraw?: boolean) => Promise<void>;
+	space?: SpaceConfig;
 	isLinkPinned?: boolean;
 	pinLimitReached?: boolean;
 	onTogglePinLink?: () => void;
 	app?: App;
 	sourcePath?: string;
 	onOpenWikilink?: (file: TFile) => void;
+	onFilterValue?: (val: string) => void;
 	resolveWikilinkSpaceName?: (file: TFile) => string | null;
 }): void {
 	const {
@@ -38,12 +42,14 @@ export function renderInspectorFieldEditor(params: {
 		val,
 		valuePool,
 		writeProp,
+		space,
 		isLinkPinned = false,
 		pinLimitReached = false,
 		onTogglePinLink,
 		app,
 		sourcePath,
 		onOpenWikilink,
+		onFilterValue,
 		resolveWikilinkSpaceName,
 	} = params;
 
@@ -123,63 +129,86 @@ export function renderInspectorFieldEditor(params: {
 		const pool = valuePool.get(propKey) ?? [];
 
 		const listWrap = valCol.createDiv('bc-insp-list-wrap');
-		for (const item of arr) {
-			const chip = listWrap.createSpan('bc-insp-chip');
-			const resolved = app && sourcePath && onOpenWikilink
-				? resolveExistingWikilink(app, item, sourcePath)
-				: null;
-			if (resolved && onOpenWikilink) {
-				const tip = getWikilinkTooltip(resolved.file);
-				const linkBtn = chip.createEl('button', {
-					type: 'button',
-					cls: 'bc-wikilink-chip',
-					attr: { 'aria-label': `${tip}: ${resolved.display}` },
-				});
-				createIcon(linkBtn, 'link-2', 11, '', true);
-				linkBtn.createSpan({ text: resolved.display });
-				linkBtn.onclick = (e) => {
+		const LIST_CLAMP = 4;
+		let listExpanded = arr.length <= LIST_CLAMP;
+
+		const renderChips = () => {
+			listWrap.empty();
+			const shown = listExpanded ? arr : arr.slice(0, LIST_CLAMP);
+			for (const item of shown) {
+				const chip = listWrap.createSpan('bc-insp-chip');
+				const resolved = app && sourcePath && onOpenWikilink
+					? resolveExistingWikilink(app, item, sourcePath)
+					: null;
+				if (resolved && onOpenWikilink) {
+					const tip = getWikilinkTooltip(resolved.file);
+					const linkBtn = chip.createEl('button', {
+						type: 'button',
+						cls: 'bc-wikilink-chip',
+						attr: { 'aria-label': `${tip}: ${resolved.display}` },
+					});
+					createIcon(linkBtn, 'link-2', 11, '', true);
+					linkBtn.createSpan({ text: resolved.display });
+					linkBtn.onclick = (e) => {
+						e.stopPropagation();
+						const action = resolveWikilinkClickAction(e, space);
+						if (action === 'filter' && onFilterValue) onFilterValue(item);
+						else onOpenWikilink(resolved.file);
+					};
+				} else {
+					chip.createSpan({ text: item });
+				}
+				const x = chip.createEl('button', { type: 'button', cls: 'bc-insp-chip-x' });
+				createIcon(x, 'x', 11, '', true);
+				x.onclick = (e) => {
 					e.stopPropagation();
-					onOpenWikilink(resolved.file);
+					const next = arr.filter(v => v !== item);
+					void writeProp(propKey, next);
 				};
-			} else {
-				chip.createSpan({ text: item });
 			}
-			const x = chip.createEl('button', { type: 'button', cls: 'bc-insp-chip-x' });
-			createIcon(x, 'x', 11, '', true);
-			x.onclick = (e) => {
-				e.stopPropagation();
-				const next = arr.filter(v => v !== item);
-				void writeProp(propKey, next);
+
+			if (!listExpanded && arr.length > LIST_CLAMP) {
+				const moreBtn = listWrap.createEl('button', {
+					type: 'button',
+					cls: 'bc-insp-tax-more bc-mono',
+					text: `+${arr.length - LIST_CLAMP}`,
+				});
+				moreBtn.onclick = (e) => {
+					e.stopPropagation();
+					listExpanded = true;
+					renderChips();
+				};
+			}
+
+			const addIn = listWrap.createEl('input', {
+				type: 'text',
+				cls: 'bc-insp-inline-input',
+				placeholder: t('insp_add_tag_ph'),
+			});
+
+			const addTag = (raw: string) => {
+				const clean = raw.trim();
+				if (!clean || arr.includes(clean)) return;
+				void writeProp(propKey, [...arr, clean]);
 			};
-		}
 
-		const addIn = listWrap.createEl('input', {
-			type: 'text',
-			cls: 'bc-insp-inline-input',
-			placeholder: t('insp_add_tag_ph'),
-		});
+			attachEditorialSuggester({
+				input: addIn,
+				anchor: listWrap,
+				getCandidates: () => pool.filter(v => !arr.includes(v)),
+				onSelect: (picked) => addTag(picked),
+			});
 
-		const addTag = (raw: string) => {
-			const clean = raw.trim();
-			if (!clean || arr.includes(clean)) return;
-			void writeProp(propKey, [...arr, clean]);
+			addIn.addEventListener('keydown', (e) => {
+				if (e.key === 'Enter') {
+					e.preventDefault();
+					addTag(addIn.value);
+				} else if (e.key === 'Backspace' && !addIn.value && arr.length) {
+					void writeProp(propKey, arr.slice(0, -1));
+				}
+			});
 		};
-
-		attachEditorialSuggester({
-			input: addIn,
-			anchor: listWrap,
-			getCandidates: () => pool.filter(v => !arr.includes(v)),
-			onSelect: (picked) => addTag(picked),
-		});
-
-		addIn.addEventListener('keydown', (e) => {
-			if (e.key === 'Enter') {
-				e.preventDefault();
-				addTag(addIn.value);
-			} else if (e.key === 'Backspace' && !addIn.value && arr.length) {
-				void writeProp(propKey, arr.slice(0, -1));
-			}
-		});
+		renderChips();
 		return;
 	}
 
@@ -204,6 +233,29 @@ export function renderInspectorFieldEditor(params: {
 			}
 			void writeProp(propKey, n);
 		});
+		const fmt = space ? resolvePropertyFormat(space, propKey) : undefined;
+		if (fmt && (fmt.mode === 'duration_min' || fmt.mode === 'duration_sec')) {
+			const calcBtn = valCol.createEl('button', {
+				type: 'button',
+				cls: 'bc-btn bc-btn-ghost bc-btn-icon bc-dur-calc-trigger',
+				attr: { 'aria-label': t('calc_open') },
+			});
+			createIcon(calcBtn, 'calculator', 13);
+			calcBtn.onclick = (e) => {
+				e.stopPropagation();
+				const curNum = toNumber(inp.value || val, 0);
+				openDurationCalculatorPopover({
+					host: calcBtn,
+					propKey,
+					currentRaw: Number.isFinite(curNum) ? curNum : 0,
+					format: fmt,
+					onApply: (nextRaw) => {
+						inp.value = String(nextRaw);
+						void writeProp(propKey, nextRaw);
+					},
+				});
+			};
+		}
 		return;
 	}
 
@@ -239,7 +291,9 @@ export function renderInspectorFieldEditor(params: {
 		jumpBtn.createSpan({ text: resolvedLink.display });
 		jumpBtn.onclick = (e) => {
 			e.stopPropagation();
-			onOpenWikilink(resolvedLink.file);
+			const action = resolveWikilinkClickAction(e, space);
+			if (action === 'filter' && onFilterValue) onFilterValue(strVal);
+			else onOpenWikilink(resolvedLink.file);
 		};
 	}
 

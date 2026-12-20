@@ -1,4 +1,4 @@
-import { ItemView, Menu, WorkspaceLeaf, type TFile, type ViewStateResult } from 'obsidian';
+import { ItemView, Menu, Scope, WorkspaceLeaf, type TFile, type ViewStateResult } from 'obsidian';
 import type BeaconPlugin from '../main';
 import type { BeaconSettings, DrilldownFilter, FilterOperator, SpaceConfig, StudioViewMode, TimeScope, VaultRecord } from '../types';
 import { DEFAULT_AMBIENT } from '../types';
@@ -10,7 +10,8 @@ import { closeAllPopovers } from '../ui/primitives';
 import { BeaconQuickSwitcherModal } from '../ui/QuickSwitcherModal';
 import { SideInspector } from '../ui/SideInspector';
 import { SettingsRenderer, type SettingsTabId } from '../settings/SettingsRenderer';
-import { jumpStatsToToday, renderStudioTopBar, stepStatsPeriod } from './StudioTopBar';
+import { cleanupStudioTopBar, jumpStatsToToday, renderStudioTopBar, stepStatsPeriod } from './StudioTopBar';
+import { cleanupActivityObservers } from '../widgets/ActivityWidget';
 import { HomeDashboardPane } from './HomeDashboardPane';
 import { DashboardPane } from './DashboardPane';
 import { STATS_OVERVIEW_TAB_ID } from './dashboard/CrossSpaceOverview';
@@ -20,6 +21,11 @@ import { DiaryPane } from './DiaryPane';
 import { NotesPane } from './NotesPane';
 import { TagsPane } from './TagsPane';
 import { ProfilePane } from './ProfilePane';
+import { RatingsPane } from './archive/RatingsPane';
+import { AwardsPane } from './archive/AwardsPane';
+import { ListsPane } from './archive/ListsPane';
+import { ActivityPane } from './archive/ActivityPane';
+import { CollectionPane } from './archive/CollectionPane';
 import { PersistentArchiveBanner } from './home/ArchiveBanner';
 import { computePaneCacheKey, PaneSlotRegistry } from './studio/PaneSlotRegistry';
 import {
@@ -32,7 +38,7 @@ import { t } from '../i18n';
 export const VIEW_TYPE_BEACON = 'obsidian-beacon-studio';
 
 const VALID_STUDIO_VIEWS: readonly StudioViewMode[] = [
-	'home', 'dashboard', 'profile', 'records', 'calendar', 'diary', 'notes', 'tags', 'settings', 'addon',
+	'home', 'dashboard', 'profile_stats', 'profile', 'records', 'calendar', 'diary', 'collection', 'notes', 'tags', 'ratings', 'awards', 'lists', 'activity', 'settings', 'addon',
 ];
 const VALID_TIME_SCOPES: readonly TimeScope[] = ['library', 'year', 'month'];
 
@@ -91,6 +97,11 @@ export class BeaconStudioView extends ItemView {
 	private diaryPane!: DiaryPane;
 	private notesPane!: NotesPane;
 	private tagsPane!: TagsPane;
+	private ratingsPane!: RatingsPane;
+	private awardsPane!: AwardsPane;
+	private listsPane!: ListsPane;
+	private activityPane!: ActivityPane;
+	private collectionPane!: CollectionPane;
 	private settingsRenderer!: SettingsRenderer;
 	private keyHandler: ((e: KeyboardEvent) => void) | null = null;
 	private mouseHandler: ((e: MouseEvent) => void) | null = null;
@@ -102,6 +113,24 @@ export class BeaconStudioView extends ItemView {
 		this.nav = new StudioNavigationController({
 			getSettings: () => this.viewSettings,
 			getDrilldownFilter: () => this.recordsPane?.getDrilldownFilter() ?? null,
+			getSubState: () => {
+				const v = this.viewSettings.activeView;
+				if (v === 'collection') {
+					return {
+						collectionSub: this.collectionPane?.getSubTab() ?? 'summary',
+						listId: this.listsPane?.getActiveListId() ?? null,
+					};
+				}
+				if (v === 'awards') return { awardsYear: this.awardsPane?.getActiveYear() ?? null };
+				if (v === 'dashboard') {
+					return {
+						dashboardTabId: this.dashboardTabId,
+						statsOverviewMode: this.statsOverviewMode,
+					};
+				}
+				if (v === 'addon') return { addonViewId: this.activeAddonViewId };
+				return undefined;
+			},
 			applyDrilldownTarget: (target) => {
 				if ('rules' in target) {
 					this.recordsPane?.setDrilldownRules(target);
@@ -116,6 +145,28 @@ export class BeaconStudioView extends ItemView {
 			},
 			restoreDrilldownFilter: (filter) => {
 				this.recordsPane?.restoreDrilldownFilter(filter);
+			},
+			restoreSubState: (sub) => {
+				if (!sub) return;
+				if (sub.collectionSub && this.collectionPane) {
+					this.collectionPane.setSubTab(sub.collectionSub as import('./archive/CollectionPane').CollectionSubTab);
+				}
+				if (sub.listId !== undefined && this.listsPane) {
+					this.listsPane.setActiveListId(sub.listId);
+				}
+				if (sub.awardsYear !== undefined && this.awardsPane) {
+					this.awardsPane.setActiveYear(sub.awardsYear);
+				}
+				if (sub.dashboardTabId !== undefined) {
+					this.dashboardTabId = sub.dashboardTabId;
+				}
+				if (sub.statsOverviewMode !== undefined) {
+					this.statsOverviewMode = sub.statsOverviewMode;
+				}
+				if (sub.addonViewId !== undefined) {
+					this.activeAddonViewId = sub.addonViewId;
+				}
+				this.dataVersion++;
 			},
 			onExitEditModeIfUnsupported: (view) => {
 				if (!viewSupportsEditMode(view)) this.editMode = false;
@@ -260,12 +311,57 @@ export class BeaconStudioView extends ItemView {
 			doc.querySelector('.modal-container'),
 		);
 
+		const focusActiveSearch = (): boolean => {
+			const activeSlot = this.paneSlots.getActiveSlotElement() ?? this.workspaceEl;
+			if (!activeSlot) return false;
+			const searchHost = activeSlot.querySelector<HTMLElement>('[data-curio-search-host="true"]');
+			if (searchHost && searchHost.offsetParent !== null) {
+				searchHost.dispatchEvent(new CustomEvent('curio:focus-search'));
+				return true;
+			}
+			const candidates = activeSlot.querySelectorAll<HTMLInputElement>(
+				'input[type="search"], input[type="text"].bc-search-input, .bc-bases-search-input, .bc-cal-side-search, .bc-notes-search, .bc-rec-search, .bc-tags-search, .lr-ov-search, input[type="text"].bc-input',
+			);
+			for (const el of Array.from(candidates)) {
+				if (el.offsetParent !== null && !el.disabled) {
+					el.focus();
+					el.select();
+					return true;
+				}
+			}
+			return false;
+		};
+
+		// Register native Obsidian Scope hotkeys so Ctrl+F / Cmd+F is intercepted BEFORE Obsidian's Find bar
+		if (!this.scope) {
+			this.scope = new Scope(this.app.scope);
+		}
+		this.scope.register(['Mod'], 'f', () => {
+			if (hasOpenOverlay()) return true;
+			return focusActiveSearch() ? false : true;
+		});
+		this.scope.register(['Mod'], 'k', () => {
+			if (hasOpenOverlay()) return true;
+			this.openQuickSwitcher();
+			return false;
+		});
+
 		this.keyHandler = (e: KeyboardEvent) => {
 			if (!this.contentEl.contains(doc.activeElement) && this.app.workspace.getActiveViewOfType(BeaconStudioView) !== this) return;
 			if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
 				if (hasOpenOverlay()) return;
 				e.preventDefault();
+				e.stopPropagation();
 				this.openQuickSwitcher();
+				return;
+			}
+			if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f') {
+				if (hasOpenOverlay()) return;
+				if (focusActiveSearch()) {
+					e.preventDefault();
+					e.stopPropagation();
+					e.stopImmediatePropagation();
+				}
 				return;
 			}
 			if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
@@ -279,27 +375,7 @@ export class BeaconStudioView extends ItemView {
 			if (hasOpenOverlay() || isEditableFocused(doc)) return;
 
 			if (e.key === '/') {
-				const activeView = this.paneSlots.getActiveView();
-				const activeSlot = this.paneSlots.getActiveSlotElement() ?? this.workspaceEl;
-				if (!activeSlot) return;
-				let searchEl = activeSlot.querySelector<HTMLInputElement>(
-					'input[type="text"].bc-search-input, .bc-cal-side-search, .bc-notes-search, .bc-rec-search, .bc-tags-search',
-				);
-				if (
-					!searchEl &&
-					(activeView === 'records' ||
-						activeView === 'calendar' ||
-						activeView === 'diary' ||
-						activeView === 'notes' ||
-						activeView === 'tags')
-				) {
-					searchEl = activeSlot.querySelector<HTMLInputElement>('input[type="text"].bc-input');
-				}
-				if (searchEl && searchEl.offsetParent !== null) {
-					e.preventDefault();
-					searchEl.focus();
-					searchEl.select();
-				}
+				if (focusActiveSearch()) e.preventDefault();
 				return;
 			}
 
@@ -326,7 +402,7 @@ export class BeaconStudioView extends ItemView {
 			if (e.button === 3) this.nav.goBack();
 			else this.nav.goForward();
 		};
-		doc.addEventListener('keydown', this.keyHandler);
+		doc.addEventListener('keydown', this.keyHandler, true);
 		this.contentEl.addEventListener('mouseup', this.mouseHandler);
 	}
 
@@ -340,6 +416,8 @@ export class BeaconStudioView extends ItemView {
 		this.unsubExtensions?.();
 		this.unsubExtensions = null;
 		this.runAddonCleanup();
+		cleanupStudioTopBar(this.topbarHostEl);
+		cleanupActivityObservers();
 		this.ambientEngine?.destroy();
 		this.ambientEngine = null;
 		this.recordsPane?.destroy();
@@ -347,10 +425,13 @@ export class BeaconStudioView extends ItemView {
 		this.diaryPane?.destroy();
 		this.notesPane?.destroy();
 		this.tagsPane?.destroy();
+		this.ratingsPane?.destroy();
+		this.listsPane?.destroy();
+		this.collectionPane?.destroy();
 		this.paneSlots.destroy();
 		this.pendingExternalRefresh = false;
 		const doc = this.boundDoc ?? (typeof activeDocument !== 'undefined' ? activeDocument : document);
-		if (this.keyHandler) { doc.removeEventListener('keydown', this.keyHandler); this.keyHandler = null; }
+		if (this.keyHandler) { doc.removeEventListener('keydown', this.keyHandler, true); this.keyHandler = null; }
 		if (this.mouseHandler) { this.contentEl.removeEventListener('mouseup', this.mouseHandler); this.mouseHandler = null; }
 		this.boundDoc = null;
 	}
@@ -380,6 +461,7 @@ export class BeaconStudioView extends ItemView {
 		const s = this.viewSettings;
 		this.containerEl.toggleClass('bc-hide-view-header', s.hideViewHeader ?? true);
 		if (this.studioRootEl) {
+			this.studioRootEl.dataset.pageWidth = s.pageWidth ?? 'full';
 			applyStudioTheme(this.studioRootEl, s.themeMode, s.accentHex, s.background);
 			const amb = s.ambient ?? DEFAULT_AMBIENT;
 			this.ambientEngine?.update(amb.season, amb.animated !== false);
@@ -467,16 +549,38 @@ export class BeaconStudioView extends ItemView {
 					this.addonDrilldownFilter = null;
 				},
 				onOpenInspector: (filePath: string, poolPaths?: string[]) => {
-					const pool = poolPaths?.length
-						? poolPaths
-							.map(p => recs.find(r => r.filePath === p))
-							.filter((r): r is VaultRecord => Boolean(r))
-						: recs;
+					let pool = recs;
+					if (poolPaths?.length) {
+						const recMap = new Map<string, VaultRecord>(recs.map(r => [r.filePath, r]));
+						pool = poolPaths
+							.map(p => recMap.get(p))
+							.filter((r): r is VaultRecord => Boolean(r));
+					}
 					this.openInspectorForRecord(activeSpace, pool.length ? pool : recs, filePath);
 				},
 				onNavigateView: (v: StudioViewMode) => this.nav.navigateTo(activeSpace.id, v),
 				onOpenAddonSettings: (addonId?: string) => this.openAddonSettings(addonId ?? ext.addonId),
 				onRefreshStudio: () => this.refresh(),
+				renderStatsTab: (targetContainer: HTMLElement, dashboardTabId: string) => {
+					const s = this.viewSettings;
+					const pane = new DashboardPane({
+						studioRoot: this.studioRootEl ?? targetContainer,
+						settings: s,
+						spaceIndex: this.plugin.spaceIndex,
+						editMode: false,
+						statsOverviewActive: false,
+						onToggleEdit: () => undefined,
+						onSave: (full?: boolean) => this.plugin.saveSettings(full),
+						onSwitchSpace: (spaceId) => this.nav.navigateTo(spaceId, 'addon'),
+						onOpenSettings: () => this.openAddonSettings(ext.addonId),
+						onDrillToRecords: (spaceId, field, value, isEmptyCheck, operator) =>
+							this.nav.drillToRecords(spaceId, field, value, isEmptyCheck, operator),
+						onDrillRulesToRecords: (spaceId, filter) => this.nav.drillRulesToRecords(spaceId, filter),
+						onDrillToAddonView: (addonViewId, filter) => this.openAddonView(addonViewId, undefined, filter),
+						onOpenInspector: (sp, rList, fp) => this.openInspectorForRecord(sp, rList, fp),
+					});
+					return pane.renderEmbeddedTab(targetContainer, activeSpace.id, dashboardTabId);
+				},
 			},
 		};
 	}
@@ -520,12 +624,13 @@ export class BeaconStudioView extends ItemView {
 	/** Opens Beacon Settings directly on the Addons tab (optionally pre-selecting an addon). */
 	public openAddonSettings(addonId?: string): void {
 		this.ensureShell();
+		const hadRenderer = Boolean(this.settingsRenderer);
 		if (this.settingsRenderer) {
 			this.settingsRenderer.setActiveTab('addons', addonId);
 		}
 		this.nav.navigateTo(this.viewSettings.activeSpaceId, 'settings');
 		// If settingsRenderer wasn't created until renderWorkspaceOnly ran, sync active tab now
-		if (this.settingsRenderer) {
+		if (!hadRenderer && this.settingsRenderer) {
 			this.settingsRenderer.setActiveTab('addons', addonId);
 			this.renderWorkspaceOnly(true);
 		}
@@ -539,6 +644,8 @@ export class BeaconStudioView extends ItemView {
 		if (target.statsOverview !== undefined) this.statsOverviewMode = target.statsOverview;
 		if (target.dashboardTabId && target.dashboardTabId !== STATS_OVERVIEW_TAB_ID) {
 			this.dashboardTabId = target.dashboardTabId;
+			const sp = s.spaces.find(x => x.id === spaceId);
+			if (sp) sp.activeDashboardTabId = target.dashboardTabId;
 		}
 		if (target.baseViewId) {
 			const sp = s.spaces.find(x => x.id === spaceId);
@@ -637,11 +744,22 @@ export class BeaconStudioView extends ItemView {
 			index: idx,
 			schema: this.plugin.spaceIndex.getSchema(space),
 			sortMode: settings.inspectorSortMode ?? 'note',
+			viewMode: settings.inspectorViewMode ?? 'studio',
 			spaces: settings.spaces,
 			onPickAnother: opts?.onPickAnother,
 			onChangeSortMode: (mode) => {
 				settings.inspectorSortMode = mode;
 				void this.plugin.saveSettings(false);
+			},
+			onChangeViewMode: (mode) => {
+				settings.inspectorViewMode = mode;
+				void this.plugin.saveSettings(false);
+			},
+			onOpenHistory: (targetSpace, targetRec) => {
+				this.diaryPane?.focusRecord(targetRec.title);
+				const wasSame = settings.activeSpaceId === targetSpace.id && settings.activeView === 'diary';
+				this.nav.navigateTo(targetSpace.id, 'diary');
+				if (wasSame) this.renderWorkspaceOnly(true);
 			},
 			onRecordMutated: () => {
 				this.dataVersion++;
@@ -649,7 +767,14 @@ export class BeaconStudioView extends ItemView {
 			},
 			onSpaceUpdated: () => {
 				this.dataVersion++;
-				if (settings.activeView === 'profile') {
+				if (
+					settings.activeView === 'profile' ||
+					settings.activeView === 'collection' ||
+					settings.activeView === 'lists' ||
+					settings.activeView === 'ratings' ||
+					settings.activeView === 'awards' ||
+					settings.activeView === 'activity'
+				) {
 					this.renderWorkspaceOnly(true);
 				}
 				void this.plugin.saveSettings(false);
@@ -706,6 +831,7 @@ export class BeaconStudioView extends ItemView {
 		this.containerEl.toggleClass('bc-hide-view-header', settings.hideViewHeader ?? true);
 
 		const root = contentEl.createDiv('beacon-root beacon-studio');
+		root.dataset.pageWidth = settings.pageWidth ?? 'full';
 		this.studioRootEl = root;
 		applyStudioTheme(root, settings.themeMode, settings.accentHex, settings.background);
 
@@ -727,6 +853,7 @@ export class BeaconStudioView extends ItemView {
 		this.ensureShell();
 		const settings = this.viewSettings;
 		const root = this.studioRootEl!;
+		root.dataset.pageWidth = settings.pageWidth ?? 'full';
 		applyStudioTheme(root, settings.themeMode, settings.accentHex, settings.background);
 		const amb = settings.ambient ?? DEFAULT_AMBIENT;
 		this.ambientEngine?.update(amb.season, amb.animated !== false);
@@ -849,6 +976,84 @@ export class BeaconStudioView extends ItemView {
 			this.tagsPane.updateCallbacks({ settings, onSave: save, onDrillToRecords: drillToRecords });
 		}
 
+		if (!this.ratingsPane) {
+			this.ratingsPane = new RatingsPane({
+				settings,
+				spaceIndex: this.plugin.spaceIndex,
+				onOpenInspector: openInspector,
+				onOpenSettings: () => openSettingsTab('spaces'),
+			});
+		} else {
+			this.ratingsPane.updateCallbacks({ settings, onOpenInspector: openInspector });
+		}
+
+		const recordSubNav = () => {
+			this.nav.pushSnapshot();
+			this.renderTopBar(resolveValidStudioState(this.viewSettings));
+		};
+
+		if (!this.awardsPane) {
+			this.awardsPane = new AwardsPane({
+				studioRoot: root,
+				settings,
+				spaceIndex: this.plugin.spaceIndex,
+				onSave: save,
+				onOpenInspector: openInspector,
+				onSubNavChanged: recordSubNav,
+			});
+		} else {
+			this.awardsPane.updateCallbacks({ studioRoot: root, settings, onSave: save, onOpenInspector: openInspector, onSubNavChanged: recordSubNav });
+		}
+
+		if (!this.listsPane) {
+			this.listsPane = new ListsPane({
+				studioRoot: root,
+				settings,
+				spaceIndex: this.plugin.spaceIndex,
+				onSave: save,
+				onOpenInspector: openInspector,
+				onSubNavChanged: recordSubNav,
+			});
+		} else {
+			this.listsPane.updateCallbacks({ studioRoot: root, settings, onSave: save, onOpenInspector: openInspector, onSubNavChanged: recordSubNav });
+		}
+
+		if (!this.activityPane) {
+			this.activityPane = new ActivityPane({
+				app: this.app,
+				settings,
+				spaceIndex: this.plugin.spaceIndex,
+				onOpenInspector: openInspector,
+			});
+		} else {
+			this.activityPane.updateCallbacks({ app: this.app, settings, onOpenInspector: openInspector });
+		}
+
+		if (!this.collectionPane) {
+			this.collectionPane = new CollectionPane({
+				app: this.app,
+				settings,
+				spaceIndex: this.plugin.spaceIndex,
+				ratingsPane: this.ratingsPane,
+				listsPane: this.listsPane,
+				notesPane: this.notesPane,
+				tagsPane: this.tagsPane,
+				onOpenInspector: openInspector,
+				onSubNavChanged: recordSubNav,
+			});
+		} else {
+			this.collectionPane.updateCallbacks({
+				app: this.app,
+				settings,
+				ratingsPane: this.ratingsPane,
+				listsPane: this.listsPane,
+				notesPane: this.notesPane,
+				tagsPane: this.tagsPane,
+				onOpenInspector: openInspector,
+				onSubNavChanged: recordSubNav,
+			});
+		}
+
 		if (!this.settingsRenderer) {
 			this.settingsRenderer = new SettingsRenderer({
 				app: this.app,
@@ -888,6 +1093,13 @@ export class BeaconStudioView extends ItemView {
 			spaceIndex: this.plugin.spaceIndex,
 			activeView: settings.activeView,
 			activeAddonViewId: this.activeAddonViewId,
+			editMode: this.editMode,
+			onSaveSticker: () => this.plugin.saveSettings(false),
+			onReorderProfileTabs: async (nextOrder) => {
+				this.plugin.settings.profileTabOrder = nextOrder;
+				await this.plugin.saveSettings(false);
+				this.renderWorkspaceOnly(false);
+			},
 			onNavigateView: (v) => this.nav.navigateTo(settings.activeSpaceId, v),
 			onOpenAddonView: (addonViewId) => this.openAddonView(addonViewId),
 			onOpenProfileSettings: () => {
@@ -896,8 +1108,10 @@ export class BeaconStudioView extends ItemView {
 			},
 		});
 
-		this.runAddonHeaderCleanup();
-		if (settings.activeView === 'addon') {
+		if (settings.activeView !== 'addon') {
+			this.runAddonCleanup();
+		} else {
+			this.runAddonHeaderCleanup();
 			const actionsHost = this.archiveBanner?.getAddonActionsHost();
 			if (actionsHost) {
 				const resolved = this.resolveActiveAddonView(activeSpaceForBanner, actionsHost);
@@ -1005,6 +1219,7 @@ export class BeaconStudioView extends ItemView {
 				}).render(freshEl);
 				break;
 			case 'dashboard':
+			case 'profile_stats':
 				new DashboardPane({
 					studioRoot: root,
 					settings,
@@ -1013,6 +1228,16 @@ export class BeaconStudioView extends ItemView {
 					statsOverviewActive: this.statsOverviewMode,
 					onToggleEdit: toggleEdit,
 					onSave: save,
+					onTimeChanged: () => {
+						this.renderTopBar(settings.spaces.find(s => s.id === settings.activeSpaceId) ?? null);
+						this.renderWorkspaceOnly(false);
+						this.persistLeafState();
+						void this.plugin.saveSettings(false);
+					},
+					onToggleOverview: () => {
+						this.statsOverviewMode = !this.statsOverviewMode;
+						this.renderAll(false);
+					},
 					onSwitchSpace: (spaceId) => {
 						this.statsOverviewMode = false;
 						this.nav.navigateTo(spaceId, 'dashboard');
@@ -1024,6 +1249,8 @@ export class BeaconStudioView extends ItemView {
 					onOpenInspector: openInspector,
 					onActiveTabChanged: (tabId) => {
 						this.dashboardTabId = tabId;
+						this.nav.pushSnapshot();
+						this.renderTopBar(resolveValidStudioState(this.viewSettings));
 						this.persistLeafState();
 					},
 				}).render(freshEl);
@@ -1054,10 +1281,29 @@ export class BeaconStudioView extends ItemView {
 				this.diaryPane.render(freshEl);
 				break;
 			case 'notes':
-				this.notesPane.render(freshEl);
+				this.collectionPane.setSubTab('notes');
+				this.collectionPane.render(freshEl);
+				break;
+			case 'collection':
+				this.collectionPane.render(freshEl);
 				break;
 			case 'tags':
-				this.tagsPane.render(freshEl);
+				this.collectionPane.setSubTab('shelves');
+				this.collectionPane.render(freshEl);
+				break;
+			case 'ratings':
+				this.collectionPane.setSubTab('ratings');
+				this.collectionPane.render(freshEl);
+				break;
+			case 'awards':
+				this.awardsPane.render(freshEl);
+				break;
+			case 'lists':
+				this.collectionPane.setSubTab('lists');
+				this.collectionPane.render(freshEl);
+				break;
+			case 'activity':
+				this.activityPane.render(freshEl);
 				break;
 			case 'settings':
 				this.settingsRenderer.render(freshEl);
@@ -1129,6 +1375,7 @@ export class BeaconStudioView extends ItemView {
 			},
 			onToggleStatsOverview: () => {
 				this.statsOverviewMode = !this.statsOverviewMode;
+				this.nav.pushSnapshot();
 				this.renderAll(false);
 			},
 			onOpenStatsOverview: () => {

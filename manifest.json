@@ -1,7 +1,7 @@
 {
   "id": "curio",
   "name": "Curio",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "minAppVersion": "1.7.0",
   "description": "Editorial archive analytics studio with property-driven dashboards, Bases-style library explorer, calendar, and diary.",
   "author": "saimdeniz",

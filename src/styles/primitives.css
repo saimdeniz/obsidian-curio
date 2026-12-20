@@ -803,8 +803,7 @@
 	.beacon-root .bc-dp-pad {
 		height: 36px;
 	}
-	.beacon-root.beacon-root button.bc-dropdown-item,
-	.beacon-root.beacon-root .bc-popover-item {
+	.beacon-root.beacon-root button.bc-dropdown-item {
 		min-height: 40px;
 		padding: 8px 12px;
 		font-size: 13px;

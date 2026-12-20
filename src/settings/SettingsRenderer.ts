@@ -148,7 +148,10 @@ export class SettingsRenderer {
 			backBtn.onclick = () => this.cb.onCloseSettings?.();
 		}
 
-		const rerenderLocal = () => this.render(container);
+		const rerenderLocal = () => {
+			if (!container.isConnected) return;
+			this.render(container);
+		};
 
 		if (this.activeTab === 'spaces') {
 			renderSpacesTab({

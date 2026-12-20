@@ -431,12 +431,6 @@
 	white-space: nowrap;
 }
 
-.bc-prop-picker-type {
-	font-size: 10px;
-	color: var(--bc-ink-faint);
-	flex-shrink: 0;
-}
-
 .bc-prop-picker-empty {
 	padding: 10px 6px;
 	text-align: center;
@@ -504,12 +498,6 @@
 	flex-shrink: 0;
 }
 
-.bc-tag-rating {
-	font-family: var(--bc-font-mono);
-	font-size: 11px;
-	color: var(--bc-hue-1);
-}
-
 .bc-tag-count {
 	font-family: var(--bc-font-mono);
 	font-size: 11.5px;
@@ -554,6 +542,8 @@
 	cursor: pointer;
 	box-shadow: none;
 	transition: border-color 0.16s ease, transform 0.14s ease;
+	content-visibility: auto;
+	contain-intrinsic-size: 230px 182px;
 	contain: layout style paint;
 }
 
@@ -571,6 +561,7 @@
 	background: var(--bc-surface-subtle);
 	border-bottom: 1px solid var(--bc-border);
 	overflow: hidden;
+	contain: strict;
 }
 
 .bc-tag-collage.count-1 {

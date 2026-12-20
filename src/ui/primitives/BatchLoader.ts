@@ -55,7 +55,8 @@ export function attachBatchLoader(params: BatchLoaderParams): void {
 
 	sentinel.onclick = loadMore;
 
-	const obs = new IntersectionObserver((entries) => {
+	const IO = parent.ownerDocument.defaultView?.IntersectionObserver ?? IntersectionObserver;
+	const obs = new IO((entries) => {
 		if (entries.some(e => e.isIntersecting)) loadMore();
 	}, { rootMargin });
 	obs.observe(sentinel);

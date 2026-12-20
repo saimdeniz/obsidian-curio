@@ -64,24 +64,25 @@ export interface StudioTopBarParams {
 }
 
 const CUSTOMIZABLE_TABS: { id: StudioViewMode; labelKey: () => string; icon: string }[] = [
-	{ id: 'home',      labelKey: () => t('nav_home'),      icon: 'home' },
-	{ id: 'records',   labelKey: () => t('nav_records'),   icon: 'layout-grid' },
-	{ id: 'calendar',  labelKey: () => t('nav_calendar'),  icon: 'calendar' },
-	{ id: 'dashboard', labelKey: () => t('nav_dashboard'), icon: 'bar-chart-2' },
-	{ id: 'profile',   labelKey: () => t('nav_profile'),   icon: 'user' },
-	{ id: 'diary',     labelKey: () => t('nav_diary'),     icon: 'history' },
-	{ id: 'notes',     labelKey: () => t('nav_notes'),     icon: 'file-text' },
-	{ id: 'tags',      labelKey: () => t('nav_tags'),      icon: 'layers' },
+	{ id: 'home',       labelKey: () => t('nav_home'),       icon: 'home' },
+	{ id: 'records',    labelKey: () => t('nav_records'),    icon: 'layout-grid' },
+	{ id: 'calendar',   labelKey: () => t('nav_calendar'),   icon: 'calendar' },
+	{ id: 'dashboard',  labelKey: () => t('nav_dashboard'),  icon: 'bar-chart-2' },
+	{ id: 'profile',    labelKey: () => t('nav_profile'),    icon: 'user' },
+	{ id: 'diary',      labelKey: () => t('nav_diary'),      icon: 'history' },
+	{ id: 'collection', labelKey: () => t('nav_collection'), icon: 'bookmark' },
+	{ id: 'activity',   labelKey: () => t('nav_activity'),   icon: 'activity' },
+	{ id: 'awards',     labelKey: () => t('nav_awards'),     icon: 'trophy' },
 ];
 
 function isViewAvailable(id: StudioViewMode, activeSpace: SpaceConfig | null): boolean {
 	if (id === 'dashboard') return true;
-	if (id === 'home') return Boolean(activeSpace);
-	if (id === 'calendar') return Boolean(activeSpace && activeSpace.features.calendarEnabled);
-	if (id === 'records' || id === 'profile') return Boolean(activeSpace);
-	if (id === 'diary') return Boolean(activeSpace && activeSpace.features.diaryEnabled);
-	if (id === 'notes') return Boolean(activeSpace && activeSpace.features.notesEnabled);
-	if (id === 'tags') return Boolean(activeSpace && activeSpace.features.tagsEnabled !== false);
+	if (!activeSpace) return false;
+	if (id === 'home' || id === 'records' || id === 'profile' || id === 'collection') return true;
+	if (id === 'calendar') return Boolean(activeSpace.features.calendarEnabled);
+	if (id === 'diary') return Boolean(activeSpace.features.diaryEnabled);
+	if (id === 'activity') return activeSpace.features.activityEnabled !== false;
+	if (id === 'awards') return activeSpace.features.awardsEnabled !== false;
 	return false;
 }
 
@@ -109,8 +110,9 @@ export function renderStudioTopBar(params: StudioTopBarParams): void {
 	}
 
 	host.empty();
-	const showTimeControls = settings.activeView === 'dashboard';
-	const supportsEdit = settings.activeView === 'dashboard' || settings.activeView === 'home' || settings.activeView === 'profile';
+	const isStatsView = settings.activeView === 'dashboard' || settings.activeView === 'profile_stats';
+	const showTimeControls = isStatsView;
+	const supportsEdit = isStatsView || settings.activeView === 'home' || settings.activeView === 'profile';
 
 	const bar = host.createEl('header', { cls: 'bc-topbar' });
 	bar.dataset.hasTime = showTimeControls ? 'true' : 'false';
@@ -185,7 +187,7 @@ export function renderStudioTopBar(params: StudioTopBarParams): void {
 		});
 		createIcon(btn, meta.icon, 15, 'bc-nav-tab-ico');
 		btn.createSpan({ text: label, cls: 'bc-nav-tab-lbl' });
-		btn.dataset.active = String(settings.activeView === tabId);
+		btn.dataset.active = String(settings.activeView === tabId || (tabId === 'dashboard' && isStatsView));
 		btn.onclick = () => onNavigateView(tabId);
 		navTabButtons.push({ btn, label });
 	}
@@ -396,69 +398,123 @@ export function renderStudioTopBar(params: StudioTopBarParams): void {
 			host: stepper,
 			key: 'period-jump',
 			align: 'right',
-			width: '256px',
+			width: '248px',
 		});
 		pop.addClass('bc-period-jump-pop');
 
-		const head = pop.createDiv('bc-hdr-pop-head');
-		head.createDiv({ text: t('period_jump_title'), cls: 'bc-hdr-pop-title' });
-
 		const yearsSet = collectAvailableYears();
-		const sortedYears = [...yearsSet].sort((a, b) => b - a);
-		const yearsGrid = pop.createDiv('bc-period-jump-years');
-		for (const yr of sortedYears) {
-			const btn = yearsGrid.createEl('button', {
+		const now = new Date();
+		const nowYear = now.getUTCFullYear();
+		const nowMonth = now.getUTCMonth() + 1;
+		const months = tList('months_short');
+
+		let viewMode: 'years' | 'months' = settings.activeTimeScope === 'month' ? 'months' : 'years';
+		let cursorYear = settings.activeYear;
+		let pageEndYear = Math.max(nowYear, settings.activeYear);
+
+		const drawPicker = () => {
+			pop.empty();
+			const head = pop.createDiv('bc-pj-head');
+			const nav = head.createDiv('bc-pj-nav');
+
+			const prevStep = nav.createEl('button', {
 				type: 'button',
-				text: String(yr),
-				cls: 'bc-period-jump-btn bc-mono',
+				cls: 'bc-pj-step-btn',
+				attr: { 'aria-label': t('inspector_prev') },
 			});
-			if (yr === settings.activeYear) btn.addClass('is-active');
-			btn.onclick = async () => {
-				settings.activeYear = yr;
+			createIcon(prevStep, 'chevron-left', 13);
+
+			const titleBtn = nav.createEl('button', {
+				type: 'button',
+				cls: 'bc-pj-title-btn bc-mono',
+			});
+
+			const nextStep = nav.createEl('button', {
+				type: 'button',
+				cls: 'bc-pj-step-btn',
+				attr: { 'aria-label': t('inspector_next') },
+			});
+			createIcon(nextStep, 'chevron-right', 13);
+
+			const todayBtn = head.createEl('button', {
+				type: 'button',
+				text: t('cal_today'),
+				cls: 'bc-pj-today-btn bc-mono',
+			});
+			todayBtn.onclick = async () => {
+				settings.activeYear = nowYear;
+				settings.activeMonth = nowMonth;
 				syncPeriodUi();
-				if (settings.activeTimeScope === 'year') close();
-				else {
-					yearsGrid.querySelectorAll('.bc-period-jump-btn').forEach(el => el.classList.remove('is-active'));
-					btn.addClass('is-active');
-				}
+				close();
 				await onTimeChanged();
 			};
-		}
 
-		if (settings.activeTimeScope === 'month') {
-			const months = tList('months_short');
-			const monthsGrid = pop.createDiv('bc-period-jump-months');
-			for (let m = 1; m <= 12; m++) {
-				const btn = monthsGrid.createEl('button', {
-					type: 'button',
-					text: months[m - 1] ?? String(m),
-					cls: 'bc-period-jump-btn bc-mono',
-				});
-				if (m === settings.activeMonth) btn.addClass('is-active');
-				btn.onclick = async () => {
-					settings.activeMonth = m;
-					syncPeriodUi();
-					close();
-					await onTimeChanged();
+			const grid = pop.createDiv('bc-pj-grid');
+
+			if (viewMode === 'months') {
+				titleBtn.setText(String(cursorYear));
+				titleBtn.onclick = () => {
+					viewMode = 'years';
+					pageEndYear = Math.max(nowYear, cursorYear);
+					drawPicker();
 				};
-			}
-		}
+				prevStep.onclick = () => { cursorYear -= 1; drawPicker(); };
+				nextStep.onclick = () => { cursorYear += 1; drawPicker(); };
 
-		const foot = pop.createDiv('bc-hdr-pop-foot');
-		const todayBtn = foot.createEl('button', {
-			type: 'button',
-			text: t('period_jump_today'),
-			cls: 'bc-btn bc-btn-accent bc-mono',
-		});
-		todayBtn.classList.add('bc-w-full');
-		todayBtn.onclick = async () => {
-			const now = new Date();
-			settings.activeYear = now.getUTCFullYear();
-			settings.activeMonth = now.getUTCMonth() + 1;
-			syncPeriodUi();
-			close();
-			await onTimeChanged();
+				for (let m = 1; m <= 12; m++) {
+					const btn = grid.createEl('button', {
+						type: 'button',
+						text: months[m - 1] ?? String(m),
+						cls: 'bc-period-jump-btn bc-mono',
+					});
+					if (cursorYear === settings.activeYear && m === settings.activeMonth) {
+						btn.addClass('is-active');
+					}
+					if (cursorYear === nowYear && m === nowMonth) {
+						btn.addClass('is-today');
+					}
+					btn.onclick = async () => {
+						settings.activeYear = cursorYear;
+						settings.activeMonth = m;
+						syncPeriodUi();
+						close();
+						await onTimeChanged();
+					};
+				}
+			} else {
+				const startYr = pageEndYear - 11;
+				titleBtn.setText(`${startYr}–${pageEndYear}`);
+				titleBtn.disabled = true;
+				prevStep.onclick = () => { pageEndYear -= 12; drawPicker(); };
+				nextStep.onclick = () => { pageEndYear += 12; drawPicker(); };
+
+				for (let yr = pageEndYear; yr >= startYr; yr--) {
+					const btn = grid.createEl('button', {
+						type: 'button',
+						text: String(yr),
+						cls: 'bc-period-jump-btn bc-mono',
+					});
+					if (yr === settings.activeYear) btn.addClass('is-active');
+					if (yr === nowYear) btn.addClass('is-today');
+					if (!yearsSet.has(yr)) btn.addClass('is-empty');
+					btn.onclick = async () => {
+						settings.activeYear = yr;
+						cursorYear = yr;
+						syncPeriodUi();
+						if (settings.activeTimeScope === 'month') {
+							viewMode = 'months';
+							drawPicker();
+							await onTimeChanged();
+						} else {
+							close();
+							await onTimeChanged();
+						}
+					};
+				}
+			}
 		};
+
+		drawPicker();
 	};
 
 	next.onclick = async () => {
@@ -547,11 +603,12 @@ export function renderStudioTopBar(params: StudioTopBarParams): void {
 			if (activeSpace.features.diaryEnabled) {
 				addItem('history', t('nav_diary'), '', settings.activeView === 'diary', () => onNavigateView('diary'));
 			}
-			if (activeSpace.features.notesEnabled) {
-				addItem('file-text', t('nav_notes'), '', settings.activeView === 'notes', () => onNavigateView('notes'));
+			addItem('bookmark', t('nav_collection'), '', settings.activeView === 'collection', () => onNavigateView('collection'));
+			if (activeSpace.features.activityEnabled !== false) {
+				addItem('activity', t('nav_activity'), '', settings.activeView === 'activity', () => onNavigateView('activity'));
 			}
-			if (activeSpace.features.tagsEnabled !== false) {
-				addItem('layers', t('nav_tags'), '', settings.activeView === 'tags', () => onNavigateView('tags'));
+			if (activeSpace.features.awardsEnabled !== false) {
+				addItem('trophy', t('nav_awards'), '', settings.activeView === 'awards', () => onNavigateView('awards'));
 			}
 			pop.createDiv('bc-flyout-sep');
 		}
@@ -664,4 +721,11 @@ export function renderStudioTopBar(params: StudioTopBarParams): void {
 			rafId = null;
 		}
 	});
+}
+
+/** Tears down ResizeObserver and addon topbar actions for a given topbar host (call on leaf close). */
+export function cleanupStudioTopBar(host: HTMLElement | null): void {
+	if (!host) return;
+	topbarCleanups.get(host)?.();
+	topbarCleanups.delete(host);
 }

@@ -1,4 +1,11 @@
-import type { CalendarDimMode, CalendarLayoutMode, PropertyDescriptor, SpaceConfig, VaultRecord } from '../../types';
+import type {
+	CalendarDimMode,
+	CalendarLayoutMode,
+	CalendarPreset,
+	PropertyDescriptor,
+	SpaceConfig,
+	VaultRecord,
+} from '../../types';
 import { formatDateUTC } from '../../core/DateUtils';
 import {
 	closePopoverForHost,
@@ -41,6 +48,9 @@ export interface CalendarSidebarParams {
 	onToggleHideEmpty: (hide: boolean) => void | Promise<void>;
 	onChangeDimRule: (prop: string, value: string, mode: CalendarDimMode) => void | Promise<void>;
 	onToggleMetaField: (field: string) => void;
+	onApplyPreset?: (preset: CalendarPreset) => void | Promise<void>;
+	onSavePreset?: (name: string) => void | Promise<void>;
+	onDeletePreset?: (presetId: string) => void | Promise<void>;
 }
 
 export interface CalendarSidebarHandle {
@@ -70,6 +80,7 @@ export function renderCalendarSidebar(params: CalendarSidebarParams): CalendarSi
 		onCollapseToggle, onStepPeriod, onJumpToday, onSelectDay, onChangeLayout, onChangeDateField,
 		secondaryDateField, onChangeSecondaryDateField,
 		onSearchChange, onToggleCovers, onToggleHideEmpty, onChangeDimRule, onToggleMetaField,
+		onApplyPreset, onSavePreset, onDeletePreset,
 	} = params;
 
 	const monthsFull = tList('months_full');
@@ -191,6 +202,87 @@ export function renderCalendarSidebar(params: CalendarSidebarParams): CalendarSi
 			cell.dataset.active = 'true';
 		}
 		cell.onclick = () => onSelectDay(iso);
+	}
+
+	// 2b. Saved Calendar Presets (1-click switching between e.g. Release Radar & Play History)
+	if (space && onApplyPreset && onSavePreset) {
+		const presets = space.calendarPresets ?? [];
+		const presetBlock = expandedBody.createDiv('bc-cal-side-block bc-cal-presets-block');
+		const pHead = presetBlock.createDiv('bc-cal-presets-head');
+		pHead.createDiv({ text: t('cal_presets'), cls: 'bc-cal-side-lbl bc-mono' });
+
+		const saveToggle = pHead.createEl('button', {
+			type: 'button',
+			cls: 'bc-cal-preset-add-btn bc-mono',
+			text: t('cal_preset_save'),
+		});
+
+		const addRow = presetBlock.createDiv('bc-cal-preset-form bc-hidden');
+		const nameIn = addRow.createEl('input', {
+			type: 'text',
+			cls: 'bc-input bc-cal-preset-input',
+			placeholder: t('cal_preset_name_ph'),
+		});
+		const confirmBtn = addRow.createEl('button', {
+			type: 'button',
+			cls: 'bc-btn bc-btn-accent bc-cal-preset-ok',
+			attr: { 'aria-label': t('save') },
+		});
+		createIcon(confirmBtn, 'check', 12);
+
+		const commitPreset = () => {
+			const trimmed = nameIn.value.trim();
+			if (!trimmed) return;
+			nameIn.value = '';
+			addRow.classList.add('bc-hidden');
+			void onSavePreset(trimmed);
+		};
+		confirmBtn.onclick = commitPreset;
+		nameIn.addEventListener('keydown', (e) => {
+			if (e.key === 'Enter') { e.preventDefault(); commitPreset(); }
+			else if (e.key === 'Escape') { e.preventDefault(); addRow.classList.add('bc-hidden'); }
+		});
+		saveToggle.onclick = () => {
+			const nextHidden = !addRow.classList.contains('bc-hidden');
+			addRow.classList.toggle('bc-hidden', nextHidden);
+			if (!nextHidden) {
+				nameIn.value = secondaryDateField ? `${activeDateField} + ${secondaryDateField}` : activeDateField;
+				nameIn.focus();
+				nameIn.select();
+			}
+		};
+
+		if (presets.length > 0) {
+			const listEl = presetBlock.createDiv('bc-cal-preset-list');
+			for (const pr of presets) {
+				const isMatch =
+					pr.dateField === activeDateField &&
+					(pr.secondaryDateField ?? '') === (secondaryDateField ?? '') &&
+					(!pr.layout || pr.layout === layout);
+				const chip = listEl.createDiv('bc-cal-preset-chip');
+				chip.dataset.active = String(isMatch);
+				const pickBtn = chip.createEl('button', {
+					type: 'button',
+					cls: 'bc-cal-preset-pick',
+					text: pr.name,
+					attr: { title: pr.secondaryDateField ? `${pr.dateField} + ${pr.secondaryDateField}` : pr.dateField },
+				});
+				pickBtn.onclick = () => void onApplyPreset(pr);
+
+				if (onDeletePreset) {
+					const delBtn = chip.createEl('button', {
+						type: 'button',
+						cls: 'bc-cal-preset-del',
+						attr: { 'aria-label': t('remove_widget') },
+					});
+					createIcon(delBtn, 'x', 10);
+					delBtn.onclick = (e) => {
+						e.stopPropagation();
+						void onDeletePreset(pr.id);
+					};
+				}
+			}
+		}
 	}
 
 	// 3. Layout Switcher (Grid | List | Agenda — Trakt parity!)

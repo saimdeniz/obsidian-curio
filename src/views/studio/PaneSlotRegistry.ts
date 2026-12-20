@@ -34,13 +34,14 @@ export function computePaneCacheKey(params: PaneCacheKeyParams): string {
 		return `${s.locale}|${s.activeSpaceId}|${editMode}|${dataVersion}`;
 	}
 	if (view === 'records') {
-		return `${s.locale}|${s.activeSpaceId}|${s.listNavigationMode ?? 'scroll'}|${s.listPageSize ?? 48}|${JSON.stringify(drilldownFilter)}|${dataVersion}`;
+		const sp = s.spaces.find(x => x.id === s.activeSpaceId);
+		return `${s.locale}|${s.activeSpaceId}|${sp?.activeBaseViewId ?? ''}|${s.listNavigationMode ?? 'scroll'}|${s.listPageSize ?? 48}|${JSON.stringify(drilldownFilter)}|${dataVersion}`;
 	}
-	if (view === 'diary' || view === 'notes' || view === 'tags') {
+	if (view === 'diary' || view === 'notes' || view === 'tags' || view === 'collection' || view === 'ratings' || view === 'lists') {
 		return `${s.locale}|${s.activeSpaceId}|${s.listNavigationMode ?? 'scroll'}|${s.listPageSize ?? 48}|${dataVersion}`;
 	}
 	if (view === 'addon') {
-		return `${s.locale}|${s.activeSpaceId}|${activeAddonViewId ?? ''}|${JSON.stringify(addonViewParams ?? null)}|${JSON.stringify(addonDrilldownFilter ?? null)}|${dataVersion}`;
+		return `${s.locale}|${s.activeSpaceId}|${activeAddonViewId ?? ''}|${s.listNavigationMode ?? 'scroll'}|${s.listPageSize ?? 48}|${JSON.stringify(addonViewParams ?? null)}|${JSON.stringify(addonDrilldownFilter ?? null)}|${dataVersion}`;
 	}
 	return `${s.locale}|${s.activeSpaceId}|${dataVersion}`;
 }
@@ -64,16 +65,8 @@ export class PaneSlotRegistry {
 	private slots = new Map<StudioViewMode, PaneSlot>();
 	private activeView: StudioViewMode | null = null;
 
-	getActiveView(): StudioViewMode | null {
-		return this.activeView;
-	}
-
 	getActiveSlotElement(): HTMLElement | null {
 		return this.activeView ? (this.slots.get(this.activeView)?.el ?? null) : null;
-	}
-
-	getSlot(view: StudioViewMode): PaneSlot | undefined {
-		return this.slots.get(view);
 	}
 
 	/**

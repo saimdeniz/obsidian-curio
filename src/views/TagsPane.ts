@@ -1,7 +1,6 @@
 import type { BeaconSettings, FilterOperator, PropertyDescriptor, SpaceConfig, TagsViewMode, VaultRecord } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
 import { FormulaEngine } from '../core/FormulaEngine';
-import { extractRecordRating } from '../core/RatingUtils';
 import {
 	attachBatchLoader,
 	closePopoverForHost,
@@ -12,11 +11,12 @@ import {
 	renderPaginationBar,
 } from '../ui/primitives';
 import { formatLocaleNumber, t } from '../i18n';
+import { renderPageHeroBand } from '../ui/PageHeroBand';
 import { getCategoryCandidateFields } from './home/HomeHelpers';
 
 const alphaCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
-export type TagsSortMode = 'count' | 'rating' | 'alpha';
+export type TagsSortMode = 'count' | 'alpha';
 type MinCountFilter = '0' | '2' | '5' | '10' | '20';
 
 export interface TagsPaneCallbacks {
@@ -38,9 +38,6 @@ interface AggregatedTag {
 	label: string;
 	drillValue: string;
 	count: number;
-	ratingSum: number;
-	ratingCount: number;
-	avgRating: number | null;
 	covers: { src: string; title: string }[];
 	seenCoverSrcs: Set<string>;
 }
@@ -90,7 +87,7 @@ export class TagsPane {
 		this.timerWin = null;
 	}
 
-	render(container: HTMLElement): void {
+	render(container: HTMLElement, heroRightHost?: HTMLElement): void {
 		this.clearSearchTimer();
 		this.clearObservers();
 		const { settings, spaceIndex } = this.cb;
@@ -158,37 +155,32 @@ export class TagsPane {
 			this.activePropByScope.set(scopeKey, activeProp);
 		}
 
-		const hasRatingField = Boolean(space.features.diaryRatingField);
-		if (!hasRatingField && this.sortMode === 'rating') {
-			this.sortMode = 'count';
-		}
-
 		const getViewMode = (): TagsViewMode => space.features.tagsViewMode ?? 'dense';
 
-		// ── Shell + Unified Page Header (Matches Games · Notes / Games · History 1:1) ──
+		// ── Shell + Unified Page Hero Band (or embedded Collection Hero Right Controls) ──
 		const wrap = container.createDiv('bc-tags-container');
-		const subbar = wrap.createDiv('bc-subbar bc-diary-subbar');
-		const subLeft = subbar.createDiv('bc-subbar-left');
-		subLeft.createEl('h1', {
-			text: `${space.name} · ${t('nav_tags')}`,
-			cls: 'bc-page-title',
-		});
-		const metaEl = subLeft.createSpan({ cls: 'bc-subbar-meta' });
+		let metaEl: HTMLElement | null = null;
+		let subRight!: HTMLElement;
+		if (heroRightHost) {
+			heroRightHost.empty();
+			subRight = heroRightHost;
+		} else {
+			renderPageHeroBand({
+				parent: wrap,
+				title: t('nav_tags'),
+				subtitle: activeProp || space.name,
+				accentColor: 'var(--bc-hue-1)',
+				renderRight: (r) => {
+					metaEl = r.createSpan({ cls: 'bc-subbar-meta' });
+				},
+			});
+			const subbar = wrap.createDiv('bc-subbar bc-diary-subbar');
+			subRight = subbar.createDiv('bc-subbar-right bc-diary-tools');
+		}
 
-		const subRight = subbar.createDiv('bc-subbar-right bc-diary-tools');
-
-		// 1. Live debounced search (class `.bc-tags-search` for `/` keyboard shortcut)
+		// 1. Min-Count Compact Dropdown (Min: All | 2+ | 5+ | 10+ | 20+)
 		const doc = container.ownerDocument;
 		const win = doc.defaultView ?? window;
-		const searchInput = subRight.createEl('input', {
-			type: 'text',
-			cls: 'bc-input bc-tags-search',
-			placeholder: t('tags_filter_ph'),
-			value: this.searchQuery,
-		});
-		searchInput.classList.add('bc-s-202');
-
-		// 2. Min-Count Compact Dropdown (Min: All | 2+ | 5+ | 10+ | 20+)
 		createEditorialDropdown<MinCountFilter>({
 			parent: subRight,
 			align: 'right',
@@ -209,10 +201,9 @@ export class TagsPane {
 			},
 		});
 
-		// 3. Sort Dropdown (Most Used | Highest Rated | A → Z)
+		// 2. Sort Dropdown (Most Used | A → Z)
 		const sortOptions: { value: TagsSortMode; label: string }[] = [
 			{ value: 'count', label: t('tags_sort_count') },
-			...(hasRatingField ? [{ value: 'rating' as TagsSortMode, label: t('tags_sort_rating') }] : []),
 			{ value: 'alpha', label: t('tags_sort_alpha') },
 		];
 		createEditorialDropdown({
@@ -229,7 +220,7 @@ export class TagsPane {
 			},
 		});
 
-		// 4. View Switcher (Dense Index | Visual Cards)
+		// 3. View Switcher (Dense Index | Visual Cards)
 		createEditorialSegmented<TagsViewMode>({
 			parent: subRight,
 			value: getViewMode(),
@@ -243,6 +234,15 @@ export class TagsPane {
 				await this.cb.onSave(false);
 			},
 		});
+
+		// 4. Live debounced search always far-right (unified 200px alignment across Collection tabs)
+		const searchInput = subRight.createEl('input', {
+			type: 'text',
+			cls: 'bc-input bc-tags-search',
+			placeholder: t('tags_filter_ph'),
+			value: this.searchQuery,
+		});
+		searchInput.classList.add('bc-s-202');
 
 		// ── Secondary Row: Property Chips (+ Property Picker Popover) ──
 		const chipsRow = wrap.createDiv('bc-tax-chips');
@@ -417,20 +417,13 @@ export class TagsPane {
 
 			if (this.sortMode === 'count') {
 				filtered.sort((a, b) => b.count - a.count || alphaCollator.compare(a.label, b.label));
-			} else if (this.sortMode === 'rating') {
-				filtered.sort((a, b) => {
-					const ar = a.avgRating ?? -Infinity;
-					const br = b.avgRating ?? -Infinity;
-					if (br !== ar) return br - ar;
-					return b.count - a.count || alphaCollator.compare(a.label, b.label);
-				});
 			} else {
 				filtered.sort((a, b) => alphaCollator.compare(a.label, b.label));
 			}
 
 			if (!activeProp) {
 				// Every property chip was toggled OFF: clean empty prompt with a one-click restore
-				metaEl.setText('');
+				metaEl?.setText('');
 				const emptyEl = gridHost.createDiv('bc-empty-state');
 				emptyEl.createDiv({ text: t('tags_empty'), cls: 'bc-empty-desc' });
 				const restore = emptyEl.createEl('button', { type: 'button', text: t('hdr_reset'), cls: 'bc-btn bc-btn-ghost bc-mono' });
@@ -438,7 +431,7 @@ export class TagsPane {
 				return;
 			}
 
-			metaEl.setText(t('tags_values_meta', { prop: activeProp, count: formatLocaleNumber(filtered.length) }));
+			metaEl?.setText(t('tags_values_meta', { prop: activeProp, count: formatLocaleNumber(filtered.length) }));
 
 			if (!filtered.length) {
 				gridHost.createDiv('bc-empty-state').createDiv({ text: t('tags_empty'), cls: 'bc-empty-desc' });
@@ -472,13 +465,6 @@ export class TagsPane {
 
 				const rightEl = createDiv();
 				rightEl.className = 'bc-tag-tile-right';
-
-				if (item.avgRating !== null) {
-					const rEl = createSpan();
-					rEl.className = 'bc-tag-rating bc-mono';
-					rEl.textContent = `★ ${formatLocaleNumber(item.avgRating, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}`;
-					rightEl.appendChild(rEl);
-				}
 
 				const cntEl = createSpan();
 				cntEl.className = 'bc-tag-count bc-mono';
@@ -542,12 +528,6 @@ export class TagsPane {
 				const cntSpan = createSpan();
 				cntSpan.textContent = t('results_count', { count: item.count });
 				metaRow.appendChild(cntSpan);
-				if (item.avgRating !== null) {
-					const rSpan = createSpan();
-					rSpan.className = 'bc-tag-rating bc-mono';
-					rSpan.textContent = `★ ${formatLocaleNumber(item.avgRating, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}`;
-					metaRow.appendChild(rSpan);
-				}
 				body.appendChild(metaRow);
 
 				card.appendChild(body);
@@ -588,8 +568,8 @@ export class TagsPane {
 				attachBatchLoader({
 					parent: gridHost,
 					total: filtered.length,
-					batchSize: viewMode === 'cards' ? 24 : 60,
-					rootMargin: '600px',
+					batchSize: viewMode === 'cards' ? 18 : 60,
+					rootMargin: '400px',
 					registerObserver: (obs) => this.activeObservers.push(obs),
 					onRenderBatch: (start, end) => appendSlice(start, end),
 				});
@@ -631,7 +611,6 @@ export class TagsPane {
 
 		const records = spaceIndex.getBaseRecords(sp);
 		const coverKey = sp.roles.coverImage;
-		const hasRating = Boolean(sp.features.diaryRatingField);
 
 		for (const rec of records) {
 			const rawVal = FormulaEngine.getRecordValue(rec, propKey, sp.formulas);
@@ -648,8 +627,6 @@ export class TagsPane {
 
 			if (!values.length) continue;
 
-			const rating = hasRating ? extractRecordRating(rec, sp) : null;
-			const ratingNum = rating ? rating.raw : null;
 			let resolvedCover: string | null | undefined;
 			const getCover = (): string | null => {
 				if (resolvedCover === undefined) {
@@ -671,9 +648,6 @@ export class TagsPane {
 						label: val.label,
 						drillValue: val.drillValue,
 						count: 0,
-						ratingSum: 0,
-						ratingCount: 0,
-						avgRating: null,
 						covers: [],
 						seenCoverSrcs: new Set<string>(),
 					};
@@ -681,10 +655,6 @@ export class TagsPane {
 				}
 
 				entry.count++;
-				if (ratingNum !== null && Number.isFinite(ratingNum)) {
-					entry.ratingSum += ratingNum;
-					entry.ratingCount++;
-				}
 				if (entry.covers.length < 3) {
 					const src = getCover();
 					if (src && !entry.seenCoverSrcs.has(src)) {
@@ -695,11 +665,6 @@ export class TagsPane {
 			}
 		}
 
-		const out: AggregatedTag[] = [];
-		for (const entry of map.values()) {
-			entry.avgRating = entry.ratingCount > 0 ? entry.ratingSum / entry.ratingCount : null;
-			out.push(entry);
-		}
-		return out;
+		return Array.from(map.values());
 	}
 }

@@ -346,6 +346,7 @@
 	justify-content: space-between;
 	gap: 6px;
 	min-width: 0;
+	min-height: 14px;
 }
 
 /* ── Adaptive Profile / Archive Banner (240px Expanded ↔ 104px Slim, Smooth!) ── */
@@ -452,9 +453,9 @@
 	transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1), height 0.28s cubic-bezier(0.22, 1, 0.36, 1), font-size 0.28s ease;
 }
 
-.bc-hero-avatar.is-lg { width: 60px; height: 60px; font-size: 24px; }
-.bc-hero-avatar.is-md { width: 52px; height: 52px; font-size: 20px; }
-.bc-hero-avatar.is-sm { width: 42px; height: 42px; font-size: 16px; }
+.bc-hero-avatar.is-lg { width: 78px; height: 78px; font-size: 30px; }
+.bc-hero-avatar.is-md { width: 56px; height: 56px; font-size: 21px; }
+.bc-hero-avatar.is-sm { width: 44px; height: 44px; font-size: 17px; }
 .bc-hero-avatar img { width: 100%; height: 100%; object-fit: cover; }
 
 .bc-hero-meta-col { min-width: 0; }
@@ -637,4 +638,155 @@
 		opacity: 1;
 		pointer-events: auto;
 	}
+}
+
+/* ── Banner Mascot / Sticker (MyAnimeList-inspired, Direct Drag & Resize) ── */
+.bc-banner-sticker {
+	position: absolute;
+	left: var(--bc-sticker-x, 82%);
+	bottom: var(--bc-sticker-y, 0px);
+	height: var(--bc-sticker-h, 200px);
+	width: auto;
+	max-width: none;
+	object-fit: contain;
+	pointer-events: none;
+	user-select: none;
+	z-index: 2;
+	transform: translateX(-50%) scaleX(var(--bc-sticker-flip, 1));
+	filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.35));
+	transition: opacity 0.2s ease, height 0.24s ease;
+}
+
+.bc-banner-sticker-box {
+	position: absolute;
+	left: var(--bc-sticker-x, 82%);
+	bottom: var(--bc-sticker-y, 0px);
+	height: var(--bc-sticker-h, 200px);
+	width: max-content;
+	max-width: none;
+	white-space: nowrap;
+	z-index: 20;
+	transform: translateX(-50%);
+	cursor: grab;
+	user-select: none;
+	touch-action: none;
+	border: 1.5px dashed color-mix(in srgb, var(--bc-accent) 80%, #fff);
+	border-radius: var(--bc-radius);
+	background: rgba(14, 14, 16, 0.14);
+}
+
+.bc-banner-sticker-box.is-dragging {
+	cursor: grabbing;
+	border-style: solid;
+	border-color: var(--bc-accent);
+}
+
+.bc-banner-sticker-img {
+	height: 100%;
+	width: auto;
+	max-width: none;
+	flex-shrink: 0;
+	display: block;
+	object-fit: contain;
+	pointer-events: none;
+	transform: scaleX(var(--bc-sticker-flip, 1));
+	filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.35));
+}
+
+.bc-sticker-edit-bar {
+	position: absolute;
+	top: 6px;
+	left: 50%;
+	transform: translateX(-50%);
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	padding: 2px 5px;
+	border-radius: var(--bc-radius);
+	border: 1px solid rgba(255, 255, 255, 0.22);
+	background: rgba(14, 14, 16, 0.88);
+	backdrop-filter: blur(6px);
+	color: #fff;
+	font-size: 10px;
+	white-space: nowrap;
+	z-index: 6;
+}
+
+.beacon-root.beacon-root button.bc-sticker-bar-btn {
+	width: 20px;
+	height: 20px;
+	min-height: 20px;
+	padding: 0;
+	border: none;
+	border-radius: 2px;
+	background: transparent;
+	color: #fff;
+	font-size: 12px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
+	box-shadow: none;
+}
+
+.beacon-root.beacon-root button.bc-sticker-bar-btn:hover {
+	background: var(--bc-accent-soft);
+	color: var(--bc-accent);
+}
+
+.bc-sticker-bar-sz {
+	padding: 0 4px;
+	font-size: 10px;
+	color: rgba(255, 255, 255, 0.85);
+}
+
+.bc-sticker-resize-handle {
+	position: absolute;
+	width: 12px;
+	height: 12px;
+	border-radius: 50%;
+	border: 2px solid #fff;
+	background: var(--bc-accent);
+	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+	z-index: 7;
+	transition: transform 0.12s ease;
+}
+
+.bc-sticker-resize-handle:hover {
+	transform: scale(1.22);
+}
+
+.bc-sticker-resize-handle.is-nw { top: -6px; left: -6px; cursor: nwse-resize; }
+.bc-sticker-resize-handle.is-ne { top: -6px; right: -6px; cursor: nesw-resize; }
+.bc-sticker-resize-handle.is-sw { bottom: -6px; left: -6px; cursor: nesw-resize; }
+.bc-sticker-resize-handle.is-se { bottom: -6px; right: -6px; cursor: nwse-resize; }
+
+.bc-profile-banner.is-compact .bc-banner-sticker {
+	height: min(var(--bc-sticker-h, 200px), 116px);
+}
+
+.bc-prof-preview-sticker-host {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	z-index: 3;
+	pointer-events: none;
+}
+
+.bc-prof-preview-sticker-host .bc-banner-sticker-box {
+	pointer-events: auto;
+}
+
+.bc-media-input-row {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.beacon-root.beacon-root button.bc-media-upload-btn {
+	flex-shrink: 0;
+	padding: 0 9px;
+	gap: 5px;
+	font-size: 11.5px;
+	border: 1px solid var(--bc-border);
 }

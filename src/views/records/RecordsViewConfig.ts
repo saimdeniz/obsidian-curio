@@ -1,4 +1,4 @@
-import type { BaseLayoutType, PropertyDescriptor, SavedBaseView, SpaceConfig } from '../../types';
+import type { BaseLayoutType, PropertyDescriptor, SavedBaseView, ShelfViewMode, SpaceConfig } from '../../types';
 import { cloneFilterGroup } from '../../core/QueryEngine';
 import { uid } from '../../core/utils';
 import {
@@ -10,6 +10,7 @@ import {
 	createIcon,
 	setButtonContent,
 } from '../../ui/primitives';
+import { applyPosterDisplayVars } from '../../ui/primitives/PosterDisplayPopover';
 import { createDefaultBaseView } from '../../settings/SettingsRenderer';
 import { t } from '../../i18n';
 
@@ -27,24 +28,50 @@ function cloneBaseView(src: SavedBaseView): SavedBaseView {
 	};
 }
 
+/** Applies live `--bc-card-*` CSS variables to a Library / Addon Collection results host. */
+export function applyRecordsCardVars(
+	target: HTMLElement | null | undefined,
+	activeView: SavedBaseView,
+	cardSize: number,
+	aspectRatio: number,
+	imageFit?: 'cover' | 'contain',
+): void {
+	if (!target) return;
+	applyPosterDisplayVars(
+		target,
+		'card',
+		{
+			cardSize,
+			aspectRatio: Math.max(0.4, aspectRatio || 1.35),
+			imageFit: imageFit ?? activeView.imageFit ?? 'cover',
+		},
+		{
+			width: '--bc-card-min',
+			ratio: '--bc-card-aspect',
+			fit: '--bc-card-fit',
+		},
+	);
+}
+
 /** Saved Views Switcher + Configure View Popover (Cards/Table, Card Size, Image Property, Fit, Aspect Ratio). */
 export function renderViewSwitcherButton(params: {
 	parent: HTMLElement;
 	space: SpaceConfig;
 	activeView: SavedBaseView;
 	schema: PropertyDescriptor[];
+	hideShelfLayout?: boolean;
 	onSave: (fullRefresh?: boolean) => Promise<void>;
 	onLiveCardStyle: (cardSize: number, aspectRatio: number, imageFit?: 'cover' | 'contain') => void;
 	rerender: () => void;
 }): void {
-	const { parent, space, activeView, schema, onSave, onLiveCardStyle, rerender } = params;
+	const { parent, space, activeView, schema, hideShelfLayout, onSave, onLiveCardStyle, rerender } = params;
 
 	const wrap = parent.createDiv('bc-dropdown');
-	const btn = wrap.createEl('button', { type: 'button', cls: 'bc-btn', attr: { title: activeView.name } });
-	btn.classList.add('bc-s-216');
+	const btn = wrap.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-view-switcher-btn', attr: { title: activeView.name } });
 
+	const layoutIcon = (l: BaseLayoutType) => l === 'cards' ? 'layout-grid' : l === 'shelf' ? 'library' : 'table';
 	const leftPart = btn.createSpan('bc-view-pick-inner');
-	createIcon(leftPart, activeView.layout === 'cards' ? 'layout-grid' : 'table', 15);
+	createIcon(leftPart, layoutIcon(activeView.layout), 15);
 	leftPart.createSpan({ text: activeView.name, cls: 'bc-view-pick-label' });
 	const chev = createIcon(btn, 'chevron-down', 13);
 	chev.classList.add('bc-s-135');
@@ -58,39 +85,67 @@ export function renderViewSwitcherButton(params: {
 		const showList = () => {
 			pop.el.classList.add('bc-s-217');
 			pop.el.empty();
-			const list = pop.el.createDiv('bc-dropdown-list bc-scroll');
-			for (const sv of space.baseViews) {
-				const row = list.createDiv('bc-view-row');
 
-				const pick = row.createEl('button', {
-					type: 'button',
-					cls: 'bc-dropdown-item bc-view-pick',
-					attr: { title: sv.name },
+			let viewFilter = '';
+			if (space.baseViews.length >= 3) {
+				const searchBox = pop.el.createDiv('bc-views-search-wrap');
+				createIcon(searchBox, 'search', 13, 'bc-views-search-ico');
+				const searchIn = searchBox.createEl('input', {
+					type: 'text',
+					cls: 'bc-views-search-in',
+					placeholder: t('base_search_views'),
 				});
-				pick.dataset.active = String(sv.id === activeView.id);
-				const pickLeft = pick.createSpan('bc-view-pick-inner');
-				createIcon(pickLeft, sv.layout === 'cards' ? 'layout-grid' : 'table', 14);
-				pickLeft.createSpan({ text: sv.name, cls: 'bc-view-pick-label', attr: { title: sv.name } });
-				pick.onclick = async () => {
-					space.activeBaseViewId = sv.id;
-					pop.close();
-					await onSave(false);
-					rerender();
-				};
-
-				const cfgBtn = row.createEl('button', {
-					type: 'button',
-					cls: 'bc-btn bc-btn-ghost',
-					attr: { title: t('base_configure_view') },
+				searchIn.addEventListener('input', () => {
+					viewFilter = searchIn.value.trim().toLowerCase();
+					renderViewRows();
 				});
-				createIcon(cfgBtn, 'chevron-right', 13);
-				cfgBtn.classList.add('bc-s-219');
-				cfgBtn.onclick = (ev) => {
-					ev.stopPropagation();
-					space.activeBaseViewId = sv.id;
-					showConfigure(sv);
-				};
 			}
+
+			const list = pop.el.createDiv('bc-dropdown-list bc-scroll');
+			const renderViewRows = () => {
+				list.empty();
+				const matching = viewFilter
+					? space.baseViews.filter(sv => sv.name.toLowerCase().includes(viewFilter))
+					: space.baseViews;
+				for (const sv of matching) {
+					const row = list.createDiv('bc-view-row');
+
+					const pick = row.createEl('button', {
+						type: 'button',
+						cls: 'bc-dropdown-item bc-view-pick',
+						attr: { title: sv.name },
+					});
+					pick.dataset.active = String(sv.id === activeView.id);
+					const pickLeft = pick.createSpan('bc-view-pick-inner');
+					createIcon(pickLeft, layoutIcon(sv.layout), 14);
+					pickLeft.createSpan({ text: sv.name, cls: 'bc-view-pick-label', attr: { title: sv.name } });
+					pick.onclick = async () => {
+						space.activeBaseViewId = sv.id;
+						pop.close();
+						await onSave(false);
+						rerender();
+					};
+
+					const cfgBtn = row.createEl('button', {
+						type: 'button',
+						cls: 'bc-btn bc-btn-ghost',
+						attr: { title: t('base_configure_view') },
+					});
+					createIcon(cfgBtn, 'chevron-right', 13);
+					cfgBtn.classList.add('bc-s-219');
+					cfgBtn.onclick = async (ev) => {
+						ev.stopPropagation();
+						const switched = space.activeBaseViewId !== sv.id;
+						space.activeBaseViewId = sv.id;
+						if (switched) {
+							await onSave(false);
+							rerender();
+						}
+						showConfigure(sv);
+					};
+				}
+			};
+			renderViewRows();
 
 			const foot = pop.el.createDiv('bc-pop-divider');
 			foot.classList.add('bc-s-218');
@@ -164,14 +219,17 @@ export function renderViewSwitcherButton(params: {
 
 			const lLbl = sec.createDiv({ text: t('base_layout') });
 			lLbl.classList.add('bc-s-15');
+			const layoutOptions: { value: BaseLayoutType; label: string; icon: string }[] = [
+				{ value: 'cards', label: t('base_layout_cards'), icon: 'layout-grid' },
+				{ value: 'table', label: t('base_layout_table'), icon: 'table' },
+				...(!hideShelfLayout ? [{ value: 'shelf' as BaseLayoutType, label: t('base_layout_shelf'), icon: 'library' }] : []),
+			];
+			const effectiveLayout: BaseLayoutType = hideShelfLayout && v.layout === 'shelf' ? 'cards' : v.layout;
 			createEditorialSegmented<BaseLayoutType>({
 				parent: sec,
 				fullWidth: true,
-				value: v.layout,
-				options: [
-					{ value: 'cards', label: t('base_layout_cards'), icon: 'layout-grid' },
-					{ value: 'table', label: t('base_layout_table'), icon: 'table' },
-				],
+				value: effectiveLayout,
+				options: layoutOptions,
 				onChange: async (layout) => {
 					v.layout = layout;
 					await onSave(false);
@@ -180,76 +238,102 @@ export function renderViewSwitcherButton(params: {
 				},
 			});
 
-			const imgLbl = sec.createDiv({ text: t('base_image_prop') });
-			imgLbl.classList.add('bc-s-15');
-			const textProps = schema.filter(p => p.kind === 'note' && p.type === 'text');
-			createEditorialDropdown({
-				parent: sec,
-				fullWidth: true,
-				mono: true,
-				value: v.imageProperty,
-				options: [{ value: '', label: t('none') }, ...textProps.map(p => ({ value: p.key, label: p.key }))],
-				onChange: async (val) => { v.imageProperty = val; await onSave(false); rerender(); showConfigure(v); },
-			});
+			const curShelfMode: ShelfViewMode = v.shelfMode ?? space.coverStudio?.shelf?.mode ?? 'bookshelf';
+			if (effectiveLayout === 'shelf') {
+				const shLbl = sec.createDiv({ text: t('cs_shelf_heading') });
+				shLbl.classList.add('bc-s-15');
+				createEditorialSegmented<ShelfViewMode>({
+					parent: sec,
+					fullWidth: true,
+					value: curShelfMode,
+					options: [
+						{ value: 'bookshelf', label: t('cs_shelf_bookshelf_short') },
+						{ value: 'gameshelf_spine', label: t('cs_shelf_spine_short') },
+						{ value: 'gameshelf_box', label: t('cs_shelf_box_short') },
+					],
+					onChange: async (mode) => {
+						v.shelfMode = mode;
+						await onSave(false);
+						rerender();
+						showConfigure(v);
+					},
+				});
+			}
 
-			// Inline Display controls directly inside the single Configure View popover (no nested second popup!)
-			const dispDivider = sec.createDiv('bc-pop-divider');
-			dispDivider.classList.add('bc-s-223');
+			// Show Cover Image & Card Size/Fit/Aspect controls ONLY when the active layout actually renders cover cards/boxes
+			const supportsCoverDisplay = effectiveLayout === 'cards' || (effectiveLayout === 'shelf' && curShelfMode === 'gameshelf_box');
+			if (supportsCoverDisplay) {
+				const imgLbl = sec.createDiv({ text: t('base_image_prop') });
+				imgLbl.classList.add('bc-s-15');
+				const textProps = schema.filter(p => p.kind === 'note' && p.type === 'text');
+				createEditorialDropdown({
+					parent: sec,
+					fullWidth: true,
+					mono: true,
+					value: v.imageProperty,
+					options: [{ value: '', label: t('none') }, ...textProps.map(p => ({ value: p.key, label: p.key }))],
+					onChange: async (val) => { v.imageProperty = val; await onSave(false); rerender(); showConfigure(v); },
+				});
 
-			createEditorialSlider({
-				parent: dispDivider,
-				label: t('base_card_size'),
-				min: 130,
-				max: 300,
-				step: 5,
-				value: v.cardSize,
-				formatValue: (val) => `${val}px`,
-				onInput: (val) => {
-					v.cardSize = val;
-					onLiveCardStyle(v.cardSize, v.aspectRatio, v.imageFit);
-				},
-				onChange: async (val) => {
-					v.cardSize = val;
-					onLiveCardStyle(v.cardSize, v.aspectRatio, v.imageFit);
-					await onSave(false);
-				},
-			});
+				// Inline Display controls directly inside the single Configure View popover (no nested second popup!)
+				const dispDivider = sec.createDiv('bc-pop-divider');
+				dispDivider.classList.add('bc-s-223');
 
-			const fitLbl = sec.createDiv({ text: t('base_image_fit') });
-			fitLbl.classList.add('bc-s-224');
-			createEditorialSegmented<'cover' | 'contain'>({
-				parent: sec,
-				fullWidth: true,
-				value: v.imageFit ?? 'cover',
-				options: [
-					{ value: 'cover', label: t('base_fit_cover') },
-					{ value: 'contain', label: t('base_fit_contain') },
-				],
-				onChange: async (fit) => {
-					v.imageFit = fit;
-					onLiveCardStyle(v.cardSize, v.aspectRatio, v.imageFit);
-					await onSave(false);
-				},
-			});
+				createEditorialSlider({
+					parent: dispDivider,
+					label: t('base_card_size'),
+					min: 130,
+					max: 300,
+					step: 5,
+					value: v.cardSize,
+					formatValue: (val) => `${val}px`,
+					onInput: (val) => {
+						v.cardSize = val;
+						onLiveCardStyle(v.cardSize, v.aspectRatio, v.imageFit);
+					},
+					onChange: async (val) => {
+						v.cardSize = val;
+						onLiveCardStyle(v.cardSize, v.aspectRatio, v.imageFit);
+						await onSave(false);
+					},
+				});
 
-			createEditorialSlider({
-				parent: sec,
-				label: t('base_aspect_ratio'),
-				min: 0.55,
-				max: 2.0,
-				step: 0.05,
-				value: v.aspectRatio,
-				formatValue: (val) => val.toFixed(2),
-				onInput: (val) => {
-					v.aspectRatio = val;
-					onLiveCardStyle(v.cardSize, v.aspectRatio, v.imageFit);
-				},
-				onChange: async (val) => {
-					v.aspectRatio = val;
-					onLiveCardStyle(v.cardSize, v.aspectRatio, v.imageFit);
-					await onSave(false);
-				},
-			});
+				const fitLbl = sec.createDiv({ text: t('base_image_fit') });
+				fitLbl.classList.add('bc-s-224');
+				createEditorialSegmented<'cover' | 'contain'>({
+					parent: sec,
+					fullWidth: true,
+					value: v.imageFit ?? 'cover',
+					options: [
+						{ value: 'cover', label: t('base_fit_cover') },
+						{ value: 'contain', label: t('base_fit_contain') },
+					],
+					onChange: async (fit) => {
+						v.imageFit = fit;
+						onLiveCardStyle(v.cardSize, v.aspectRatio, v.imageFit);
+						await onSave(false);
+					},
+				});
+
+				createEditorialSlider({
+					parent: sec,
+					label: t('base_aspect_ratio'),
+					min: 0.55,
+					max: 2.0,
+					step: 0.05,
+					value: v.aspectRatio,
+					formatValue: (val) => val.toFixed(2),
+					onInput: (val) => {
+						v.aspectRatio = val;
+						onLiveCardStyle(v.cardSize, v.aspectRatio, v.imageFit);
+					},
+					onChange: async (val) => {
+						v.aspectRatio = val;
+						onLiveCardStyle(v.cardSize, v.aspectRatio, v.imageFit);
+						await onSave(false);
+					},
+				});
+			}
 		};
 
 		showList();

@@ -539,20 +539,6 @@
 	background: var(--bc-accent-soft);
 }
 
-.bc-index-val-row {
-	display: flex;
-	align-items: baseline;
-	gap: 8px;
-	min-width: 0;
-}
-
-.bc-metric-sub-row {
-	display: flex;
-	align-items: center;
-	flex-wrap: wrap;
-	gap: 8px;
-}
-
 .bc-delta-badge {
 	font-size: 10.5px;
 	padding: 1px 5px;

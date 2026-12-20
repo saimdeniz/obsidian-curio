@@ -1,22 +1,52 @@
 import type { FilterGroup, FilterRule, GroupByConfig, SortRule, TableSummaryType } from './records';
 import type { IndexMetricConfig, NumberFormatConfig, WidgetConfig, WidgetSpan } from './widgets';
 
-export type ThemeMode = 'dark' | 'light';
+export type ResolvedThemeMode = 'dark' | 'light';
+export type ThemeMode = 'system' | ResolvedThemeMode;
 export type LocaleCode = 'en' | 'tr';
-export type StudioViewMode = 'home' | 'dashboard' | 'records' | 'calendar' | 'diary' | 'notes' | 'tags' | 'profile' | 'settings' | 'addon';
+export type StudioViewMode =
+	| 'home'
+	| 'dashboard'
+	| 'profile_stats'
+	| 'records'
+	| 'calendar'
+	| 'diary'
+	| 'notes'
+	| 'tags'
+	| 'collection'
+	| 'ratings'
+	| 'awards'
+	| 'lists'
+	| 'activity'
+	| 'profile'
+	| 'settings'
+	| 'addon';
 export type TimeScope = 'library' | 'year' | 'month';
 export type BackgroundMode = 'default' | 'solid' | 'gradient';
 export type GradientStyle = 'top-glow' | 'diagonal' | 'radial';
 export type InspectorSortMode = 'note' | 'type' | 'alpha';
+export type InspectorViewMode = 'studio' | 'yaml';
+export type InspectorSectionStyle = 'action_bar' | 'stats_strip' | 'dates_strip' | 'tag_rows' | 'meta_grid';
+export type WikilinkModifierKey = 'ctrl' | 'alt' | 'shift';
+
+export interface InspectorSectionConfig {
+	id: string;
+	title: string;
+	style: InspectorSectionStyle;
+	fields: string[];
+	collapsed?: boolean;
+}
 export type SeasonTheme = 'default' | 'winter' | 'autumn' | 'spring' | 'summer';
 export type CalendarLayoutMode = 'grid' | 'agenda' | 'list';
 export type CalendarDimMode = 'show' | 'fade' | 'hide';
 export type DiaryLayoutMode = 'ledger' | 'posters';
 export type NotesSourceMode = 'heading' | 'property' | 'body';
 export type ListPaginationMode = 'scroll' | 'pagination';
+export type PageWidthMode = 'full' | 'centered';
+export type ArchiveBannerMode = 'default' | 'profile_only' | 'hidden';
 export type NotesLayoutMode = 'feed' | 'grid';
 export type TagsViewMode = 'dense' | 'cards';
-export type HomeBlockType = 'ytd' | 'custom_shelf' | 'in_progress' | 'upcoming' | 'recent' | 'on_this_day' | 'last_30_days' | 'pinned_view' | 'pinned_widget';
+export type HomeBlockType = 'ytd' | 'custom_shelf' | 'in_progress' | 'upcoming' | 'recent' | 'on_this_day' | 'last_30_days' | 'pinned_view' | 'pinned_widget' | 'widget';
 export type HomeShelfRuleMode = 'date_span' | 'date_upcoming' | 'date_recent' | 'date_on_this_day' | 'property_match' | 'all';
 export type HomeShelfFilterOp = 'is' | 'is_not' | 'contains' | 'not_empty';
 export type BlockWidth = 'full' | 'half';
@@ -48,6 +78,7 @@ export interface HomeBlockConfig {
 	type: HomeBlockType;
 	title?: string;
 	viewId?: string;               // For pinned_view
+	widgetId?: string;             // For widget (links to an entry in space.homeWidgets for unified reordering)
 	ruleMode?: HomeShelfRuleMode;  // Universal shelf data rule (date_span | date_upcoming | date_recent | property_match | all)
 	startDateField?: string;       // For date_span (any date property)
 	endDateField?: string;         // For date_span (any date property)
@@ -61,6 +92,15 @@ export interface HomeBlockConfig {
 	width?: BlockWidth;            // Full (100%) or Half (50% side-by-side)
 }
 
+export interface BannerStickerConfig {
+	path: string;                  // Vault path or URL (PNG / GIF / WebP)
+	enabled: boolean;
+	x: number;                     // 0..100 horizontal % along banner
+	y: number;                     // -40..40 vertical offset px from banner bottom
+	height: number;                // 64..260 sticker display height px
+	flipX?: boolean;               // Optional horizontal mirror
+}
+
 export interface ProfileConfig {
 	displayName: string;
 	bio?: string;
@@ -68,6 +108,8 @@ export interface ProfileConfig {
 	bannerPath?: string;           // Vault image path or URL
 	bannerFocusY?: number;         // 0..100 vertical focal point %
 	showBanner?: boolean;          // Default: true
+	mediaFolder?: string;          // Vault folder for local uploads (default: Attachments/curio)
+	bannerSticker?: BannerStickerConfig; // Optional MyAnimeList-inspired mascot/sticker on banners
 }
 
 export interface AmbientConfig {
@@ -79,6 +121,17 @@ export interface CalendarDimRule {
 	property: string;
 	value: string;                 // 'true' | 'false' | exact category text
 	mode: CalendarDimMode;
+}
+
+export interface CalendarPreset {
+	id: string;
+	name: string;
+	dateField: string;
+	secondaryDateField?: string;
+	layout?: CalendarLayoutMode;
+	showCovers?: boolean;
+	hideEmptyDays?: boolean;
+	dimRule?: CalendarDimRule;
 }
 
 export interface CanvasBackgroundConfig {
@@ -110,16 +163,22 @@ export interface SpaceFeatures {
 	calendarEnabled: boolean;      // Default: true
 	diaryEnabled: boolean;         // Default: false (opt-in per Space)
 	diaryShowInProgress?: boolean; // Default: true (opt-out per Space)
+	diaryInProgressMode?: 'date_span' | 'property'; // Default: 'date_span' (startDate set, endDate empty)
+	diaryInProgressField?: string; // Property key when diaryInProgressMode === 'property'
+	diaryInProgressValue?: string; // Optional expected value (empty = any truthy/non-empty value)
 	diaryStartDate?: string;       // Dedicated History start date (e.g. startDate)
 	diaryEndDate?: string;         // Dedicated History completion/entry date (e.g. endDate)
-	diaryDisplayFields?: string[]; // Up to 3 user-chosen metadata columns on History rows
+	diaryDisplayFields?: string[]; // Up to 4 user-chosen metadata columns on History Ledger rows
 	diaryLayout?: DiaryLayoutMode; // 'ledger' (default) | 'posters'
 	diaryRatingField?: string;     // Dynamic discovered numeric rating field (e.g. personalRating)
 	diaryRatingScale?: number;     // Max rating scale (5 | 10 | 100 | custom) -> normalized to 5★
+	favoriteProperty?: string;     // Optional YAML property for two-way Favorites sync
+	favoriteValue?: string;        // Optional value to match (default: boolean true / truthy)
 	diaryPosterStyle?: PosterDisplayConfig; // Optional Space override for Poster History cards
 	notesEnabled?: boolean;        // Default: false (opt-in per Space)
 	notesSourceMode?: NotesSourceMode; // 'heading' | 'property' | 'body'
-	notesHeading?: string;         // Markdown heading title (e.g. "Notes", "Review")
+	notesHeading?: string;         // Primary Markdown heading title (e.g. "Notes", "Review")
+	notesHeadings?: string[];      // Optional multi-tab Markdown headings (e.g. ["Notes", "Review", "Quotes"])
 	notesProperty?: string;        // Frontmatter text property when notesSourceMode === 'property'
 	notesLayout?: NotesLayoutMode; // 'feed' (default) | 'grid'
 	notesPosterStyle?: PosterDisplayConfig; // Optional Space override for Notes covers
@@ -127,14 +186,86 @@ export interface SpaceFeatures {
 	tagsEnabled?: boolean;         // Default: true (opt-out per Space)
 	tagsProperties?: string[];     // User-pinned taxonomy properties in Tags view
 	tagsViewMode?: TagsViewMode;   // 'dense' (default) | 'cards'
+	ratingsEnabled?: boolean;      // Default: true (Profile Ratings & Favorites tab)
+	awardsEnabled?: boolean;       // Default: true (Profile Awards tab — year-based awards)
+	awardsDateField?: string;      // Optional date property restricting eligible entries per award year
+	awardsCategories?: string[];   // Customizable per-Space award categories
+	listsEnabled?: boolean;        // Default: true (WeTrakr-style Static & Dynamic Lists)
+	activityEnabled?: boolean;     // Default: true (WeTrakr-style Activity & Habits)
 }
 
-export type BaseLayoutType = 'cards' | 'table';
+export interface SpaceListConfig {
+	id: string;
+	name: string;
+	description?: string;
+	kind: 'static' | 'dynamic';
+	itemPaths?: string[];          // Ordered filePaths for static lists
+	filters?: FilterGroup;         // Live filter rules for dynamic lists
+	progressRule?: FilterRule;     // Zero-hardcoding completion rule (any property + operator + value)
+	createdAt: number;
+}
+
+export type BaseLayoutType = 'cards' | 'table' | 'shelf';
+export type CoverSlotPosition = 'top_left' | 'top_right' | 'bottom_left' | 'bottom_right';
+export type CoverCornerDirection = 'row' | 'column';
+export type CoverSlotDisplayMode = 'logo_or_text' | 'logo' | 'icon_text' | 'text';
+export type CoverLogoPackId = 'gaming' | 'streaming';
+export type ShelfViewMode = 'bookshelf' | 'gameshelf_spine' | 'gameshelf_box';
+
+export interface CoverSlotConfig {
+	position: CoverSlotPosition;
+	property: string;
+	mode: CoverSlotDisplayMode;
+	/** Optional Lucide icon ID attached directly to this corner slot (e.g. 'heart', 'clock'). */
+	icon?: string;
+	/** Optional custom hex color for this slot's badge background. */
+	color?: string;
+	/** For boolean properties: render only when value is true (default: true). */
+	onlyWhenTrue?: boolean;
+}
+
+export interface CoverValueStyle {
+	/** Optional Lucide icon ID (e.g. 'gamepad-2', 'check-circle'). */
+	icon?: string;
+	/** Optional uploaded/vault image path or URL (PNG/SVG/WebP). */
+	image?: string;
+	/** Optional custom hex color shared across Cover Badges & Shelf top bands. */
+	color?: string;
+	/** When true, hides this value from cover corner overlays. */
+	hidden?: boolean;
+}
+
+export interface CoverProgressConfig {
+	enabled: boolean;
+	currentProperty: string;
+	totalProperty: string;
+	showLabel?: boolean;
+}
+
+export interface ShelfConfig {
+	mode: ShelfViewMode;
+	thicknessProperty?: string;    // Optional numeric property scaling Bookshelf spine width (e.g. pages)
+	stripeProperty?: string;       // Optional property coloring Gameshelf top band & platform logo
+	showTitleOnSpine?: boolean;    // Default: true
+}
+
+export interface CoverStudioConfig {
+	slots?: CoverSlotConfig[];
+	cornerLayouts?: Partial<Record<CoverSlotPosition, CoverCornerDirection>>;
+	enabledLogoPacks?: CoverLogoPackId[];
+	logoMappings?: Record<string, string>; // legacy lowercase value -> vault path / URL / pack:<id>
+	valueColors?: Record<string, string>;  // legacy lowercase value -> custom hex color
+	/** Property-scoped value visuals keyed by `${property.toLowerCase()}::${value.toLowerCase()}`. */
+	valueStyles?: Record<string, CoverValueStyle>;
+	progress?: CoverProgressConfig;
+	shelf?: ShelfConfig;
+}
 
 export interface SavedBaseView {
 	id: string;
 	name: string;
 	layout: BaseLayoutType;
+	shelfMode?: ShelfViewMode;     // Optional per-view Physical Shelf mode override (falls back to space.coverStudio.shelf.mode)
 	cardSize: number;              // 130 – 320px
 	imageProperty: string;         // '' for none
 	imageFit: 'cover' | 'contain';
@@ -154,6 +285,21 @@ export interface DashboardTabConfig {
 	indexStrip: IndexMetricConfig[];
 	filter?: FilterGroup;          // Optional tab-scoped filter applied to all widgets & KPIs in this tab
 	drillTarget?: string;          // Optional tab-level default Click-Opens view ('records'/undefined = Library, or active Addon Space View ID)
+	insightProperty?: string;      // Optional Hero insight pill property key (''/undefined = Auto, '__none__' = Hidden)
+}
+
+export interface ProfileShowcaseConfig {
+	showAllTimeHero?: boolean;          // Default: true (Full-Bleed All-Time Hero + Latest Highlights ribbon)
+	heroMetricField?: string;           // Any numeric property (e.g. playTime, pages) or '' for total count
+	heroMetricAgg?: 'sum' | 'avg' | 'count';
+	heroMetricLabel?: string;           // Custom display label
+	showSpotlight?: boolean;            // Default: true (#1 Hero + 2x2 Runner-Ups)
+	spotlightField?: string;            // Any numeric property
+	spotlightTitle?: string;            // Custom section title
+	showBreakdowns?: boolean;           // Default: true (3-column dynamic property breakdowns)
+	breakdownFields?: string[];         // Up to 3 user-selected Space properties
+	breakdownTitles?: string[];         // Optional custom headings per column
+	showHabitsRatings?: boolean;        // Default: true (2x2 Habits + Ratings spectrum)
 }
 
 export interface PinnedLinkConfig {
@@ -184,10 +330,12 @@ export interface SpaceConfig {
 	calendarSidebarCollapsed?: boolean;
 	calendarMetaFields?: string[];   // Up to 2 optional metadata fields on Calendar cards/rows
 	calendarDimRule?: CalendarDimRule;
+	calendarPresets?: CalendarPreset[];
 	calendarPosterStyle?: PosterDisplayConfig; // Optional Space override for Calendar poster cards
 	pinnedFavorites?: string[];      // Up to 6 pinned record filePaths (zero YAML required)
 	homePinnedViewIds?: string[];    // Legacy SavedBaseView ids (auto-migrated into homeBlocks)
 	homeShowYtd?: boolean;           // Active toggle for the Home Dashboard YTD progress strip (default: true)
+	homeYtdDateField?: string;       // Optional date property override for the 12-month YTD Tempo Strip
 	homeBlocks?: HomeBlockConfig[];  // User-customizable Home Dashboard poster shelves
 	homeHeroMetrics?: HomeHeroMetric[]; // Optional 1–6 customizable hero KPI tiles (default: 4 built-in presets)
 	homeWidgets?: WidgetConfig[];    // Full Stats Widget Engine widgets embedded on Dashboard!
@@ -196,12 +344,21 @@ export interface SpaceConfig {
 	profileBentoItems?: ProfileBentoItem[]; // Optional 1–6 customizable Profile Bento cards (default: 4 built-in presets)
 	profileShowBento?: boolean;      // Default: true
 	profileShowFavorites?: boolean;  // Default: true
+	profileShowcase?: ProfileShowcaseConfig; // Zero-hardcoded WeTrakr Profile Showcase settings
 	profileCategoryField?: string;   // Optional field for Profile Bento Top Category card
 	pinnedLinkProperties?: (string | PinnedLinkConfig)[]; // Up to 6 user-pinned URL properties with optional custom labels
 	inspectorPinnedReadouts?: string[]; // Up to 4 user-pinned formatted readout properties/formulas in SideInspector
 	inspectorQuickCols?: 2 | 3 | 4; // Quick Fields grid column count (default: 2)
 	inspectorQuickFields?: string[]; // Custom Spotlight / Quick Fields in SideInspector v2
 	inspectorHiddenFields?: string[]; // Custom Technical / Hidden Fields in SideInspector v2
+	inspectorSections?: InspectorSectionConfig[]; // Customizable Studio View sections per Space (Side Inspector v3)
+	inspectorHideEmpty?: boolean; // Hide empty fields while reading in Side Inspector (default: true)
+	inspectorYamlGrouped?: boolean; // Group YAML Details by property type into collapsible sections (default: true)
+	wikilinkDefaultAction?: 'open' | 'filter'; // Default click behavior on [[Wikilinks]] in SideInspector (default: 'open')
+	wikilinkModifierKey?: WikilinkModifierKey; // Modifier key that invokes the opposite action (default: 'ctrl')
+	coverStudio?: CoverStudioConfig; // Cover corner slots, logo packs/custom value logos, 2-prop progress bar, Shelf View config
+	awardsByYear?: Record<string, Record<string, string[]>>; // year -> category -> ordered filePaths (index 0 = Winner)
+	lists?: SpaceListConfig[]; // User-defined Static & Dynamic Lists with zero-hardcoding progress rules
 }
 
 export interface OverviewPinRef {
@@ -225,8 +382,8 @@ export interface StatsOverviewConfig {
 }
 
 export const DEFAULT_OVERVIEW_BUILTINS: OverviewBuiltinCardConfig[] = [
-	{ id: 'archive_mix', span: 4, viewMode: 'donut' },
-	{ id: 'cross_activity', span: 8 },
+	{ id: 'archive_mix', span: 5, viewMode: 'donut' },
+	{ id: 'cross_activity', span: 7 },
 	{ id: 'unified_heatmap', span: 12 },
 ];
 
@@ -250,7 +407,10 @@ export interface BeaconSettings {
 	accentHex: string;             // User custom accent color (default: #C4452B editorial vermilion)
 	background: CanvasBackgroundConfig;
 	hideViewHeader: boolean;       // Hide Obsidian's native .view-header bar on Beacon leaf
+	pageWidth?: PageWidthMode;     // 'full' (edge-to-edge) | 'centered' (editorial max-width, Calendar & Banner stay full-bleed)
+	archiveBannerMode?: ArchiveBannerMode; // 'default' (Profile+sub-tabs) | 'profile_only' | 'hidden'
 	inspectorSortMode?: InspectorSortMode; // Side Inspector property ordering ('note' | 'type' | 'alpha')
+	inspectorViewMode?: InspectorViewMode; // Side Inspector mode ('studio' | 'yaml')
 	listNavigationMode?: ListPaginationMode; // 'scroll' (default) | 'pagination'
 	listPageSize?: number;         // 24 | 48 | 96 | 120 (default: 48)
 	spaces: SpaceConfig[];         // Starts EMPTY ([]) — zero hardcoded tabs!
@@ -264,6 +424,7 @@ export interface BeaconSettings {
 	statsOverview?: StatsOverviewConfig;
 	customTemplates?: SavedDashboardTemplate[];
 	headerTabs?: StudioViewMode[];   // User-customized top bar tabs (default: home, records, calendar, dashboard)
+	profileTabOrder?: StudioViewMode[]; // User-customized order for Profile Archive sub-nav bar
 	profile?: ProfileConfig;
 	ambient?: AmbientConfig;
 }
@@ -299,7 +460,10 @@ export const DEFAULT_SETTINGS: BeaconSettings = {
 	accentHex: '#C4452B',
 	background: { ...DEFAULT_BACKGROUND },
 	hideViewHeader: true,
+	pageWidth: 'full',
+	archiveBannerMode: 'default',
 	inspectorSortMode: 'note',
+	inspectorViewMode: 'studio',
 	listNavigationMode: 'scroll',
 	listPageSize: 48,
 	spaces: [],

@@ -1,10 +1,12 @@
-import type { SpaceConfig, VaultRecord } from '../../types';
+import type { InspectorViewMode, SpaceConfig, SpaceListConfig, VaultRecord } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
+import { isRecordFavorite, isYamlFavorite } from '../../core/FavoritesUtils';
 import { FormulaEngine } from '../../core/FormulaEngine';
 import { toFiniteNumber } from '../../core/DateUtils';
-import { safeStr } from '../../core/utils';
+import { safeStr, uid } from '../../core/utils';
 import { appendStarRating, getSpaceRatingConfig, normalizeToFiveStars } from '../../core/RatingUtils';
-import { createIcon } from '../primitives';
+import { renderInspectorCoverProgress } from '../../core/CoverStudio';
+import { closePopoverForHost, createAnchoredPopover, createIcon } from '../primitives';
 import { renderInspectorLinksBar } from '../InspectorLinksBar';
 import { t } from '../../i18n';
 
@@ -12,15 +14,26 @@ export interface InspectorHeaderParams {
 	drawer: HTMLElement;
 	rec: VaultRecord;
 	space: SpaceConfig;
+	viewMode: InspectorViewMode;
+	onChangeViewMode: (mode: InspectorViewMode) => void;
 	onOpenNote: () => void;
 	/** Serendipity: shown only when provided. */
 	onPickAnother?: () => void;
 	onClose: () => void;
 }
 
-/** Renders the minimalist fixed top header bar of SideInspector (crumb + icon-only Open + Close ×). */
+/** Renders the minimalist fixed top header bar of SideInspector (zero horizontal shift across Studio <-> YAML). */
 export function renderInspectorHeader(params: InspectorHeaderParams): void {
-	const { drawer, rec, space, onOpenNote, onPickAnother, onClose } = params;
+	const {
+		drawer,
+		rec,
+		space,
+		viewMode,
+		onChangeViewMode,
+		onOpenNote,
+		onPickAnother,
+		onClose,
+	} = params;
 
 	const head = drawer.createDiv('bc-inspector-head');
 	const crumb = head.createSpan({
@@ -30,6 +43,23 @@ export function renderInspectorHeader(params: InspectorHeaderParams): void {
 	crumb.classList.add('bc-s-104');
 
 	const headBtns = head.createDiv('bc-insp-head-btns');
+
+	// Dual-Mode Switcher (Studio View <-> YAML Properties) — fixed position, 0px shift!
+	const modeSeg = headBtns.createDiv('bc-insp-mode-seg bc-mono');
+	const mkModeBtn = (mode: InspectorViewMode, label: string) => {
+		const b = modeSeg.createEl('button', {
+			type: 'button',
+			text: label,
+			cls: 'bc-insp-mode-btn',
+		});
+		b.dataset.active = String(viewMode === mode);
+		b.onclick = (e) => {
+			e.stopPropagation();
+			if (viewMode !== mode) onChangeViewMode(mode);
+		};
+	};
+	mkModeBtn('studio', t('insp_mode_studio'));
+	mkModeBtn('yaml', t('insp_mode_yaml'));
 
 	if (onPickAnother) {
 		const pickBtn = headBtns.createEl('button', {
@@ -69,28 +99,70 @@ export interface InspectorHeroParams {
 	writeProp: (key: string, nextValue: unknown, rerenderSelf?: boolean) => Promise<void>;
 	onToggleFavorite: () => void;
 	onLinksChanged: () => void;
+	onListsChanged?: () => void;
+	/** View History button anchored cleanly in the top-right corner of the Hero card. */
+	onOpenHistory?: () => void;
 }
 
-/** Renders Layer 1: Atmospheric Mini-Hero (cover with corner favorite badge, title, path, 5★ rating) + Pinned Quick-Link Strip. */
+/** Renders Layer 1: Atmospheric Mini-Hero (cover with corner favorite badge, title, top-right List + History actions, path, 5★ rating) + Pinned Quick-Link Strip. */
 export function renderInspectorHero(params: InspectorHeroParams): HTMLElement {
-	const { body, rec, space, spaceIndex, writeProp, onToggleFavorite, onLinksChanged } = params;
+	const { body, rec, space, spaceIndex, writeProp, onToggleFavorite, onLinksChanged, onListsChanged, onOpenHistory } = params;
 
-	const isFav = () => (space.pinnedFavorites ?? []).includes(rec.filePath);
+	const isFav = () => isRecordFavorite(space, rec);
 	const wireFavButton = (btn: HTMLButtonElement) => {
 		const syncFavState = (active: boolean) => {
 			btn.dataset.active = String(active);
 			btn.classList.toggle('is-fav', active);
-			btn.setAttribute('aria-label', active ? t('fav_remove') : t('fav_add'));
+			const yamlFav = isYamlFavorite(space, rec.fields);
+			const pinned = (space.pinnedFavorites ?? []).includes(rec.filePath);
+			btn.setAttribute(
+				'aria-label',
+				yamlFav && !pinned ? t('fav_from_yaml', { prop: space.features.favoriteProperty ?? '' }) : (active ? t('fav_remove') : t('fav_add')),
+			);
 		};
 		syncFavState(isFav());
 		btn.onclick = (e) => {
 			e.stopPropagation();
+			const favProp = space.features.favoriteProperty?.trim();
+			const favValRaw = space.features.favoriteValue?.trim();
+			const nextFav = !isFav();
+			if (favProp) {
+				// Two-way YAML sync: respect configured favoriteValue (boolean / scalar / list)
+				let writeVal: unknown = nextFav;
+				const curRaw = rec.fields[favProp];
+				if (favValRaw) {
+					const low = favValRaw.toLowerCase();
+					if (low === 'true' || low === 'false') {
+						const targetBool = low === 'true';
+						writeVal = nextFav ? targetBool : !targetBool;
+					} else if (Array.isArray(curRaw)) {
+						const filtered: unknown[] = (curRaw as unknown[]).filter(v => {
+							const s = typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' ? String(v) : '';
+							return s.trim().toLowerCase() !== low;
+						});
+						writeVal = nextFav ? [...filtered, favValRaw] : filtered;
+					} else {
+						const num = Number(favValRaw);
+						const scalar = Number.isFinite(num) && favValRaw !== '' ? num : favValRaw;
+						writeVal = nextFav ? scalar : '';
+					}
+				}
+				rec.fields[favProp] = writeVal;
+				space.pinnedFavorites = (space.pinnedFavorites ?? []).filter(fp => fp !== rec.filePath);
+				rec.fileFields['file.favorite'] = nextFav;
+				spaceIndex.invalidate(space.id);
+				syncFavState(nextFav);
+				void writeProp(favProp, writeVal, false).then(() => onToggleFavorite());
+				return;
+			}
 			const cur = [...(space.pinnedFavorites ?? [])];
 			const idx = cur.indexOf(rec.filePath);
 			if (idx >= 0) cur.splice(idx, 1);
 			else cur.push(rec.filePath);
 			space.pinnedFavorites = cur;
-			syncFavState(idx < 0);
+			rec.fileFields['file.favorite'] = isRecordFavorite(space, rec);
+			spaceIndex.invalidate(space.id);
+			syncFavState(isFav());
 			onToggleFavorite();
 		};
 	};
@@ -131,6 +203,154 @@ export function renderInspectorHero(params: InspectorHeroParams): HTMLElement {
 		wireFavButton(favBtn);
 	}
 
+	// Top-right Hero action group: Add to List + View History
+	const showListsBtn = space.features.listsEnabled !== false;
+	if (showListsBtn || onOpenHistory) {
+		const heroActions = hero.createDiv('bc-insp-hero-actions');
+
+		if (showListsBtn) {
+			const staticLists = () => (space.lists ?? []).filter(l => l.kind === 'static');
+			const countMemberships = () => staticLists().filter(l => (l.itemPaths ?? []).includes(rec.filePath)).length;
+
+			const listBtn = heroActions.createEl('button', {
+				type: 'button',
+				cls: 'bc-insp-ico-btn bc-insp-hero-list-btn',
+				attr: { 'aria-label': t('insp_add_to_list'), title: t('insp_add_to_list') },
+			});
+			createIcon(listBtn, 'list-plus', 14);
+			const syncListBtn = () => {
+				const cnt = countMemberships();
+				listBtn.dataset.active = String(cnt > 0);
+				listBtn.classList.toggle('is-accent', cnt > 0);
+				listBtn.setAttribute('title', cnt > 0 ? `${t('insp_add_to_list')} (${cnt})` : t('insp_add_to_list'));
+			};
+			syncListBtn();
+
+			listBtn.onclick = (e) => {
+				e.stopPropagation();
+				const popKey = `insp-add-list-${rec.filePath}`;
+				if (closePopoverForHost(listBtn, popKey)) return;
+				const { el: pop } = createAnchoredPopover({
+					host: listBtn,
+					key: popKey,
+					align: 'right',
+					width: '276px',
+				});
+				pop.addClass('bc-insp-list-pop');
+				let listFilter = '';
+
+				const drawPop = () => {
+					pop.empty();
+					const lists = staticLists();
+					const activeCnt = countMemberships();
+
+					const head = pop.createDiv('bc-insp-list-head');
+					const headL = head.createDiv('bc-insp-list-head-l');
+					createIcon(headL, 'list-checks', 13);
+					headL.createSpan({ text: t('insp_add_to_list'), cls: 'bc-insp-list-title bc-mono' });
+					if (activeCnt > 0) {
+						head.createSpan({ text: `${activeCnt}`, cls: 'bc-insp-list-sel-pill bc-mono' });
+					}
+
+					if (lists.length > 5) {
+						const filterIn = pop.createEl('input', {
+							type: 'text',
+							cls: 'bc-input bc-insp-list-filter',
+							placeholder: t('base_search'),
+							value: listFilter,
+						});
+						filterIn.addEventListener('input', () => {
+							listFilter = filterIn.value;
+							renderRows();
+						});
+					}
+
+					const rowsHost = pop.createDiv('bc-insp-list-scroll bc-scroll');
+					const renderRows = () => {
+						rowsHost.empty();
+						const q = listFilter.trim().toLowerCase();
+						const shown = q ? lists.filter(l => l.name.toLowerCase().includes(q)) : lists;
+						if (!shown.length) {
+							rowsHost.createDiv({ text: t('insp_lists_empty'), cls: 'bc-insp-list-empty bc-mono' });
+							return;
+						}
+						for (const lst of shown) {
+							const inList = (lst.itemPaths ?? []).includes(rec.filePath);
+							const row = rowsHost.createEl('button', { type: 'button', cls: 'bc-insp-list-row' });
+							row.dataset.active = String(inList);
+
+							const box = row.createSpan('bc-insp-list-chk');
+							if (inList) createIcon(box, 'check', 11);
+
+							row.createSpan({ text: lst.name, cls: 'bc-insp-list-name' });
+							row.createSpan({ text: String(lst.itemPaths?.length ?? 0), cls: 'bc-insp-list-cnt bc-mono' });
+
+							row.onclick = () => {
+								const paths = [...(lst.itemPaths ?? [])];
+								const idx = paths.indexOf(rec.filePath);
+								if (idx >= 0) paths.splice(idx, 1);
+								else paths.push(rec.filePath);
+								lst.itemPaths = paths;
+								syncListBtn();
+								drawPop();
+								onListsChanged?.();
+							};
+						}
+					};
+					renderRows();
+
+					const createRow = pop.createDiv('bc-insp-list-create');
+					const newIn = createRow.createEl('input', {
+						type: 'text',
+						cls: 'bc-input bc-insp-list-new-in',
+						placeholder: t('insp_new_list_ph'),
+					});
+					const addOk = createRow.createEl('button', {
+						type: 'button',
+						cls: 'bc-btn bc-btn-accent bc-insp-list-new-btn',
+						attr: { 'aria-label': t('insp_add_to_list') },
+					});
+					createIcon(addOk, 'plus', 13);
+
+					const commitNew = () => {
+						const name = newIn.value.trim();
+						if (!name) return;
+						if (!space.lists) space.lists = [];
+						const nl: SpaceListConfig = {
+							id: uid('list'),
+							name,
+							kind: 'static',
+							itemPaths: [rec.filePath],
+							createdAt: Date.now(),
+						};
+						space.lists.unshift(nl);
+						syncListBtn();
+						drawPop();
+						onListsChanged?.();
+					};
+					addOk.onclick = commitNew;
+					newIn.addEventListener('keydown', (ke) => {
+						if (ke.key === 'Enter') { ke.preventDefault(); commitNew(); }
+					});
+				};
+				drawPop();
+			};
+		}
+
+		if (onOpenHistory) {
+			const histBtn = heroActions.createEl('button', {
+				type: 'button',
+				cls: 'bc-insp-ico-btn',
+				attr: { 'aria-label': t('insp_view_history'), title: t('insp_view_history') },
+			});
+			createIcon(histBtn, 'history', 14);
+			histBtn.onclick = (e) => {
+				e.stopPropagation();
+				onOpenHistory();
+			};
+		}
+	}
+
 	const pathEl = heroMeta.createDiv({ text: rec.filePath, cls: 'bc-mono' });
 	pathEl.classList.add('bc-s-106');
 
@@ -146,6 +366,8 @@ export function renderInspectorHero(params: InspectorHeroParams): HTMLElement {
 			writeProp,
 		});
 	}
+
+	renderInspectorCoverProgress(heroMeta, rec, space);
 
 	// Fixed-alignment full-width Pinned Quick-Link Strip directly below Hero
 	renderInspectorLinksBar({

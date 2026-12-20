@@ -91,8 +91,8 @@ export function renderInspectorNoteSection(params: InspectorNoteSectionParams): 
 
 			const textarea = noteBox.createEl('textarea', {
 				cls: 'bc-input bc-mono bc-insp-note-textarea',
-				value: loadedText,
 			});
+			textarea.value = loadedText;
 			textarea.rows = 6;
 			textarea.classList.add('bc-s-113');
 
@@ -186,7 +186,8 @@ export function renderInspectorNoteSection(params: InspectorNoteSectionParams): 
 		actionBtn.empty();
 		const hasContent = loadedText.trim().length > 0;
 		createIcon(actionBtn, hasContent ? 'pencil' : 'plus', 12);
-		actionBtn.createSpan({ text: hasContent ? t('notes_edit_btn') : t('notes_add_btn') });
+		const addLabel = t('notes_add_btn').replace(/^\+\s*/, '');
+		actionBtn.createSpan({ text: hasContent ? t('notes_edit_btn') : addLabel });
 		actionBtn.onclick = () => {
 			setEditing(true);
 			paintNoteBox(loadedText);

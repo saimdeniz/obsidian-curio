@@ -23,10 +23,20 @@ import { renderDashboardTabBar } from './dashboard/DashboardTabBar';
 import { cloneWidgetConfig, renderWidgetActionsMenuButton } from './dashboard/WidgetActionsMenu';
 import { openTemplatePickerModal, renderEmptyTemplateGallery, type TemplatePayload } from './dashboard/TemplatePicker';
 import {
+	applyStatsBandColor,
+	autoBandWidgets,
+	computeBalancedDisplaySpans,
+	groupWidgetsBySections,
+	renderStatsHeroBand,
+	renderStatsSectionHeader,
+	STATS_SECTION_TINTS,
+} from './dashboard/StatsSectionBands';
+import {
 	openOverviewDateSourcesPopover,
 	renderCrossSpaceOverviewPanels,
 } from './dashboard/CrossSpaceOverview';
 import { closePopoverForHost, createAnchoredPopover, createIcon, setButtonContent } from '../ui/primitives';
+import { renderPageHeroBand } from '../ui/PageHeroBand';
 import { FormulaEngine } from '../core/FormulaEngine';
 import { extractDate } from '../core/DateUtils';
 import { t, tList } from '../i18n';
@@ -39,6 +49,8 @@ export interface DashboardPaneCallbacks {
 	statsOverviewActive: boolean;
 	onToggleEdit: (edit: boolean) => void;
 	onSave: (fullRefresh?: boolean) => Promise<void>;
+	onTimeChanged?: () => void;
+	onToggleOverview?: () => void;
 	onSwitchSpace?: (spaceId: string) => void;
 	onOpenSettings: () => void;
 	onDrillToRecords: (spaceId: string, field: string, value: string | null, isEmptyCheck?: boolean, operator?: FilterOperator) => void;
@@ -50,6 +62,7 @@ export interface DashboardPaneCallbacks {
 
 export class DashboardPane {
 	private draggedWidgetId: string | null = null;
+	private recordMapCache = new WeakMap<VaultRecord[], Map<string, VaultRecord>>();
 
 	constructor(private cb: DashboardPaneCallbacks) {}
 
@@ -124,14 +137,17 @@ export class DashboardPane {
 
 		let records = computeTabRecords();
 
-		// ── Locked 40px Masthead Sub-Bar (Space Title + Count + Right Edit Actions) ──
-		const subbar = container.createDiv('bc-subbar');
-		const subLeft = subbar.createDiv('bc-subbar-left');
-		subLeft.createEl('h1', { text: space.name, cls: 'bc-page-title' });
-		const notesCountEl = subLeft.createSpan({
-			text: t('notes_count', { count: records.length }),
-			cls: 'bc-subbar-meta',
+		// ── Unified Editorial Hero Band (Stats) ───────────────────────────────
+		let subRight!: HTMLElement;
+		const heroBand = renderPageHeroBand({
+			parent: container,
+			title: t('nav_dashboard'),
+			subtitle: t('notes_count', { count: records.length }),
+			renderRight: (r) => {
+				subRight = r.createDiv('bc-subbar-right');
+			},
 		});
+		const heroSubEl = heroBand.querySelector<HTMLElement>('.bc-page-band-sub');
 
 		const applyTemplate = async (tpl: TemplatePayload) => {
 			activeTab.widgets = tpl.widgets.map(w => cloneWidgetConfig(w, false));
@@ -151,8 +167,6 @@ export class DashboardPane {
 			settings.customTemplates = (settings.customTemplates ?? []).filter(x => x.id !== id);
 			await this.cb.onSave(false);
 		};
-
-		const subRight = subbar.createDiv('bc-subbar-right');
 		if (this.cb.editMode) {
 			const tplBtn = subRight.createEl('button', { type: 'button', cls: 'bc-btn bc-mono' });
 			setButtonContent(tplBtn, 'sparkles', t('tpl_btn'), 14);
@@ -170,6 +184,23 @@ export class DashboardPane {
 					onSaveCustomTemplate: saveCustomTemplate,
 					onDeleteCustomTemplate: deleteCustomTemplate,
 				});
+			};
+
+			const addSecBtn = subRight.createEl('button', { type: 'button', cls: 'bc-btn bc-mono' });
+			setButtonContent(addSecBtn, 'layers', t('sec_add_btn'), 13);
+			addSecBtn.onclick = async () => {
+				const existingSecCount = activeTab.widgets.filter(w => w.isSection).length;
+				const nextTint = STATS_SECTION_TINTS[(existingSecCount + 1) % STATS_SECTION_TINTS.length];
+				activeTab.widgets.push({
+					id: uid('sec'),
+					type: 'metric',
+					title: t('sec_default_title'),
+					field: '',
+					span: 12,
+					isSection: true,
+					sectionTint: nextTint,
+				});
+				await this.cb.onSave(true);
 			};
 
 			const addBtn = subRight.createEl('button', {
@@ -300,50 +331,42 @@ export class DashboardPane {
 		const renderTabBody = () => {
 			records = computeTabRecords();
 			const prevPeriod = computePreviousPeriod();
-			notesCountEl.setText(t('notes_count', { count: records.length }));
+			heroSubEl?.setText(t('notes_count', { count: records.length }));
 			bodyHost.empty();
 
-			// ── Optional Broadsheet Index Strip (Scoped to active Dashboard Tab) ──
-			renderIndexStrip({
+			// ── Centered WeTrakr Stats Hero Band (Fast onTimeChanged + Customizable Insight Pill) ──
+			renderStatsHeroBand({
 				parent: bodyHost,
-				studioRoot: this.cb.studioRoot,
+				settings,
 				space,
-				items: activeTab.indexStrip,
+				tab: activeTab,
 				records,
-				previousRecords: prevPeriod.records,
-				previousPeriodLabel: prevPeriod.label,
 				schema,
 				editMode: this.cb.editMode,
-				onSave: () => this.cb.onSave(true),
-				onInspectMetric: (ix) => {
-					const isPercentTrue = ix.aggregation === 'percent_true' && Boolean(ix.field);
-					const isFieldFiltered = Boolean(ix.field && ix.field !== 'file.name' && ix.aggregation !== 'formula');
-					if (this.cb.onDrillRulesToRecords) {
-						const composed = composeWidgetDrilldown({
-							space,
-							timeScope: settings.activeTimeScope,
-							year: settings.activeYear,
-							month: settings.activeMonth,
-							tabFilter: activeTab.filter,
-							tabName: activeTab.name,
-							field: isPercentTrue || isFieldFiltered ? ix.field : '',
-							val: isPercentTrue ? 'true' : (isFieldFiltered ? '' : null),
-							operator: isPercentTrue ? 'is' : 'not_empty',
-						});
-						if (composed.rules.length > 0 || (composed.groups?.length ?? 0) > 0) {
-							this.cb.onDrillRulesToRecords(space.id, composed);
-							return;
-						}
-					}
-					if (isPercentTrue) {
-						this.cb.onDrillToRecords(space.id, ix.field, 'true', false, 'is');
-					} else if (isFieldFiltered) {
-						this.cb.onDrillToRecords(space.id, ix.field, '', false, 'not_empty');
-					} else {
-						this.cb.onDrillToRecords(space.id, '', null);
-					}
-				},
+				onTimeChanged: this.cb.onTimeChanged,
+				onInsightChanged: renderTabBody,
+				onSave: this.cb.onSave,
 			});
+
+			// ── Optional Broadsheet Index Strip inside Seamless Atmospheric Indigo Band ──
+			const showKpiBand = activeTab.indexStrip.length > 0 || this.cb.editMode;
+			if (showKpiBand) {
+				const kpiBand = bodyHost.createEl('section', { cls: 'bc-stats-kpi-band bc-fullbleed-band' });
+				kpiBand.dataset.tint = 'indigo';
+				renderIndexStrip({
+					parent: kpiBand,
+					studioRoot: this.cb.studioRoot,
+					space,
+					items: activeTab.indexStrip,
+					records,
+					previousRecords: prevPeriod.records,
+					previousPeriodLabel: prevPeriod.label,
+					schema,
+					editMode: this.cb.editMode,
+					onSave: () => this.cb.onSave(true),
+					onInspectMetric: (ix) => this.inspectIndexMetric(space, activeTab, ix),
+				});
+			}
 
 			// ── 12-Col Broadsheet Ruled Grid ──────────────────────────────────
 			if (!activeTab.widgets.length) {
@@ -377,14 +400,43 @@ export class DashboardPane {
 				return;
 			}
 
-			const grid = bodyHost.createDiv('bc-grid');
-			for (const w of activeTab.widgets) {
-				if (w.isSection) continue;
-				this.renderWidgetCell(grid, space, activeTab, w, records, schema, false, prevPeriod.records, prevPeriod.label);
+			const hasSections = activeTab.widgets.some(w => w.isSection);
+			const groups = hasSections
+				? groupWidgetsBySections(activeTab.widgets)
+				: autoBandWidgets(activeTab.widgets);
+			const sectionsHost = bodyHost.createDiv('bc-stats-bands');
+			for (const grp of groups) {
+				const band = sectionsHost.createEl('section', { cls: 'bc-stats-band bc-fullbleed-band' });
+				applyStatsBandColor(band, grp.section, grp.autoTint ?? 'charcoal');
+				if (grp.section) {
+					renderStatsSectionHeader({
+						band,
+						section: grp.section,
+						tab: activeTab,
+						editMode: this.cb.editMode,
+						themeMode: settings.themeMode,
+						onSave: this.cb.onSave,
+					});
+				}
+				if (grp.widgets.length > 0) {
+					const balancedSpans = computeBalancedDisplaySpans(grp.widgets, this.cb.editMode);
+					const grid = band.createDiv('bc-grid');
+					for (const w of grp.widgets) {
+						this.renderWidgetCell(grid, space, activeTab, w, records, schema, false, prevPeriod.records, prevPeriod.label);
+						const dispSpan = balancedSpans.get(w.id);
+						const cellEl = grid.lastElementChild as HTMLElement | null;
+						if (dispSpan && cellEl) {
+							cellEl.classList.remove(`bc-span-${w.span}`);
+							cellEl.classList.add(`bc-span-${dispSpan}`);
+						}
+					}
+				} else if (this.cb.editMode && grp.section) {
+					band.createDiv({ text: t('sec_empty_hint'), cls: 'bc-stats-band-empty bc-mono' });
+				}
 			}
 		};
 
-		// ── Left-Anchored Editorial Dashboard Tab Strip (Zero Layout Shift) ───
+		// ── Seamless Merged Stats Tab Strip (Overview stays exclusively in Top Bar!) ───
 		renderDashboardTabBar({
 			parent: tabStripHost,
 			space,
@@ -394,6 +446,7 @@ export class DashboardPane {
 			spaceRecords,
 			editMode: this.cb.editMode,
 			onSave: this.cb.onSave,
+			onFastTabSwitch: this.cb.onTimeChanged,
 			onLiveBodyRefresh: renderTabBody,
 			onActiveTabChanged: this.cb.onActiveTabChanged,
 		});
@@ -401,20 +454,135 @@ export class DashboardPane {
 		renderTabBody();
 	}
 
+	/**
+	 * Renders a specific Dashboard Tab inline inside an external host (e.g. an Addon's Stats sub-tab)
+	 * without leaving the Addon shell.
+	 */
+	public renderEmbeddedTab(container: HTMLElement, spaceId: string, tabId: string): boolean {
+		const { settings, spaceIndex } = this.cb;
+		const space = settings.spaces.find(s => s.id === spaceId);
+		if (!space) return false;
+		const tabs = ensureDashboardTabs(space, t('dtab_default_name'));
+		const tab = tabs.find(tb => tb.id === tabId) ?? tabs[0];
+		if (!tab) return false;
+
+		const spaceRecords = spaceIndex.getScopedRecords(
+			space,
+			settings.activeTimeScope,
+			settings.activeYear,
+			settings.activeMonth,
+		);
+		const schema = spaceIndex.getSchema(space);
+		const records = countFilterRules(tab.filter) > 0
+			? QueryEngine.filterRecords(spaceRecords, { viewFilters: tab.filter, formulas: space.formulas })
+			: spaceRecords;
+
+		container.empty();
+		const wrap = container.createDiv('bc-stats-embed-wrap');
+		renderPageHeroBand({
+			parent: wrap,
+			title: tab.name,
+			subtitle: t('notes_count', { count: records.length }),
+			accentColor: 'var(--bc-hue-1)',
+		});
+
+		if (tab.indexStrip.length > 0) {
+			const kpiBand = wrap.createEl('section', { cls: 'bc-stats-kpi-band bc-fullbleed-band' });
+			kpiBand.dataset.tint = 'indigo';
+			renderIndexStrip({
+				parent: kpiBand,
+				studioRoot: this.cb.studioRoot,
+				space,
+				items: tab.indexStrip,
+				records,
+				schema,
+				editMode: false,
+				onSave: () => this.cb.onSave(true),
+				onInspectMetric: (ix) => this.inspectIndexMetric(space, tab, ix),
+			});
+		}
+
+		const hasSections = tab.widgets.some(w => w.isSection);
+		const groups = hasSections ? groupWidgetsBySections(tab.widgets) : autoBandWidgets(tab.widgets);
+		const sectionsHost = wrap.createDiv('bc-stats-bands');
+		for (const grp of groups) {
+			const band = sectionsHost.createEl('section', { cls: 'bc-stats-band bc-fullbleed-band' });
+			applyStatsBandColor(band, grp.section, grp.autoTint ?? 'charcoal');
+			if (grp.section) {
+				renderStatsSectionHeader({
+					band,
+					section: grp.section,
+					tab,
+					editMode: false,
+					themeMode: settings.themeMode,
+					onSave: this.cb.onSave,
+				});
+			}
+			if (grp.widgets.length > 0) {
+				const balancedSpans = computeBalancedDisplaySpans(grp.widgets, false);
+				const grid = band.createDiv('bc-grid');
+				for (const w of grp.widgets) {
+					this.renderWidgetCell(grid, space, tab, w, records, schema, false);
+					const dispSpan = balancedSpans.get(w.id);
+					const cellEl = grid.lastElementChild as HTMLElement | null;
+					if (dispSpan && cellEl) {
+						cellEl.classList.remove(`bc-span-${w.span}`);
+						cellEl.classList.add(`bc-span-${dispSpan}`);
+					}
+				}
+			}
+		}
+		return true;
+	}
+
+	private inspectIndexMetric(
+		space: SpaceConfig,
+		tab: DashboardTabConfig,
+		ix: { field: string; aggregation: string },
+	): void {
+		const { settings } = this.cb;
+		const isPercentTrue = ix.aggregation === 'percent_true' && Boolean(ix.field);
+		const isFieldFiltered = Boolean(ix.field && ix.field !== 'file.name' && ix.aggregation !== 'formula');
+		if (this.cb.onDrillRulesToRecords) {
+			const composed = composeWidgetDrilldown({
+				space,
+				timeScope: settings.activeTimeScope,
+				year: settings.activeYear,
+				month: settings.activeMonth,
+				tabFilter: tab.filter,
+				tabName: tab.name,
+				field: isPercentTrue || isFieldFiltered ? ix.field : '',
+				val: isPercentTrue ? 'true' : (isFieldFiltered ? '' : null),
+				operator: isPercentTrue ? 'is' : 'not_empty',
+			});
+			if (composed.rules.length > 0 || (composed.groups?.length ?? 0) > 0) {
+				if (tab.drillTarget && tab.drillTarget !== 'records' && this.cb.onDrillToAddonView) {
+					this.cb.onDrillToAddonView(tab.drillTarget, composed);
+				} else {
+					this.cb.onDrillRulesToRecords(space.id, composed);
+				}
+				return;
+			}
+		}
+		if (isPercentTrue) this.cb.onDrillToRecords(space.id, ix.field, 'true', false, 'is');
+		else if (isFieldFiltered) this.cb.onDrillToRecords(space.id, ix.field, '', false, 'not_empty');
+		else this.cb.onDrillToRecords(space.id, '', null);
+	}
+
 	private renderStatsOverview(container: HTMLElement): void {
 		const { settings, spaceIndex } = this.cb;
 		const targetYear = settings.activeYear || new Date().getUTCFullYear();
 		const targetMonth = settings.activeMonth || (new Date().getUTCMonth() + 1);
 
-		const subbar = container.createDiv('bc-subbar');
-		const subLeft = subbar.createDiv('bc-subbar-left');
-		subLeft.createEl('h1', { text: t('ov_tab_label'), cls: 'bc-page-title' });
-		subLeft.createSpan({
-			text: t('ov_tab_sub', { count: settings.spaces.length }),
-			cls: 'bc-subbar-meta',
+		let subRight!: HTMLElement;
+		renderPageHeroBand({
+			parent: container,
+			title: t('ov_tab_label'),
+			subtitle: t('ov_tab_sub', { count: settings.spaces.length }),
+			renderRight: (r) => {
+				subRight = r.createDiv('bc-subbar-right');
+			},
 		});
-
-		const subRight = subbar.createDiv('bc-subbar-right');
 		const redrawOverview = () => {
 			container.empty();
 			this.renderStatsOverview(container);
@@ -450,7 +618,11 @@ export class DashboardPane {
 			targetMonth,
 			onChangeYear: (yr) => {
 				settings.activeYear = yr;
-				void this.cb.onSave(true);
+				if (this.cb.onTimeChanged) {
+					this.cb.onTimeChanged();
+				} else {
+					void this.cb.onSave(true);
+				}
 			},
 			onSwitchSpace: (spaceId) => {
 				if (this.cb.onSwitchSpace) {
@@ -480,7 +652,7 @@ export class DashboardPane {
 			return;
 		}
 
-		const grid = container.createDiv('bc-grid');
+		const grid = container.createDiv('bc-grid bc-stats-body-grid');
 		const scopedRecordsBySpace = new Map<string, VaultRecord[]>();
 		const schemaBySpace = new Map<string, PropertyDescriptor[]>();
 		for (const { pin, space: pinSpace, widget } of validPins) {
@@ -541,6 +713,19 @@ export class DashboardPane {
 			tabFilter,
 			tabName: tabFilter ? ownerTab?.name : undefined,
 			tabDrillTarget,
+			resolveCover: (fp) => {
+				const coverKey = space.roles.coverImage;
+				if (!coverKey) return null;
+				let byPath = this.recordMapCache.get(spaceRecords);
+				if (!byPath) {
+					byPath = new Map<string, VaultRecord>(spaceRecords.map(r => [r.filePath, r]));
+					this.recordMapCache.set(spaceRecords, byPath);
+				}
+				const rec = byPath.get(fp);
+				if (!rec) return null;
+				const raw = FormulaEngine.getRecordValue(rec, coverKey, space.formulas);
+				return raw ? this.cb.spaceIndex.resolveImageSrc(raw) : null;
+			},
 			dragReorder: {
 				getDraggedId: () => this.draggedWidgetId,
 				setDraggedId: (id) => { this.draggedWidgetId = id; },

@@ -578,6 +578,50 @@ export class QueryEngine {
 		return entries.map(([key, recs]) => ({ key, records: recs }));
 	}
 
+	/**
+	 * Paginates already-grouped records strictly in group order so a group's items remain contiguous
+	 * across pages instead of scattering randomly when the base sort order differs from the group key.
+	 */
+	static paginateGroupedRecords(
+		groups: { key: string; records: VaultRecord[] }[],
+		page: number,
+		pageSize: number,
+	): {
+		groups: { key: string; records: VaultRecord[]; totalInGroup: number }[];
+		totalItems: number;
+		totalPages: number;
+		clampedPage: number;
+	} {
+		const safeSize = Math.max(1, Math.floor(pageSize));
+		let totalItems = 0;
+		for (const g of groups) totalItems += g.records.length;
+		const totalPages = Math.max(1, Math.ceil(totalItems / safeSize));
+		const clampedPage = Math.max(1, Math.min(Math.floor(page), totalPages));
+		const rangeStart = (clampedPage - 1) * safeSize;
+		const rangeEnd = rangeStart + safeSize;
+
+		const out: { key: string; records: VaultRecord[]; totalInGroup: number }[] = [];
+		let cursor = 0;
+		for (const g of groups) {
+			const gLen = g.records.length;
+			const gStart = cursor;
+			const gEnd = cursor + gLen;
+			cursor = gEnd;
+			if (gEnd <= rangeStart) continue;
+			if (gStart >= rangeEnd) break;
+			const sliceFrom = Math.max(0, rangeStart - gStart);
+			const sliceTo = Math.min(gLen, rangeEnd - gStart);
+			if (sliceTo > sliceFrom) {
+				out.push({
+					key: g.key,
+					records: g.records.slice(sliceFrom, sliceTo),
+					totalInGroup: gLen,
+				});
+			}
+		}
+		return { groups: out, totalItems, totalPages, clampedPage };
+	}
+
 	static computeSummary(
 		records: VaultRecord[],
 		property: string,

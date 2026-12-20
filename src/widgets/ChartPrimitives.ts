@@ -73,10 +73,13 @@ export function renderHorizontalBars(parent: HTMLElement, items: ChartDatum[]): 
 /** Shared Vertical Bar chart (Ranking V-Bar, Funnel V-Bar, Histogram V-Bar, Weekday V-Bar). */
 export function renderVerticalBars(parent: HTMLElement, items: ChartDatum[]): void {
 	const max = Math.max(...items.map(i => Math.abs(i.value)), 1);
-	const needsScroll = items.length > 8;
+	// Let bars adaptively narrow down to fit inside the widget card; only scroll horizontally past 20 bars
+	const needsScroll = items.length > 20;
+	const isDense = items.length > 10;
 	const scrollWrap = parent.createDiv('bc-vbar-scroll bc-scroll');
 	const bars = scrollWrap.createDiv('bc-hist-bars bc-vbar-bars');
 	if (needsScroll) bars.classList.add('bc-vbar-scrollable');
+	if (isDense) bars.classList.add('bc-vbar-dense');
 
 	for (const it of items) {
 		const col = bars.createDiv('bc-hist-col bc-vbar-col');

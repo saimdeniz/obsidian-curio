@@ -5,6 +5,7 @@ import { FormulaEngine } from '../../core/FormulaEngine';
 import { beaconExtensions } from '../../core/ExtensionRegistry';
 import { QueryEngine, isValueEmpty } from '../../core/QueryEngine';
 import { safeStr } from '../../core/utils';
+import { renderCoverStudioOverlays } from '../../core/CoverStudio';
 import { formatScaledNumber, resolvePropertyFormat } from '../../core/NumberFormat';
 import { toNumber } from '../../core/DateUtils';
 import { attachBatchLoader, attachEditorialSuggester, closePopoverForHost, createAnchoredPopover, createIcon, openEditorialDatePicker } from '../../ui/primitives';
@@ -198,6 +199,7 @@ export function renderCardsGrid(params: {
 						img.loading = 'lazy';
 						img.decoding = 'async';
 						media.appendChild(img);
+						renderCoverStudioOverlays(media, rec, space, spaceIndex);
 						card.appendChild(media);
 					}
 				}
@@ -214,27 +216,31 @@ export function renderCardsGrid(params: {
 				if (visibleKeys.length > 0) {
 					const propsEl = createDiv();
 					propsEl.className = 'bc-card-props';
+					let addedProps = 0;
 					for (const pk of visibleKeys) {
 						const raw = FormulaEngine.getRecordValue(rec, pk, space.formulas);
 						const formatted = formatRecordCellValue(raw, resolvePropertyFormat(space, pk));
+						if (!formatted || formatted === '—') continue;
 						const row = createDiv();
 						row.className = 'bc-card-prop-row';
 
 						const kEl = createSpan();
-						kEl.className = 'bc-mono';
+						kEl.className = 'bc-card-prop-k';
 						kEl.textContent = pk;
-						kEl.classList.add('bc-s-29');
 
 						const vEl = createSpan();
-						if (pk.startsWith('formula.')) vEl.className = 'bc-mono';
+						vEl.className = pk.startsWith('formula.')
+							? 'bc-card-prop-v bc-mono is-formula'
+							: 'bc-card-prop-v';
 						vEl.textContent = formatted;
-						vEl.style.cssText = `color:${pk.startsWith('formula.') ? 'var(--bc-accent)' : 'var(--bc-ink-muted)'};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;`;
+						vEl.title = formatted;
 
 						row.appendChild(kEl);
 						row.appendChild(vEl);
 						propsEl.appendChild(row);
+						addedProps++;
 					}
-					body.appendChild(propsEl);
+					if (addedProps > 0) body.appendChild(propsEl);
 				}
 				card.appendChild(body);
 				frag.appendChild(card);

@@ -1,5 +1,5 @@
 import type { App, TFile } from 'obsidian';
-import type { SpaceConfig, VaultRecord } from '../types';
+import type { SpaceConfig, VaultRecord, WikilinkModifierKey } from '../types';
 import type { SpaceIndex } from './SpaceIndex';
 
 const STRICT_WIKILINK_RE = /^\[\[([^\]|#]+)(?:#([^\]|]+))?(?:\|([^\]]+))?\]\]$/;
@@ -134,12 +134,40 @@ export function getIncomingBacklinks(
 
 	const groups: IncomingBacklinkGroup[] = [];
 	for (const space of spaces) {
+		// Fast path: skip folder-sourced Spaces that cannot possibly contain any of the source files
+		let candidateSources = sources;
+		if (space.source.mode === 'folder' && space.source.value.trim()) {
+			const cleanFolder = space.source.value.trim().replace(/^\/+|\/+$/g, '');
+			const prefix = `${cleanFolder}/`;
+			candidateSources = sources.filter(p => p.startsWith(prefix));
+			if (!candidateSources.length) continue;
+		}
 		const records: VaultRecord[] = [];
-		for (const sourcePath of sources) {
+		for (const sourcePath of candidateSources) {
 			const hit = spaceIndex.findNoteByPath(sourcePath, [space]);
 			if (hit) records.push(hit.item);
 		}
 		if (records.length) groups.push({ space, records });
 	}
 	return groups;
+}
+
+/** Checks whether the configured modifier key (`ctrl` includes macOS Cmd) is held on a mouse event. */
+export function isWikilinkModifierPressed(e: MouseEvent, key: WikilinkModifierKey = 'ctrl'): boolean {
+	if (key === 'alt') return e.altKey;
+	if (key === 'shift') return e.shiftKey;
+	return e.ctrlKey || e.metaKey;
+}
+
+/**
+ * Resolves whether clicking a `[[Wikilink]]` in SideInspector should open the target note
+ * or filter Library by that value, honoring per-Space default + modifier override.
+ */
+export function resolveWikilinkClickAction(e: MouseEvent, space?: SpaceConfig): 'open' | 'filter' {
+	const baseAction = space?.wikilinkDefaultAction === 'filter' ? 'filter' : 'open';
+	const modKey: WikilinkModifierKey = space?.wikilinkModifierKey ?? 'ctrl';
+	if (isWikilinkModifierPressed(e, modKey)) {
+		return baseAction === 'open' ? 'filter' : 'open';
+	}
+	return baseAction;
 }

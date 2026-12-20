@@ -133,7 +133,7 @@ export function renderPosterCard(params: {
 		!(typeof rawRating === 'number' && !Number.isFinite(rawRating)),
 	);
 
-	if (metaText || hasRating) {
+	if (metaText || hasRating || (showRating && ratingField)) {
 		const sub = body.createDiv('bc-poster-sub bc-mono');
 		if (hasRating && ratingField) {
 			appendStarRating(sub, rawRating, ratingScale, compact ? 9 : 11);
@@ -145,4 +145,27 @@ export function renderPosterCard(params: {
 	}
 
 	return card;
+}
+
+/**
+ * Attaches the non-draggable secondary-date glass corner pill (cover cards) or inline micro-badge
+ * (coverless cards) so Grid & List layouts share identical styling with zero body-height drift.
+ */
+export function applyCalendarSecondaryBadge(card: HTMLElement, fieldName: string, iso: string): void {
+	card.draggable = false;
+	card.classList.add('is-secondary');
+	card.setAttribute('title', `${fieldName} · ${iso}`);
+	const frame = card.querySelector<HTMLElement>('.bc-poster-frame');
+	if (frame) {
+		const pill = frame.createSpan('bc-cal-sec-corner');
+		pill.createSpan('bc-cal-sec-dot');
+		pill.createSpan({ text: fieldName, cls: 'bc-cal-sec-corner-lbl' });
+		return;
+	}
+	const body = card.querySelector<HTMLElement>('.bc-poster-body');
+	if (body) {
+		const micro = body.createSpan('bc-cal-sec-micro');
+		micro.createSpan('bc-cal-sec-dot');
+		micro.createSpan({ text: fieldName });
+	}
 }

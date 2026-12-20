@@ -174,6 +174,7 @@ export function openSpaceBlockConfigurePopover(params: {
 						block.filterProp = pKey;
 						const meta = propOpts.find(x => x.key === pKey);
 						if (meta?.type === 'boolean') {
+							block.filterOp = 'is';
 							block.filterVal = 'true';
 						} else {
 							const topVals = collectDistinctPropValues(records, space, pKey, 1);

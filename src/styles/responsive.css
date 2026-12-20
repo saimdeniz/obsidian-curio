@@ -1,0 +1,163 @@
+/* ── Phase 6: Full Mobile & Narrow-Pane Responsive Icon Mode (< 640px / Narrow Split Panes) ── */
+
+@container beacon (max-width: 720px) {
+	.bc-topbar {
+		padding: 0 10px;
+		gap: 6px;
+	}
+
+	.bc-topbar-left {
+		gap: 6px;
+	}
+
+	.bc-topbar-divider,
+	.bc-history-nav {
+		display: none;
+	}
+
+	.bc-workspace {
+		padding: 14px 12px 28px;
+	}
+
+	.bc-fullbleed-band,
+	.bc-page-band,
+	.bc-sub-pill-bar {
+		margin-inline: -12px;
+		padding-inline: 12px;
+	}
+
+	.bc-shared-archive-shell {
+		margin: -14px -12px 14px -12px;
+		width: calc(100% + 24px);
+	}
+
+	.bc-profile-banner.is-expanded {
+		height: 280px;
+	}
+
+	.bc-profile-banner.is-compact {
+		height: 104px;
+	}
+
+	.bc-profile-banner-inner {
+		padding: 12px 14px;
+	}
+
+	.bc-profile-banner-edit span:not(.bc-icon) {
+		display: none;
+	}
+
+	.bc-archive-bar-inner {
+		padding: 0 10px;
+	}
+
+	/* Compact Icon Mode for Archive Sub-Tabs (Profile | Stats | Library | History | Ratings | Awards | Lists | Activity | Notes | Shelves) */
+	.bc-archive-tabs {
+		gap: 2px;
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+
+	.beacon-root.beacon-root button.bc-archive-tab {
+		padding: 0 10px;
+		gap: 0;
+		flex-shrink: 0;
+	}
+
+	.bc-archive-tab-lbl {
+		display: none;
+	}
+
+	/* Compact Icon Mode for Library, Addon, History, Notes & Calendar Toolbar Buttons */
+	.beacon-root.beacon-root button.bc-tb-signal-btn {
+		width: 30px;
+		min-width: 30px;
+		padding: 0;
+		justify-content: center;
+		gap: 0;
+	}
+
+	.beacon-root.beacon-root button.bc-tb-signal-btn .bc-btn-lbl,
+	.beacon-root.beacon-root button.bc-tb-signal-btn > span:not(.bc-icon) {
+		display: none;
+	}
+
+	.bc-subbar {
+		gap: 6px;
+	}
+
+	.bc-subbar-meta,
+	.bc-hero-bio-inline {
+		display: none;
+	}
+
+	.bc-view-pick-label {
+		max-width: 110px;
+	}
+
+	/* Responsive Single-Column Stacking for Multi-Column Views & Modals */
+	.bc-aw-dir-grid-2,
+	.bc-act-top-split,
+	.bc-act-row2,
+	.bc-spaces-layout,
+	.bc-field-grid-2,
+	.bc-cs-slot-grid,
+	.bc-wt-tile-grid.is-cols-2 {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.bc-diary-hm-head {
+		grid-template-columns: 1fr;
+		justify-items: start;
+	}
+
+	.bc-diary-hm-mo-strip {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+
+	.bc-rec-picker-grid {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+
+	.bc-act-habits {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.bc-home-hero-bleed .bc-hero-glass-ribbon {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.bc-ytd-strip {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+
+	.bc-cs-map-add {
+		flex-wrap: wrap;
+	}
+
+	.bc-cs-map-add input:first-child {
+		width: 100%;
+	}
+}
+
+@container beacon (max-width: 520px) {
+	.bc-rat-grid {
+		grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+		gap: 8px;
+	}
+
+	.bc-s-202 {
+		width: 112px;
+	}
+}
+
+@media (max-width: 640px) {
+	.bc-popover {
+		max-width: calc(100vw - 16px);
+	}
+
+	.bc-inspector-drawer {
+		width: 100vw;
+		max-width: 100vw;
+	}
+}

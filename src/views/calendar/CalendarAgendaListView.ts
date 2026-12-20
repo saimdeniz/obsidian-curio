@@ -5,7 +5,7 @@ import { safeStr } from '../../core/utils';
 import { FormulaEngine } from '../../core/FormulaEngine';
 import { appendStarRating, extractRecordRating } from '../../core/RatingUtils';
 import { t, tList } from '../../i18n';
-import { extractMetaSnippets, matchesDimRule, renderPosterCard } from './CalendarHelpers';
+import { applyCalendarSecondaryBadge, extractMetaSnippets, matchesDimRule, renderPosterCard } from './CalendarHelpers';
 import {
 	attachCalendarDragSource,
 	attachCalendarDropTarget,
@@ -22,6 +22,7 @@ export interface CalendarAgendaListParams {
 	layout: 'agenda' | 'list';
 	anchorDate: Date;
 	activeDateField: string;
+	showCovers: boolean;
 	hideEmptyDays: boolean;
 	byIso: Map<string, VaultRecord[]>;
 	secondary?: CalendarSecondaryLayer;
@@ -81,7 +82,7 @@ function extractColoredMetaChips(
 export function renderCalendarAgendaListView(params: CalendarAgendaListParams): void {
 	const {
 		container, space, spaceIndex, mode, layout, anchorDate, activeDateField,
-		hideEmptyDays, byIso, secondary, dragBridge, onOpenInspector, onDrillToRecords,
+		showCovers, hideEmptyDays, byIso, secondary, dragBridge, onOpenInspector, onDrillToRecords,
 	} = params;
 	const secName = secondary?.fieldName ?? '';
 
@@ -173,29 +174,33 @@ export function renderCalendarAgendaListView(params: CalendarAgendaListParams): 
 				const isFaded = Boolean(dimRule?.mode === 'fade' && matchesDimRule(r, space, dimRule));
 				const meta = extractMetaSnippets(r, space, metaFields).join(' · ');
 				const rf = space.features.diaryRatingField;
-				const card = renderPosterCard({
-					parent: strip,
-					record: r,
-					space,
-					spaceIndex,
-					metaText: meta,
-					showRating: Boolean(rf),
-					faded: isFaded,
-					onClick: () => onOpenInspector(space, dayItems, r.filePath),
-				});
+				const card = showCovers
+					? renderPosterCard({
+						parent: strip,
+						record: r,
+						space,
+						spaceIndex,
+						metaText: meta,
+						showRating: Boolean(rf),
+						faded: isFaded,
+						onClick: () => onOpenInspector(space, dayItems, r.filePath),
+					})
+					: (() => {
+						const pill = strip.createEl('button', {
+							type: 'button',
+							cls: `bc-cal-entry ${isFaded ? 'is-faded' : ''}`,
+						});
+						pill.onclick = (e) => { e.stopPropagation(); onOpenInspector(space, dayItems, r.filePath); };
+						const body = pill.createDiv('bc-poster-body');
+						body.createDiv({ text: r.title, cls: 'bc-poster-title', attr: { title: r.title } });
+						if (meta) body.createDiv({ text: meta, cls: 'bc-poster-sub bc-mono' });
+						return pill;
+					})();
 				card.classList.add('bc-cal-card-enter');
 				card.style.setProperty('--stagger', String(Math.min(staggerIdx++, 18)));
 				if (isSec) {
 					// SAFETY: secondary-date entries are never draggable (would overwrite the primary YAML date).
-					card.draggable = false;
-					card.classList.add('is-secondary');
-					card.setAttribute('title', `${secName} \u00b7 ${iso}`);
-					const body = card.querySelector<HTMLElement>('.bc-poster-body');
-					if (body) {
-						const dot = createSpan('bc-cal-sec-dot');
-						body.prepend(dot);
-						body.createSpan({ text: secName, cls: 'bc-cal-sec-tag' });
-					}
+					applyCalendarSecondaryBadge(card, secName, iso);
 					continue;
 				}
 				const dateField = dragBridge?.resolveDateField(space) ?? '';
@@ -222,27 +227,27 @@ export function renderCalendarAgendaListView(params: CalendarAgendaListParams): 
 				item.style.setProperty('--stagger', String(Math.min(staggerIdx++, 18)));
 				item.onclick = () => onOpenInspector(space, dayItems, r.filePath);
 
-				const thumbWrap = item.createDiv('bc-cal-agenda-thumb');
-				const src = space.roles.coverImage ? spaceIndex.resolveImageSrc(r.fields[space.roles.coverImage]) : null;
-				if (src) {
-					const img = thumbWrap.createEl('img', {
-						attr: { src, loading: 'lazy', decoding: 'async', alt: r.title },
-					});
-					img.draggable = false;
-				} else {
-					thumbWrap.createSpan({ text: r.title.slice(0, 2).toUpperCase(), cls: 'bc-mono' });
+				if (showCovers) {
+					const thumbWrap = item.createDiv('bc-cal-agenda-thumb');
+					const src = space.roles.coverImage ? spaceIndex.resolveImageSrc(r.fields[space.roles.coverImage]) : null;
+					if (src) {
+						const img = thumbWrap.createEl('img', {
+							attr: { src, loading: 'lazy', decoding: 'async', alt: r.title },
+						});
+						img.draggable = false;
+					} else {
+						thumbWrap.createSpan({ text: r.title.slice(0, 2).toUpperCase(), cls: 'bc-mono' });
+					}
 				}
 
 				const mainInfo = item.createDiv('bc-cal-agenda-main');
-				const titleEl = mainInfo.createDiv({ cls: 'bc-display bc-cal-agenda-title' });
+				mainInfo.createDiv({ text: r.title, cls: 'bc-display bc-cal-agenda-title' });
+				const subEl = mainInfo.createDiv({ cls: 'bc-mono bc-cal-agenda-sub' });
+				subEl.createSpan({ text: shortDateLabel });
 				if (isSec) {
-					titleEl.createSpan({ cls: 'bc-cal-sec-dot' }).classList.add('bc-s-161');
-				}
-				titleEl.appendText(r.title);
-				const subEl = mainInfo.createDiv({ text: shortDateLabel, cls: 'bc-mono bc-cal-agenda-sub' });
-				if (isSec) {
-					const tag = subEl.createSpan({ text: secName, cls: 'bc-cal-sec-tag' });
-					tag.classList.add('bc-s-162');
+					const micro = subEl.createSpan({ cls: 'bc-cal-sec-micro' });
+					micro.createSpan('bc-cal-sec-dot');
+					micro.createSpan({ text: secName });
 				}
 
 				const rightCluster = item.createDiv('bc-cal-agenda-right');

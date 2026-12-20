@@ -348,6 +348,12 @@
 	flex-shrink: 0;
 }
 
+.beacon-root[data-mode='light'] .bc-ytd-peak {
+	color: #8a5e08;
+	background: rgba(180, 128, 22, 0.14);
+	border-color: rgba(180, 128, 22, 0.36);
+}
+
 .bc-ytd-count-line {
 	display: flex;
 	align-items: baseline;
@@ -451,21 +457,6 @@
 
 .beacon-root.beacon-root button.bc-home-sec-link:hover { text-decoration: underline; }
 
-.bc-home-shelf-grid {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(min(var(--bc-home-card-w, 136px), 100%), 1fr));
-	gap: 12px;
-	margin-bottom: 24px;
-}
-
-.bc-home-shelf-grid .bc-poster-frame {
-	aspect-ratio: var(--bc-home-aspect, 0.6667);
-}
-
-.bc-home-shelf-grid .bc-poster-img {
-	object-fit: var(--bc-home-fit, cover);
-}
-
 /* ── Home & Shared Container Queries ────────────────────────────────────── */
 @container beacon (max-width: 1340px) and (min-width: 1121px) {
 	.bc-ytd-strip {
@@ -558,7 +549,6 @@
 }
 
 @container beacon (max-width: 580px) {
-	.bc-home-shelf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	.bc-pagination-bar { justify-content: center; }
 	.bc-period-stepper { width: 108px; min-width: 108px; }
 }
@@ -591,4 +581,51 @@
 	.beacon-root.beacon-root button.bc-ytd-mo:nth-child(n + 11) {
 		border-bottom: none;
 	}
+}
+
+
+/* ── Unified Dashboard Horizontal Poster Rails & Reorderable Widget Bands ── */
+.bc-home-rail-nav {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+}
+
+.bc-home-shelf-rail {
+	display: flex;
+	flex-wrap: nowrap;
+	gap: 12px;
+	overflow-x: auto;
+	padding-bottom: 6px;
+	scroll-snap-type: x proximity;
+}
+
+.bc-home-shelf-rail > * {
+	flex: 0 0 var(--bc-poster-w, 148px);
+	width: var(--bc-poster-w, 148px);
+	scroll-snap-align: start;
+}
+
+.bc-home-widgets-band {
+	margin-top: 6px;
+	margin-bottom: 18px;
+}
+
+.bc-home-widgets-band.is-editing {
+	padding-top: 14px;
+}
+
+.bc-home-wband-bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin-bottom: 6px;
+}
+
+.bc-home-wband-lbl {
+	font-size: 10px;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--bc-ink-faint);
 }

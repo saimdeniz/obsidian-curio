@@ -7,6 +7,7 @@ import { safeStr } from '../../core/utils';
 import { attachListDragReorder, createEditorialDropdown, createEditorialSegmented, createIcon } from '../primitives';
 import { renderInspectorFieldEditor } from '../InspectorEditors';
 import { MAX_PINNED_LINKS, normalizePinnedLinks } from '../InspectorLinksBar';
+import { isInspectorValueEmpty } from './InspectorLayoutDefaults';
 import { t } from '../../i18n';
 
 export type PropertyTier = 'quick' | 'details' | 'hidden';
@@ -21,11 +22,11 @@ export const TYPE_ICONS: Record<PropertyType, string> = {
 
 const TECHNICAL_KEY_RE = /^(id|type|subtype|dataSource|.*Id|.*Url)$/i;
 
-/** Resolves a field's display PropertyType from its schema descriptor or runtime value. */
+/** Resolves a field's display PropertyType from its runtime value (list/boolean priority) or schema descriptor. */
 export function resolvePropertyType(val: unknown, desc?: PropertyDescriptor): PropertyType {
-	if (desc?.type) return desc.type;
-	if (typeof val === 'boolean') return 'boolean';
 	if (Array.isArray(val)) return 'list';
+	if (typeof val === 'boolean') return 'boolean';
+	if (desc?.type) return desc.type;
 	if (typeof val === 'number') return 'number';
 	if (val && extractDate(val)) return 'date';
 	return 'text';
@@ -351,6 +352,8 @@ export interface QuickFieldsGridParams {
 	bindListChipDrill: (valCol: HTMLElement, key: string, propType: PropertyType) => void;
 	persistSpace: () => void;
 	renderDrawer: () => void;
+	closeInspector: () => void;
+	onDrillToRecords?: (spaceId: string, field: string, value: string | null) => void;
 	onOpenWikilink?: (file: TFile) => void;
 	resolveWikilinkSpaceName?: (file: TFile) => string | null;
 }
@@ -371,6 +374,8 @@ export function renderQuickFieldsGrid(params: QuickFieldsGridParams): void {
 		bindListChipDrill,
 		persistSpace,
 		renderDrawer,
+		closeInspector,
+		onDrillToRecords,
 		onOpenWikilink,
 		resolveWikilinkSpaceName,
 	} = params;
@@ -462,12 +467,14 @@ export function renderQuickFieldsGrid(params: QuickFieldsGridParams): void {
 			val,
 			valuePool,
 			writeProp,
+			space,
 			isLinkPinned,
 			pinLimitReached,
 			onTogglePinLink: makeTogglePinLink(key),
 			app,
 			sourcePath: rec.filePath,
 			onOpenWikilink,
+			onFilterValue: onDrillToRecords ? (v) => { closeInspector(); onDrillToRecords(space.id, key, v); } : undefined,
 			resolveWikilinkSpaceName,
 		});
 		// Ensure numeric inputs inside compact 2-column quick cards fit cleanly
@@ -609,23 +616,75 @@ export function renderInspectorFieldSections(params: InspectorFieldSectionsParam
 			val,
 			valuePool,
 			writeProp,
+			space,
 			isLinkPinned,
 			pinLimitReached: !isLinkPinned && normalizedPins.length >= MAX_PINNED_LINKS,
 			onTogglePinLink: makeTogglePinLink(key),
 			app,
 			sourcePath: rec.filePath,
 			onOpenWikilink,
+			onFilterValue: onDrillToRecords ? (v) => { closeInspector(); onDrillToRecords(space.id, key, v); } : undefined,
 			resolveWikilinkSpaceName,
 		});
 		bindListChipDrill(valCol, key, propType);
 	};
 
+	const yamlRoot = body.createDiv('bc-insp-yaml-root');
+	const hideEmpty = space.inspectorHideEmpty !== false;
+	const groupByType = space.inspectorYamlGrouped !== false;
+
+	// Sticky YAML Toolbar: live property filter + fixed-width icon buttons (0px shift!)
+	const yamlBar = yamlRoot.createDiv('bc-insp-yaml-bar');
+	const yamlSearchIn = yamlBar.createEl('input', {
+		type: 'text',
+		cls: 'bc-input bc-insp-yaml-search',
+		placeholder: t('prop_search_ph'),
+	});
+
+	const groupTypeBtn = yamlBar.createEl('button', {
+		type: 'button',
+		cls: 'bc-insp-yaml-ico-btn',
+		attr: { 'aria-label': t('insp_yaml_group_type') },
+	});
+	groupTypeBtn.dataset.active = String(groupByType);
+	createIcon(groupTypeBtn, 'layers', 13);
+	groupTypeBtn.onclick = () => {
+		space.inspectorYamlGrouped = !groupByType;
+		persistSpace();
+		renderDrawer();
+	};
+
+	const hideEmptyBtn = yamlBar.createEl('button', {
+		type: 'button',
+		cls: 'bc-insp-yaml-ico-btn',
+		attr: { 'aria-label': hideEmpty ? t('insp_show_all_short') : t('insp_hide_empty') },
+	});
+	hideEmptyBtn.dataset.active = String(hideEmpty);
+	createIcon(hideEmptyBtn, hideEmpty ? 'eye-off' : 'eye', 13);
+	hideEmptyBtn.onclick = () => {
+		space.inspectorHideEmpty = !hideEmpty;
+		persistSpace();
+		renderDrawer();
+	};
+
+	let allCollapsed = false;
+	const collapseAllBtn = yamlBar.createEl('button', {
+		type: 'button',
+		cls: 'bc-insp-yaml-ico-btn',
+		attr: { 'aria-label': t('rec_collapse_all') },
+	});
+	createIcon(collapseAllBtn, 'chevrons-down-up', 13);
+
+	const collapsibleSections: { setCollapsed: (c: boolean) => void }[] = [];
+
 	// ── LAYER 2: Quick Fields + Organize Panel ─────────────────────────────
-	const quickSec = body.createDiv('bc-insp-quick-section');
+	const quickSec = yamlRoot.createDiv('bc-insp-quick-section');
 	const quickHead = quickSec.createDiv('bc-insp-sec-head');
 
-	const quickLbl = quickHead.createSpan({ text: t('insp_quick_fields'), cls: 'bc-mono' });
-	quickLbl.classList.add('bc-s-92');
+	let quickCollapsed = false;
+	const quickToggle = quickHead.createEl('button', { type: 'button', cls: 'bc-insp-st-sec-toggle bc-mono' });
+	const quickChev = createIcon(quickToggle, 'chevron-down', 12);
+	quickToggle.createSpan({ text: t('insp_quick_fields') });
 
 	const quickTools = quickHead.createDiv('bc-insp-quick-tools');
 	const curCols: 2 | 3 | 4 = space.inspectorQuickCols === 3 || space.inspectorQuickCols === 4
@@ -679,13 +738,27 @@ export function renderInspectorFieldSections(params: InspectorFieldSectionsParam
 		})
 		: null;
 
+	const quickBody = quickSec.createDiv('bc-insp-yaml-sec-body');
+	const setQuickCollapsed = (c: boolean) => {
+		quickCollapsed = c;
+		quickBody.classList.toggle('bc-hidden', c);
+		quickChev.empty();
+		createIcon(quickChev, c ? 'chevron-right' : 'chevron-down', 12);
+	};
+	quickToggle.onclick = () => setQuickCollapsed(!quickCollapsed);
+	collapsibleSections.push({ setCollapsed: setQuickCollapsed });
+
+	const visibleQuickKeys = hideEmpty
+		? effectiveQuickKeys.filter(k => !isInspectorValueEmpty(rec.fields[k]))
+		: effectiveQuickKeys;
+
 	renderQuickFieldsGrid({
-		parent: quickSec,
+		parent: quickBody,
 		app,
 		rec,
 		space,
 		schemaMap,
-		effectiveQuickKeys,
+		effectiveQuickKeys: visibleQuickKeys,
 		normalizedPins,
 		valuePool,
 		writeProp,
@@ -693,17 +766,21 @@ export function renderInspectorFieldSections(params: InspectorFieldSectionsParam
 		bindListChipDrill,
 		persistSpace,
 		renderDrawer,
+		closeInspector,
+		onDrillToRecords,
 		onOpenWikilink,
 		resolveWikilinkSpaceName,
 	});
 
-	// ── LAYER 3: Clean Details + Collapsible Technical & Links ─────────────
-	const propsSec = body.createDiv('bc-insp-details-section');
+	// ── LAYER 3: Clean Details (Type-Grouped Collapsible Sub-Groups when Sort = Type!) ──
+	const propsSec = yamlRoot.createDiv('bc-insp-details-section');
 	const secHead = propsSec.createDiv();
 	secHead.classList.add('bc-s-94');
 
-	const secLbl = secHead.createSpan({ text: t('insp_details'), cls: 'bc-mono' });
-	secLbl.classList.add('bc-s-92');
+	let detailsCollapsed = false;
+	const detToggle = secHead.createEl('button', { type: 'button', cls: 'bc-insp-st-sec-toggle bc-mono' });
+	const detChev = createIcon(detToggle, 'chevron-down', 12);
+	detToggle.createSpan({ text: t('insp_details') });
 
 	const secTools = secHead.createDiv();
 	secTools.classList.add('bc-s-95');
@@ -754,30 +831,88 @@ export function renderInspectorFieldSections(params: InspectorFieldSectionsParam
 		addDd.button.classList.add('bc-s-101');
 	}
 
-	for (const key of detailKeys) renderPropRow(propsSec, key);
+	const detailsBody = propsSec.createDiv('bc-insp-yaml-sec-body');
+	const setDetailsCollapsed = (c: boolean) => {
+		detailsCollapsed = c;
+		detailsBody.classList.toggle('bc-hidden', c);
+		detChev.empty();
+		createIcon(detChev, c ? 'chevron-right' : 'chevron-down', 12);
+	};
+	detToggle.onclick = () => setDetailsCollapsed(!detailsCollapsed);
+	collapsibleSections.push({ setCollapsed: setDetailsCollapsed });
+
+	const visibleDetailKeys = detailKeys.filter(
+		key => !(hideEmpty && !draftKeys.has(key) && isInspectorValueEmpty(rec.fields[key])),
+	);
+
+	// Group YAML Details cleanly into collapsible Type buckets (Dates & Status / Numbers / Lists & Tags / Text)
+	const buckets: { id: string; label: string; keys: string[] }[] = [
+		{ id: 'dates_status', label: t('insp_yaml_grp_dates_status'), keys: [] },
+		{ id: 'numbers', label: t('insp_yaml_grp_numbers'), keys: [] },
+		{ id: 'lists', label: t('insp_yaml_grp_lists'), keys: [] },
+		{ id: 'text', label: t('insp_yaml_grp_text'), keys: [] },
+	];
+
+	if (groupByType && visibleDetailKeys.length > 0) {
+		for (const k of visibleDetailKeys) {
+			const pt = resolvePropertyType(rec.fields[k], schemaMap.get(k));
+			if (pt === 'date' || pt === 'boolean') buckets[0].keys.push(k);
+			else if (pt === 'number') buckets[1].keys.push(k);
+			else if (pt === 'list') buckets[2].keys.push(k);
+			else buckets[3].keys.push(k);
+		}
+		for (const b of buckets) {
+			if (!b.keys.length) continue;
+			const grpEl = detailsBody.createDiv('bc-insp-yaml-subgrp');
+			const grpHead = grpEl.createEl('button', { type: 'button', cls: 'bc-insp-yaml-subgrp-head bc-mono' });
+			const gLeft = grpHead.createSpan('bc-insp-yaml-subgrp-l');
+			const gChev = createIcon(gLeft, 'chevron-down', 11);
+			gLeft.createSpan({ text: `${b.label} (${b.keys.length})` });
+			const grpRows = grpEl.createDiv('bc-insp-yaml-subgrp-rows');
+			let gCol = false;
+			const setGCol = (c: boolean) => {
+				gCol = c;
+				grpRows.classList.toggle('bc-hidden', c);
+				gChev.empty();
+				createIcon(gChev, c ? 'chevron-right' : 'chevron-down', 11);
+			};
+			grpHead.onclick = () => setGCol(!gCol);
+			collapsibleSections.push({ setCollapsed: setGCol });
+			for (const key of b.keys) renderPropRow(grpRows, key);
+		}
+	} else {
+		for (const key of visibleDetailKeys) renderPropRow(detailsBody, key);
+	}
 
 	for (const [fName] of Object.entries(space.formulas ?? {})) {
 		const fKey = `formula.${fName}`;
 		const val = FormulaEngine.getRecordValue(rec, fKey, space.formulas);
-		const row = propsSec.createDiv('bc-inspector-prop-row');
+		const row = detailsBody.createDiv('bc-inspector-prop-row');
 		row.createSpan({ text: `ƒ ${fKey}`, cls: 'bc-mono' }).classList.add('bc-s-102');
 		row.createSpan({ text: val !== null && val !== undefined ? safeStr(val) : '—', cls: 'bc-mono' }).classList.add('bc-s-102');
 	}
 
+	let techBodyEl: HTMLElement | null = null;
+	let techChevWrap: HTMLElement | null = null;
+	let techToggleBtn: HTMLButtonElement | null = null;
+
 	if (technicalKeys.length > 0) {
 		let expanded = technicalExpanded;
-		const techWrap = body.createDiv('bc-insp-tech-section');
+		const techWrap = yamlRoot.createDiv('bc-insp-tech-section');
 		const techToggle = techWrap.createEl('button', {
 			type: 'button',
 			cls: 'bc-insp-tech-toggle',
 			attr: { 'aria-expanded': String(expanded) },
 		});
+		techToggleBtn = techToggle;
 		techToggle.createSpan({ text: `${t('insp_technical')} (${technicalKeys.length})` });
 		const chevWrap = techToggle.createSpan();
+		techChevWrap = chevWrap;
 		chevWrap.classList.add('bc-s-103');
 		createIcon(chevWrap, expanded ? 'chevron-down' : 'chevron-right', 13);
 
 		const techBody = techWrap.createDiv('bc-insp-tech-body');
+		techBodyEl = techBody;
 		techBody.style.display = expanded ? '' : 'none';
 		for (const key of technicalKeys) renderPropRow(techBody, key);
 
@@ -790,6 +925,33 @@ export function renderInspectorFieldSections(params: InspectorFieldSectionsParam
 			techBody.style.display = expanded ? '' : 'none';
 		};
 	}
+
+	collapseAllBtn.onclick = () => {
+		allCollapsed = !allCollapsed;
+		for (const s of collapsibleSections) s.setCollapsed(allCollapsed);
+		if (techBodyEl && techChevWrap && techToggleBtn) {
+			const openTech = !allCollapsed && technicalExpanded;
+			techBodyEl.style.display = openTech ? '' : 'none';
+			techToggleBtn.setAttribute('aria-expanded', String(openTech));
+			techChevWrap.empty();
+			createIcon(techChevWrap, openTech ? 'chevron-down' : 'chevron-right', 13);
+		}
+		collapseAllBtn.empty();
+		createIcon(collapseAllBtn, allCollapsed ? 'chevrons-up-down' : 'chevrons-down-up', 13);
+		collapseAllBtn.setAttribute('aria-label', allCollapsed ? t('rec_expand_all') : t('rec_collapse_all'));
+	};
+
+	yamlSearchIn.addEventListener('input', () => {
+		const q = yamlSearchIn.value.trim().toLowerCase();
+		yamlRoot.querySelectorAll<HTMLElement>('.bc-inspector-prop-row, .bc-insp-quick-card').forEach(el => {
+			const txt = (el.textContent ?? '').toLowerCase();
+			el.classList.toggle('bc-hidden', Boolean(q) && !txt.includes(q));
+		});
+		if (q) {
+			for (const s of collapsibleSections) s.setCollapsed(false);
+			if (techBodyEl) techBodyEl.style.display = '';
+		}
+	});
 
 	return orgListEl;
 }

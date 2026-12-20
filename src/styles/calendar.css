@@ -1217,10 +1217,10 @@
 	animation: bcCalRise 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.bc-cal-stage.anim-prev .bc-cal-card-enter,
-.bc-cal-stage.anim-next .bc-cal-card-enter,
-.bc-cal-stage.anim-rise .bc-cal-card-enter {
-	animation: bcCalCardIn 200ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--stagger, 0) * 16ms) both;
+.bc-cal-stage.anim-prev .bc-cal-card-enter:not(.is-faded),
+.bc-cal-stage.anim-next .bc-cal-card-enter:not(.is-faded),
+.bc-cal-stage.anim-rise .bc-cal-card-enter:not(.is-faded) {
+	animation: bcCalCardIn 200ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--stagger, 0) * 16ms) backwards;
 }
 
 .bc-day-pulse {
@@ -1468,20 +1468,164 @@
 	height: 6px;
 	flex: none;
 	border-radius: 50%;
-	background: transparent;
-	border: 1px dashed var(--bc-hue-2);
+	background: var(--bc-hue-2);
 }
-.bc-cal-sec-tag {
+
+/* Translucent glass corner pill on Calendar poster covers for secondary dates */
+.bc-cal-sec-corner {
+	position: absolute;
+	top: 5px;
+	left: 5px;
+	z-index: 3;
 	display: inline-flex;
 	align-items: center;
-	padding: 0 4px;
+	gap: 4px;
+	max-width: calc(100% - 10px);
+	padding: 2px 6px;
+	border-radius: var(--bc-radius);
+	background: rgba(14, 14, 13, 0.78);
+	backdrop-filter: blur(6px);
+	-webkit-backdrop-filter: blur(6px);
+	border: 1px solid color-mix(in srgb, var(--bc-hue-2) 55%, rgba(255, 255, 255, 0.14));
 	font-family: var(--bc-font-mono);
 	font-size: 9px;
-	letter-spacing: 0.05em;
-	text-transform: uppercase;
-	color: var(--bc-hue-2);
+	line-height: 1.25;
+	letter-spacing: 0.03em;
+	color: #FAF8F3;
+	pointer-events: none;
+}
+
+.bc-cal-sec-corner-lbl {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* Crisp inline micro-badge for Agenda rows & coverless Calendar items */
+.bc-cal-sec-micro {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	margin-left: 6px;
+	padding: 1px 5px;
+	border-radius: var(--bc-radius);
 	background: var(--bc-hue-2-soft);
-	border-radius: 2px;
+	border: 1px solid color-mix(in srgb, var(--bc-hue-2) 32%, transparent);
+	font-family: var(--bc-font-mono);
+	font-size: 9.5px;
+	line-height: 1.3;
+	color: var(--bc-hue-2);
+	vertical-align: middle;
+}
+
+/* Sidebar Saved Calendar Presets */
+.bc-cal-presets-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px;
+}
+
+.beacon-root.beacon-root button.bc-cal-preset-add-btn {
+	background: transparent;
+	border: none;
+	padding: 1px 4px;
+	min-height: 20px;
+	font-size: 10.5px;
+	color: var(--bc-ink-faint);
+	cursor: pointer;
+	box-shadow: none;
+	transition: color 0.12s ease;
+}
+
+.beacon-root.beacon-root button.bc-cal-preset-add-btn:hover {
+	color: var(--bc-accent);
+}
+
+.bc-cal-preset-form {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	margin-top: 6px;
+}
+
+.beacon-root input.bc-cal-preset-input {
+	flex: 1 1 0;
+	min-width: 0;
+	height: 26px;
+	font-size: 11.5px;
+}
+
+.beacon-root.beacon-root button.bc-cal-preset-ok {
+	width: 26px;
+	height: 26px;
+	min-height: 26px;
+	padding: 0;
+	flex-shrink: 0;
+}
+
+.bc-cal-preset-list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 5px;
+	margin-top: 6px;
+}
+
+.bc-cal-preset-chip {
+	display: inline-flex;
+	align-items: center;
+	max-width: 100%;
+	border: 1px solid var(--bc-border);
+	border-radius: var(--bc-radius);
+	background: var(--bc-surface-subtle);
+	transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.bc-cal-preset-chip[data-active="true"] {
+	border-color: var(--bc-accent);
+	background: var(--bc-accent-soft);
+}
+
+.beacon-root.beacon-root button.bc-cal-preset-pick {
+	background: transparent;
+	border: none;
+	padding: 3px 7px;
+	min-height: 22px;
+	font-size: 11px;
+	color: var(--bc-ink-muted);
+	cursor: pointer;
+	box-shadow: none;
+	max-width: 170px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.bc-cal-preset-chip[data-active="true"] button.bc-cal-preset-pick {
+	color: var(--bc-accent);
+	font-weight: 500;
+}
+
+.beacon-root.beacon-root button.bc-cal-preset-del {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 18px;
+	height: 20px;
+	min-height: 20px;
+	padding: 0;
+	margin-right: 2px;
+	background: transparent;
+	border: none;
+	color: var(--bc-ink-faint);
+	cursor: pointer;
+	box-shadow: none;
+	opacity: 0.6;
+}
+
+.beacon-root.beacon-root button.bc-cal-preset-del:hover {
+	color: var(--bc-danger);
+	opacity: 1;
 }
 .bc-cal-sec-legend {
 	display: inline-flex;

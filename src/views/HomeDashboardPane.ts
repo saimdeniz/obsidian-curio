@@ -22,6 +22,7 @@ import { openWidgetBuilderModal } from '../ui/WidgetBuilderModal';
 import {
 	closePopoverForHost,
 	createAnchoredPopover,
+	createEditorialDropdown,
 	createEditorialToggle,
 	createIcon,
 } from '../ui/primitives';
@@ -58,6 +59,21 @@ export interface HomeDashboardCallbacks {
 	onOpenSettings: () => void;
 }
 
+function syncHomeWidgetBlocks(space: SpaceConfig): void {
+	const blocks = space.homeBlocks ?? [];
+	const widgets = space.homeWidgets ?? [];
+	const widgetIds = new Set(widgets.map(w => w.id));
+	// Remove orphaned widget blocks whose widget was deleted
+	const filtered = blocks.filter(b => b.type !== 'widget' || (b.widgetId && widgetIds.has(b.widgetId)));
+	const linked = new Set(filtered.filter(b => b.type === 'widget' && b.widgetId).map(b => b.widgetId!));
+	for (const w of widgets) {
+		if (!linked.has(w.id)) {
+			filtered.push({ id: blockUid(), type: 'widget', widgetId: w.id });
+		}
+	}
+	space.homeBlocks = filtered;
+}
+
 function ensureHomeBlocks(space: SpaceConfig): HomeBlockConfig[] {
 	if (space.homeBlocks) {
 		// Migrate any legacy `last_30_days` homeBlock into a real Stats `WidgetConfig` in `space.homeWidgets`
@@ -76,6 +92,7 @@ function ensureHomeBlocks(space: SpaceConfig): HomeBlockConfig[] {
 		}
 		const cleaned = space.homeBlocks.filter(b => b.type !== 'ytd' && b.type !== 'last_30_days' && b.type !== 'pinned_widget');
 		if (cleaned.length !== space.homeBlocks.length) space.homeBlocks = cleaned;
+		syncHomeWidgetBlocks(space);
 		return space.homeBlocks;
 	}
 	const blocks: HomeBlockConfig[] = [];
@@ -102,7 +119,8 @@ function ensureHomeBlocks(space: SpaceConfig): HomeBlockConfig[] {
 			? [{ id: `hw-${Date.now().toString(36)}`, type: 'last_30_days', title: t('home_last_30'), field: df, span: 12 }]
 			: [];
 	}
-	return blocks;
+	syncHomeWidgetBlocks(space);
+	return space.homeBlocks;
 }
 
 /**
@@ -168,6 +186,8 @@ export class HomeDashboardPane {
 		const startKey = space.features.diaryStartDate;
 		const endKey = space.features.diaryEndDate;
 		const primaryDateKey = endKey ?? space.roles.primaryDate;
+		const ytdDateKey = space.homeYtdDateField || primaryDateKey;
+		const ytdDateProps = schema.filter(p => p.type === 'date');
 		const { field: ratingKey, scale: ratingScale } = getSpaceRatingConfig(space);
 
 		let cachedInProgress: InProgressHit[] | null = resolveSpaceInProgress(space, records);
@@ -179,7 +199,7 @@ export class HomeDashboardPane {
 		let ratingCount = 0;
 
 		for (const r of records) {
-			const dp = primaryDateKey ? extractDate(FormulaEngine.getRecordValue(r, primaryDateKey, space.formulas)) : null;
+			const dp = ytdDateKey ? extractDate(FormulaEngine.getRecordValue(r, ytdDateKey, space.formulas)) : null;
 			if (dp && dp.getUTCFullYear() === curYear) {
 				ytdMonths[dp.getUTCMonth()]++;
 				ytdTotal++;
@@ -215,6 +235,7 @@ export class HomeDashboardPane {
 			ratingSum,
 			ratingCount,
 			onSaveAndRedraw: saveAndRerender,
+			onSaveSilent: () => this.cb.onSave(false),
 			onNavigateView: this.cb.onNavigateView,
 			onJumpStatsPeriod: this.cb.onJumpStatsPeriod,
 			onDrillToRecords: this.cb.onDrillToRecords,
@@ -222,11 +243,11 @@ export class HomeDashboardPane {
 		});
 
 		// 2. Full-Bleed 12-Month YTD Spectrum Strip
-		if (space.homeShowYtd !== false && primaryDateKey) {
+		if (space.homeShowYtd !== false && ytdDateKey) {
 			renderYtdStrip({
 				container,
 				spaceId: space.id,
-				dateField: primaryDateKey,
+				dateField: ytdDateKey,
 				curYear,
 				ytdTotal,
 				ytdMonths,
@@ -249,7 +270,7 @@ export class HomeDashboardPane {
 			eLeft.createSpan({ text: t('edit_mode_banner'), cls: 'bc-mono' });
 
 			const eRight = eBar.createDiv('bc-edit-mode-right');
-			if (primaryDateKey) {
+			if (ytdDateKey || ytdDateProps.length > 0) {
 				const ytdToggleWrap = eRight.createDiv('bc-edit-inline-toggle');
 				ytdToggleWrap.createSpan({ text: t('edit_block_ytd'), cls: 'bc-mono' });
 				createEditorialToggle({
@@ -260,6 +281,23 @@ export class HomeDashboardPane {
 						await saveAndRerender();
 					},
 				});
+				if (space.homeShowYtd !== false && ytdDateProps.length > 0) {
+					createEditorialDropdown({
+						parent: ytdToggleWrap,
+						mono: true,
+						minWidth: '116px',
+						align: 'right',
+						value: space.homeYtdDateField ?? '',
+						options: [
+							{ value: '', label: t('ov_date_auto', { field: primaryDateKey ?? '—' }) },
+							...ytdDateProps.map(p => ({ value: p.key, label: p.key })),
+						],
+						onChange: async (val) => {
+							space.homeYtdDateField = val || undefined;
+							await saveAndRerender();
+						},
+					});
+				}
 			}
 
 			const dispBtn = eRight.createEl('button', { type: 'button', cls: 'bc-btn' });
@@ -294,6 +332,7 @@ export class HomeDashboardPane {
 					timeScope: 'library',
 					onSave: async (newWidget) => {
 						space.homeWidgets = [...(space.homeWidgets ?? []), newWidget];
+						space.homeBlocks = [...(space.homeBlocks ?? []), { id: blockUid(), type: 'widget', widgetId: newWidget.id }];
 						await saveAndRerender();
 					},
 				});
@@ -301,32 +340,6 @@ export class HomeDashboardPane {
 
 			const doneBtn = eRight.createEl('button', { type: 'button', text: t('edit_done'), cls: 'bc-btn' });
 			doneBtn.onclick = () => this.cb.onToggleEdit(false);
-		}
-
-		// Shared 12-Column Stats Widget Grid on Dashboard (Full WidgetBuilderModal!)
-		const homeWidgets = space.homeWidgets ?? [];
-		if (homeWidgets.length > 0) {
-			const wHost = wrap.createDiv('bc-home-block');
-			renderWidgetGridSection({
-				container: wHost,
-				studioRoot: this.cb.studioRoot,
-				space,
-				widgets: homeWidgets,
-				records,
-				schema,
-				editMode,
-				year: curYear,
-				month: now.getUTCMonth() + 1,
-				timeScope: 'library',
-				onWidgetsChanged: async (nextWidgets: WidgetConfig[]) => {
-					space.homeWidgets = nextWidgets;
-					await saveAndRerender();
-				},
-				onDrillToRecords: this.cb.onDrillToRecords,
-				onDrillRulesToRecords: this.cb.onDrillRulesToRecords,
-				onDrillToAddonView: this.cb.onDrillToAddonView,
-				onOpenInspector: this.cb.onOpenInspector,
-			});
 		}
 
 		const dateProps = schema.filter(p => p.type === 'date').map(p => p.key);
@@ -389,12 +402,15 @@ export class HomeDashboardPane {
 				items: { rec: VaultRecord; badge?: string; meta?: string; showRating?: boolean }[];
 			},
 		) => {
-			const sec = wrap.createDiv(`bc-home-block ${editMode ? 'is-editing' : ''}`);
+			const sec = wrap.createDiv(`bc-home-block bc-home-shelf-sec ${editMode ? 'is-editing' : ''}`);
 			const head = sec.createDiv('bc-home-sec-head');
 			const titleWrap = head.createDiv('bc-home-sec-title-wrap');
+			const bar = titleWrap.createSpan('bc-wt-sec-bar');
+			bar.style.background = `var(--bc-hue-${(idx % 5) + 1})`;
 			const titleEl = titleWrap.createEl('h2', { cls: 'bc-display bc-home-sec-title' });
 			const metaEl = titleWrap.createSpan({ cls: 'bc-mono bc-home-sec-meta' });
 			const right = head.createDiv('bc-home-sec-actions');
+			const scrollSlot = right.createSpan('bc-home-rail-nav');
 			const linkSlot = right.createSpan();
 			const bodyHost = sec.createDiv();
 
@@ -405,11 +421,12 @@ export class HomeDashboardPane {
 				metaEl.setText(data.meta ?? '');
 				metaEl.style.display = data.meta ? '' : 'none';
 
+				scrollSlot.empty();
 				linkSlot.empty();
 				if (!editMode && data.actionLabel && data.onAction) {
 					const link = linkSlot.createEl('button', { type: 'button', cls: 'bc-home-sec-link bc-mono' });
 					link.createSpan({ text: data.actionLabel });
-					createIcon(link, 'arrow-right', 12);
+					createIcon(link, 'chevron-right', 12);
 					const actionFn = data.onAction;
 					link.onclick = () => { void actionFn(); };
 				}
@@ -427,11 +444,12 @@ export class HomeDashboardPane {
 				sec.classList.remove('bc-hidden');
 
 				const limit = block.limit ?? 10;
-				const grid = bodyHost.createDiv('bc-home-shelf-grid');
+				const rail = bodyHost.createDiv('bc-home-shelf-rail bc-scroll');
 				const pool = data.items.map(x => x.rec);
-				for (const item of data.items.slice(0, limit)) {
+				const shown = data.items.slice(0, limit);
+				for (const item of shown) {
 					renderPosterCard({
-						parent: grid,
+						parent: rail,
 						record: item.rec,
 						space,
 						spaceIndex,
@@ -441,13 +459,115 @@ export class HomeDashboardPane {
 						onClick: () => this.cb.onOpenInspector(space, pool, item.rec.filePath),
 					});
 				}
+
+				if (shown.length > 3) {
+					const prevBtn = scrollSlot.createEl('button', {
+						type: 'button',
+						cls: 'bc-btn bc-btn-ghost bc-btn-icon',
+						attr: { 'aria-label': 'Scroll left' },
+					});
+					createIcon(prevBtn, 'chevron-left', 13);
+					prevBtn.onclick = () => rail.scrollBy({ left: -360, behavior: 'smooth' });
+
+					const nextBtn = scrollSlot.createEl('button', {
+						type: 'button',
+						cls: 'bc-btn bc-btn-ghost bc-btn-icon',
+						attr: { 'aria-label': 'Scroll right' },
+					});
+					createIcon(nextBtn, 'chevron-right', 13);
+					nextBtn.onclick = () => rail.scrollBy({ left: 360, behavior: 'smooth' });
+				}
 			};
 
 			attachEditControls(right, idx, block, draw);
 			draw();
 		};
 
-		blocks.forEach((block, idx) => {
+		const widgetById = new Map<string, WidgetConfig>((space.homeWidgets ?? []).map(w => [w.id, w]));
+
+		for (let idx = 0; idx < blocks.length; idx++) {
+			const block = blocks[idx];
+
+			if (block.type === 'widget') {
+				// Group consecutive widget blocks into one seamless Full-Bleed band with Up/Down movement!
+				const startIdx = idx;
+				const runWidgetIds: string[] = [];
+				const runWidgets: WidgetConfig[] = [];
+				while (idx < blocks.length && blocks[idx].type === 'widget') {
+					const wid = blocks[idx].widgetId;
+					const w = wid ? widgetById.get(wid) : undefined;
+					if (w) {
+						runWidgetIds.push(w.id);
+						runWidgets.push(w);
+					}
+					idx++;
+				}
+				const endIdx = idx - 1;
+				idx = endIdx;
+				if (!runWidgets.length) continue;
+
+				const wBand = wrap.createEl('section', { cls: `bc-stats-band bc-fullbleed-band bc-home-widgets-band${editMode ? ' is-editing' : ''}` });
+				wBand.dataset.tint = 'indigo';
+
+				if (editMode) {
+					const wBar = wBand.createDiv('bc-home-wband-bar');
+					wBar.createSpan({ text: runWidgets.length === 1 ? runWidgets[0].title : `${t('nav_dashboard')} · ${runWidgets.length}`, cls: 'bc-home-wband-lbl bc-mono' });
+					const wActs = wBar.createDiv('bc-home-sec-actions');
+					const upBtn = wActs.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-btn-icon', attr: { title: t('edit_move_up') } });
+					createIcon(upBtn, 'arrow-up', 12);
+					upBtn.disabled = startIdx === 0;
+					upBtn.onclick = async () => {
+						const arr = [...space.homeBlocks!];
+						const run = arr.splice(startIdx, endIdx - startIdx + 1);
+						arr.splice(startIdx - 1, 0, ...run);
+						space.homeBlocks = arr;
+						await saveAndRerender();
+					};
+					const dnBtn = wActs.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-btn-icon', attr: { title: t('edit_move_down') } });
+					createIcon(dnBtn, 'arrow-down', 12);
+					dnBtn.disabled = endIdx >= blocks.length - 1;
+					dnBtn.onclick = async () => {
+						const arr = [...space.homeBlocks!];
+						const run = arr.splice(startIdx, endIdx - startIdx + 1);
+						arr.splice(startIdx + 1, 0, ...run);
+						space.homeBlocks = arr;
+						await saveAndRerender();
+					};
+				}
+
+				const runSet = new Set(runWidgetIds);
+				renderWidgetGridSection({
+					container: wBand,
+					studioRoot: this.cb.studioRoot,
+					space,
+					widgets: runWidgets,
+					records,
+					schema,
+					editMode,
+					year: curYear,
+					month: now.getUTCMonth() + 1,
+					timeScope: 'library',
+					onWidgetsChanged: async (nextRunWidgets: WidgetConfig[]) => {
+						const keptOthers = (space.homeWidgets ?? []).filter(w => !runSet.has(w.id));
+						space.homeWidgets = [...keptOthers, ...nextRunWidgets];
+						const arr = [...(space.homeBlocks ?? [])];
+						const replacementBlocks: HomeBlockConfig[] = nextRunWidgets.map(w => ({
+							id: blockUid(),
+							type: 'widget',
+							widgetId: w.id,
+						}));
+						arr.splice(startIdx, endIdx - startIdx + 1, ...replacementBlocks);
+						space.homeBlocks = arr;
+						await saveAndRerender();
+					},
+					onDrillToRecords: this.cb.onDrillToRecords,
+					onDrillRulesToRecords: this.cb.onDrillRulesToRecords,
+					onDrillToAddonView: this.cb.onDrillToAddonView,
+					onOpenInspector: this.cb.onOpenInspector,
+				});
+				continue;
+			}
+
 			if (block.type === 'custom_shelf' || block.type === 'in_progress' || block.type === 'upcoming' || block.type === 'recent' || block.type === 'on_this_day') {
 				mountLiveShelf(block, idx, () => {
 					const mode = getEffectiveRuleMode(block);
@@ -587,7 +707,11 @@ export class HomeDashboardPane {
 				mountLiveShelf(block, idx, () => {
 					const bv = space.baseViews.find(v => v.id === block.viewId) ?? space.baseViews[0];
 					if (!bv) return { title: block.title || t('home_shelf_pinned'), items: [] };
-					const filtered = QueryEngine.filterRecords(records, { viewFilters: bv.filters, formulas: space.formulas });
+					const filtered = QueryEngine.filterRecords(records, {
+						globalFilters: space.globalFilters,
+						viewFilters: bv.filters,
+						formulas: space.formulas,
+					});
 					const sorted = bv.sorts.length ? QueryEngine.sortRecords(filtered, bv.sorts, space.formulas) : filtered;
 					return {
 						title: block.title || bv.name,
@@ -602,7 +726,7 @@ export class HomeDashboardPane {
 					};
 				});
 			}
-		});
+		}
 	}
 
 	private openAddBlockPopover(

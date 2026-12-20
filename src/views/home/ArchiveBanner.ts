@@ -2,7 +2,8 @@ import type { BeaconSettings, SpaceConfig, StudioViewMode } from '../../types';
 import { DEFAULT_PROFILE } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { beaconExtensions, type BeaconSpaceViewExtension } from '../../core/ExtensionRegistry';
-import { closePopoverForHost, createAnchoredPopover, createIcon } from '../../ui/primitives';
+import { attachListDragReorder, closePopoverForHost, createAnchoredPopover, createIcon } from '../../ui/primitives';
+import { appendBannerSticker } from './BannerSticker';
 import { t } from '../../i18n';
 
 export interface PersistentBannerSyncParams {
@@ -11,12 +12,39 @@ export interface PersistentBannerSyncParams {
 	spaceIndex: SpaceIndex;
 	activeView: StudioViewMode;
 	activeAddonViewId?: string | null;
+	editMode?: boolean;
+	onSaveSticker?: () => void | Promise<void>;
+	onReorderProfileTabs?: (nextOrder: StudioViewMode[]) => void | Promise<void>;
 	onNavigateView: (view: StudioViewMode) => void;
 	onOpenAddonView?: (addonViewId: string) => void;
 	onOpenProfileSettings: () => void;
 }
 
-const ARCHIVE_VIEWS = new Set<StudioViewMode>(['profile', 'records', 'diary', 'notes', 'tags', 'addon']);
+const ARCHIVE_VIEWS = new Set<StudioViewMode>([
+	'profile',
+	'dashboard',
+	'profile_stats',
+	'records',
+	'diary',
+	'collection',
+	'notes',
+	'tags',
+	'ratings',
+	'awards',
+	'lists',
+	'activity',
+	'addon',
+]);
+
+const DEFAULT_PROFILE_TABS: readonly StudioViewMode[] = [
+	'profile',
+	'dashboard',
+	'records',
+	'diary',
+	'collection',
+	'activity',
+	'awards',
+];
 
 /**
  * Single persistent Archive Banner + Sub-Nav DOM controller mounted once inside `.bc-workspace`.
@@ -38,6 +66,8 @@ export class PersistentArchiveBanner {
 	private onNavigate: (v: StudioViewMode) => void = () => {};
 	private onOpenAddon: (addonViewId: string) => void = () => {};
 	private onOpenProfile: () => void = () => {};
+	private onSaveSticker: () => void | Promise<void> = () => {};
+	private onReorderProfileTabs: (nextOrder: StudioViewMode[]) => void | Promise<void> = () => {};
 
 	constructor(parent: HTMLElement) {
 		this.hostEl = parent.createDiv('bc-shared-archive-shell bc-hidden');
@@ -50,12 +80,14 @@ export class PersistentArchiveBanner {
 
 	sync(params: PersistentBannerSyncParams): void {
 		const {
-			settings, space, spaceIndex, activeView, activeAddonViewId,
-			onNavigateView, onOpenAddonView, onOpenProfileSettings,
+			settings, space, spaceIndex, activeView, activeAddonViewId, editMode, onSaveSticker,
+			onReorderProfileTabs, onNavigateView, onOpenAddonView, onOpenProfileSettings,
 		} = params;
 		this.onNavigate = onNavigateView;
 		this.onOpenAddon = onOpenAddonView ?? (() => {});
 		this.onOpenProfile = onOpenProfileSettings;
+		this.onSaveSticker = onSaveSticker ?? (() => {});
+		this.onReorderProfileTabs = onReorderProfileTabs ?? (() => {});
 
 		if (!space || !ARCHIVE_VIEWS.has(activeView)) {
 			this.hostEl.classList.add('bc-hidden');
@@ -64,7 +96,11 @@ export class PersistentArchiveBanner {
 
 		this.hostEl.classList.remove('bc-hidden');
 		const profile = { ...DEFAULT_PROFILE, ...(settings.profile ?? {}) };
-		const showBanner = profile.showBanner !== false;
+		const bannerMode = settings.archiveBannerMode ?? 'default';
+		const showBanner =
+			profile.showBanner !== false &&
+			bannerMode !== 'hidden' &&
+			(bannerMode === 'default' || activeView === 'profile');
 		const records = spaceIndex.getBaseRecords(space);
 		const recordCount = records.length;
 
@@ -84,34 +120,38 @@ export class PersistentArchiveBanner {
 			}
 		}
 
+		const canEditSticker = Boolean(editMode && activeView === 'profile' && settings.profile?.bannerSticker?.enabled);
 		const nextKey = [
 			settings.locale,
 			space.id,
 			space.name,
 			recordCount,
 			showBanner ? '1' : '0',
+			canEditSticker ? 'edit' : 'view',
 			profile.displayName,
 			profile.bio ?? '',
 			profile.avatarPath ?? '',
 			profile.bannerPath ?? '',
 			profile.bannerFocusY ?? 35,
+			JSON.stringify(profile.bannerSticker ?? null),
 		].join('|');
 
+		const customOrderKey = (settings.profileTabOrder ?? []).join(',');
 		const nextSubnavKey = isAddonMode
 			? `addon|${activeAddonId}|${allAddonGroups.map(g => `${g.addonId}:${g.addonName}`).join(';')}|${addonGroupViews.map(v => `${v.id}:${v.label}:${v.icon}`).join(',')}`
-			: `archive|${settings.locale}|${space.features.diaryEnabled ? '1' : '0'}|${space.features.notesEnabled ? '1' : '0'}|${space.features.tagsEnabled !== false ? '1' : '0'}`;
+			: `archive|${settings.locale}|${customOrderKey}|${space.features.diaryEnabled ? '1' : '0'}|${space.features.notesEnabled ? '1' : '0'}|${space.features.tagsEnabled !== false ? '1' : '0'}|${space.features.ratingsEnabled !== false ? '1' : '0'}|${space.features.awardsEnabled !== false ? '1' : '0'}|${space.features.listsEnabled !== false ? '1' : '0'}|${space.features.activityEnabled !== false ? '1' : '0'}`;
 
 		const isExpanded = activeView === 'profile';
 
 		if (this.structuralKey !== nextKey) {
 			this.structuralKey = nextKey;
 			this.subnavKey = '';
-			this.buildBannerShell(space, spaceIndex, profile, showBanner, recordCount, isExpanded);
+			this.buildBannerShell(space, spaceIndex, settings, profile, showBanner, recordCount, isExpanded, canEditSticker);
 		}
 
 		if (this.subnavKey !== nextSubnavKey) {
 			this.subnavKey = nextSubnavKey;
-			this.buildSubNav(space, isAddonMode, activeAddonId, activeAddonName, addonGroupViews, allAddonGroups);
+			this.buildSubNav(settings, space, isAddonMode, activeAddonId, activeAddonName, addonGroupViews, allAddonGroups);
 		}
 
 		// Smoothly animate height & avatar size on the SAME DOM nodes!
@@ -131,7 +171,14 @@ export class PersistentArchiveBanner {
 			this.bioSpanEl.style.display = isExpanded ? '' : 'none';
 		}
 
-		const activeKey = isAddonMode ? (activeAddonViewId ?? addonGroupViews[0]?.id ?? '') : activeView;
+		const collectionSubViews = new Set<StudioViewMode>(['ratings', 'lists', 'notes', 'tags']);
+		const activeKey = isAddonMode
+			? (activeAddonViewId ?? addonGroupViews[0]?.id ?? '')
+			: collectionSubViews.has(activeView)
+			? 'collection'
+			: activeView === 'profile_stats'
+			? 'dashboard'
+			: activeView;
 		for (const [vid, btn] of this.tabBtns.entries()) {
 			btn.dataset.active = String(vid === activeKey);
 		}
@@ -140,10 +187,12 @@ export class PersistentArchiveBanner {
 	private buildBannerShell(
 		space: SpaceConfig,
 		spaceIndex: SpaceIndex,
+		settings: BeaconSettings,
 		profile: typeof DEFAULT_PROFILE,
 		showBanner: boolean,
 		recordCount: number,
 		isExpanded: boolean,
+		canEditSticker: boolean,
 	): void {
 		this.hostEl.empty();
 		this.bannerEl = null;
@@ -173,6 +222,17 @@ export class PersistentArchiveBanner {
 			} else {
 				banner.createDiv('bc-profile-banner-fallback');
 			}
+
+			appendBannerSticker(
+				banner,
+				settings.profile?.bannerSticker ?? profile.bannerSticker,
+				spaceIndex,
+				canEditSticker
+					? {
+						onCommit: () => this.onSaveSticker(),
+					}
+					: undefined,
+			);
 
 			const inner = banner.createDiv('bc-profile-banner-inner');
 			const idWrap = inner.createDiv('bc-hero-id');
@@ -215,6 +275,7 @@ export class PersistentArchiveBanner {
 	}
 
 	private buildSubNav(
+		settings: BeaconSettings,
 		space: SpaceConfig,
 		isAddonMode: boolean,
 		activeAddonId: string,
@@ -269,9 +330,13 @@ export class PersistentArchiveBanner {
 				}
 			}
 			for (const ext of addonViews) {
-				const btn = tabsWrap.createEl('button', { type: 'button', cls: 'bc-archive-tab' });
+				const btn = tabsWrap.createEl('button', {
+					type: 'button',
+					cls: 'bc-archive-tab',
+					attr: { 'aria-label': ext.label },
+				});
 				if (ext.icon) createIcon(btn, ext.icon, 13);
-				btn.createSpan({ text: ext.label });
+				btn.createSpan({ text: ext.label, cls: 'bc-archive-tab-lbl' });
 				btn.onclick = () => this.onOpenAddon(ext.id);
 				this.tabBtns.set(ext.id, btn);
 			}
@@ -279,20 +344,62 @@ export class PersistentArchiveBanner {
 			return;
 		}
 
-		const subTabs: { id: StudioViewMode; label: string; icon: string; visible: boolean }[] = [
-			{ id: 'profile', label: t('nav_profile'), icon: 'user', visible: true },
-			{ id: 'records', label: t('nav_records'), icon: 'layout-grid', visible: true },
-			{ id: 'diary',   label: t('nav_diary'),   icon: 'history', visible: Boolean(space.features.diaryEnabled) },
-			{ id: 'notes',   label: t('nav_notes'),   icon: 'file-text', visible: Boolean(space.features.notesEnabled) },
-			{ id: 'tags',    label: t('nav_tags'),    icon: 'layers', visible: space.features.tagsEnabled !== false },
-		];
+		const hasCollectionContent =
+			space.features.ratingsEnabled !== false ||
+			space.features.listsEnabled !== false ||
+			Boolean(space.features.notesEnabled) ||
+			space.features.tagsEnabled !== false ||
+			Boolean(space.pinnedFavorites?.length || space.features.favoriteProperty);
 
-		for (const tab of subTabs) {
-			if (!tab.visible) continue;
-			const btn = tabsWrap.createEl('button', { type: 'button', cls: 'bc-archive-tab' });
+		const tabDefs = new Map<StudioViewMode, { id: StudioViewMode; label: string; icon: string; visible: boolean }>([
+			['profile',    { id: 'profile',    label: t('nav_profile'),    icon: 'user',        visible: true }],
+			['dashboard',  { id: 'dashboard',  label: t('nav_dashboard'),  icon: 'bar-chart-2', visible: true }],
+			['records',    { id: 'records',    label: t('nav_records'),    icon: 'layout-grid', visible: true }],
+			['diary',      { id: 'diary',      label: t('nav_diary'),      icon: 'history',     visible: Boolean(space.features.diaryEnabled) }],
+			['collection', { id: 'collection', label: t('nav_collection'), icon: 'bookmark',    visible: hasCollectionContent }],
+			['activity',   { id: 'activity',   label: t('nav_activity'),   icon: 'activity',    visible: space.features.activityEnabled !== false }],
+			['awards',     { id: 'awards',     label: t('nav_awards'),     icon: 'trophy',      visible: space.features.awardsEnabled !== false }],
+		]);
+
+		// Apply user custom Profile sub-tab order while migrating legacy 'profile_stats' -> 'dashboard'
+		const rawOrder = settings.profileTabOrder?.length ? settings.profileTabOrder : [...DEFAULT_PROFILE_TABS];
+		const orderedIds: StudioViewMode[] = [];
+		for (const rawId of rawOrder) {
+			const id: StudioViewMode = rawId === 'profile_stats' ? 'dashboard' : rawId;
+			if (tabDefs.has(id) && !orderedIds.includes(id)) orderedIds.push(id);
+		}
+		for (const id of DEFAULT_PROFILE_TABS) {
+			if (!orderedIds.includes(id)) orderedIds.push(id);
+		}
+
+		let draggedTabId: string | null = null;
+		for (const id of orderedIds) {
+			const tab = tabDefs.get(id);
+			if (!tab || !tab.visible) continue;
+			const btn = tabsWrap.createEl('button', {
+				type: 'button',
+				cls: 'bc-archive-tab',
+				attr: { 'aria-label': tab.label },
+			});
 			createIcon(btn, tab.icon, 13);
-			btn.createSpan({ text: tab.label });
+			btn.createSpan({ text: tab.label, cls: 'bc-archive-tab-lbl' });
 			btn.onclick = () => this.onNavigate(tab.id);
+			attachListDragReorder({
+				el: btn,
+				container: tabsWrap,
+				id: tab.id,
+				getDraggedId: () => draggedTabId,
+				setDraggedId: (next) => { draggedTabId = next; },
+				onReorder: (fromId, toId) => {
+					const next = [...orderedIds];
+					const fi = next.indexOf(fromId as StudioViewMode);
+					const ti = next.indexOf(toId as StudioViewMode);
+					if (fi < 0 || ti < 0 || fi === ti) return;
+					const [moved] = next.splice(fi, 1);
+					next.splice(ti, 0, moved);
+					void this.onReorderProfileTabs(next);
+				},
+			});
 			this.tabBtns.set(tab.id, btn);
 		}
 	}

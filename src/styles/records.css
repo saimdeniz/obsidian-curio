@@ -1,14 +1,14 @@
 /* Beacon — Bases-Inspired Records Explorer, Table/Card Views, Popovers & Pagination */
 
 .bc-bases-toolbar {
-	padding-bottom: 12px;
-	margin-bottom: 18px;
-	border-bottom: 1.5px solid var(--bc-border-strong);
+	padding-bottom: 10px;
+	margin-bottom: 14px;
+	border-bottom: 1px solid var(--bc-border);
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
-	gap: 10px;
+	gap: 8px;
 	position: relative;
 }
 
@@ -17,7 +17,111 @@
 	display: flex;
 	align-items: center;
 	flex-wrap: wrap;
+	gap: 4px;
+}
+
+/* Flat borderless Bases-style view switcher button */
+.beacon-root.beacon-root button.bc-view-switcher-btn {
+	max-width: 240px;
+	padding: 0 8px;
 	gap: 6px;
+	font-weight: 500;
+	color: var(--bc-ink);
+}
+
+.beacon-root.beacon-root button.bc-view-switcher-btn:hover {
+	background-color: var(--bc-surface-subtle);
+}
+
+/* Inline Bases-style Find Row below toolbar */
+.bc-bases-search-host {
+	width: 100%;
+}
+
+.bc-bases-search-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 5px 8px;
+	margin-top: -6px;
+	margin-bottom: 14px;
+	border-bottom: 1px solid var(--bc-border);
+	background: color-mix(in srgb, var(--bc-surface-subtle) 55%, transparent);
+	border-radius: var(--bc-radius);
+}
+
+.bc-bases-find-icon {
+	color: var(--bc-ink-faint);
+	flex-shrink: 0;
+}
+
+.beacon-root input.bc-bases-find-input {
+	flex: 1 1 0;
+	min-width: 0;
+	height: 26px;
+	padding: 0;
+	border: none;
+	background: transparent;
+	color: var(--bc-ink);
+	font-size: 13px;
+	font-family: var(--bc-font-ui);
+	box-shadow: none;
+}
+
+.beacon-root input.bc-bases-find-input:focus {
+	outline: none;
+	border: none;
+	box-shadow: none;
+}
+
+.beacon-root input.bc-bases-find-input::placeholder {
+	color: var(--bc-ink-faint);
+}
+
+.beacon-root.beacon-root button.bc-bases-find-clear {
+	width: 22px;
+	height: 22px;
+	min-height: 22px;
+	padding: 0;
+	color: var(--bc-ink-faint);
+	flex-shrink: 0;
+}
+
+.beacon-root.beacon-root button.bc-bases-find-clear:hover {
+	color: var(--bc-ink);
+}
+
+/* View Switcher inline search */
+.bc-views-search-wrap {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 6px 10px;
+	border-bottom: 1px solid var(--bc-border);
+}
+
+.bc-views-search-ico {
+	color: var(--bc-ink-faint);
+	flex-shrink: 0;
+}
+
+.beacon-root input.bc-views-search-in {
+	flex: 1 1 0;
+	min-width: 0;
+	height: 22px;
+	padding: 0;
+	border: none;
+	background: transparent;
+	color: var(--bc-ink);
+	font-size: 12px;
+	font-family: var(--bc-font-ui);
+	box-shadow: none;
+}
+
+.beacon-root input.bc-views-search-in:focus {
+	outline: none;
+	border: none;
+	box-shadow: none;
 }
 
 .beacon-root input.bc-rec-search {
@@ -248,15 +352,40 @@
 .bc-card-props {
 	display: flex;
 	flex-direction: column;
-	gap: 4px;
+	gap: 6px;
+	margin-top: 2px;
 }
 
 .bc-card-prop-row {
 	display: flex;
-	align-items: baseline;
-	justify-content: space-between;
-	gap: 8px;
+	flex-direction: column;
+	align-items: stretch;
+	gap: 1px;
+	min-width: 0;
+}
+
+.bc-card-prop-k {
+	font-family: var(--bc-font-ui);
+	font-size: 10.5px;
+	line-height: 1.2;
+	color: var(--bc-ink-faint);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.bc-card-prop-v {
+	font-family: var(--bc-font-ui);
 	font-size: 12px;
+	line-height: 1.3;
+	color: var(--bc-ink-muted);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.bc-card-prop-v.is-formula {
+	color: var(--bc-accent);
 }
 
 /* Bases Ruled Table + Summaries */
@@ -407,18 +536,6 @@
 }
 
 /* Drag-Reorderable Columns inside Properties Popover */
-.bc-prop-hint {
-	padding: 2px 6px 4px;
-	font-size: 10.5px;
-	color: var(--bc-ink-faint);
-	letter-spacing: 0.02em;
-}
-
-.bc-prop-divider {
-	height: 1px;
-	margin: 4px 2px;
-	background: var(--bc-border);
-}
 
 .bc-prop-row {
 	display: flex;

@@ -12,9 +12,12 @@ import {
 	type BeaconSettings,
 	type CalendarDimRule,
 	type CalendarLayoutMode,
+	type CalendarPreset,
 	type DashboardTabConfig,
 	type FilterGroup,
 	type IndexMetricConfig,
+	type InspectorSectionConfig,
+	type InspectorSectionStyle,
 	type NumberFormatConfig,
 	type OverviewBuiltinCardConfig,
 	type OverviewBuiltinId,
@@ -36,11 +39,17 @@ const HEX_COLOR_RE = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
 const VALID_STUDIO_VIEWS = new Set<StudioViewMode>([
 	'home',
 	'dashboard',
+	'profile_stats',
 	'records',
 	'calendar',
 	'diary',
 	'notes',
 	'tags',
+	'collection',
+	'ratings',
+	'awards',
+	'lists',
+	'activity',
 	'profile',
 	'settings',
 ]);
@@ -112,6 +121,32 @@ function sanitizeCalendarDimRule(val: unknown): CalendarDimRule | undefined {
 		value: val.value,
 		mode,
 	};
+}
+
+function sanitizeCalendarPresets(val: unknown): CalendarPreset[] | undefined {
+	if (!Array.isArray(val)) return undefined;
+	const out: CalendarPreset[] = [];
+	for (const item of val) {
+		if (!isPlainObject(item)) continue;
+		const id = typeof item.id === 'string' && item.id.trim() ? item.id.trim() : '';
+		const name = typeof item.name === 'string' && item.name.trim() ? item.name.trim() : '';
+		const dateField = typeof item.dateField === 'string' && item.dateField.trim() ? item.dateField.trim() : '';
+		if (!id || !name || !dateField) continue;
+		out.push({
+			id,
+			name: name.slice(0, 48),
+			dateField,
+			secondaryDateField: typeof item.secondaryDateField === 'string' && item.secondaryDateField.trim()
+				? item.secondaryDateField.trim()
+				: undefined,
+			layout: sanitizeCalendarLayout(item.layout),
+			showCovers: typeof item.showCovers === 'boolean' ? item.showCovers : undefined,
+			hideEmptyDays: typeof item.hideEmptyDays === 'boolean' ? item.hideEmptyDays : undefined,
+			dimRule: sanitizeCalendarDimRule(item.dimRule),
+		});
+		if (out.length >= 16) break;
+	}
+	return out.length ? out : undefined;
 }
 
 function sanitizeFilterGroup(val: unknown): FilterGroup | undefined {
@@ -221,6 +256,18 @@ function sanitizeDashboardTabs(val: unknown): DashboardTabConfig[] | undefined {
 
 function sanitizeProfile(val: unknown): ProfileConfig {
 	if (!isPlainObject(val)) return { ...DEFAULT_PROFILE };
+	let bannerSticker: ProfileConfig['bannerSticker'];
+	if (isPlainObject(val.bannerSticker)) {
+		const st = val.bannerSticker;
+		bannerSticker = {
+			path: typeof st.path === 'string' ? st.path.trim() : '',
+			enabled: Boolean(st.enabled),
+			x: typeof st.x === 'number' && Number.isFinite(st.x) ? Math.min(100, Math.max(0, st.x)) : 82,
+			y: typeof st.y === 'number' && Number.isFinite(st.y) ? Math.min(120, Math.max(-120, st.y)) : 0,
+			height: typeof st.height === 'number' && Number.isFinite(st.height) ? Math.min(460, Math.max(48, st.height)) : 200,
+			flipX: typeof st.flipX === 'boolean' ? st.flipX : false,
+		};
+	}
 	return {
 		displayName: typeof val.displayName === 'string' ? val.displayName : DEFAULT_PROFILE.displayName,
 		bio: typeof val.bio === 'string' ? val.bio : DEFAULT_PROFILE.bio,
@@ -231,6 +278,8 @@ function sanitizeProfile(val: unknown): ProfileConfig {
 				? Math.min(100, Math.max(0, val.bannerFocusY))
 				: DEFAULT_PROFILE.bannerFocusY,
 		showBanner: typeof val.showBanner === 'boolean' ? val.showBanner : DEFAULT_PROFILE.showBanner,
+		mediaFolder: typeof val.mediaFolder === 'string' && val.mediaFolder.trim() ? val.mediaFolder.trim() : undefined,
+		bannerSticker,
 	};
 }
 
@@ -276,11 +325,19 @@ function sanitizeRoles(val: unknown): SpaceFieldRoles {
 
 function sanitizeFeatures(val: unknown): SpaceFeatures {
 	const raw = isPlainObject(val) ? val : {};
-	const diaryDisplayFields = sanitizeStringArray(raw.diaryDisplayFields) ?? [];
+	const diaryDisplayFields = Array.isArray(raw.diaryDisplayFields)
+		? raw.diaryDisplayFields.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).slice(0, 4)
+		: undefined;
 	return {
 		calendarEnabled: typeof raw.calendarEnabled === 'boolean' ? raw.calendarEnabled : true,
 		diaryEnabled: typeof raw.diaryEnabled === 'boolean' ? raw.diaryEnabled : false,
 		diaryShowInProgress: typeof raw.diaryShowInProgress === 'boolean' ? raw.diaryShowInProgress : true,
+		diaryInProgressMode:
+			raw.diaryInProgressMode === 'property' || raw.diaryInProgressMode === 'date_span'
+				? raw.diaryInProgressMode
+				: undefined,
+		diaryInProgressField: typeof raw.diaryInProgressField === 'string' ? raw.diaryInProgressField : undefined,
+		diaryInProgressValue: typeof raw.diaryInProgressValue === 'string' ? raw.diaryInProgressValue : undefined,
 		diaryStartDate: typeof raw.diaryStartDate === 'string' ? raw.diaryStartDate : undefined,
 		diaryEndDate: typeof raw.diaryEndDate === 'string' ? raw.diaryEndDate : undefined,
 		diaryDisplayFields,
@@ -291,6 +348,7 @@ function sanitizeFeatures(val: unknown): SpaceFeatures {
 			typeof raw.diaryRatingScale === 'number' && Number.isFinite(raw.diaryRatingScale) && raw.diaryRatingScale > 0
 				? raw.diaryRatingScale
 				: undefined,
+		favoriteProperty: typeof raw.favoriteProperty === 'string' ? raw.favoriteProperty : undefined,
 		diaryPosterStyle: sanitizePosterStyle(raw.diaryPosterStyle),
 		notesEnabled: typeof raw.notesEnabled === 'boolean' ? raw.notesEnabled : undefined,
 		notesSourceMode:
@@ -300,6 +358,7 @@ function sanitizeFeatures(val: unknown): SpaceFeatures {
 				? raw.notesSourceMode
 				: undefined,
 		notesHeading: typeof raw.notesHeading === 'string' ? raw.notesHeading : undefined,
+		notesHeadings: sanitizeStringArray(raw.notesHeadings),
 		notesProperty: typeof raw.notesProperty === 'string' ? raw.notesProperty : undefined,
 		notesLayout:
 			raw.notesLayout === 'feed' || raw.notesLayout === 'grid' ? raw.notesLayout : undefined,
@@ -309,6 +368,12 @@ function sanitizeFeatures(val: unknown): SpaceFeatures {
 		tagsProperties: sanitizeStringArray(raw.tagsProperties),
 		tagsViewMode:
 			raw.tagsViewMode === 'dense' || raw.tagsViewMode === 'cards' ? raw.tagsViewMode : undefined,
+		ratingsEnabled: typeof raw.ratingsEnabled === 'boolean' ? raw.ratingsEnabled : undefined,
+		awardsEnabled: typeof raw.awardsEnabled === 'boolean' ? raw.awardsEnabled : undefined,
+		awardsDateField: typeof raw.awardsDateField === 'string' ? raw.awardsDateField : undefined,
+		awardsCategories: sanitizeStringArray(raw.awardsCategories),
+		listsEnabled: typeof raw.listsEnabled === 'boolean' ? raw.listsEnabled : undefined,
+		activityEnabled: typeof raw.activityEnabled === 'boolean' ? raw.activityEnabled : undefined,
 	};
 }
 
@@ -357,6 +422,38 @@ function sanitizeStatsOverview(val: unknown): StatsOverviewConfig | undefined {
 		builtins,
 		...(dateSourceBySpace ? { dateSourceBySpace } : {}),
 	};
+}
+
+const VALID_INSP_STYLES = new Set<InspectorSectionStyle>([
+	'action_bar',
+	'stats_strip',
+	'dates_strip',
+	'tag_rows',
+	'meta_grid',
+]);
+
+function sanitizeInspectorSections(val: unknown): InspectorSectionConfig[] | undefined {
+	if (!Array.isArray(val)) return undefined;
+	const out: InspectorSectionConfig[] = [];
+	for (const raw of val) {
+		if (!isPlainObject(raw)) continue;
+		const id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : '';
+		const title = typeof raw.title === 'string' && raw.title.trim() ? raw.title.trim().slice(0, 48) : '';
+		const style = typeof raw.style === 'string' && VALID_INSP_STYLES.has(raw.style as InspectorSectionStyle)
+			? (raw.style as InspectorSectionStyle)
+			: null;
+		const fields = sanitizeStringArray(raw.fields, 30) ?? [];
+		if (!id || !title || !style) continue;
+		out.push({
+			id,
+			title,
+			style,
+			fields,
+			...(typeof raw.collapsed === 'boolean' ? { collapsed: raw.collapsed } : {}),
+		});
+		if (out.length >= 16) break;
+	}
+	return out.length ? out : undefined;
 }
 
 function sanitizePinnedLinkProperties(val: unknown): PinnedLinkConfig[] | undefined {
@@ -436,10 +533,12 @@ export function sanitizeImportedSettings(rawJson: string): BeaconSettings {
 			calendarSidebarCollapsed: typeof sp.calendarSidebarCollapsed === 'boolean' ? sp.calendarSidebarCollapsed : undefined,
 			calendarMetaFields: sanitizeStringArray(sp.calendarMetaFields, 2),
 			calendarDimRule: sanitizeCalendarDimRule(sp.calendarDimRule),
+			calendarPresets: sanitizeCalendarPresets(sp.calendarPresets),
 			calendarPosterStyle: sanitizePosterStyle(sp.calendarPosterStyle),
 			pinnedFavorites: sanitizeStringArray(sp.pinnedFavorites),
 			homePinnedViewIds: sanitizeStringArray(sp.homePinnedViewIds),
 			homeShowYtd: typeof sp.homeShowYtd === 'boolean' ? sp.homeShowYtd : undefined,
+			homeYtdDateField: typeof sp.homeYtdDateField === 'string' ? sp.homeYtdDateField : undefined,
 			homeBlocks: Array.isArray(sp.homeBlocks)
 				? sp.homeBlocks.filter(isPlainObject)
 				: undefined,
@@ -454,6 +553,20 @@ export function sanitizeImportedSettings(rawJson: string): BeaconSettings {
 			pinnedLinkProperties: sanitizePinnedLinkProperties(sp.pinnedLinkProperties),
 			inspectorQuickFields: sanitizeStringArray(sp.inspectorQuickFields),
 			inspectorHiddenFields: sanitizeStringArray(sp.inspectorHiddenFields),
+			inspectorSections: sanitizeInspectorSections(sp.inspectorSections),
+			inspectorHideEmpty: typeof sp.inspectorHideEmpty === 'boolean' ? sp.inspectorHideEmpty : undefined,
+			inspectorYamlGrouped: typeof sp.inspectorYamlGrouped === 'boolean' ? sp.inspectorYamlGrouped : undefined,
+			wikilinkDefaultAction:
+				sp.wikilinkDefaultAction === 'filter' || sp.wikilinkDefaultAction === 'open'
+					? sp.wikilinkDefaultAction
+					: undefined,
+			wikilinkModifierKey:
+				sp.wikilinkModifierKey === 'ctrl' || sp.wikilinkModifierKey === 'alt' || sp.wikilinkModifierKey === 'shift'
+					? sp.wikilinkModifierKey
+					: undefined,
+			coverStudio: isPlainObject(sp.coverStudio) ? sp.coverStudio : undefined,
+			awardsByYear: isPlainObject(sp.awardsByYear) ? sp.awardsByYear : undefined,
+			lists: Array.isArray(sp.lists) ? sp.lists.filter(isPlainObject) : undefined,
 		});
 	}
 
@@ -472,7 +585,7 @@ export function sanitizeImportedSettings(rawJson: string): BeaconSettings {
 			typeof parsed.schemaVersion === 'number' && Number.isFinite(parsed.schemaVersion)
 				? parsed.schemaVersion
 				: DEFAULT_SETTINGS.schemaVersion,
-		themeMode: parsed.themeMode === 'light' ? 'light' : 'dark',
+		themeMode: parsed.themeMode === 'light' || parsed.themeMode === 'system' ? parsed.themeMode : 'dark',
 		locale: parsed.locale === 'tr' ? 'tr' : 'en',
 		accentHex: sanitizeHexColor(parsed.accentHex, DEFAULT_SETTINGS.accentHex),
 		background: {
@@ -490,10 +603,24 @@ export function sanitizeImportedSettings(rawJson: string): BeaconSettings {
 		},
 		hideViewHeader:
 			typeof parsed.hideViewHeader === 'boolean' ? parsed.hideViewHeader : DEFAULT_SETTINGS.hideViewHeader,
+		pageWidth:
+			parsed.pageWidth === 'centered' || parsed.pageWidth === 'full'
+				? parsed.pageWidth
+				: DEFAULT_SETTINGS.pageWidth,
+		archiveBannerMode:
+			parsed.archiveBannerMode === 'profile_only' ||
+			parsed.archiveBannerMode === 'hidden' ||
+			parsed.archiveBannerMode === 'default'
+				? parsed.archiveBannerMode
+				: DEFAULT_SETTINGS.archiveBannerMode,
 		inspectorSortMode:
 			parsed.inspectorSortMode === 'type' || parsed.inspectorSortMode === 'alpha'
 				? parsed.inspectorSortMode
 				: 'note',
+		inspectorViewMode:
+			parsed.inspectorViewMode === 'yaml' || parsed.inspectorViewMode === 'studio'
+				? parsed.inspectorViewMode
+				: 'studio',
 		listNavigationMode:
 			parsed.listNavigationMode === 'pagination' || parsed.listNavigationMode === 'scroll'
 				? parsed.listNavigationMode
@@ -544,6 +671,9 @@ export function sanitizeImportedSettings(rawJson: string): BeaconSettings {
 					}))
 			: [],
 		headerTabs: sanitizeHeaderTabs(parsed.headerTabs),
+		profileTabOrder: Array.isArray(parsed.profileTabOrder)
+			? parsed.profileTabOrder.filter((v): v is StudioViewMode => typeof v === 'string' && VALID_STUDIO_VIEWS.has(v as StudioViewMode))
+			: undefined,
 		profile: sanitizeProfile(parsed.profile),
 		ambient: sanitizeAmbient(parsed.ambient),
 	};

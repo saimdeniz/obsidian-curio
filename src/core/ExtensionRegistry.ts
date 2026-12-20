@@ -5,9 +5,9 @@ import type {
 	LocaleCode,
 	PropertyDescriptor,
 	PropertyType,
+	ResolvedThemeMode,
 	SpaceConfig,
 	StudioViewMode,
-	ThemeMode,
 	TimeScope,
 	VaultRecord,
 	WidgetConfig,
@@ -15,6 +15,7 @@ import type {
 	WidgetSpan,
 } from '../types';
 import {
+	attachBatchLoader,
 	attachEditorialSuggester,
 	closePopoverForHost,
 	createAnchoredPopover,
@@ -23,12 +24,13 @@ import {
 	createEditorialSlider,
 	createEditorialToggle,
 	createIcon,
+	renderPaginationBar,
 	setButtonContent,
 } from '../ui/primitives';
 import type { SharedCollectionViewOptions } from '../views/records/CollectionViewHost';
 
 export interface BeaconThemeSnapshot {
-	mode: ThemeMode;
+	mode: ResolvedThemeMode;
 	accentHex: string;
 	locale: LocaleCode;
 	background: CanvasBackgroundConfig;
@@ -46,6 +48,9 @@ export interface BeaconSharedUI {
 	createIcon: typeof createIcon;
 	setButtonContent: typeof setButtonContent;
 	renderCollectionView: (opts: SharedCollectionViewOptions) => () => void;
+	renderPaginationBar: typeof renderPaginationBar;
+	attachBatchLoader: typeof attachBatchLoader;
+	getListPaginationConfig: () => { mode: 'scroll' | 'pagination'; pageSize: number };
 }
 
 export interface BeaconAddonSettingsContext {
@@ -82,6 +87,8 @@ export interface BeaconSpaceViewContext {
 	onNavigateView: (view: StudioViewMode) => void;
 	onOpenAddonSettings: (addonId?: string) => void;
 	onRefreshStudio: () => void;
+	/** Renders a Space's Stats Dashboard Tab inline inside the addon's own host container. */
+	renderStatsTab?: (container: HTMLElement, dashboardTabId: string) => boolean;
 }
 
 export interface BeaconSpaceViewExtension {
@@ -200,6 +207,7 @@ export interface BeaconExtensionAPI {
 	onThemeChange: (cb: (theme: BeaconThemeSnapshot) => void) => () => void;
 	openAddonView: (addonViewId: string, params?: Record<string, string>, drilldownFilter?: DrilldownFilter | null) => void;
 	openAddonSettings: (addonId?: string) => void;
+	openStatsTab?: (spaceId: string, dashboardTabId?: string) => void;
 	notifyDataChanged: () => void;
 }
 
@@ -227,7 +235,9 @@ class BeaconExtensionRegistry {
 	private addonConfigGetter: (addonId: string) => AddonUserConfig | undefined = () => undefined;
 	private openAddonHandler: (addonViewId: string, params?: Record<string, string>, drilldownFilter?: DrilldownFilter | null) => void = () => {};
 	private openAddonSettingsHandler: (addonId?: string) => void = () => {};
+	private openStatsTabHandler: (spaceId: string, dashboardTabId?: string) => void = () => {};
 	private collectionViewRenderer: (opts: SharedCollectionViewOptions) => () => void = () => () => {};
+	private listPaginationGetter: () => { mode: 'scroll' | 'pagination'; pageSize: number } = () => ({ mode: 'scroll', pageSize: 48 });
 
 	readonly sharedUI: BeaconSharedUI = {
 		createDropdown: createEditorialDropdown,
@@ -240,6 +250,9 @@ class BeaconExtensionRegistry {
 		createIcon,
 		setButtonContent,
 		renderCollectionView: (opts) => this.collectionViewRenderer(opts),
+		renderPaginationBar,
+		attachBatchLoader,
+		getListPaginationConfig: () => this.listPaginationGetter(),
 	};
 
 	configureHost(opts: {
@@ -247,12 +260,16 @@ class BeaconExtensionRegistry {
 		getAddonConfig: (addonId: string) => AddonUserConfig | undefined;
 		openAddonView: (addonViewId: string, params?: Record<string, string>, drilldownFilter?: DrilldownFilter | null) => void;
 		openAddonSettings: (addonId?: string) => void;
+		openStatsTab?: (spaceId: string, dashboardTabId?: string) => void;
 		renderCollectionView: (opts: SharedCollectionViewOptions) => () => void;
+		getListPaginationConfig?: () => { mode: 'scroll' | 'pagination'; pageSize: number };
 	}): void {
 		this.themeGetter = opts.getTheme;
 		this.addonConfigGetter = opts.getAddonConfig;
 		this.openAddonHandler = opts.openAddonView;
 		this.openAddonSettingsHandler = opts.openAddonSettings;
+		if (opts.getListPaginationConfig) this.listPaginationGetter = opts.getListPaginationConfig;
+		if (opts.openStatsTab) this.openStatsTabHandler = opts.openStatsTab;
 		this.collectionViewRenderer = opts.renderCollectionView;
 	}
 
@@ -309,6 +326,7 @@ class BeaconExtensionRegistry {
 			},
 			openAddonView: (addonViewId, params, drilldownFilter) => this.openAddonHandler(addonViewId, params, drilldownFilter),
 			openAddonSettings: (addonId) => this.openAddonSettingsHandler(addonId),
+			openStatsTab: (spaceId, dashboardTabId) => this.openStatsTabHandler(spaceId, dashboardTabId),
 			notifyDataChanged: () => this.emitChange(),
 		};
 	}

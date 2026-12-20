@@ -1,7 +1,7 @@
 import type { OverviewBuiltinCardConfig, TimeScope } from '../../../types';
 import { formatDateUTC } from '../../../core/DateUtils';
 import { heatmapLevelFor } from '../../../core/utils';
-import { bindChartTooltip, createIcon, setButtonContent } from '../../../ui/primitives';
+import { bindChartTooltip, createIcon } from '../../../ui/primitives';
 import { formatLocaleNumber, t } from '../../../i18n';
 
 export interface UnifiedHeatmapPanelParams {
@@ -13,13 +13,10 @@ export interface UnifiedHeatmapPanelParams {
 	targetMonth: number;
 	monthsShort: readonly string[];
 	daysShort: readonly string[];
-	activeSourceSpaces: number;
-	totalSpaces: number;
 	dailyTotals: Record<string, number>;
 	dailyBySpace: Record<string, Map<string, number>>;
 	renderYearNav: (parent: HTMLElement) => void;
 	attachEditChrome: (cell: HTMLElement, head: HTMLElement, cfg: OverviewBuiltinCardConfig) => void;
-	onOpenDateSources: (host: HTMLElement) => void;
 }
 
 export function renderUnifiedHeatmapPanel(params: UnifiedHeatmapPanelParams): void {
@@ -32,13 +29,10 @@ export function renderUnifiedHeatmapPanel(params: UnifiedHeatmapPanelParams): vo
 		targetMonth,
 		monthsShort,
 		daysShort,
-		activeSourceSpaces,
-		totalSpaces,
 		dailyTotals,
 		dailyBySpace,
 		renderYearNav,
 		attachEditChrome,
-		onOpenDateSources,
 	} = params;
 
 	const cell = grid.createEl('article', { cls: `bc-cell bc-span-${cfg.span} bc-h-standard` });
@@ -50,13 +44,6 @@ export function renderUnifiedHeatmapPanel(params: UnifiedHeatmapPanelParams): vo
 
 	const rightHead = head.createDiv('bc-ov-head-right');
 	renderYearNav(rightHead);
-	const srcBtn = rightHead.createEl('button', {
-		type: 'button',
-		cls: 'bc-ov-sources-chip bc-mono',
-		attr: { title: t('ov_date_sources_desc') },
-	});
-	setButtonContent(srcBtn, 'sliders-horizontal', `${activeSourceSpaces}/${totalSpaces} ${t('ov_date_sources')}`, 11);
-	srcBtn.onclick = () => onOpenDateSources(srcBtn);
 	attachEditChrome(cell, head, cfg);
 
 	const heatBody = cell.createDiv('bc-cell-body');

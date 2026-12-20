@@ -10,14 +10,15 @@ import {
 	setButtonContent,
 	setLucideIcon,
 } from '../ui/primitives';
-import { applyPosterDisplayVars } from '../ui/primitives/PosterDisplayPopover';
-import { t, type I18nKey } from '../i18n';
+import { renderPageHeroBand } from '../ui/PageHeroBand';
+import { formatLocaleNumber, t, type I18nKey } from '../i18n';
 import {
 	isWritableField,
 	renderCardsGrid,
 	renderRuledTable,
 } from './records/RecordsRenderer';
-import { renderViewSwitcherButton } from './records/RecordsViewConfig';
+import { renderShelfView } from './records/ShelfRenderer';
+import { applyRecordsCardVars, renderViewSwitcherButton } from './records/RecordsViewConfig';
 import {
 	renderFilterPopoverButton,
 	renderGroupPopoverButton,
@@ -65,6 +66,7 @@ export class RecordsPane {
 	private rafWin: Window | null = null;
 	private resultsHostEl: HTMLElement | null = null;
 	private currentPage = 1;
+	private lastSpaceId = '';
 	private lastPageScopeKey = '';
 	private pickPool: { space: SpaceConfig; items: VaultRecord[] } | null = null;
 	private lastPickedPath: string | null = null;
@@ -148,6 +150,11 @@ export class RecordsPane {
 			cta.onclick = () => this.cb.onOpenSettings();
 			return;
 		}
+		if (this.lastSpaceId !== space.id) {
+			this.lastSpaceId = space.id;
+			this.searchQuery = '';
+			this.currentPage = 1;
+		}
 
 		if (!space.baseViews.length) {
 			space.baseViews.push(createDefaultBaseView(t('rec_view_all'), space.roles.coverImage ?? ''));
@@ -177,15 +184,13 @@ export class RecordsPane {
 			? {
 				logic: 'and',
 				rules: [...this.transientFilter.rules],
-				groups: [
-					...(hasActiveViewFilters ? [activeView.filters] : []),
-					...(this.transientFilter.groups ?? []),
-				],
+				...(this.transientFilter.groups?.length ? { groups: [...this.transientFilter.groups] } : {}),
 			}
 			: activeView.filters;
 
+		// Isolate drilldowns from Saved View filters & Space globalFilters so drilled results match Stats 1:1
 		const baseFiltered = QueryEngine.filterRecords(allRecords, {
-			globalFilters: space.globalFilters,
+			globalFilters: hasTransientFilter ? undefined : space.globalFilters,
 			viewFilters: effectiveViewFilters,
 			formulas: space.formulas,
 		});
@@ -226,8 +231,36 @@ export class RecordsPane {
 		if (this.searchRaf !== null) { (this.rafWin ?? window).cancelAnimationFrame(this.searchRaf); this.searchRaf = null; }
 		this.rafWin = container.ownerDocument.defaultView ?? window;
 
-		// ── Bases Toolbar ──────────────────────────────────────────────────
-		const toolbar = container.createDiv('bc-bases-toolbar');
+		// ── Unified Editorial Hero Band: Compact Metrics + Live Inline Search (Option B) ──
+		let heroSearchIn!: HTMLInputElement;
+		let filteredMetricCell: HTMLElement | null = null;
+		let filteredMetricValEl: HTMLElement | null = null;
+		renderPageHeroBand({
+			parent: container,
+			title: t('nav_records'),
+			subtitle: activeView.name,
+			renderRight: (r) => {
+				const mRow = r.createDiv('bc-page-band-metrics is-compact');
+				const totCell = mRow.createDiv('bc-page-band-metric');
+				totCell.createDiv({ text: formatLocaleNumber(allRecords.length), cls: 'bc-page-band-mval' });
+				totCell.createDiv({ text: t('home_total_records'), cls: 'bc-page-band-mlbl bc-mono' });
+
+				filteredMetricCell = mRow.createDiv('bc-page-band-metric');
+				filteredMetricValEl = filteredMetricCell.createDiv({ text: formatLocaleNumber(sorted.length), cls: 'bc-page-band-mval is-accent' });
+				filteredMetricCell.createDiv({ text: t('base_filtered_lbl'), cls: 'bc-page-band-mlbl bc-mono' });
+				filteredMetricCell.classList.toggle('bc-hidden', sorted.length === allRecords.length);
+
+				heroSearchIn = r.createEl('input', {
+					type: 'text',
+					cls: 'bc-input bc-s-202',
+					placeholder: t('base_search'),
+					value: this.searchQuery,
+				});
+			},
+		});
+
+		// ── Unified Layer 4 Full-Bleed Bases Toolbar Band ──────────────────
+		const toolbar = container.createDiv('bc-bases-toolbar bc-action-band bc-fullbleed-band');
 		const left = toolbar.createDiv('bc-bases-left');
 		const right = toolbar.createDiv('bc-bases-right');
 
@@ -235,21 +268,7 @@ export class RecordsPane {
 		const saveAndRerender = async () => { await this.cb.onSave(false); rerender(); };
 
 		const applyLiveCardVars = (cardSize: number, aspectRatio: number, imageFit?: 'cover' | 'contain') => {
-			if (!this.resultsHostEl) return;
-			applyPosterDisplayVars(
-				this.resultsHostEl,
-				'card',
-				{
-					cardSize,
-					aspectRatio: Math.max(0.4, aspectRatio || 1.35),
-					imageFit: imageFit ?? activeView.imageFit ?? 'cover',
-				},
-				{
-					width: '--bc-card-min',
-					ratio: '--bc-card-aspect',
-					fit: '--bc-card-fit',
-				},
-			);
+			applyRecordsCardVars(this.resultsHostEl, activeView, cardSize, aspectRatio, imageFit);
 		};
 
 		renderViewSwitcherButton({
@@ -284,7 +303,6 @@ export class RecordsPane {
 				if (!drill) return;
 				const clonedRules = drill.rules.map(r => ({ ...r, id: uid('f') }));
 				const mergedGroups: FilterGroup[] = [
-					...(hasActiveViewFilters ? [cloneFilterGroup(activeView.filters, true)] : []),
 					...(drill.groups?.map(g => cloneFilterGroup(g, true)) ?? []),
 				];
 				const newView: SavedBaseView = {
@@ -354,13 +372,6 @@ export class RecordsPane {
 			onChanged: saveAndRerender,
 		});
 
-		const searchInput = right.createEl('input', {
-			type: 'text',
-			cls: 'bc-input bc-rec-search',
-			placeholder: t('base_search'),
-			value: this.searchQuery,
-		});
-
 		const resultsHost = container.createDiv('bc-records-results');
 		this.resultsHostEl = resultsHost;
 		applyLiveCardVars(activeView.cardSize, activeView.aspectRatio, activeView.imageFit || 'cover');
@@ -388,6 +399,11 @@ export class RecordsPane {
 			this.clearObservers();
 			resultsHost.empty();
 			countEl.setText(t('results_count', { count: items.length }));
+			if (filteredMetricCell && filteredMetricValEl) {
+				const showFiltered = items.length !== allRecords.length;
+				filteredMetricCell.classList.toggle('bc-hidden', !showFiltered);
+				if (showFiltered) filteredMetricValEl.setText(formatLocaleNumber(items.length));
+			}
 
 			if (!items.length) {
 				const emptyBox = resultsHost.createDiv('bc-empty-state');
@@ -424,15 +440,20 @@ export class RecordsPane {
 			const isPaginated = settings.listNavigationMode === 'pagination';
 			const pageSize = Math.max(1, Math.floor(settings.listPageSize ?? 48));
 
-			let displayGroups = grouped;
+			let displayGroups: { key: string; records: VaultRecord[]; totalInGroup?: number }[] = grouped;
+			let paginationTotalItems = items.length;
 			if (isPaginated) {
-				const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
-				this.currentPage = Math.max(1, Math.min(this.currentPage, totalPages));
-				const startIdx = (this.currentPage - 1) * pageSize;
-				const pageItems = items.slice(startIdx, startIdx + pageSize);
-				displayGroups = isGrouped
-					? QueryEngine.groupRecords(pageItems, effectiveGroupBy, t('base_empty_group'), space.formulas)
-					: [{ key: '', records: pageItems }];
+				if (isGrouped) {
+					const paged = QueryEngine.paginateGroupedRecords(grouped, this.currentPage, pageSize);
+					this.currentPage = paged.clampedPage;
+					displayGroups = paged.groups;
+					paginationTotalItems = paged.totalItems;
+				} else {
+					const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
+					this.currentPage = Math.max(1, Math.min(this.currentPage, totalPages));
+					const startIdx = (this.currentPage - 1) * pageSize;
+					displayGroups = [{ key: '', records: items.slice(startIdx, startIdx + pageSize) }];
+				}
 			}
 
 			const listWrap = resultsHost.createDiv(isGrouped ? 'bc-group-list' : '');
@@ -448,6 +469,17 @@ export class RecordsPane {
 					bodyHost.empty();
 					if (activeView.layout === 'cards') {
 						renderCardsGrid({
+							parent: bodyHost,
+							space,
+							view: activeView,
+							items: grp.records,
+							allSorted: items,
+							spaceIndex,
+							onOpenInspector: this.cb.onOpenInspector,
+							registerObserver,
+						});
+					} else if (activeView.layout === 'shelf') {
+						renderShelfView({
 							parent: bodyHost,
 							space,
 							view: activeView,
@@ -501,7 +533,10 @@ export class RecordsPane {
 					const chev = createIcon(tw, isCollapsed ? 'chevron-right' : 'chevron-down', 14, 'bc-group-chev');
 					tw.createSpan({ text: effectiveGroupBy!.property, cls: 'bc-mono' }).classList.add('bc-s-177');
 					tw.createSpan({ text: grp.key, cls: 'bc-display' }).classList.add('bc-s-226');
-					gh.createSpan({ text: String(grp.records.length), cls: 'bc-mono' }).classList.add('bc-s-227');
+					const grpCountLabel = grp.totalInGroup && grp.totalInGroup > grp.records.length
+						? `${grp.records.length} / ${grp.totalInGroup}`
+						: String(grp.records.length);
+					gh.createSpan({ text: grpCountLabel, cls: 'bc-mono' }).classList.add('bc-s-227');
 
 					let rendered = false;
 					if (!isCollapsed) {
@@ -538,7 +573,7 @@ export class RecordsPane {
 				renderPaginationBar({
 					parent: resultsHost,
 					currentPage: this.currentPage,
-					totalItems: items.length,
+					totalItems: paginationTotalItems,
 					pageSize,
 					onPageChange: (nextPage) => {
 						this.currentPage = nextPage;
@@ -557,8 +592,8 @@ export class RecordsPane {
 			renderResults(nextSorted, nextGroups);
 		};
 
-		searchInput.addEventListener('input', () => {
-			this.searchQuery = searchInput.value;
+		heroSearchIn.addEventListener('input', () => {
+			this.searchQuery = heroSearchIn.value;
 			this.currentPage = 1;
 			const win = this.rafWin ?? window;
 			if (this.searchRaf !== null) win.cancelAnimationFrame(this.searchRaf);
@@ -567,18 +602,13 @@ export class RecordsPane {
 				runSearch();
 			});
 		});
-
-		searchInput.addEventListener('keydown', (e) => {
-			if (e.key !== 'Escape' || searchInput.value.length === 0) return;
+		heroSearchIn.addEventListener('keydown', (e) => {
+			if (e.key !== 'Escape' || heroSearchIn.value.length === 0) return;
 			e.preventDefault();
 			e.stopPropagation();
-			searchInput.value = '';
+			heroSearchIn.value = '';
 			this.searchQuery = '';
 			this.currentPage = 1;
-			if (this.searchRaf !== null) {
-				(this.rafWin ?? window).cancelAnimationFrame(this.searchRaf);
-				this.searchRaf = null;
-			}
 			runSearch();
 		});
 

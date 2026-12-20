@@ -310,7 +310,11 @@ export function ranking(
 		isCategorical?: boolean;
 		formulas?: Record<string, string>;
 	},
-): { items: { label: string; value: number; filePath?: string }[]; missingCount: number } {
+): {
+	items: { label: string; value: number; filePath?: string }[];
+	allItems: { label: string; value: number; filePath?: string }[];
+	missingCount: number;
+} {
 	const topN = options?.topN ?? 8;
 	const asc = options?.ascending ?? false;
 	const formulas = options?.formulas;
@@ -319,6 +323,7 @@ export function ranking(
 		const dist = distribution(records, field, { topN, formulas });
 		return {
 			items: dist.entries.map(e => ({ label: e.label, value: e.value })),
+			allItems: dist.allEntries.map(e => ({ label: e.label, value: e.value })),
 			missingCount: dist.missingCount,
 		};
 	}
@@ -342,5 +347,5 @@ export function ranking(
 	}
 
 	items.sort((a, b) => (asc ? a.value - b.value : b.value - a.value));
-	return { items: items.slice(0, topN), missingCount };
+	return { items: items.slice(0, topN), allItems: items, missingCount };
 }

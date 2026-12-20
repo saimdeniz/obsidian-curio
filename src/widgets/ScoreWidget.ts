@@ -43,7 +43,71 @@ export function renderDiscreteScoreChart(opts: ScoreChartRenderOptions): void {
 	const totalCols = Math.max(1, res.buckets.length - 1);
 	const wrap = container.createDiv('bc-score-dist');
 
-	if (style === 'pills') {
+	if (style === 'gauge') {
+		const scaleMax = opts.scaleMax ?? Math.max(5, ...res.buckets.map(b => b.value));
+		const ratio = Math.max(0, Math.min(1, res.average / Math.max(1, scaleMax)));
+		const split = wrap.createDiv('bc-gauge-split');
+
+		// Left: Semicircle Gradient SVG Gauge
+		const gSide = split.createDiv('bc-gauge-dial');
+		const arcLen = Math.PI * 62;
+		const dashFill = Math.round(arcLen * ratio);
+		const gradId = `bc-gg-${Math.random().toString(36).slice(2, 8)}`;
+		const svg = gSide.createSvg('svg', {
+			cls: 'bc-gauge-svg',
+			attr: { viewBox: '0 0 160 94' },
+		});
+		const defs = svg.createSvg('defs');
+		const lg = defs.createSvg('linearGradient', { attr: { id: gradId, x1: '0%', y1: '0%', x2: '100%', y2: '0%' } });
+		lg.createSvg('stop', { attr: { offset: '0%', 'stop-color': '#f43f5e' } });
+		lg.createSvg('stop', { attr: { offset: '50%', 'stop-color': '#f5b942' } });
+		lg.createSvg('stop', { attr: { offset: '100%', 'stop-color': '#2dd4bf' } });
+		svg.createSvg('path', {
+			cls: 'bc-gauge-track',
+			attr: { d: 'M 18 82 A 62 62 0 0 1 142 82' },
+		});
+		const fillPath = svg.createSvg('path', {
+			cls: 'bc-gauge-arc',
+			attr: {
+				d: 'M 18 82 A 62 62 0 0 1 142 82',
+				stroke: `url(#${gradId})`,
+				'stroke-dasharray': `${dashFill} ${Math.ceil(arcLen)}`,
+			},
+		});
+		void fillPath;
+		const avgTxt = svg.createSvg('text', {
+			cls: 'bc-gauge-val',
+			attr: { x: '80', y: '78', 'text-anchor': 'middle' },
+		});
+		avgTxt.textContent = res.average.toFixed(2);
+		gSide.createDiv({ text: `/ ${scaleMax} · ${res.total}`, cls: 'bc-gauge-sub bc-mono' });
+
+		// Right: Spectrum Horizontal Score Bars
+		const bSide = split.createDiv('bc-gauge-bars bc-scroll');
+		const nonEmpty = [...res.buckets].filter(b => b.count > 0).reverse();
+		nonEmpty.forEach((b, idx) => {
+			const isPeak = res.modeValue !== null && b.value === res.modeValue;
+			const row = bSide.createDiv('bc-gauge-row');
+			if (onClickBucket) {
+				row.classList.add('bc-clickable');
+				row.onclick = () => onClickBucket(b.value, b.rangeEnd);
+			}
+			const col = resolveBucketColor(nonEmpty.length - 1 - idx, Math.max(1, nonEmpty.length - 1), isPeak);
+			const badge = row.createSpan({ text: b.label, cls: 'bc-gauge-badge bc-mono' });
+			badge.style.background = col;
+			const tr = row.createDiv('bc-bar-track bc-gauge-track-bar');
+			const fl = tr.createDiv('bc-bar-fill');
+			fl.style.width = `${Math.max(4, Math.round((b.count / maxCount) * 100))}%`;
+			fl.style.background = col;
+			row.createSpan({ text: String(b.count), cls: 'bc-gauge-cnt bc-mono' });
+			bindChartTooltip(row, {
+				title: b.label,
+				value: String(b.count),
+				sub: `${b.pct.toFixed(1)}%`,
+				hint: onClickBucket ? t('chart_click_filter') : undefined,
+			});
+		});
+	} else if (style === 'pills') {
 		const cloud = wrap.createDiv('bc-tag-cloud bc-scroll');
 		res.buckets.forEach((b) => {
 			if (b.count === 0) return;

@@ -2,7 +2,7 @@ import type { SpaceConfig, VaultRecord } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { formatDateUTC } from '../../core/DateUtils';
 import { t, tList } from '../../i18n';
-import { extractMetaSnippets, matchesDimRule, renderPosterCard } from './CalendarHelpers';
+import { applyCalendarSecondaryBadge, extractMetaSnippets, matchesDimRule, renderPosterCard } from './CalendarHelpers';
 
 export interface CalendarDragPayload {
 	filePath: string;
@@ -347,15 +347,7 @@ function renderDayEntries(
 			card.style.setProperty('--stagger', String(Math.min(stagger.idx++, 18)));
 			if (isSecondary) {
 				// SAFETY: secondary-date entries are never draggable (would overwrite the primary YAML date).
-				card.draggable = false;
-				card.classList.add('is-secondary');
-				card.setAttribute('title', `${secondaryName} · ${iso}`);
-				const body = card.querySelector<HTMLElement>('.bc-poster-body');
-				if (body) {
-					const dot = createSpan('bc-cal-sec-dot');
-					body.prepend(dot);
-					body.createSpan({ text: secondaryName, cls: 'bc-cal-sec-tag' });
-				}
+				applyCalendarSecondaryBadge(card, secondaryName, iso);
 			} else {
 				attachCalendarDragSource(card, dragPayload, dragBridge);
 			}
@@ -377,7 +369,8 @@ function renderDayEntries(
 			const ttl = chip.createSpan({ text: r.title });
 			ttl.classList.add('bc-s-98');
 			if (isSecondary && isWeek) {
-				chip.createSpan({ text: secondaryName, cls: 'bc-cal-sec-tag' });
+				const micro = chip.createSpan('bc-cal-sec-micro');
+				micro.createSpan({ text: secondaryName });
 			}
 			chip.onclick = (e) => {
 				e.stopPropagation();

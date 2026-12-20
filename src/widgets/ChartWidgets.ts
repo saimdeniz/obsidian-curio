@@ -433,8 +433,11 @@ export function renderHistogramWidget(ctx: WidgetRenderContext): number {
 			bar.style.height = `${Math.max(4, Math.round((b.count / maxCount) * 100))}%`;
 			bar.style.background = intensityBarColor(b.count, maxCount);
 
-			const lbl = col.createSpan({ text: b.label, cls: 'bc-mono' });
-			lbl.classList.add('bc-s-232');
+			// Shorten verbose duration bucket ranges (e.g. "10h 56m–21h 7m" -> "10h–21h") so X-axis stays legible; full range stays in tooltip
+			const compactLabel = b.label.length > 10
+				? b.label.replace(/(\d+h)\s+\d+m/g, '$1').replace(/\s*[–-]\s*/g, '–')
+				: b.label;
+			col.createDiv({ text: compactLabel, cls: 'bc-vbar-lbl bc-mono' });
 
 			const pct = totalCount > 0 ? Math.round((b.count / totalCount) * 100) : 0;
 			bindChartTooltip(col, {

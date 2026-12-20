@@ -1,6 +1,7 @@
 import type { PropertyDescriptor, PropertyType, SpaceConfig, VaultRecord } from '../../types';
 import { FormulaEngine } from '../../core/FormulaEngine';
 import { daysBetweenInclusive, extractDate, formatDateUTC, toNumber } from '../../core/DateUtils';
+import { safeStr } from '../../core/utils';
 import { isValueEmpty } from '../../core/QueryEngine';
 import { normalizeToFiveStars } from '../../core/RatingUtils';
 
@@ -12,6 +13,8 @@ export interface DiaryColumnMeta {
 	type: PropertyType;
 }
 
+export const MAX_DIARY_COLUMNS = 4;
+
 export interface ParsedDiaryRecord {
 	rec: VaultRecord;
 	start: Date | null;
@@ -21,6 +24,7 @@ export interface ParsedDiaryRecord {
 	ratingStars: number | null;
 	haystack: string;
 	colRawValues: unknown[];
+	isInProgress: boolean;
 }
 
 export interface DiaryEventRow {
@@ -42,6 +46,31 @@ function readFastValue(rec: VaultRecord, key: string, formulas: Record<string, s
 	return rec.fields[key];
 }
 
+function matchesInProgressProperty(raw: unknown, expected: string): boolean {
+	if (raw === null || raw === undefined) return false;
+	const want = expected.trim().toLowerCase();
+	if (!want) {
+		if (typeof raw === 'boolean') return raw;
+		if (typeof raw === 'number') return raw > 0;
+		if (Array.isArray(raw)) return raw.length > 0;
+		const s = safeStr(raw).trim().toLowerCase();
+		return s.length > 0 && s !== 'false' && s !== '0' && s !== 'no';
+	}
+	if (Array.isArray(raw)) {
+		return raw.some(v => safeStr(v).trim().toLowerCase() === want);
+	}
+	return safeStr(raw).trim().toLowerCase() === want;
+}
+
+/** Human-readable transparent summary of which rule populates History's "In Progress" band. */
+export function resolveDiaryInProgressRuleLabel(space: SpaceConfig, startKey?: string): string {
+	if (space.features.diaryInProgressMode === 'property' && space.features.diaryInProgressField) {
+		const val = space.features.diaryInProgressValue?.trim();
+		return val ? `${space.features.diaryInProgressField} = ${val}` : space.features.diaryInProgressField;
+	}
+	return startKey ? `${startKey} → …` : '—';
+}
+
 /**
  * Pure, testable single-pass History/Diary parser & event-stream builder (zero DOM).
  * Memoized by caller so search, year, month, sort, and mode switches never re-parse vault dates.
@@ -56,11 +85,12 @@ export function parseDiaryRecords(
 	const schemaMap = new Map<string, PropertyDescriptor>(schema.map(p => [p.key, p]));
 	const ratingKey = space.features.diaryRatingField;
 	const ratingScale = space.features.diaryRatingScale ?? 10;
+	const hasExplicitCols = Array.isArray(space.features.diaryDisplayFields);
 	const userCols = (space.features.diaryDisplayFields ?? [])
 		.filter(k => k !== ratingKey)
-		.slice(0, 3);
+		.slice(0, MAX_DIARY_COLUMNS);
 
-	const resolvedKeys = userCols.length
+	const resolvedKeys = hasExplicitCols
 		? userCols
 		: schema
 			.filter(p =>
@@ -81,11 +111,18 @@ export function parseDiaryRecords(
 		type: schemaMap.get(k)?.type ?? 'text',
 	}));
 
+	const usePropInProg = space.features.diaryInProgressMode === 'property' && Boolean(space.features.diaryInProgressField);
+	const inProgField = space.features.diaryInProgressField ?? '';
+	const inProgValue = space.features.diaryInProgressValue ?? '';
+
 	const parsed: ParsedDiaryRecord[] = [];
 	for (const rec of records) {
 		const dStart = startKey ? extractDate(readFastValue(rec, startKey, space.formulas)) : null;
 		const dEnd = endKey ? extractDate(readFastValue(rec, endKey, space.formulas)) : null;
-		if (!dStart && !dEnd) continue;
+		const isInProgress = usePropInProg
+			? matchesInProgressProperty(readFastValue(rec, inProgField, space.formulas), inProgValue)
+			: Boolean(dStart && !dEnd);
+		if (!dStart && !dEnd && !isInProgress) continue;
 
 		const durationDays = dStart && dEnd ? daysBetweenInclusive(dStart, dEnd) : null;
 		const rawScoreNum = ratingKey ? toNumber(readFastValue(rec, ratingKey, space.formulas)) : NaN;
@@ -112,6 +149,7 @@ export function parseDiaryRecords(
 			ratingStars,
 			haystack: hayParts.join(' ').toLowerCase(),
 			colRawValues,
+			isInProgress,
 		});
 	}
 
@@ -128,7 +166,7 @@ export function buildDiaryEventStream(
 	const events: DiaryEventRow[] = [];
 
 	for (const p of parsed) {
-		if (p.start && !p.end) inProgress.push(p);
+		if (p.isInProgress) inProgress.push(p);
 
 		if (mode === 'completed') {
 			if (p.end) {

@@ -21,8 +21,8 @@ import {
 	setButtonContent,
 	setLucideIcon,
 } from '../../ui/primitives';
-import { applyPosterDisplayVars } from '../../ui/primitives/PosterDisplayPopover';
-import { renderViewSwitcherButton } from './RecordsViewConfig';
+import { applyRecordsCardVars, renderViewSwitcherButton } from './RecordsViewConfig';
+import { mountBasesSearchControl } from './BasesSearchControl';
 import {
 	renderFilterPopoverButton,
 	renderGroupPopoverButton,
@@ -105,6 +105,9 @@ export interface SharedCollectionViewOptions {
 
 	/** Optional empty state message when no records match. */
 	emptyText?: string;
+
+	/** Optional external container (e.g. Page Hero Band right slot) to mount the live inline Search input directly instead of a toolbar toggle. */
+	searchHost?: HTMLElement;
 }
 
 /**
@@ -123,8 +126,10 @@ export function renderSharedCollectionView(
 	const { container, space, records, schema } = opts;
 
 	let searchQuery = '';
+	let searchOpen = false;
 	let currentPage = 1;
 	let lastScopeKey = '';
+	let allowGroupDuringDrill = false;
 	let searchRaf: number | null = null;
 	const collapsedGroups = new Set<string>();
 	let observers: IntersectionObserver[] = [];
@@ -178,6 +183,35 @@ export function renderSharedCollectionView(
 		globalFilters: opts.globalFilters ?? { logic: 'and', rules: [] },
 	});
 
+	let paintResultsRef: (() => void) | null = null;
+	if (opts.searchHost) {
+		opts.searchHost.empty();
+		const heroSearch = opts.searchHost.createEl('input', {
+			type: 'text',
+			cls: 'bc-input bc-s-202',
+			placeholder: t('base_search'),
+			value: searchQuery,
+		});
+		heroSearch.addEventListener('input', () => {
+			searchQuery = heroSearch.value;
+			currentPage = 1;
+			if (searchRaf !== null) win.cancelAnimationFrame(searchRaf);
+			searchRaf = win.requestAnimationFrame(() => {
+				searchRaf = null;
+				paintResultsRef?.();
+			});
+		});
+		heroSearch.addEventListener('keydown', (e) => {
+			if (e.key !== 'Escape' || heroSearch.value.length === 0) return;
+			e.preventDefault();
+			e.stopPropagation();
+			heroSearch.value = '';
+			searchQuery = '';
+			currentPage = 1;
+			paintResultsRef?.();
+		});
+	}
+
 	const renderAll = () => {
 		clearObservers();
 		container.empty();
@@ -195,28 +229,16 @@ export function renderSharedCollectionView(
 			}
 		};
 
-		const toolbar = container.createDiv('bc-bases-toolbar');
+		const toolbar = container.createDiv('bc-bases-toolbar bc-action-band bc-fullbleed-band');
 		const left = toolbar.createDiv('bc-bases-left');
 		const right = toolbar.createDiv('bc-bases-right');
 
+		const searchRowHost = opts.searchHost ? null : container.createDiv('bc-bases-search-host');
 		const belowToolbarHost = container.createDiv('bc-addon-below-toolbar');
 		const resultsHost = container.createDiv('bc-records-results');
 
 		const applyLiveCardVars = (cardSize: number, aspectRatio: number, imageFit?: 'cover' | 'contain') => {
-			applyPosterDisplayVars(
-				resultsHost,
-				'card',
-				{
-					cardSize,
-					aspectRatio: Math.max(0.4, aspectRatio || 1.35),
-					imageFit: imageFit ?? activeView.imageFit ?? 'cover',
-				},
-				{
-					width: '--bc-card-min',
-					ratio: '--bc-card-aspect',
-					fit: '--bc-card-fit',
-				},
-			);
+			applyRecordsCardVars(resultsHost, activeView, cardSize, aspectRatio, imageFit);
 		};
 		applyLiveCardVars(activeView.cardSize || 168, activeView.aspectRatio || 1.35, activeView.imageFit || 'cover');
 
@@ -232,6 +254,7 @@ export function renderSharedCollectionView(
 			space: proxySpace,
 			activeView,
 			schema,
+			hideShelfLayout: true,
 			onSave: async () => { syncProxyBack(); await opts.onSave(); },
 			onLiveCardStyle: applyLiveCardVars,
 			rerender: () => { syncProxyBack(); renderAll(); },
@@ -257,8 +280,6 @@ export function renderSharedCollectionView(
 		const hasTransientFilter = Boolean(
 			activeDrill && (activeDrill.rules.length > 0 || (activeDrill.groups?.length ?? 0) > 0),
 		);
-		const hasActiveViewFilters =
-			activeView.filters.rules.length > 0 || (activeView.filters.groups?.length ?? 0) > 0;
 
 		if (hasTransientFilter && activeDrill) {
 			const pill = left.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-mono' });
@@ -271,6 +292,7 @@ export function renderSharedCollectionView(
 			createIcon(pill, 'x', 12);
 			pill.onclick = () => {
 				activeDrill = null;
+				allowGroupDuringDrill = false;
 				currentPage = 1;
 				opts.onClearDrilldown?.();
 				renderAll();
@@ -284,7 +306,6 @@ export function renderSharedCollectionView(
 				if (!drill) return;
 				const clonedRules = drill.rules.map(r => ({ ...r, id: uid('f') }));
 				const mergedGroups: FilterGroup[] = [
-					...(hasActiveViewFilters ? [cloneFilterGroup(activeView.filters, true)] : []),
 					...(drill.groups?.map(g => cloneFilterGroup(g, true)) ?? []),
 				];
 				const newView: SavedBaseView = {
@@ -313,20 +334,19 @@ export function renderSharedCollectionView(
 			};
 		}
 
+		// Isolate drilldowns from Saved View filters, globalFilters & groupBy so drilled results match Stats 1:1
 		const effectiveViewFilters: FilterGroup = hasTransientFilter && activeDrill
 			? {
 				logic: 'and',
 				rules: [...activeDrill.rules],
-				groups: [
-					...(hasActiveViewFilters ? [activeView.filters] : []),
-					...(activeDrill.groups ?? []),
-				],
+				...(activeDrill.groups?.length ? { groups: [...activeDrill.groups] } : {}),
 			}
 			: activeView.filters;
+		const effectiveGroupBy = hasTransientFilter && !allowGroupDuringDrill ? undefined : activeView.groupBy;
 
 		const computeVisible = (): VaultRecord[] => {
 			let list = QueryEngine.filterRecords(records, {
-				globalFilters: opts.globalFilters,
+				globalFilters: hasTransientFilter ? undefined : opts.globalFilters,
 				viewFilters: effectiveViewFilters,
 				formulas: space.formulas,
 			});
@@ -379,19 +399,45 @@ export function renderSharedCollectionView(
 
 			const usePagination = settings.listNavigationMode === 'pagination';
 			const pageSize = Math.max(12, settings.listPageSize ?? 48);
-			const totalPages = Math.max(1, Math.ceil(visible.length / pageSize));
-			if (currentPage > totalPages) currentPage = totalPages;
-			const pageSlice = usePagination
-				? visible.slice((currentPage - 1) * pageSize, currentPage * pageSize)
-				: visible;
+			const isGrouped = Boolean(effectiveGroupBy?.property);
+			const allGroups = QueryEngine.groupRecords(visible, effectiveGroupBy, t('base_empty_group'), space.formulas);
+
+			let groups: { key: string; records: VaultRecord[]; totalInGroup?: number }[] = allGroups;
+			let paginationTotalItems = visible.length;
+			let totalPages = Math.max(1, Math.ceil(visible.length / pageSize));
+			if (usePagination) {
+				if (isGrouped) {
+					const paged = QueryEngine.paginateGroupedRecords(allGroups, currentPage, pageSize);
+					currentPage = paged.clampedPage;
+					groups = paged.groups;
+					paginationTotalItems = paged.totalItems;
+					totalPages = paged.totalPages;
+				} else {
+					if (currentPage > totalPages) currentPage = totalPages;
+					groups = [{ key: '', records: visible.slice((currentPage - 1) * pageSize, currentPage * pageSize) }];
+				}
+			}
 
 			const poolPaths = visible.map(r => r.filePath);
-			const groups = QueryEngine.groupRecords(pageSlice, activeView.groupBy, t('base_empty_group'), space.formulas);
-			const isGrouped = Boolean(activeView.groupBy?.property);
 			const listWrap = resultsHost.createDiv(isGrouped ? 'bc-group-list' : '');
-			const regObs = (obs: IntersectionObserver) => observers.push(obs);
+			const groupObservers = new Map<string, IntersectionObserver[]>();
 
-			const renderItemsInto = (target: HTMLElement, items: VaultRecord[]) => {
+			const clearGroupObs = (gKey: string) => {
+				const prev = groupObservers.get(gKey);
+				if (prev) {
+					for (const obs of prev) obs.disconnect();
+					groupObservers.delete(gKey);
+				}
+			};
+
+			const renderItemsInto = (target: HTMLElement, items: VaultRecord[], gKey: string) => {
+				clearGroupObs(gKey);
+				const regObs = (obs: IntersectionObserver) => {
+					observers.push(obs);
+					const arr = groupObservers.get(gKey) ?? [];
+					arr.push(obs);
+					groupObservers.set(gKey, arr);
+				};
 				if (activeView.layout === 'table') {
 					renderAddonTable(target, items, activeView, poolPaths, regObs);
 				} else {
@@ -401,7 +447,7 @@ export function renderSharedCollectionView(
 
 			for (const grp of groups) {
 				const sec = listWrap.createDiv('bc-group-section');
-				const grpKey = `${activeView.id}|${activeView.groupBy?.property ?? ''}|${grp.key}`;
+				const grpKey = `${activeView.id}|${effectiveGroupBy?.property ?? ''}|${grp.key}`;
 				const grpBody = createDiv();
 
 				if (isGrouped) {
@@ -411,21 +457,28 @@ export function renderSharedCollectionView(
 					const titleWrap = gh.createDiv('bc-group-title-wrap');
 					const chev = createIcon(titleWrap, collapsed ? 'chevron-right' : 'chevron-down', 13, 'bc-group-chev');
 					titleWrap.createSpan({ text: grp.key, cls: 'bc-display' }).classList.add('bc-s-211');
-					gh.createSpan({ text: String(grp.records.length), cls: 'bc-mono' }).classList.add('bc-s-74');
+					const grpCountLabel = grp.totalInGroup && grp.totalInGroup > grp.records.length
+						? `${grp.records.length} / ${grp.totalInGroup}`
+						: String(grp.records.length);
+					gh.createSpan({ text: grpCountLabel, cls: 'bc-mono' }).classList.add('bc-s-74');
 					gh.onclick = () => {
 						collapsed = !collapsed;
 						if (collapsed) collapsedGroups.add(grpKey);
 						else collapsedGroups.delete(grpKey);
 						gh.dataset.collapsed = String(collapsed);
 						setLucideIcon(chev, collapsed ? 'chevron-right' : 'chevron-down', 13);
-						if (collapsed) grpBody.empty();
-						else renderItemsInto(grpBody, grp.records);
+						if (collapsed) {
+							clearGroupObs(grpKey);
+							grpBody.empty();
+						} else {
+							renderItemsInto(grpBody, grp.records, grpKey);
+						}
 					};
 					sec.appendChild(grpBody);
-					if (!collapsed) renderItemsInto(grpBody, grp.records);
+					if (!collapsed) renderItemsInto(grpBody, grp.records, grpKey);
 				} else {
 					sec.appendChild(grpBody);
-					renderItemsInto(grpBody, grp.records);
+					renderItemsInto(grpBody, grp.records, grpKey);
 				}
 			}
 
@@ -433,7 +486,7 @@ export function renderSharedCollectionView(
 				renderPaginationBar({
 					parent: resultsHost,
 					currentPage,
-					totalItems: visible.length,
+					totalItems: paginationTotalItems,
 					pageSize,
 					onPageChange: (nextPage) => {
 						currentPage = nextPage;
@@ -462,9 +515,10 @@ export function renderSharedCollectionView(
 				batchSize: 48,
 				registerObserver: regObs,
 				onRenderBatch: (start, end) => {
+					const frag = createFragment();
 					for (let i = start; i < end; i++) {
 						const rec = items[i];
-						const card = grid.createDiv('bc-card');
+						const card = createDiv('bc-card');
 						if (opts.isCardHighlighted?.(rec)) card.dataset.highlighted = 'true';
 						card.onclick = () => opts.onOpenInspector(rec.filePath, poolPaths);
 
@@ -484,16 +538,28 @@ export function renderSharedCollectionView(
 
 						opts.renderCardFooter?.(body, rec);
 
-						for (const pKey of extraProps) {
-							const val = FormulaEngine.getRecordValue(rec, pKey, space.formulas);
-							const fmt = resolvePropertyFormat(space, pKey);
-							const textVal = formatRecordCellValue(val, fmt);
-							if (!textVal || textVal === '—') continue;
-							const propRow = body.createDiv('bc-card-prop-row');
-							propRow.createSpan({ text: pKey, cls: 'bc-card-prop-k' });
-							propRow.createSpan({ text: textVal, cls: 'bc-card-prop-v', attr: { title: textVal } });
+						if (extraProps.length > 0) {
+							const propsEl = body.createDiv('bc-card-props');
+							let addedProps = 0;
+							for (const pKey of extraProps) {
+								const val = FormulaEngine.getRecordValue(rec, pKey, space.formulas);
+								const fmt = resolvePropertyFormat(space, pKey);
+								const textVal = formatRecordCellValue(val, fmt);
+								if (!textVal || textVal === '—') continue;
+								const propRow = propsEl.createDiv('bc-card-prop-row');
+								propRow.createSpan({ text: pKey, cls: 'bc-card-prop-k' });
+								propRow.createSpan({
+									text: textVal,
+									cls: pKey.startsWith('formula.') ? 'bc-card-prop-v bc-mono is-formula' : 'bc-card-prop-v',
+									attr: { title: textVal },
+								});
+								addedProps++;
+							}
+							if (addedProps === 0) propsEl.remove();
 						}
+						frag.appendChild(card);
 					}
+					grid.appendChild(frag);
 				},
 			});
 		};
@@ -527,9 +593,10 @@ export function renderSharedCollectionView(
 				batchSize: 60,
 				registerObserver: regObs,
 				onRenderBatch: (start, end) => {
+					const frag = createFragment();
 					for (let i = start; i < end; i++) {
 						const rec = items[i];
-						const tr = tbody.createEl('tr');
+						const tr = createEl('tr');
 						if (opts.isCardHighlighted?.(rec)) tr.dataset.highlighted = 'true';
 						tr.onclick = () => opts.onOpenInspector(rec.filePath, poolPaths);
 
@@ -546,7 +613,9 @@ export function renderSharedCollectionView(
 							const fmt = resolvePropertyFormat(space, p);
 							tr.createEl('td', { cls: 'bc-mono', text: formatRecordCellValue(raw, fmt) });
 						}
+						frag.appendChild(tr);
 					}
+					tbody.appendChild(frag);
 				},
 			});
 		};
@@ -557,7 +626,10 @@ export function renderSharedCollectionView(
 		}
 
 		renderSortPopoverButton(right, activeView, schema, saveAndRedraw);
-		renderGroupPopoverButton(right, activeView, schema, saveAndRedraw);
+		renderGroupPopoverButton(right, activeView, schema, async () => {
+			allowGroupDuringDrill = true;
+			await saveAndRedraw();
+		}, hasTransientFilter && !allowGroupDuringDrill);
 		renderFilterPopoverButton(right, proxySpace, activeView, schema, records, saveAndRedraw, {
 			hideGlobalFilters: !opts.globalFilters,
 		});
@@ -571,20 +643,25 @@ export function renderSharedCollectionView(
 			onChanged: saveAndRedraw,
 		});
 
-		const searchIn = right.createEl('input', {
-			type: 'text',
-			cls: 'bc-input bc-rec-search',
-			placeholder: t('base_search'),
-			value: searchQuery,
-		});
-		searchIn.oninput = () => {
-			searchQuery = searchIn.value;
-			if (searchRaf !== null) win.cancelAnimationFrame(searchRaf);
-			searchRaf = win.requestAnimationFrame(() => {
-				searchRaf = null;
-				paintResults();
+		paintResultsRef = paintResults;
+
+		if (searchRowHost) {
+			mountBasesSearchControl({
+				toolbarRight: right,
+				searchRowHost,
+				initialQuery: searchQuery,
+				initialOpen: searchOpen,
+				onOpenChange: (open) => { searchOpen = open; },
+				onQueryChange: (q) => {
+					searchQuery = q;
+					if (searchRaf !== null) win.cancelAnimationFrame(searchRaf);
+					searchRaf = win.requestAnimationFrame(() => {
+						searchRaf = null;
+						paintResults();
+					});
+				},
 			});
-		};
+		}
 
 		if (opts.mountBelowToolbar) {
 			const updater = opts.mountBelowToolbar(belowToolbarHost, paintResults);

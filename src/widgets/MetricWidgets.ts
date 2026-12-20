@@ -4,7 +4,8 @@ import { FormulaEngine } from '../core/FormulaEngine';
 import { formatScaledNumber, resolvePropertyFormat } from '../core/NumberFormat';
 import { isValueEmpty } from '../core/QueryEngine';
 import { formatNumberCompact } from '../core/DateUtils';
-import { bindChartTooltip } from '../ui/primitives';
+import { bindChartTooltip, createIcon } from '../ui/primitives';
+import { openCategoryDirectoryModal } from '../ui/CategoryDirectoryModal';
 import { formatLocaleNumber, t } from '../i18n';
 import { renderWidgetSummaryStrip, shouldShowSummary, type SummaryStripItem } from './SummaryStrip';
 import {
@@ -34,6 +35,7 @@ export interface WidgetRenderContext {
 	onDrillFilter?: (field: string, value: string | null, isEmptyCheck?: boolean, operator?: FilterOperator) => void;
 	onDrillRules?: (filter: DrilldownFilter) => void;
 	onOpenRecord?: (filePath: string) => void;
+	resolveCover?: (filePath: string) => string | null;
 	onUpdateConfig?: () => Promise<void>;
 }
 
@@ -744,7 +746,7 @@ export function renderRankingWidget(ctx: WidgetRenderContext): number {
 	const propDesc = schema.find(p => p.key === config.field);
 	const isCategorical = propDesc ? (propDesc.type === 'text' || propDesc.type === 'list') : false;
 
-	const { items, missingCount } = Aggregator.ranking(records, config.field, {
+	const { items, allItems, missingCount } = Aggregator.ranking(records, config.field, {
 		topN: config.topN ?? 7,
 		ascending: config.sortAscending ?? false,
 		formulaExpr: config.aggregation === 'formula' ? config.formulaExpr : undefined,
@@ -763,7 +765,57 @@ export function renderRankingWidget(ctx: WidgetRenderContext): number {
 	const style = config.chartStyle ?? 'bar-horizontal';
 	const sumVal = items.reduce((s, i) => s + i.value, 0);
 
-	if (style === 'donut') {
+	if (style === 'spotlight') {
+		const top1 = items[0];
+		const runners = items.slice(1, 5);
+		const spotWrap = container.createDiv('bc-spot-widget');
+		const hero = spotWrap.createDiv('bc-spot-hero');
+		const coverSrc = top1.filePath && ctx.resolveCover ? ctx.resolveCover(top1.filePath) : null;
+		if (coverSrc) {
+			const bg = hero.createEl('img', { cls: 'bc-spot-bg', attr: { src: coverSrc, alt: '' } });
+			bg.decoding = 'async';
+		}
+		hero.createDiv('bc-spot-scrim');
+		const topRow = hero.createDiv('bc-spot-top');
+		const poster = topRow.createDiv('bc-spot-poster');
+		if (coverSrc) {
+			const img = poster.createEl('img', { attr: { src: coverSrc, alt: top1.label, loading: 'lazy' } });
+			img.decoding = 'async';
+		} else {
+			poster.createSpan({ text: top1.label.slice(0, 2).toUpperCase(), cls: 'bc-display' });
+		}
+		const info = topRow.createDiv('bc-spot-info');
+		info.createDiv({ text: '#1', cls: 'bc-spot-rank bc-mono' });
+		info.createDiv({ text: top1.label, cls: 'bc-spot-name', attr: { title: top1.label } });
+		const pct = sumVal > 0 && isCategorical ? ` · ${Math.round((top1.value / sumVal) * 100)}%` : '';
+		info.createDiv({ text: `${fmtV(top1.value)}${pct}`, cls: 'bc-spot-val bc-mono' });
+
+		if ((top1.filePath && onOpenRecord) || onDrillFilter) {
+			hero.classList.add('bc-clickable');
+			hero.onclick = () => {
+				if (top1.filePath && onOpenRecord) onOpenRecord(top1.filePath);
+				else if (onDrillFilter) onDrillFilter(config.field, top1.label);
+			};
+		}
+
+		if (runners.length) {
+			const runRow = spotWrap.createDiv('bc-spot-runners');
+			runners.forEach((item, idx) => {
+				const cell = runRow.createEl('button', { type: 'button', cls: 'bc-spot-runner' });
+				cell.createSpan({ text: `#${idx + 2}`, cls: 'bc-spot-rnum bc-mono' });
+				cell.createDiv({ text: item.label, cls: 'bc-spot-rname', attr: { title: item.label } });
+				cell.createDiv({ text: fmtV(item.value), cls: 'bc-spot-rval bc-mono' });
+				if ((item.filePath && onOpenRecord) || onDrillFilter) {
+					cell.onclick = () => {
+						if (item.filePath && onOpenRecord) onOpenRecord(item.filePath);
+						else if (onDrillFilter) onDrillFilter(config.field, item.label);
+					};
+				} else {
+					cell.disabled = true;
+				}
+			});
+		}
+	} else if (style === 'donut') {
 		const positive = items.filter(i => i.value > 0);
 		const posTotal = positive.reduce((s, i) => s + i.value, 0) || 1;
 		renderEditorialDonut({
@@ -865,6 +917,43 @@ export function renderRankingWidget(ctx: WidgetRenderContext): number {
 			{ label: t('stat_total'), value: fmtV(sumVal), hue: 2 },
 			{ label: t('stat_avg'), value: fmtV(avgVal), hue: 3 },
 		]);
+	}
+
+	const hiddenCount = allItems.length - items.length;
+	if (hiddenCount > 0 && ctx.studioRoot && (onOpenRecord || onDrillFilter)) {
+		const allTotal = allItems.reduce((s, i) => s + Math.abs(i.value), 0) || 1;
+		const pathByLabel = new Map<string, string>();
+		const dirEntries = allItems.map(i => {
+			if (i.filePath && !pathByLabel.has(i.label)) pathByLabel.set(i.label, i.filePath);
+			return {
+				label: i.label,
+				value: i.value,
+				percent: Math.round((Math.abs(i.value) / allTotal) * 100),
+			};
+		});
+		const rail = container.querySelector<HTMLElement>(':scope > .bc-widget-footer-rail')
+			?? container.createDiv('bc-widget-footer-rail');
+		const moreBtn = rail.createEl('button', {
+			type: 'button',
+			cls: 'bc-footer-action bc-footer-viewall bc-mono',
+			attr: { title: `${t('dir_view_all')} — ${t('dir_more_count', { count: hiddenCount, total: allItems.length })}` },
+		});
+		moreBtn.createSpan({ text: t('dir_more_compact', { count: hiddenCount }) });
+		createIcon(moreBtn, 'arrow-up-right', 11);
+		moreBtn.onclick = (e) => {
+			e.stopPropagation();
+			openCategoryDirectoryModal({
+				studioRoot: ctx.studioRoot!,
+				title: config.title,
+				field: config.field,
+				entries: dirEntries,
+				onSelectValue: (val) => {
+					const fp = pathByLabel.get(val);
+					if (fp && onOpenRecord) onOpenRecord(fp);
+					else onDrillFilter?.(config.field, val);
+				},
+			});
+		};
 	}
 
 	return missingCount;

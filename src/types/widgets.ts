@@ -37,7 +37,8 @@ export type MetricAggregation =
 	| 'percent_true'
 	| 'formula';
 
-export type DistributionChartStyle = 'donut' | 'bar-horizontal' | 'bar-vertical' | 'pills';
+export type DistributionChartStyle = 'donut' | 'bar-horizontal' | 'bar-vertical' | 'pills' | 'spotlight' | 'gauge';
+export type StatsSectionTint = 'charcoal' | 'indigo' | 'teal' | 'violet' | 'amber' | 'rose';
 export type ActivityResolution = 'monthly' | 'weekly' | 'yearly';
 export type ActivityChartStyle = 'bar' | 'area';
 export type ActivityMeasureMode = 'count' | 'avg' | 'sum';
@@ -69,7 +70,10 @@ export interface WidgetConfig {
 	field: string;                         // Note property, file.* property, formula.*, or '__schema__'
 	alternateFields?: string[];            // Optional extra compatible fields for in-widget tab switching (e.g. releaseDate · startDate · endDate)
 	span: WidgetSpan;
-	isSection?: boolean;                   // True for collapsible Editorial Broadsheet section dividers
+	isSection?: boolean;                   // True for Full-Bleed Colored Stats Section dividers
+	sectionTint?: StatsSectionTint;        // Full-bleed band tint ('charcoal' | 'indigo' | 'teal' | 'violet' | 'amber' | 'rose')
+	sectionColor?: string;                 // Optional custom hex color for full-bleed atmospheric halo glow ('none' = neutral)
+	sectionSubtitle?: string;              // Optional section description under title
 	filter?: FilterGroup;                  // Optional widget-level filter
 	// Metric / Formula options
 	aggregation?: MetricAggregation;

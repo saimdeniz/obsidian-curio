@@ -1,0 +1,517 @@
+import type {
+	BeaconSettings,
+	DashboardTabConfig,
+	PropertyDescriptor,
+	SpaceConfig,
+	StatsSectionTint,
+	ThemeMode,
+	VaultRecord,
+	WidgetConfig,
+	WidgetSpan,
+} from '../../types';
+import { Aggregator } from '../../core/Aggregator';
+import { resolvePropertyFormat } from '../../core/NumberFormat';
+import { extractRecordRating, getSpaceRatingConfig } from '../../core/RatingUtils';
+import {
+	closePopoverForHost,
+	createAnchoredPopover,
+	createEditorialColorPicker,
+	createEditorialDropdown,
+	createIcon,
+	type DropdownOption,
+} from '../../ui/primitives';
+import { formatLocaleNumber, t, tList } from '../../i18n';
+
+const TECHNICAL_KEY_RE = /^(datasource|source|url|uri|link|slug|id|uuid|imdb|igdb|steam|hltb|isbn|goodreads|cover|image|poster|banner|icon|thumb|englishtitle|originaltitle|title|aliases|cssclasses|tags|ownership|playstate|status)$/i;
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+
+export const STATS_SECTION_TINTS: readonly StatsSectionTint[] = [
+	'charcoal',
+	'indigo',
+	'teal',
+	'violet',
+	'amber',
+	'rose',
+];
+
+const TINT_DEFAULT_HEX: Record<StatsSectionTint, string> = {
+	charcoal: '#475569',
+	indigo: '#6366f1',
+	teal: '#14b8a6',
+	violet: '#a855f7',
+	amber: '#f59e0b',
+	rose: '#f43f5e',
+};
+
+/** Applies either a custom 16M hex atmospheric glow or a preset/neutral tint to a Stats band. */
+export function applyStatsBandColor(
+	band: HTMLElement,
+	section: WidgetConfig | null,
+	fallbackTint: StatsSectionTint,
+): void {
+	const custom = section?.sectionColor;
+	if (custom === 'none') {
+		delete band.dataset.customColor;
+		band.style.removeProperty('--bc-band-glow');
+		band.dataset.tint = 'charcoal';
+		return;
+	}
+	if (custom && HEX_COLOR_RE.test(custom)) {
+		band.dataset.customColor = 'true';
+		band.style.setProperty('--bc-band-glow', custom);
+		delete band.dataset.tint;
+		return;
+	}
+	delete band.dataset.customColor;
+	band.style.removeProperty('--bc-band-glow');
+	band.dataset.tint = section?.sectionTint ?? fallbackTint;
+}
+
+/** Picks one stable Space-level categorical property when no explicit Hero insight property is set. */
+export function resolveAutoInsightProperty(
+	space: SpaceConfig,
+	schema: PropertyDescriptor[],
+): PropertyDescriptor | undefined {
+	const candidates = schema.filter(p =>
+		p.kind === 'note'
+		&& (p.type === 'list' || p.type === 'text')
+		&& p.key !== space.roles.coverImage
+		&& !TECHNICAL_KEY_RE.test(p.key.replace(/[^a-zA-Z0-9]/g, '')),
+	);
+	return candidates.find(p => p.type === 'list')
+		?? candidates.find(p => p.type === 'text')
+		?? schema.find(p => p.kind === 'note' && p.type === 'list' && p.key !== space.roles.coverImage);
+}
+
+/** Shared dropdown options for selecting the Stats Hero summary pill property (100% zero-hardcoded). */
+export function buildStatsInsightPropertyOptions(
+	space: SpaceConfig,
+	schema: PropertyDescriptor[],
+): DropdownOption[] {
+	const autoProp = resolveAutoInsightProperty(space, schema);
+	const opts: DropdownOption[] = [
+		{ value: '', label: autoProp ? t('ov_date_auto', { field: autoProp.key }) : t('ov_date_auto_none') },
+		{ value: '__none__', label: t('none') },
+	];
+	const eligible = schema.filter(p =>
+		(p.kind === 'note' || p.kind === 'formula')
+		&& p.key !== space.roles.coverImage,
+	);
+	for (const p of eligible) {
+		opts.push({ value: p.key, label: p.key, meta: p.type });
+	}
+	return opts;
+}
+
+const AUTO_BAND_CYCLE: readonly StatsSectionTint[] = [
+	'charcoal',
+	'indigo',
+	'teal',
+	'violet',
+	'amber',
+	'rose',
+];
+
+export interface StatsSectionGroup {
+	section: WidgetConfig | null;
+	widgets: WidgetConfig[];
+	autoTint?: StatsSectionTint;
+}
+
+/** Splits a tab's flat widget list into sequential Full-Bleed Colored Section groups. */
+export function groupWidgetsBySections(widgets: WidgetConfig[]): StatsSectionGroup[] {
+	const groups: StatsSectionGroup[] = [];
+	let current: StatsSectionGroup | null = null;
+	for (const w of widgets) {
+		if (w.isSection) {
+			current = { section: w, widgets: [] };
+			groups.push(current);
+		} else {
+			if (!current) {
+				current = { section: null, widgets: [] };
+				groups.push(current);
+			}
+			current.widgets.push(w);
+		}
+	}
+	return groups;
+}
+
+/**
+ * Automatically slices an unsectioned Stats tab's widget list into balanced 1–2 row
+ * Full-Bleed Atmospheric Halo Bands so existing dashboards get seamless tonal depth.
+ */
+export function autoBandWidgets(widgets: WidgetConfig[]): StatsSectionGroup[] {
+	const rows: WidgetConfig[][] = [];
+	let curRow: WidgetConfig[] = [];
+	let curSpan = 0;
+
+	for (const w of widgets) {
+		if (w.isSection) continue;
+		const sp = w.span ?? 6;
+		if (curRow.length > 0 && curSpan + sp > 12) {
+			rows.push(curRow);
+			curRow = [w];
+			curSpan = sp;
+		} else {
+			curRow.push(w);
+			curSpan += sp;
+		}
+	}
+	if (curRow.length > 0) rows.push(curRow);
+
+	const groups: StatsSectionGroup[] = [];
+	let rowIdx = 0;
+	let bandIdx = 0;
+	while (rowIdx < rows.length) {
+		const rowA = rows[rowIdx];
+		const batch: WidgetConfig[] = [...rowA];
+		rowIdx++;
+		if (rowIdx < rows.length && rowA.length === 1 && rows[rowIdx].length === 1 && batch.length < 2) {
+			batch.push(...rows[rowIdx]);
+			rowIdx++;
+		}
+		groups.push({
+			section: null,
+			widgets: batch,
+			autoTint: AUTO_BAND_CYCLE[bandIdx % AUTO_BAND_CYCLE.length],
+		});
+		bandIdx++;
+	}
+	return groups;
+}
+
+/**
+ * Balances orphan single-widget rows (e.g. a lone span-6 or span-8 widget followed by a
+ * span-12 widget) to span-12 in view mode so Stats bands never leave giant empty voids on the right.
+ */
+export function computeBalancedDisplaySpans(widgets: WidgetConfig[], editMode: boolean): Map<string, WidgetSpan> {
+	const out = new Map<string, WidgetSpan>();
+	if (editMode) return out;
+
+	const rows: WidgetConfig[][] = [];
+	let curRow: WidgetConfig[] = [];
+	let curSpan = 0;
+	for (const w of widgets) {
+		const sp = w.span ?? 6;
+		if (curRow.length > 0 && curSpan + sp > 12) {
+			rows.push(curRow);
+			curRow = [w];
+			curSpan = sp;
+		} else {
+			curRow.push(w);
+			curSpan += sp;
+		}
+	}
+	if (curRow.length > 0) rows.push(curRow);
+
+	for (const row of rows) {
+		if (row.length === 1 && (row[0].span ?? 6) < 12) {
+			out.set(row[0].id, 12);
+		}
+	}
+	return out;
+}
+
+/**
+ * Renders the WeTrakr-inspired Centered Editorial Stats Hero Band (Zero-Hardcoded & Instant):
+ * - Interactive `< 2026 >` / `< Dec 2026 >` / `All Time` stepper using fast `onTimeChanged`
+ * - Smart schema-driven insight pill (skips technical metadata keys like `dataSource` / `url` / `id`)
+ * - 3 crisp headline figures from `activeTab.indexStrip`
+ */
+export function renderStatsHeroBand(params: {
+	parent: HTMLElement;
+	settings: BeaconSettings;
+	space: SpaceConfig;
+	tab: DashboardTabConfig;
+	records: VaultRecord[];
+	schema: PropertyDescriptor[];
+	editMode?: boolean;
+	onTimeChanged?: () => void;
+	onInsightChanged?: () => void;
+	onSave: (fullRefresh?: boolean) => Promise<void>;
+}): void {
+	const { parent, settings, space, tab, records, schema, editMode, onTimeChanged, onInsightChanged, onSave } = params;
+	const band = parent.createEl('section', { cls: 'bc-stats-hero-band bc-fullbleed-band' });
+
+	const commitStep = () => {
+		if (onTimeChanged) onTimeChanged();
+		else void onSave(true);
+	};
+
+	const periodRow = band.createDiv('bc-stats-hero-period');
+	const monthsShort = tList('months_short');
+	const scope = settings.activeTimeScope;
+
+	if (scope !== 'library') {
+		const prevBtn = periodRow.createEl('button', {
+			type: 'button',
+			cls: 'bc-stats-hero-step',
+			attr: { 'aria-label': t('cmd_period_prev') },
+		});
+		createIcon(prevBtn, 'chevron-left', 15);
+		prevBtn.onclick = () => {
+			if (scope === 'year') {
+				settings.activeYear = (settings.activeYear || new Date().getUTCFullYear()) - 1;
+			} else {
+				if (settings.activeMonth <= 1) { settings.activeMonth = 12; settings.activeYear--; }
+				else settings.activeMonth--;
+			}
+			commitStep();
+		};
+	}
+
+	const periodLabel = scope === 'library'
+		? t('scope_library')
+		: scope === 'year'
+			? String(settings.activeYear)
+			: `${monthsShort[Math.max(0, Math.min(11, settings.activeMonth - 1))]} ${settings.activeYear}`;
+	periodRow.createSpan({ text: periodLabel, cls: 'bc-stats-hero-year bc-display' });
+
+	if (scope !== 'library') {
+		const nextBtn = periodRow.createEl('button', {
+			type: 'button',
+			cls: 'bc-stats-hero-step',
+			attr: { 'aria-label': t('cmd_period_next') },
+		});
+		createIcon(nextBtn, 'chevron-right', 15);
+		nextBtn.onclick = () => {
+			if (scope === 'year') {
+				settings.activeYear = (settings.activeYear || new Date().getUTCFullYear()) + 1;
+			} else {
+				if (settings.activeMonth >= 12) { settings.activeMonth = 1; settings.activeYear++; }
+				else settings.activeMonth++;
+			}
+			commitStep();
+		};
+	}
+
+	// Stable Zero-Hardcoded Insight Pill (respects tab.insightProperty override, '__none__' to hide, or stable auto-pick)
+	const insightParts: { label: string; value: string }[] = [];
+	const explicitKey = tab.insightProperty;
+	const activeInsightKey = explicitKey === '__none__'
+		? null
+		: (explicitKey || resolveAutoInsightProperty(space, schema)?.key || null);
+
+	if (activeInsightKey && records.length > 0) {
+		const dist = Aggregator.distribution(records, activeInsightKey, { topN: 2, formulas: space.formulas });
+		const topNames = dist.entries.slice(0, 2).map(e => e.label).filter(Boolean);
+		if (topNames.length > 0) {
+			insightParts.push({ label: activeInsightKey, value: topNames.join(' · ') });
+		}
+	}
+	const { field: ratingKey, scale: ratingScale } = getSpaceRatingConfig(space);
+	if (ratingKey && records.length > 0) {
+		let sum = 0;
+		let cnt = 0;
+		for (const r of records) {
+			const rr = extractRecordRating(r, space);
+			if (rr) { sum += rr.raw; cnt++; }
+		}
+		if (cnt > 0) {
+			insightParts.push({ label: ratingKey, value: `${(sum / cnt).toFixed(2)} / ${ratingScale}` });
+		}
+	}
+	if (insightParts.length > 0) {
+		const pill = band.createDiv('bc-stats-insight-pill');
+		insightParts.forEach((part, idx) => {
+			if (idx > 0) pill.createSpan({ text: '·', cls: 'bc-stats-insight-sep' });
+			pill.createSpan({ text: part.label, cls: 'bc-stats-insight-k bc-mono' });
+			pill.createSpan({ text: part.value, cls: 'bc-stats-insight-v' });
+		});
+	}
+
+	if (editMode) {
+		const editRow = band.createDiv('bc-stats-hero-edit');
+		editRow.createSpan({ text: t('stats_hero_insight_lbl'), cls: 'bc-stats-hero-edit-lbl bc-mono' });
+		createEditorialDropdown({
+			parent: editRow,
+			value: tab.insightProperty ?? '',
+			options: buildStatsInsightPropertyOptions(space, schema),
+			searchable: true,
+			mono: true,
+			onChange: (val) => {
+				tab.insightProperty = val || undefined;
+				void onSave(false);
+				if (onInsightChanged) onInsightChanged();
+				else commitStep();
+			},
+		});
+	}
+
+	const figs = band.createDiv('bc-stats-hero-figs');
+	const headlineItems = tab.indexStrip.filter(ix => !ix.addonMetricId).slice(0, 3);
+	if (headlineItems.length > 0) {
+		for (const ix of headlineItems) {
+			const fmt = resolvePropertyFormat(space, ix.field, undefined, ix.unit);
+			const res = Aggregator.computeMetric(
+				records,
+				ix.field,
+				ix.aggregation,
+				ix.formulaExpr,
+				space.formulas,
+				ix.unit,
+				fmt,
+			);
+			const item = figs.createDiv('bc-stats-hero-fig');
+			item.createSpan({ text: res.display, cls: 'bc-stats-hero-num bc-display' });
+			item.createSpan({ text: ix.label, cls: 'bc-stats-hero-lbl bc-mono' });
+		}
+	} else {
+		const item = figs.createDiv('bc-stats-hero-fig');
+		item.createSpan({ text: formatLocaleNumber(records.length), cls: 'bc-stats-hero-num bc-display' });
+		item.createSpan({ text: space.name, cls: 'bc-stats-hero-lbl bc-mono' });
+	}
+}
+
+/**
+ * Renders the header & Edit-Mode Band Tint / Rename / Move / Delete controls for a
+ * Full-Bleed Colored Stats Section Band (WeTrakr-inspired, 100% zero-hardcoded!).
+ */
+export function renderStatsSectionHeader(params: {
+	band: HTMLElement;
+	section: WidgetConfig;
+	tab: DashboardTabConfig;
+	editMode: boolean;
+	themeMode: ThemeMode;
+	onSave: (fullRefresh?: boolean) => Promise<void>;
+}): void {
+	const { band, section, tab, editMode, themeMode, onSave } = params;
+	const head = band.createDiv('bc-stats-band-head');
+	const left = head.createDiv('bc-stats-band-l');
+
+	if (editMode) {
+		const titleIn = left.createEl('input', {
+			type: 'text',
+			cls: 'bc-input bc-stats-sec-title-in',
+			value: section.title || t('sec_default_title'),
+			placeholder: t('sec_default_title'),
+		});
+		titleIn.addEventListener('change', () => {
+			section.title = titleIn.value.trim() || t('sec_default_title');
+			void onSave(false);
+		});
+
+		const subIn = left.createEl('input', {
+			type: 'text',
+			cls: 'bc-input bc-stats-sec-sub-in',
+			value: section.sectionSubtitle ?? '',
+			placeholder: t('sec_sub_ph'),
+		});
+		subIn.addEventListener('change', () => {
+			section.sectionSubtitle = subIn.value.trim() || undefined;
+			void onSave(false);
+		});
+	} else {
+		left.createEl('h2', { text: section.title || t('sec_default_title'), cls: 'bc-stats-band-title' });
+		if (section.sectionSubtitle) {
+			left.createDiv({ text: section.sectionSubtitle, cls: 'bc-stats-band-sub' });
+		}
+	}
+
+	if (!editMode) return;
+
+	const right = head.createDiv('bc-stats-band-r');
+
+	// Shared Editorial 2D Color Palette Picker trigger (replaces fixed preset dots)
+	const resolveCurrentHex = (): string => {
+		if (section.sectionColor && HEX_COLOR_RE.test(section.sectionColor)) return section.sectionColor;
+		const fallbackTint: StatsSectionTint = section.sectionTint ?? 'indigo';
+		return TINT_DEFAULT_HEX[fallbackTint] ?? '#6366f1';
+	};
+	const isNeutral = () => section.sectionColor === 'none' || (!section.sectionColor && section.sectionTint === 'charcoal');
+
+	const colorBtn = right.createEl('button', {
+		type: 'button',
+		cls: 'bc-btn bc-sec-color-btn bc-mono',
+		attr: { title: t('set_accent'), 'aria-label': t('set_accent') },
+	});
+	const swatch = colorBtn.createSpan('bc-sec-color-swatch');
+	const colorLbl = colorBtn.createSpan('bc-sec-color-hex');
+
+	const syncColorBtn = () => {
+		if (isNeutral()) {
+			swatch.dataset.empty = 'true';
+			swatch.style.removeProperty('--bc-sec-swatch');
+			colorLbl.setText(t('none'));
+		} else {
+			const hex = resolveCurrentHex();
+			delete swatch.dataset.empty;
+			swatch.style.setProperty('--bc-sec-swatch', hex);
+			colorLbl.setText(hex.toUpperCase());
+		}
+	};
+	syncColorBtn();
+
+	colorBtn.onclick = (ev) => {
+		ev.stopPropagation();
+		const popKey = `sec-color-${section.id}`;
+		if (closePopoverForHost(colorBtn, popKey)) return;
+		const { el: pop, close } = createAnchoredPopover({
+			host: colorBtn,
+			key: popKey,
+			align: 'right',
+			width: '286px',
+		});
+		pop.addClass('bc-sec-color-pop');
+
+		createEditorialColorPicker({
+			parent: pop,
+			hex: resolveCurrentHex(),
+			themeMode,
+			onLiveChange: (hex) => {
+				section.sectionColor = hex;
+				applyStatsBandColor(band, section, 'indigo');
+				syncColorBtn();
+			},
+			onCommit: (hex) => {
+				section.sectionColor = hex;
+				applyStatsBandColor(band, section, 'indigo');
+				syncColorBtn();
+				void onSave(false);
+			},
+		});
+
+		const foot = pop.createDiv('bc-sec-color-foot');
+		const clearBtn = foot.createEl('button', {
+			type: 'button',
+			text: t('sec_color_clear'),
+			cls: 'bc-btn bc-btn-ghost bc-mono',
+		});
+		clearBtn.onclick = () => {
+			section.sectionColor = 'none';
+			section.sectionTint = 'charcoal';
+			applyStatsBandColor(band, section, 'charcoal');
+			syncColorBtn();
+			close();
+			void onSave(false);
+		};
+	};
+
+	const idx = tab.widgets.findIndex(w => w.id === section.id);
+	const moveSection = async (delta: -1 | 1) => {
+		if (idx < 0) return;
+		const nextIdx = idx + delta;
+		if (nextIdx < 0 || nextIdx >= tab.widgets.length) return;
+		const [item] = tab.widgets.splice(idx, 1);
+		tab.widgets.splice(nextIdx, 0, item);
+		await onSave(true);
+	};
+
+	const upBtn = right.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-btn-icon', attr: { 'aria-label': 'Move up' } });
+	createIcon(upBtn, 'arrow-up', 12);
+	upBtn.disabled = idx <= 0;
+	upBtn.onclick = () => void moveSection(-1);
+
+	const dnBtn = right.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-btn-icon', attr: { 'aria-label': 'Move down' } });
+	createIcon(dnBtn, 'arrow-down', 12);
+	dnBtn.disabled = idx < 0 || idx >= tab.widgets.length - 1;
+	dnBtn.onclick = () => void moveSection(1);
+
+	const delBtn = right.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-btn-icon bc-btn-danger-ghost', attr: { 'aria-label': t('remove_widget') } });
+	createIcon(delBtn, 'trash-2', 12);
+	delBtn.onclick = () => {
+		tab.widgets = tab.widgets.filter(w => w.id !== section.id);
+		void onSave(true);
+	};
+}

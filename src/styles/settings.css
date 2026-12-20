@@ -934,21 +934,6 @@
 	color: var(--bc-ink);
 }
 
-.bc-addon-status-pill {
-	padding: 2px 8px;
-	border-radius: var(--bc-radius);
-	font-size: 11px;
-	background: var(--bc-accent-soft);
-	color: var(--bc-accent);
-	border: 1px solid color-mix(in srgb, var(--bc-accent) 35%, transparent);
-}
-
-.bc-addon-status-pill[data-enabled="false"] {
-	background: var(--bc-surface-subtle);
-	color: var(--bc-ink-faint);
-	border-color: var(--bc-border);
-}
-
 .bc-addon-detail-toggle {
 	display: inline-flex;
 	align-items: center;
@@ -1050,4 +1035,3 @@
 	border-color: var(--bc-accent);
 	box-shadow: 0 0 0 1px var(--bc-accent);
 }
-

@@ -4,9 +4,12 @@ import { daysBetweenInclusive, formatDateUTC, getIsoWeekdayIndex } from '../core
 import { appendStarRating } from '../core/RatingUtils';
 import {
 	attachBatchLoader,
+	closePopoverForHost,
+	createAnchoredPopover,
 	createEditorialDropdown,
 	createEditorialSegmented,
 	createIcon,
+	openPropertyPickerPopover,
 	renderPaginationBar,
 } from '../ui/primitives';
 import {
@@ -17,7 +20,9 @@ import { t, tList } from '../i18n';
 import { resolveSpacePosterStyle } from './calendar/CalendarHelpers';
 import {
 	buildDiaryEventStream,
+	MAX_DIARY_COLUMNS,
 	parseDiaryRecords,
+	resolveDiaryInProgressRuleLabel,
 	type DiaryColumnMeta,
 	type DiarySortMode,
 	type DiaryTimelineMode,
@@ -30,6 +35,8 @@ import {
 	renderDiaryOnThisDaySection,
 } from './diary/DiaryRowRenderer';
 import { renderDiaryPosterView } from './diary/DiaryPosterView';
+import { renderDiaryHeatmapBar } from './diary/DiaryHeatmapBar';
+import { renderPageHeroBand } from '../ui/PageHeroBand';
 
 const DIARY_BATCH_SIZE = 40;
 
@@ -57,6 +64,7 @@ export class DiaryPane {
 	private showAllInProgress = false;
 	private showAllOnThisDay = false;
 	private onThisDayCollapsed = false;
+	private heatmapCollapsed = false;
 	private observers: IntersectionObserver[] = [];
 	private searchRaf: number | null = null;
 	private rafWin: Window | null = null;
@@ -71,6 +79,13 @@ export class DiaryPane {
 
 	updateCallbacks(partial: Partial<DiaryPaneCallbacks>): void {
 		Object.assign(this.cb, partial);
+	}
+
+	public focusRecord(title: string): void {
+		this.selectedYear = 'all';
+		this.selectedMonth = null;
+		this.searchQuery = title.trim();
+		this.currentPage = 1;
 	}
 
 	public destroy(): void {
@@ -88,12 +103,15 @@ export class DiaryPane {
 	}
 
 	private ensureIndex(space: SpaceConfig, records: VaultRecord[], startKey?: string, endKey?: string) {
-		const userCols = (space.features.diaryDisplayFields ?? []).slice(0, 3);
+		const hasExplicit = Array.isArray(space.features.diaryDisplayFields);
+		const userCols = (space.features.diaryDisplayFields ?? []).slice(0, MAX_DIARY_COLUMNS);
 		const ratingKey = space.features.diaryRatingField ?? '';
 		const ratingScale = space.features.diaryRatingScale ?? 10;
+		const inProgKey = `${space.features.diaryInProgressMode ?? 'date_span'}:${space.features.diaryInProgressField ?? ''}:${space.features.diaryInProgressValue ?? ''}`;
 		const indexVersion = (this.cb.spaceIndex as { getVersion?: () => number }).getVersion?.() ?? 0;
 		const key = [
-			space.id, indexVersion, startKey ?? '', endKey ?? '', ratingKey, ratingScale, userCols.join(','),
+			space.id, indexVersion, startKey ?? '', endKey ?? '', ratingKey, ratingScale,
+			hasExplicit ? 'exp' : 'auto', userCols.join(','), inProgKey,
 			records.length, records[0]?.filePath ?? '', records[records.length - 1]?.filePath ?? '',
 		].join('|');
 
@@ -117,6 +135,9 @@ export class DiaryPane {
 		if (!space) return;
 		if (this.lastSpaceId !== space.id) {
 			this.lastSpaceId = space.id;
+			this.searchQuery = '';
+			this.selectedYear = 'all';
+			this.selectedMonth = null;
 			this.currentPage = 1;
 		}
 
@@ -129,12 +150,21 @@ export class DiaryPane {
 		const ratingScale = space.features.diaryRatingScale ?? 10;
 
 		const wrap = container.createDiv('bc-diary-container');
-		const subbar = wrap.createDiv('bc-subbar bc-diary-subbar');
-		const subLeft = subbar.createDiv('bc-subbar-left');
-		subLeft.createEl('h1', { text: `${space.name} · ${t('nav_diary')}`, cls: 'bc-page-title' });
+		const datePairSub = startKey && endKey ? `${startKey} → ${endKey}` : (endKey || startKey || '');
+		let pillHost!: HTMLElement;
+		let heroRightEl!: HTMLElement;
+		renderPageHeroBand({
+			parent: wrap,
+			title: t('nav_diary'),
+			subtitle: datePairSub,
+			renderRight: (r) => {
+				heroRightEl = r;
+				pillHost = r.createDiv('bc-s-49');
+			},
+		});
 
-		const pillHost = subLeft.createDiv();
-		pillHost.classList.add('bc-s-49');
+		const subbar = wrap.createDiv('bc-subbar bc-diary-subbar bc-action-band bc-fullbleed-band');
+		const subLeft = subbar.createDiv('bc-subbar-left');
 
 		if (!startKey && !endKey) {
 			const empty = wrap.createDiv('bc-empty-state');
@@ -148,13 +178,15 @@ export class DiaryPane {
 		if (!endKey && startKey) this.timelineMode = 'started';
 
 		const records = spaceIndex.getBaseRecords(space);
-		const { parsed, columns } = this.ensureIndex(space, records, startKey, endKey);
+		const initialIdx = this.ensureIndex(space, records, startKey, endKey);
+		let activeParsed = initialIdx.parsed;
+		let activeColumns = initialIdx.columns;
 
 		const subRight = subbar.createDiv('bc-subbar-right bc-diary-tools');
 
 		if (startKey && endKey) {
 			createEditorialSegmented<DiaryTimelineMode>({
-				parent: subRight,
+				parent: subLeft,
 				value: this.timelineMode,
 				options: [
 					{ value: 'completed', label: t('diary_mode_completed') },
@@ -192,13 +224,12 @@ export class DiaryPane {
 		});
 
 		const yearHost = subRight.createDiv();
-		const searchInput = subRight.createEl('input', {
+		const searchInput = heroRightEl.createEl('input', {
 			type: 'text',
-			cls: 'bc-input',
+			cls: 'bc-input bc-s-202',
 			placeholder: t('base_search'),
 			value: this.searchQuery,
 		});
-		searchInput.classList.add('bc-s-202');
 		searchInput.addEventListener('input', () => {
 			this.searchQuery = searchInput.value;
 			this.currentPage = 1;
@@ -216,7 +247,73 @@ export class DiaryPane {
 			renderBody();
 		});
 
+		const heatmapHost = wrap.createDiv('bc-diary-hm-host');
 		const ledgerHost = wrap.createDiv();
+
+		// Customizable Ledger Columns picker (up to 4 user-chosen note/formula properties)
+		if (layout === 'ledger') {
+			const schema = spaceIndex.getSchema(space);
+			const candidateCols = schema.filter(p =>
+				(p.kind === 'note' || p.kind === 'formula') &&
+				p.key !== startKey &&
+				p.key !== endKey &&
+				p.key !== ratingKey &&
+				p.key !== coverKey &&
+				p.key !== 'title',
+			);
+			const colsBtn = subRight.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-tb-signal-btn' });
+			colsBtn.dataset.signal = String(Array.isArray(space.features.diaryDisplayFields) && space.features.diaryDisplayFields.length > 0);
+			createIcon(colsBtn, 'columns-3', 13);
+			colsBtn.createSpan({ text: t('hist_columns_btn') });
+			colsBtn.onclick = (e) => {
+				e.stopPropagation();
+				const popKey = `diary-cols-${space.id}`;
+				if (closePopoverForHost(colsBtn, popKey)) return;
+				openPropertyPickerPopover({
+					host: colsBtn,
+					key: popKey,
+					title: `${t('set_diary_columns')} (${MAX_DIARY_COLUMNS})`,
+					align: 'right',
+					width: '268px',
+					maxSelected: MAX_DIARY_COLUMNS,
+					items: () => candidateCols.map(p => ({ key: p.key, label: p.key, type: p.type })),
+					getSelected: () => activeColumns.map(c => c.key),
+					onToggle: async (key, checked) => {
+						const cur = activeColumns.map(c => c.key);
+						if (checked) {
+							if (!cur.includes(key)) {
+								if (cur.length >= MAX_DIARY_COLUMNS) return;
+								cur.push(key);
+							}
+						} else {
+							const idx = cur.indexOf(key);
+							if (idx >= 0) cur.splice(idx, 1);
+						}
+						space.features.diaryDisplayFields = cur;
+						colsBtn.dataset.signal = String(cur.length > 0);
+						this.cacheKey = '';
+						const next = this.ensureIndex(space, records, startKey, endKey);
+						activeParsed = next.parsed;
+						activeColumns = next.columns;
+						cachedStream = null;
+						renderBody();
+						await this.cb.onSave?.(false);
+					},
+					onReset: async () => {
+						space.features.diaryDisplayFields = undefined;
+						colsBtn.dataset.signal = 'false';
+						this.cacheKey = '';
+						const next = this.ensureIndex(space, records, startKey, endKey);
+						activeParsed = next.parsed;
+						activeColumns = next.columns;
+						cachedStream = null;
+						renderBody();
+						await this.cb.onSave?.(false);
+					},
+					isResetDisabled: () => space.features.diaryDisplayFields === undefined,
+				});
+			};
+		}
 
 		// Unified Display Popover (Ledger <-> Poster History + live Card Size, Cover/Contain, Aspect Ratio!)
 		const dispBtn = subRight.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost' });
@@ -278,16 +375,18 @@ export class DiaryPane {
 		const hasSpanCol = Boolean(startKey && endKey);
 		const hasRatingCol = Boolean(ratingKey);
 
-		const colWidths = columns.map(c => c.type === 'boolean' ? '56px' : c.type === 'number' ? '76px' : '118px');
-		const ledgerGridTemplate = [
-			'58px',
-			'44px',
-			'minmax(180px, 1fr)',
-			...(hasSpanCol ? ['144px'] : []),
-			...(hasRatingCol ? ['92px'] : []),
-			...colWidths,
-			'26px',
-		].join(' ');
+		const getLedgerGridTemplate = () => {
+			const colWidths = activeColumns.map(c => c.type === 'boolean' ? '56px' : c.type === 'number' ? '76px' : '118px');
+			return [
+				'58px',
+				'44px',
+				'minmax(180px, 1fr)',
+				...(hasSpanCol ? ['144px'] : []),
+				...(hasRatingCol ? ['92px'] : []),
+				...colWidths,
+				'26px',
+			].join(' ');
+		};
 
 		const renderFilterPill = () => {
 			pillHost.empty();
@@ -306,9 +405,6 @@ export class DiaryPane {
 					this.currentPage = 1;
 					rebuildAll();
 				};
-			} else {
-				const spanMeta = startKey && endKey ? `${startKey} → ${endKey}` : (endKey || startKey || '—');
-				pillHost.createSpan({ text: spanMeta, cls: 'bc-subbar-meta' });
 			}
 		};
 
@@ -319,7 +415,7 @@ export class DiaryPane {
 			const key = `${this.timelineMode}|${this.sortMode}`;
 			if (!cachedStream || cachedStreamKey !== key) {
 				cachedStreamKey = key;
-				cachedStream = buildDiaryEventStream(parsed, this.timelineMode, this.sortMode);
+				cachedStream = buildDiaryEventStream(activeParsed, this.timelineMode, this.sortMode);
 			}
 			return cachedStream;
 		};
@@ -402,10 +498,10 @@ export class DiaryPane {
 					coverKey,
 					collapsed: this.onThisDayCollapsed,
 					today,
-					ledgerGridTemplate,
+					ledgerGridTemplate: getLedgerGridTemplate(),
 					hasSpanCol,
 					hasRatingCol,
-					columns,
+					columns: activeColumns,
 					showAllOnThisDay: this.showAllOnThisDay,
 					onExpandAllOnThisDay: () => {
 						this.showAllOnThisDay = true;
@@ -432,17 +528,104 @@ export class DiaryPane {
 			}
 
 			if (showInProgBand) {
+				const openInProgConfig = (anchor: HTMLElement) => {
+					const popKey = `diary-inprog-${space.id}`;
+					if (closePopoverForHost(anchor, popKey)) return;
+					const pop = createAnchoredPopover({ host: anchor, key: popKey, align: 'right', width: '272px' });
+					const schema = spaceIndex.getSchema(space).filter(p => p.kind === 'note');
+
+					const drawCfg = () => {
+						pop.el.empty();
+						const sec = pop.el.createDiv('bc-pop-section bc-bases-pop-compact');
+						sec.createDiv({ text: t('diary_inprog_rule_cfg'), cls: 'bc-pop-title' });
+
+						const curMode = space.features.diaryInProgressMode ?? 'date_span';
+						createEditorialSegmented<'date_span' | 'property'>({
+							parent: sec,
+							fullWidth: true,
+							value: curMode,
+							options: [
+								{ value: 'date_span', label: t('diary_inprog_mode_dates') },
+								{ value: 'property', label: t('diary_inprog_mode_prop') },
+							],
+							onChange: async (nextMode) => {
+								space.features.diaryInProgressMode = nextMode;
+								this.cacheKey = '';
+								await this.cb.onSave?.(false);
+								drawCfg();
+								rebuildAll();
+							},
+						});
+
+						if (curMode === 'property') {
+							createEditorialDropdown({
+								parent: sec,
+								fullWidth: true,
+								mono: true,
+								searchable: schema.length > 6,
+								value: space.features.diaryInProgressField ?? '',
+								options: [{ value: '', label: t('none') }, ...schema.map(p => ({ value: p.key, label: p.key, meta: p.type }))],
+								onChange: async (prop) => {
+									space.features.diaryInProgressField = prop || undefined;
+									this.cacheKey = '';
+									await this.cb.onSave?.(false);
+									drawCfg();
+									rebuildAll();
+								},
+							});
+
+							const valIn = sec.createEl('input', {
+								type: 'text',
+								cls: 'bc-input bc-mono bc-w-full',
+								placeholder: t('diary_inprog_val_ph'),
+							});
+							valIn.value = space.features.diaryInProgressValue ?? '';
+							valIn.addEventListener('change', () => {
+								space.features.diaryInProgressValue = valIn.value.trim() || undefined;
+								this.cacheKey = '';
+								void this.cb.onSave?.(false).then(() => rebuildAll());
+							});
+						} else {
+							sec.createDiv({
+								text: startKey ? `${startKey} → ${endKey || '…'}` : t('diary_unconfigured'),
+								cls: 'bc-mono bc-diary-inprog-hint',
+							});
+						}
+
+						const hideBtn = sec.createEl('button', {
+							type: 'button',
+							text: t('diary_inprog_hide'),
+							cls: 'bc-btn bc-btn-ghost bc-mono bc-w-full',
+						});
+						hideBtn.onclick = async () => {
+							space.features.diaryShowInProgress = false;
+							pop.close();
+							await this.cb.onSave?.(false);
+							container.empty();
+							this.render(container);
+						};
+					};
+					drawCfg();
+				};
+
 				renderDiaryInProgressSection({
 					parent: ledgerHost,
+					layout,
 					space,
 					spaceIndex,
 					inProgress,
 					allOrdered,
 					coverKey,
+					ruleLabel: resolveDiaryInProgressRuleLabel(space, startKey),
 					showAllInProgress: this.showAllInProgress,
 					fmtShort,
 					today,
+					ledgerGridTemplate: getLedgerGridTemplate(),
+					hasSpanCol,
+					hasRatingCol,
+					columns: activeColumns,
 					onOpenInspector: this.cb.onOpenInspector,
+					onConfigureRule: openInProgConfig,
 					onExpandAll: () => { this.showAllInProgress = true; renderBody(); },
 				});
 			}
@@ -499,6 +682,7 @@ export class DiaryPane {
 			const ledgerWrap = ledgerHost.createDiv('bc-diary-ledger-scroll bc-scroll');
 			const ledger = ledgerWrap.createDiv('bc-diary-ledger');
 
+			const ledgerGridTemplate = getLedgerGridTemplate();
 			const headRow = ledger.createDiv('bc-diary-ledger-head');
 			headRow.style.gridTemplateColumns = ledgerGridTemplate;
 			headRow.createDiv({ text: t('diary_col_month'), cls: 'bc-diary-lh-cell' });
@@ -506,7 +690,7 @@ export class DiaryPane {
 			headRow.createDiv({ text: t('diary_col_entry'), cls: 'bc-diary-lh-cell' });
 			if (hasSpanCol) headRow.createDiv({ text: t('diary_col_span'), cls: 'bc-diary-lh-cell' });
 			if (hasRatingCol) headRow.createDiv({ text: t('hist_col_rating'), cls: 'bc-diary-lh-cell' });
-			for (const col of columns) {
+			for (const col of activeColumns) {
 				const alignCls = col.type === 'number' ? 'bc-diary-lh-right' : col.type === 'boolean' ? 'bc-diary-lh-center' : '';
 				headRow.createDiv({ text: col.key, cls: `bc-diary-lh-cell ${alignCls}` });
 			}
@@ -656,7 +840,7 @@ export class DiaryPane {
 						row.appendChild(rCell);
 					}
 
-					columns.forEach((col, cIdx) => appendDiaryTypedCell(row, col, ev.colRawValues[cIdx]));
+					activeColumns.forEach((col, cIdx) => appendDiaryTypedCell(row, col, ev.colRawValues[cIdx]));
 
 					// Open in Vault hover action
 					const actCell = createDiv();
@@ -693,6 +877,33 @@ export class DiaryPane {
 		const rebuildAll = () => {
 			const stream = getStream();
 			rebuildYearDropdown(stream);
+			renderDiaryHeatmapBar({
+				host: heatmapHost,
+				stream: stream.events,
+				selectedYear: this.selectedYear,
+				selectedMonth: this.selectedMonth,
+				collapsed: this.heatmapCollapsed,
+				onToggleCollapsed: () => {
+					this.heatmapCollapsed = !this.heatmapCollapsed;
+					rebuildAll();
+				},
+				onSelectYear: (yr) => {
+					this.selectedYear = yr;
+					this.selectedMonth = null;
+					this.currentPage = 1;
+					rebuildAll();
+				},
+				onSelectMonth: (yr, mo) => {
+					if (this.selectedYear === yr && this.selectedMonth === mo) {
+						this.selectedMonth = null;
+					} else {
+						this.selectedYear = yr;
+						this.selectedMonth = mo;
+					}
+					this.currentPage = 1;
+					rebuildAll();
+				},
+			});
 			renderBody(stream);
 		};
 		rebuildAll();

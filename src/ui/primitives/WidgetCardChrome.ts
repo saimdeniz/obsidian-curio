@@ -65,6 +65,7 @@ export interface WidgetCardChromeOptions {
 	onDrillRulesToRecords?: (spaceId: string, filter: DrilldownFilter) => void;
 	onDrillToAddonView?: (addonViewId: string, filter: DrilldownFilter) => void;
 	onOpenInspector?: (space: SpaceConfig, records: VaultRecord[], filePath: string) => void;
+	resolveCover?: (filePath: string) => string | null;
 	/** Called when a widget updates its inline settings (e.g. Activity resolution/style, Weekday stack). */
 	onUpdateConfig?: () => Promise<void>;
 }
@@ -391,6 +392,7 @@ export function renderWidgetCard(opts: WidgetCardChromeOptions): WidgetCardChrom
 			onOpenRecord: editMode || !onOpenInspector
 				? undefined
 				: (filePath) => onOpenInspector(space, widgetRecords, filePath),
+			resolveCover: opts.resolveCover,
 			onUpdateConfig,
 		}, !editMode);
 	};

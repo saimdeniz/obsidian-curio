@@ -16,6 +16,7 @@ import { Aggregator } from '../../core/Aggregator';
 import { resolvePropertyFormat } from '../../core/NumberFormat';
 import { openIndexMetricModal, type SmartCardOption } from '../../widgets/IndexStrip';
 import { attachListDragReorder, bindChartTooltip, createIcon } from '../../ui/primitives';
+import { appendBannerSticker } from './BannerSticker';
 import { formatLocaleNumber, t, tList } from '../../i18n';
 
 export const YTD_SPECTRUM = [
@@ -58,6 +59,7 @@ export interface HeroBannerOptions {
 	spaceIndex: SpaceIndex;
 	subtitleParts: string[];
 	editMode?: boolean;
+	onSaveSticker?: () => void | Promise<void>;
 	onAddKpi?: (anchor: HTMLElement) => void;
 	onReorderKpi?: (fromId: string, toId: string) => Promise<void>;
 	kpis: HeroKpiItem[];
@@ -81,6 +83,15 @@ export function renderHeroBanner(container: HTMLElement, opts: HeroBannerOptions
 	} else {
 		hero.createDiv('bc-home-hero-bg');
 	}
+
+	appendBannerSticker(
+		hero,
+		settings.profile?.bannerSticker ?? profile.bannerSticker,
+		spaceIndex,
+		opts.editMode && opts.onSaveSticker
+			? { onCommit: () => opts.onSaveSticker?.() }
+			: undefined,
+	);
 
 	const inner = hero.createDiv('bc-home-hero-stack');
 
@@ -192,6 +203,7 @@ export interface SpaceHeroBannerParams {
 	ratingSum: number;
 	ratingCount: number;
 	onSaveAndRedraw: () => Promise<void>;
+	onSaveSilent?: () => void | Promise<void>;
 	onNavigateView: (view: StudioViewMode) => void;
 	onJumpStatsPeriod: (scope: 'library' | 'year' | 'month', year?: number, month?: number) => void;
 	onDrillToRecords: (spaceId: string, field: string, value: string | null, isEmptyCheck?: boolean, operator?: FilterOperator) => void;
@@ -220,6 +232,7 @@ export function renderSpaceHeroBanner(params: SpaceHeroBannerParams): void {
 		ratingSum,
 		ratingCount,
 		onSaveAndRedraw,
+		onSaveSilent,
 		onNavigateView,
 		onJumpStatsPeriod,
 		onDrillToRecords,
@@ -420,6 +433,7 @@ export function renderSpaceHeroBanner(params: SpaceHeroBannerParams): void {
 		subtitleParts: subParts,
 		kpis,
 		editMode,
+		onSaveSticker: onSaveSilent ?? onSaveAndRedraw,
 		onAddKpi: editMode && heroMetrics.length < MAX_HERO_METRICS
 			? () => {
 				openIndexMetricModal<HomeHeroPreset>({
@@ -516,7 +530,7 @@ export function renderYtdStrip(params: YtdStripParams): void {
 	bindChartTooltip(ytdHead, {
 		title: `${curYear} · ${t('home_ytd_badge')}`,
 		value: `${formatLocaleNumber(ytdTotal)} ${unitFor(ytdTotal)}`,
-		sub: t('home_ytd_elapsed', { pct: yearElapsedPct }),
+		sub: `${dateField} · ${t('home_ytd_elapsed', { pct: yearElapsedPct })}`,
 		hint: t('chart_click_filter'),
 	});
 	ytdHead.onclick = () => {
