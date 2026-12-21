@@ -21,7 +21,7 @@ export interface VaultRecord {
 	title: string;
 	fields: Record<string, unknown>;      // Note frontmatter fields
 	fileFields: Record<string, unknown>;  // Built-in file.* metadata
-	addonFields?: Record<string, unknown>; // Virtual read-only fields supplied by Beacon addons (never written to YAML)
+	addonFields?: Record<string, unknown>; // Virtual read-only fields supplied by Curio addons (never written to YAML)
 	prorationFactor?: number;             // 0..1 when prorating across a date range
 }
 

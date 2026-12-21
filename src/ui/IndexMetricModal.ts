@@ -6,7 +6,7 @@ import type {
 	VaultRecord,
 } from '../types';
 import { Aggregator } from '../core/Aggregator';
-import { beaconExtensions } from '../core/ExtensionRegistry';
+import { curioExtensions } from '../core/ExtensionRegistry';
 import { FormulaEngine } from '../core/FormulaEngine';
 import { resolvePropertyFormat } from '../core/NumberFormat';
 import { getCompatibleAggregations } from '../widgets/WidgetRegistry';
@@ -112,7 +112,7 @@ export function openIndexMetricModal<T extends string = string>(params: {
 	let unit = initial?.unit ?? '';
 	let showComparison = Boolean(initial?.showComparison);
 	let addonMetricId = initial?.addonMetricId ?? '';
-	const addonMetrics = !smartCards ? beaconExtensions.getIndexMetricsFor(space, records) : [];
+	const addonMetrics = !smartCards ? curioExtensions.getIndexMetricsFor(space, records) : [];
 	let addonPickerOpen = Boolean(addonMetricId && addonMetrics.length > 0);
 
 	const firstNum = schema.find(p => p.kind === 'note' && p.type === 'number');
@@ -191,7 +191,7 @@ export function openIndexMetricModal<T extends string = string>(params: {
 		}
 
 		if (!smartCards && addonMetricId) {
-			const am = addonMetrics.find(x => x.id === addonMetricId) ?? beaconExtensions.getIndexMetricById(addonMetricId);
+			const am = addonMetrics.find(x => x.id === addonMetricId) ?? curioExtensions.getIndexMetricById(addonMetricId);
 			const computed = am ? am.compute({ space, records }) : { display: '—', sub: t('addon_unavailable') };
 			previewTop.createSpan({
 				text: am ? am.addonName : t('ix_addons_preset'),

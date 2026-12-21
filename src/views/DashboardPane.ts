@@ -1,5 +1,5 @@
 import type {
-	BeaconSettings,
+	CurioSettings,
 	DashboardTabConfig,
 	DrilldownFilter,
 	FilterOperator,
@@ -43,7 +43,7 @@ import { t, tList } from '../i18n';
 
 export interface DashboardPaneCallbacks {
 	studioRoot: HTMLElement;
-	settings: BeaconSettings;
+	settings: CurioSettings;
 	spaceIndex: SpaceIndex;
 	editMode: boolean;
 	statsOverviewActive: boolean;
@@ -607,7 +607,7 @@ export class DashboardPane {
 			doneBtn.onclick = () => this.cb.onToggleEdit(false);
 		}
 
-		// 3 Native Beacon-Styled Cross-Space Comparative Analytics Panels synced with All Time | Year | Month
+		// 3 Native Curio-Styled Cross-Space Comparative Analytics Panels synced with All Time | Year | Month
 		renderCrossSpaceOverviewPanels({
 			container,
 			settings,

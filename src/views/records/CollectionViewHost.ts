@@ -1,5 +1,5 @@
 import type {
-	BeaconSettings,
+	CurioSettings,
 	DrilldownFilter,
 	FilterGroup,
 	PropertyDescriptor,
@@ -56,7 +56,7 @@ export interface SharedCollectionViewOptions {
 	space: SpaceConfig;
 	records: VaultRecord[];
 	schema: PropertyDescriptor[];
-	/** Persistent saved views array owned by the addon (uses Beacon's SavedBaseView schema). */
+	/** Persistent saved views array owned by the addon (uses Curio's SavedBaseView schema). */
 	savedViews: SavedBaseView[];
 	/** Optional persistent "All views" FilterGroup owned by this addon view (isolated from Space Library's globalFilters). */
 	globalFilters?: FilterGroup;
@@ -111,13 +111,13 @@ export interface SharedCollectionViewOptions {
 }
 
 /**
- * Reusable Beacon Library-Parity Collection View Host exposed via `api.ui.renderCollectionView`.
- * Gives any Beacon Addon the exact Library experience (Saved Views, inline Display sliders,
+ * Reusable Curio Library-Parity Collection View Host exposed via `api.ui.renderCollectionView`.
+ * Gives any Curio Addon the exact Library experience (Saved Views, inline Display sliders,
  * Sort, Group, Filter, Properties, Search, Pagination/Scroll, Cards + Table) with zero code duplication.
  */
 export function renderSharedCollectionView(
 	hostDeps: {
-		settings: BeaconSettings;
+		settings: CurioSettings;
 		spaceIndex: SpaceIndex;
 	},
 	opts: SharedCollectionViewOptions,
@@ -175,7 +175,7 @@ export function renderSharedCollectionView(
 		return active;
 	};
 
-	// Virtual Space proxy so Beacon's native RecordsViewConfig / RecordsToolbarPopovers edit addon's savedViews & globalFilters cleanly!
+	// Virtual Space proxy so Curio's native RecordsViewConfig / RecordsToolbarPopovers edit addon's savedViews & globalFilters cleanly!
 	const makeProxySpace = (activeView: SavedBaseView): SpaceConfig => ({
 		...space,
 		baseViews: opts.savedViews,
@@ -248,7 +248,7 @@ export function renderSharedCollectionView(
 			renderAll();
 		};
 
-		// Left 1: Native Beacon Saved Views + Inline Display switcher!
+		// Left 1: Native Curio Saved Views + Inline Display switcher!
 		renderViewSwitcherButton({
 			parent: left,
 			space: proxySpace,
@@ -620,7 +620,7 @@ export function renderSharedCollectionView(
 			});
 		};
 
-		// Right Toolbar: Addon Actions + Beacon Native Sort / Group / Filter / Properties / Search
+		// Right Toolbar: Addon Actions + Curio Native Sort / Group / Filter / Properties / Search
 		if (opts.renderToolbarActions) {
 			opts.renderToolbarActions(right, paintResults);
 		}

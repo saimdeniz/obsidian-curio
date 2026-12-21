@@ -1,13 +1,13 @@
 import { ItemView, Menu, Scope, WorkspaceLeaf, type TFile, type ViewStateResult } from 'obsidian';
-import type BeaconPlugin from '../main';
-import type { BeaconSettings, DrilldownFilter, FilterOperator, SpaceConfig, StudioViewMode, TimeScope, VaultRecord } from '../types';
+import type CurioPlugin from '../main';
+import type { CurioSettings, DrilldownFilter, FilterOperator, SpaceConfig, StudioViewMode, TimeScope, VaultRecord } from '../types';
 import { DEFAULT_AMBIENT } from '../types';
 import { applyStudioTheme } from '../core/ColorEngine';
 import { AmbientEngine } from '../core/AmbientEngine';
-import { beaconExtensions } from '../core/ExtensionRegistry';
+import { curioExtensions } from '../core/ExtensionRegistry';
 import { isEditableFocused } from '../core/utils';
 import { closeAllPopovers } from '../ui/primitives';
-import { BeaconQuickSwitcherModal } from '../ui/QuickSwitcherModal';
+import { CurioQuickSwitcherModal } from '../ui/QuickSwitcherModal';
 import { SideInspector } from '../ui/SideInspector';
 import { SettingsRenderer, type SettingsTabId } from '../settings/SettingsRenderer';
 import { cleanupStudioTopBar, jumpStatsToToday, renderStudioTopBar, stepStatsPeriod } from './StudioTopBar';
@@ -35,14 +35,14 @@ import {
 } from './studio/StudioNavigationController';
 import { t } from '../i18n';
 
-export const VIEW_TYPE_BEACON = 'curio';
+export const VIEW_TYPE_CURIO = 'curio';
 
 const VALID_STUDIO_VIEWS: readonly StudioViewMode[] = [
 	'home', 'dashboard', 'profile_stats', 'profile', 'records', 'calendar', 'diary', 'collection', 'notes', 'tags', 'ratings', 'awards', 'lists', 'activity', 'settings', 'addon',
 ];
 const VALID_TIME_SCOPES: readonly TimeScope[] = ['library', 'year', 'month'];
 
-/** Per-leaf navigation state: each open Beacon leaf owns an independent copy. */
+/** Per-leaf navigation state: each open Curio leaf owns an independent copy. */
 interface LeafNavState {
 	spaceId: string;
 	view: StudioViewMode;
@@ -51,7 +51,7 @@ interface LeafNavState {
 	month: number;
 }
 
-/** Maps the BeaconSettings keys that are scoped per leaf onto LeafNavState fields. */
+/** Maps the CurioSettings keys that are scoped per leaf onto LeafNavState fields. */
 const LEAF_SETTINGS_KEYS: Record<string, keyof LeafNavState> = {
 	activeSpaceId: 'spaceId',
 	activeView: 'view',
@@ -68,9 +68,9 @@ export interface StudioOpenTarget {
 	baseViewId?: string;
 }
 
-export class BeaconStudioView extends ItemView {
+export class CurioStudioView extends ItemView {
 	private leafNav: LeafNavState | null = null;
-	private settingsProxy: { base: BeaconSettings; proxy: BeaconSettings } | null = null;
+	private settingsProxy: { base: CurioSettings; proxy: CurioSettings } | null = null;
 	private dashboardTabId: string | undefined;
 	private editMode = false;
 	private studioRootEl: HTMLElement | null = null;
@@ -107,7 +107,7 @@ export class BeaconStudioView extends ItemView {
 	private mouseHandler: ((e: MouseEvent) => void) | null = null;
 	private boundDoc: Document | null = null;
 
-	constructor(leaf: WorkspaceLeaf, private plugin: BeaconPlugin) {
+	constructor(leaf: WorkspaceLeaf, private plugin: CurioPlugin) {
 		super(leaf);
 		this.inspector = new SideInspector(this.app, plugin.spaceIndex);
 		this.nav = new StudioNavigationController({
@@ -183,12 +183,12 @@ export class BeaconStudioView extends ItemView {
 	 * Settings facade for this leaf: the per-leaf navigation keys (space, view, time scope, year, month)
 	 * are served from this leaf's own state (and written through to plugin.settings as "last used"),
 	 * every other key reads/writes the shared plugin settings object. This keeps two side-by-side
-	 * Beacon leaves fully independent without touching every pane.
+	 * Curio leaves fully independent without touching every pane.
 	 */
-	private get viewSettings(): BeaconSettings {
+	private get viewSettings(): CurioSettings {
 		const base = this.plugin.settings;
 		if (this.settingsProxy?.base !== base) {
-			const handler: ProxyHandler<BeaconSettings> = {
+			const handler: ProxyHandler<CurioSettings> = {
 				get: (target, prop, receiver) => {
 					const key = typeof prop === 'string' ? LEAF_SETTINGS_KEYS[prop] : undefined;
 					if (key) return this.leafNavState()[key];
@@ -280,7 +280,7 @@ export class BeaconStudioView extends ItemView {
 		}
 	}
 
-	getViewType(): string { return VIEW_TYPE_BEACON; }
+	getViewType(): string { return VIEW_TYPE_CURIO; }
 	getDisplayText(): string { return t('app_name'); }
 	getIcon(): string { return 'compass'; }
 
@@ -289,7 +289,7 @@ export class BeaconStudioView extends ItemView {
 		this.nav.pushSnapshot();
 		this.renderAll(true);
 		this.unsubExtensions?.();
-		this.unsubExtensions = beaconExtensions.onChange(() => {
+		this.unsubExtensions = curioExtensions.onChange(() => {
 			if (this.extRefreshTimer !== null) window.clearTimeout(this.extRefreshTimer);
 			this.extRefreshTimer = window.setTimeout(() => {
 				this.extRefreshTimer = null;
@@ -347,7 +347,7 @@ export class BeaconStudioView extends ItemView {
 		});
 
 		this.keyHandler = (e: KeyboardEvent) => {
-			if (!this.contentEl.contains(doc.activeElement) && this.app.workspace.getActiveViewOfType(BeaconStudioView) !== this) return;
+			if (!this.contentEl.contains(doc.activeElement) && this.app.workspace.getActiveViewOfType(CurioStudioView) !== this) return;
 			if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
 				if (hasOpenOverlay()) return;
 				e.preventDefault();
@@ -527,10 +527,10 @@ export class BeaconStudioView extends ItemView {
 
 	private resolveActiveAddonView(activeSpace: SpaceConfig | null, container: HTMLElement) {
 		if (!activeSpace || !this.studioRootEl) return null;
-		const ext = beaconExtensions.getSpaceViewById(this.activeAddonViewId);
+		const ext = curioExtensions.getSpaceViewById(this.activeAddonViewId);
 		if (!ext) return null;
 		const recs = this.plugin.spaceIndex.getBaseRecords(activeSpace);
-		if (!beaconExtensions.isAddonActiveForSpace(ext.addonId, activeSpace, recs, ext.matchesSpace)) {
+		if (!curioExtensions.isAddonActiveForSpace(ext.addonId, activeSpace, recs, ext.matchesSpace)) {
 			return null;
 		}
 		const schema = this.plugin.spaceIndex.getSchema(activeSpace);
@@ -542,7 +542,7 @@ export class BeaconStudioView extends ItemView {
 				space: activeSpace,
 				records: recs,
 				schema,
-				ui: beaconExtensions.sharedUI,
+				ui: curioExtensions.sharedUI,
 				params: this.addonViewParams,
 				drilldownFilter: this.addonDrilldownFilter,
 				onClearDrilldown: () => {
@@ -591,13 +591,13 @@ export class BeaconStudioView extends ItemView {
 		params?: Record<string, string>,
 		drilldownFilter?: DrilldownFilter | null,
 	): void {
-		const ext = beaconExtensions.getSpaceViewById(addonViewId);
-		if (!ext || !beaconExtensions.isAddonEnabled(ext.addonId)) return;
+		const ext = curioExtensions.getSpaceViewById(addonViewId);
+		if (!ext || !curioExtensions.isAddonEnabled(ext.addonId)) return;
 		const s = this.viewSettings;
 		let targetSpace = s.spaces.find(sp => sp.id === s.activeSpaceId) ?? null;
 		if (
 			!targetSpace ||
-			!beaconExtensions.isAddonActiveForSpace(
+			!curioExtensions.isAddonActiveForSpace(
 				ext.addonId,
 				targetSpace,
 				this.plugin.spaceIndex.getBaseRecords(targetSpace),
@@ -605,7 +605,7 @@ export class BeaconStudioView extends ItemView {
 			)
 		) {
 			targetSpace = s.spaces.find(sp =>
-				beaconExtensions.isAddonActiveForSpace(
+				curioExtensions.isAddonActiveForSpace(
 					ext.addonId,
 					sp,
 					this.plugin.spaceIndex.getBaseRecords(sp),
@@ -621,7 +621,7 @@ export class BeaconStudioView extends ItemView {
 		this.nav.navigateTo(targetSpace.id, 'addon');
 	}
 
-	/** Opens Beacon Settings directly on the Addons tab (optionally pre-selecting an addon). */
+	/** Opens Curio Settings directly on the Addons tab (optionally pre-selecting an addon). */
 	public openAddonSettings(addonId?: string): void {
 		this.ensureShell();
 		const hadRenderer = Boolean(this.settingsRenderer);
@@ -710,7 +710,7 @@ export class BeaconStudioView extends ItemView {
 	}
 
 	public openQuickSwitcher(): void {
-		new BeaconQuickSwitcherModal(
+		new CurioQuickSwitcherModal(
 			this.app,
 			this.viewSettings,
 			(target) => {
@@ -830,7 +830,7 @@ export class BeaconStudioView extends ItemView {
 		const settings = this.viewSettings;
 		this.containerEl.toggleClass('bc-hide-view-header', settings.hideViewHeader ?? true);
 
-		const root = contentEl.createDiv('beacon-root beacon-studio');
+		const root = contentEl.createDiv('curio-root curio-studio');
 		root.dataset.pageWidth = settings.pageWidth ?? 'full';
 		this.studioRootEl = root;
 		applyStudioTheme(root, settings.themeMode, settings.accentHex, settings.background);
@@ -861,15 +861,15 @@ export class BeaconStudioView extends ItemView {
 
 		const activeSpace = resolveValidStudioState(settings);
 		if (settings.activeView === 'addon') {
-			const ext = beaconExtensions.getSpaceViewById(this.activeAddonViewId);
+			const ext = curioExtensions.getSpaceViewById(this.activeAddonViewId);
 			const recs = activeSpace ? this.plugin.spaceIndex.getBaseRecords(activeSpace) : [];
 			const stillActive = Boolean(
 				activeSpace &&
 				ext &&
-				beaconExtensions.isAddonActiveForSpace(ext.addonId, activeSpace, recs, ext.matchesSpace),
+				curioExtensions.isAddonActiveForSpace(ext.addonId, activeSpace, recs, ext.matchesSpace),
 			);
 			if (!stillActive) {
-				const fallbackExt = activeSpace ? beaconExtensions.getSpaceViewsFor(activeSpace, recs)[0] : undefined;
+				const fallbackExt = activeSpace ? curioExtensions.getSpaceViewsFor(activeSpace, recs)[0] : undefined;
 				if (fallbackExt) {
 					this.activeAddonViewId = fallbackExt.id;
 				} else {
@@ -1347,12 +1347,12 @@ export class BeaconStudioView extends ItemView {
 				let nextView = settings.activeView;
 				if (nextView === 'addon') {
 					const nextSpace = settings.spaces.find(s => s.id === spaceId) ?? null;
-					const ext = beaconExtensions.getSpaceViewById(this.activeAddonViewId);
+					const ext = curioExtensions.getSpaceViewById(this.activeAddonViewId);
 					const nextRecs = nextSpace ? this.plugin.spaceIndex.getBaseRecords(nextSpace) : [];
 					if (
 						!nextSpace ||
 						!ext ||
-						!beaconExtensions.isAddonActiveForSpace(ext.addonId, nextSpace, nextRecs, ext.matchesSpace)
+						!curioExtensions.isAddonActiveForSpace(ext.addonId, nextSpace, nextRecs, ext.matchesSpace)
 					) {
 						nextView = 'home';
 					}

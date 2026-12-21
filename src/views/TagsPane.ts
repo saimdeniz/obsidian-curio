@@ -1,4 +1,4 @@
-import type { BeaconSettings, FilterOperator, PropertyDescriptor, SpaceConfig, TagsViewMode, VaultRecord } from '../types';
+import type { CurioSettings, FilterOperator, PropertyDescriptor, SpaceConfig, TagsViewMode, VaultRecord } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
 import { FormulaEngine } from '../core/FormulaEngine';
 import {
@@ -20,7 +20,7 @@ export type TagsSortMode = 'count' | 'alpha';
 type MinCountFilter = '0' | '2' | '5' | '10' | '20';
 
 export interface TagsPaneCallbacks {
-	settings: BeaconSettings;
+	settings: CurioSettings;
 	spaceIndex: SpaceIndex;
 	onSave: (fullRefresh?: boolean) => Promise<void>;
 	onOpenSettings: () => void;

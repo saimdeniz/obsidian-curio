@@ -1,6 +1,6 @@
 import type { App } from 'obsidian';
 import type {
-	BeaconSettings,
+	CurioSettings,
 	PropertyDescriptor,
 	SpaceConfig,
 	SpaceSourceMode,
@@ -36,7 +36,7 @@ export interface DetectedWizardRoles {
 export interface SpaceWizardModalParams {
 	studioRoot: HTMLElement;
 	app: App;
-	settings: BeaconSettings;
+	settings: CurioSettings;
 	spaceIndex: SpaceIndex;
 	onSelectSpace: (id: string | null) => void;
 	rerender: () => void;

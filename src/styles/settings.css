@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════════════════
-   Beacon — Unified Settings Studio v2 (Obsidian Tab & Embedded Studio View)
+   Curio — Unified Settings Studio v2 (Obsidian Tab & Embedded Studio View)
    ═══════════════════════════════════════════════════════════════════════════ */
 
 .bc-settings-wrap {
@@ -60,7 +60,7 @@
 	display: none;
 }
 
-.beacon-root.beacon-root .bc-settings-tab-list button.bc-settings-tab {
+.curio-root.curio-root .bc-settings-tab-list button.bc-settings-tab {
 	height: 38px;
 	min-height: 38px;
 	padding: 0 14px;
@@ -82,12 +82,12 @@
 	transition: color 0.14s ease, border-color 0.14s ease;
 }
 
-.beacon-root.beacon-root .bc-settings-tab-list button.bc-settings-tab:hover {
+.curio-root.curio-root .bc-settings-tab-list button.bc-settings-tab:hover {
 	color: var(--bc-ink);
 	background-color: transparent;
 }
 
-.beacon-root.beacon-root .bc-settings-tab-list button.bc-settings-tab[data-active="true"] {
+.curio-root.curio-root .bc-settings-tab-list button.bc-settings-tab[data-active="true"] {
 	color: var(--bc-ink);
 	background-color: transparent;
 	border-bottom-color: var(--bc-accent);
@@ -275,7 +275,7 @@
 	overflow: hidden;
 }
 
-.beacon-root.beacon-root button.bc-set-acc-head {
+.curio-root.curio-root button.bc-set-acc-head {
 	width: 100%;
 	min-height: 36px;
 	padding: 8px 12px;
@@ -294,7 +294,7 @@
 	box-shadow: none;
 }
 
-.beacon-root.beacon-root button.bc-set-acc-head:hover {
+.curio-root.curio-root button.bc-set-acc-head:hover {
 	background-color: var(--bc-surface-elevated);
 	color: var(--bc-ink);
 }
@@ -377,7 +377,7 @@
 	width: fit-content;
 }
 
-.beacon-root.beacon-root button.bc-set-subtab {
+.curio-root.curio-root button.bc-set-subtab {
 	height: 28px;
 	min-height: 28px;
 	padding: 0 12px;
@@ -395,12 +395,12 @@
 	box-shadow: none;
 }
 
-.beacon-root.beacon-root button.bc-set-subtab:hover {
+.curio-root.curio-root button.bc-set-subtab:hover {
 	color: var(--bc-ink);
 	background-color: transparent;
 }
 
-.beacon-root.beacon-root button.bc-set-subtab[data-active="true"] {
+.curio-root.curio-root button.bc-set-subtab[data-active="true"] {
 	background-color: var(--bc-accent-soft);
 	color: var(--bc-accent);
 	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bc-accent) 40%, transparent);
@@ -591,7 +591,7 @@
 	flex-wrap: wrap;
 }
 
-.beacon-root.beacon-root button.bc-tone-btn {
+.curio-root.curio-root button.bc-tone-btn {
 	flex: 1 1 130px;
 	min-width: 0;
 	justify-content: flex-start;
@@ -632,7 +632,7 @@
 	gap: 8px;
 }
 
-.beacon-root.beacon-root button.bc-season-tile {
+.curio-root.curio-root button.bc-season-tile {
 	padding: 10px 11px;
 	border: 1px solid var(--bc-border);
 	border-radius: var(--bc-radius);
@@ -652,13 +652,13 @@
 	transition: border-color 0.14s ease, background-color 0.14s ease;
 }
 
-.beacon-root.beacon-root button.bc-season-tile:hover {
+.curio-root.curio-root button.bc-season-tile:hover {
 	border-color: var(--bc-border-strong);
 	background-color: var(--bc-surface-elevated);
 	color: var(--bc-ink);
 }
 
-.beacon-root.beacon-root button.bc-season-tile[data-active="true"] {
+.curio-root.curio-root button.bc-season-tile[data-active="true"] {
 	border-color: var(--bc-accent);
 	background-color: var(--bc-accent-soft);
 	box-shadow: inset 0 2px 0 0 var(--bc-accent);
@@ -958,7 +958,7 @@
 	gap: 6px;
 }
 
-.beacon-root.beacon-root button.bc-addon-space-chip {
+.curio-root.curio-root button.bc-addon-space-chip {
 	height: 28px;
 	min-height: 28px;
 	padding: 0 10px;
@@ -975,12 +975,12 @@
 	transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease;
 }
 
-.beacon-root.beacon-root button.bc-addon-space-chip:hover {
+.curio-root.curio-root button.bc-addon-space-chip:hover {
 	border-color: var(--bc-border-strong);
 	color: var(--bc-ink);
 }
 
-.beacon-root.beacon-root button.bc-addon-space-chip[data-active="true"] {
+.curio-root.curio-root button.bc-addon-space-chip[data-active="true"] {
 	background: var(--bc-accent-soft);
 	border-color: var(--bc-accent);
 	color: var(--bc-ink);
@@ -997,7 +997,7 @@
 	gap: 10px;
 }
 
-/* Native Obsidian SecretComponent buttons inside Beacon Addon Settings inherit .bc-btn chrome */
+/* Native Obsidian SecretComponent buttons inside Curio Addon Settings inherit .bc-btn chrome */
 .bc-addon-settings-body .secret-component,
 .bc-addon-settings-body .bc-secret-host {
 	display: inline-flex;
@@ -1005,7 +1005,7 @@
 	gap: 6px;
 }
 
-.beacon-root.beacon-root .bc-addon-settings-body button:not([class*="bc-"]):not([class*="lr-"]):not(.clickable-icon) {
+.curio-root.curio-root .bc-addon-settings-body button:not([class*="bc-"]):not([class*="lr-"]):not(.clickable-icon) {
 	height: 30px;
 	min-height: 30px;
 	padding: 0 11px;
@@ -1026,7 +1026,7 @@
 	transition: background-color 0.12s ease, border-color 0.12s ease;
 }
 
-.beacon-root.beacon-root .bc-addon-settings-body button:not([class*="bc-"]):not([class*="lr-"]):not(.clickable-icon):hover {
+.curio-root.curio-root .bc-addon-settings-body button:not([class*="bc-"]):not([class*="lr-"]):not(.clickable-icon):hover {
 	background: var(--bc-surface-elevated);
 	border-color: var(--bc-accent);
 }

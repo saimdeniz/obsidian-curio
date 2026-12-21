@@ -1,7 +1,7 @@
 import { formatLocaleNumber } from '../i18n';
 
 /**
- * Pure UTC date parsing & calendar utilities for Beacon.
+ * Pure UTC date parsing & calendar utilities for Curio.
  * Zero hardcoded property assumptions — operates purely on raw values.
  */
 

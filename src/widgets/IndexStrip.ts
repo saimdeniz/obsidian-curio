@@ -6,7 +6,7 @@ import type {
 	VaultRecord,
 } from '../types';
 import { Aggregator } from '../core/Aggregator';
-import { beaconExtensions } from '../core/ExtensionRegistry';
+import { curioExtensions } from '../core/ExtensionRegistry';
 import { FormulaEngine } from '../core/FormulaEngine';
 import { resolvePropertyFormat } from '../core/NumberFormat';
 import { safeStr } from '../core/utils';
@@ -67,7 +67,7 @@ export function renderIndexStrip(params: {
 
 	items.forEach((ix, ixIdx) => {
 		const isAddonMetric = Boolean(ix.addonMetricId);
-		const addonExt = isAddonMetric ? beaconExtensions.getIndexMetricById(ix.addonMetricId) : undefined;
+		const addonExt = isAddonMetric ? curioExtensions.getIndexMetricById(ix.addonMetricId) : undefined;
 		if (isAddonMetric && !addonExt && !editMode) return;
 
 		let displayVal: string;
@@ -184,7 +184,7 @@ export function renderIndexStrip(params: {
 				cell.classList.add('is-clickable');
 				cell.onclick = () => addonExt.onClick?.({
 					space,
-					openAddonView: (viewId, p, drill) => beaconExtensions.openAddonView(viewId, p, drill),
+					openAddonView: (viewId, p, drill) => curioExtensions.openAddonView(viewId, p, drill),
 				});
 			} else if (!isAddonMetric && (onInspectMetric || (ix.field && onInspectField))) {
 				cell.classList.add('is-clickable');

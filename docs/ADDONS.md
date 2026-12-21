@@ -13,11 +13,11 @@ When zero addons are installed, Curio renders zero addon UI. When one or more ad
 
 ```ts
 import { Plugin } from 'obsidian';
-import type { BeaconExtensionAPI } from './curio-api';
+import type { CurioExtensionAPI } from './curio-api';
 
 export default class MyCurioAddon extends Plugin {
   private disposers: (() => void)[] = [];
-  private apiListener: ((ev: CustomEvent<BeaconExtensionAPI>) => void) | null = null;
+  private apiListener: ((ev: CustomEvent<CurioExtensionAPI>) => void) | null = null;
 
   async onload() {
     // Always keep the listener active so toggling Curio OFF -> ON reconnects your addon automatically!
@@ -25,8 +25,8 @@ export default class MyCurioAddon extends Plugin {
     window.addEventListener('curio:api-ready', this.apiListener);
 
     const plugins = (this.app as any).plugins?.plugins ?? {};
-    const existing = (plugins['curio']?.api ?? plugins['beacon-studio']?.api) as
-      | BeaconExtensionAPI
+    const existing = plugins['curio']?.api as
+      | CurioExtensionAPI
       | undefined;
     if (existing) this.connect(existing);
   }
@@ -40,7 +40,7 @@ export default class MyCurioAddon extends Plugin {
     this.disposers = [];
   }
 
-  private connect(api: BeaconExtensionAPI) {
+  private connect(api: CurioExtensionAPI) {
     // 1. Register Addon Manifest (appears in Curio Settings -> Addons)
     this.disposers.push(
       api.registerAddon({
@@ -131,7 +131,7 @@ Prefix keys with your addon ID (`myaddon.price`, `myaddon.status`) to avoid coll
 - Always wire `drilldownFilter: ctx.drilldownFilter` and `onClearDrilldown: ctx.onClearDrilldown` so Stats widgets configured with **Click opens → Your View** filter cleanly.
 
 ### Stats Index Strip Metrics (`registerIndexMetric`)
-Register KPI tiles (`id` prefixed with `addon:`) that users can add to any Stats tab's top Index Strip via **+ Metric → Addons**. Optional `onClick({ openAddonView })` can jump directly to your Space View with a `BeaconDrilldownFilter`.
+Register KPI tiles (`id` prefixed with `addon:`) that users can add to any Stats tab's top Index Strip via **+ Metric → Addons**. Optional `onClick({ openAddonView })` can jump directly to your Space View with a `CurioDrilldownFilter`.
 
 ### Side Inspector Sections (`registerInspectorSection`)
 Inject contextual blocks into Curio's Side Inspector whenever `matchesRecord(record, space)` returns `true`. Set `slot: 'body'` (default) for full inspector cards below Pinned Readouts, or `slot: 'hero'` to mount compact icon badges in the bottom-right corner of the Hero header without cluttering the cover thumbnail. Use Curio CSS variables (`--bc-bg`, `--bc-surface`, `--bc-border`, `--bc-accent`, `--bc-ink`, `--bc-ink-muted`) and `ctx.ui.*` primitives so sections blend seamlessly in Dark & Light modes.

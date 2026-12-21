@@ -110,7 +110,7 @@ export interface IncomingBacklinkGroup {
 }
 
 /**
- * Strict read-only incoming backlinks for 	argetPath, grouped by the Beacon Space(s) that contain each
+ * Strict read-only incoming backlinks for 	argetPath, grouped by the Curio Space(s) that contain each
  * linking source note. Uses pp.metadataCache.resolvedLinks only (returns [] when unavailable);
  * self-links are excluded. Spaces with no linking notes are omitted; Space order follows spaces.
  */

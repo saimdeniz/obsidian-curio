@@ -1,4 +1,4 @@
-/* Beacon — Floating Chart Tooltip, Spotlight Hover Micro-Animations & Reduced Motion */
+/* Curio — Floating Chart Tooltip, Spotlight Hover Micro-Animations & Reduced Motion */
 
 @keyframes bc-bar-enter-x {
 	from { transform: scaleX(0); }
@@ -11,7 +11,7 @@
 }
 
 /* Zero-lag Floating Editorial Chart Tooltip (mounted on ownerDocument.body) */
-.beacon-root.bc-chart-tooltip {
+.curio-root.bc-chart-tooltip {
 	position: fixed;
 	left: 0;
 	top: 0;
@@ -33,11 +33,11 @@
 	transition: opacity 0.12s ease, visibility 0.12s ease;
 }
 
-.beacon-root.bc-chart-tooltip[data-mode="light"] {
+.curio-root.bc-chart-tooltip[data-mode="light"] {
 	box-shadow: 0 8px 22px rgba(26, 25, 22, 0.14), 0 1px 3px rgba(26, 25, 22, 0.08);
 }
 
-.beacon-root.bc-chart-tooltip.is-visible {
+.curio-root.bc-chart-tooltip.is-visible {
 	opacity: 1;
 	visibility: visible;
 }
@@ -185,11 +185,11 @@
 	opacity: 1;
 }
 
-.beacon-root.beacon-root button.bc-tag-pill {
+.curio-root.curio-root button.bc-tag-pill {
 	transition: opacity 0.14s ease, border-color 0.12s ease, color 0.12s ease, background-color 0.12s ease, transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.beacon-root.beacon-root button.bc-tag-pill[data-clickable="true"]:hover {
+.curio-root.curio-root button.bc-tag-pill[data-clickable="true"]:hover {
 	transform: translateY(-1px);
 }
 
@@ -209,16 +209,16 @@
 	filter: brightness(1.16);
 }
 
-.beacon-root.beacon-root .bc-ribbon-legend button.bc-ribbon-cell {
+.curio-root.curio-root .bc-ribbon-legend button.bc-ribbon-cell {
 	transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.14s ease, background-color 0.14s ease, opacity 0.15s ease;
 }
 
-.beacon-root.beacon-root .bc-ribbon-legend button.bc-ribbon-cell.is-dimmed {
+.curio-root.curio-root .bc-ribbon-legend button.bc-ribbon-cell.is-dimmed {
 	opacity: 0.42;
 }
 
-.beacon-root.beacon-root .bc-ribbon-legend button.bc-ribbon-cell:hover,
-.beacon-root.beacon-root .bc-ribbon-legend button.bc-ribbon-cell.is-active {
+.curio-root.curio-root .bc-ribbon-legend button.bc-ribbon-cell:hover,
+.curio-root.curio-root .bc-ribbon-legend button.bc-ribbon-cell.is-active {
 	transform: translateY(-1px);
 	border-color: var(--bc-accent);
 	background: var(--bc-surface-elevated);
@@ -238,64 +238,64 @@
 	.bc-bar-fill,
 	.bc-hist-bar,
 	.bc-score-bar,
-	.beacon-root.beacon-root .bc-l30-fill,
-	.beacon-root.beacon-root .bc-funnel-fill,
-	.beacon-root.beacon-root .bc-act-bar-stack,
-	.beacon-root.beacon-root .bc-legend-bar-fill,
-	.beacon-root.beacon-root .bc-wk-seg {
+	.curio-root.curio-root .bc-l30-fill,
+	.curio-root.curio-root .bc-funnel-fill,
+	.curio-root.curio-root .bc-act-bar-stack,
+	.curio-root.curio-root .bc-legend-bar-fill,
+	.curio-root.curio-root .bc-wk-seg {
 		animation: none;
 	}
 
-	.beacon-root.beacon-root.bc-chart-tooltip,
-.beacon-root.beacon-root .bc-bar-fill,
-.beacon-root.beacon-root .bc-ranking-row,
-.beacon-root.beacon-root .bc-hist-col,
-.beacon-root.beacon-root .bc-hist-bar,
-.beacon-root.beacon-root .bc-score-col,
-.beacon-root.beacon-root .bc-score-bar,
-.beacon-root.beacon-root .bc-l30-col,
-.beacon-root.beacon-root .bc-l30-fill,
-.beacon-root.beacon-root .bc-funnel-fill,
-.beacon-root.beacon-root .bc-act-dot,
-.beacon-root.beacon-root button.bc-act-col,
-.beacon-root.beacon-root .bc-act-bar-stack,
-.beacon-root.beacon-root .bc-act-seg,
-.beacon-root.beacon-root .bc-wk-seg,
-.beacon-root.beacon-root .bc-donut-svg,
-.beacon-root.beacon-root .bc-donut-seg,
-.beacon-root.beacon-root .bc-legend-row,
-.beacon-root.beacon-root .bc-legend-bar-fill,
-.beacon-root.beacon-root .bc-treemap-tile,
-.beacon-root.beacon-root .bc-heat-cell,
-.beacon-root.beacon-root .bc-ribbon-seg,
-.beacon-root.beacon-root .bc-coverage-item,
-.beacon-root.beacon-root button.bc-tag-pill,
-.beacon-root.beacon-root .bc-score-stat,
-.beacon-root.beacon-root button.bc-score-stat,
-.beacon-root.beacon-root .bc-ribbon-legend button.bc-ribbon-cell,
-.beacon-root.beacon-root button.bc-xact-pill {
+	.curio-root.curio-root.bc-chart-tooltip,
+.curio-root.curio-root .bc-bar-fill,
+.curio-root.curio-root .bc-ranking-row,
+.curio-root.curio-root .bc-hist-col,
+.curio-root.curio-root .bc-hist-bar,
+.curio-root.curio-root .bc-score-col,
+.curio-root.curio-root .bc-score-bar,
+.curio-root.curio-root .bc-l30-col,
+.curio-root.curio-root .bc-l30-fill,
+.curio-root.curio-root .bc-funnel-fill,
+.curio-root.curio-root .bc-act-dot,
+.curio-root.curio-root button.bc-act-col,
+.curio-root.curio-root .bc-act-bar-stack,
+.curio-root.curio-root .bc-act-seg,
+.curio-root.curio-root .bc-wk-seg,
+.curio-root.curio-root .bc-donut-svg,
+.curio-root.curio-root .bc-donut-seg,
+.curio-root.curio-root .bc-legend-row,
+.curio-root.curio-root .bc-legend-bar-fill,
+.curio-root.curio-root .bc-treemap-tile,
+.curio-root.curio-root .bc-heat-cell,
+.curio-root.curio-root .bc-ribbon-seg,
+.curio-root.curio-root .bc-coverage-item,
+.curio-root.curio-root button.bc-tag-pill,
+.curio-root.curio-root .bc-score-stat,
+.curio-root.curio-root button.bc-score-stat,
+.curio-root.curio-root .bc-ribbon-legend button.bc-ribbon-cell,
+.curio-root.curio-root button.bc-xact-pill {
 		transition: none;
 	}
 
-	.beacon-root.beacon-root .bc-ranking-row:hover,
-.beacon-root.beacon-root .bc-hist-col:hover .bc-hist-bar,
-.beacon-root.beacon-root .bc-score-col:not(:disabled):hover .bc-score-bar,
-.beacon-root.beacon-root .bc-l30-col:not(:disabled):hover .bc-l30-fill,
-.beacon-root.beacon-root .bc-act-dot:hover,
-.beacon-root.beacon-root .bc-act-col:not(:disabled):hover .bc-act-bar-stack,
-.beacon-root.beacon-root .bc-wk-seg:hover,
-.beacon-root.beacon-root .bc-donut-seg.is-active,
-.beacon-root.beacon-root .bc-donut-seg:hover,
-.beacon-root.beacon-root .bc-legend-row.is-active,
-.beacon-root.beacon-root .bc-legend-row:hover,
-.beacon-root.beacon-root .bc-treemap-tile:hover,
-.beacon-root.beacon-root .bc-heat-cell:hover,
-.beacon-root.beacon-root .bc-coverage-item.bc-clickable:hover,
-.beacon-root.beacon-root button.bc-tag-pill[data-clickable="true"]:hover,
-.beacon-root.beacon-root .bc-score-stat:hover,
-.beacon-root.beacon-root button.bc-score-stat.is-clickable:hover,
-.beacon-root.beacon-root .bc-ribbon-legend button.bc-ribbon-cell:hover,
-.beacon-root.beacon-root .bc-ribbon-legend button.bc-ribbon-cell.is-active {
+	.curio-root.curio-root .bc-ranking-row:hover,
+.curio-root.curio-root .bc-hist-col:hover .bc-hist-bar,
+.curio-root.curio-root .bc-score-col:not(:disabled):hover .bc-score-bar,
+.curio-root.curio-root .bc-l30-col:not(:disabled):hover .bc-l30-fill,
+.curio-root.curio-root .bc-act-dot:hover,
+.curio-root.curio-root .bc-act-col:not(:disabled):hover .bc-act-bar-stack,
+.curio-root.curio-root .bc-wk-seg:hover,
+.curio-root.curio-root .bc-donut-seg.is-active,
+.curio-root.curio-root .bc-donut-seg:hover,
+.curio-root.curio-root .bc-legend-row.is-active,
+.curio-root.curio-root .bc-legend-row:hover,
+.curio-root.curio-root .bc-treemap-tile:hover,
+.curio-root.curio-root .bc-heat-cell:hover,
+.curio-root.curio-root .bc-coverage-item.bc-clickable:hover,
+.curio-root.curio-root button.bc-tag-pill[data-clickable="true"]:hover,
+.curio-root.curio-root .bc-score-stat:hover,
+.curio-root.curio-root button.bc-score-stat.is-clickable:hover,
+.curio-root.curio-root .bc-ribbon-legend button.bc-ribbon-cell:hover,
+.curio-root.curio-root .bc-ribbon-legend button.bc-ribbon-cell.is-active {
 		transform: none;
 	}
 }

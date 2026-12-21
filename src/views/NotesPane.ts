@@ -1,5 +1,5 @@
 import { Component, MarkdownRenderer, Notice, type App, type TFile } from 'obsidian';
-import type { BeaconSettings, NotesLayoutMode, PosterDisplayConfig, SpaceConfig, VaultRecord } from '../types';
+import type { CurioSettings, NotesLayoutMode, PosterDisplayConfig, SpaceConfig, VaultRecord } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
 import { formatDateUTC } from '../core/DateUtils';
 import { appendStarRating } from '../core/RatingUtils';
@@ -29,7 +29,7 @@ export type NotesSortMode = 'mtime' | 'date' | 'rating' | 'title';
 
 export interface NotesPaneCallbacks {
 	app: App;
-	settings: BeaconSettings;
+	settings: CurioSettings;
 	spaceIndex: SpaceIndex;
 	onSave?: (fullRefresh?: boolean) => Promise<void>;
 	onOpenSettings: () => void;

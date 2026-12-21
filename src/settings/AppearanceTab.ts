@@ -1,7 +1,7 @@
 import type {
 	ArchiveBannerMode,
 	BackgroundMode,
-	BeaconSettings,
+	CurioSettings,
 	GradientStyle,
 	ListPaginationMode,
 	PageWidthMode,
@@ -21,7 +21,7 @@ import {
 
 export interface AppearanceTabParams {
 	parent: HTMLElement;
-	settings: BeaconSettings;
+	settings: CurioSettings;
 	activeBgTone: 'A' | 'B';
 	onSelectBgTone: (tone: 'A' | 'B') => void;
 	applyLiveTheme: () => void;
@@ -76,7 +76,7 @@ export function renderAppearanceTab(params: AppearanceTabParams): void {
 		},
 	});
 
-	// Interface Language (real Beacon Editorial Dropdown)
+	// Interface Language (real Curio Editorial Dropdown)
 	const langBox = ifaceGrid.createDiv('bc-set-row-box');
 	langBox.createDiv({ text: t('set_language'), cls: 'bc-set-row-title' });
 	createEditorialDropdown({

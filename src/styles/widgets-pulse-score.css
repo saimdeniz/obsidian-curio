@@ -1,4 +1,4 @@
-/* Beacon — Last 30 Days Pulse Widget & Discrete Score / Rating Distribution */
+/* Curio — Last 30 Days Pulse Widget & Discrete Score / Rating Distribution */
 
 /* ── Rich Multi-Hue Last 30 Days Pulse Widget ───────────────────────────── */
 .bc-l30-wrap { display: flex; flex-direction: column; gap: 12px; width: 100%; }
@@ -30,7 +30,7 @@
 	border-bottom: 1px solid var(--bc-border-strong);
 }
 
-.beacon-root.beacon-root button.bc-l30-col {
+.curio-root.curio-root button.bc-l30-col {
 	height: 100%;
 	padding: 0;
 	border: none;
@@ -41,7 +41,7 @@
 	box-shadow: none;
 }
 
-.beacon-root.beacon-root button.bc-l30-col:disabled { cursor: default; }
+.curio-root.curio-root button.bc-l30-col:disabled { cursor: default; }
 .bc-l30-col {
 	transition: opacity 0.16s ease;
 }
@@ -96,7 +96,7 @@
 	border-bottom: 1px solid var(--bc-border-strong);
 }
 
-.beacon-root.beacon-root button.bc-score-col {
+.curio-root.curio-root button.bc-score-col {
 	height: 100%;
 	padding: 0;
 	border: none;
@@ -110,7 +110,7 @@
 	box-shadow: none;
 }
 
-.beacon-root.beacon-root button.bc-score-col:disabled { cursor: default; }
+.curio-root.curio-root button.bc-score-col:disabled { cursor: default; }
 .bc-score-col {
 	transition: opacity 0.16s ease;
 }
@@ -162,8 +162,8 @@
 	flex-shrink: 0;
 }
 
-.beacon-root.beacon-root .bc-score-stat,
-.beacon-root.beacon-root button.bc-score-stat {
+.curio-root.curio-root .bc-score-stat,
+.curio-root.curio-root button.bc-score-stat {
 	padding: 8px 10px;
 	background: var(--bc-surface-subtle);
 	border: 1px solid var(--bc-border);
@@ -183,16 +183,16 @@
 	transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.14s ease, background-color 0.14s ease;
 }
 
-.beacon-root.beacon-root .bc-score-stat:hover {
+.curio-root.curio-root .bc-score-stat:hover {
 	transform: translateY(-1px);
 	border-color: var(--bc-border-strong);
 }
 
-.beacon-root.beacon-root button.bc-score-stat.is-clickable {
+.curio-root.curio-root button.bc-score-stat.is-clickable {
 	cursor: pointer;
 }
 
-.beacon-root.beacon-root button.bc-score-stat.is-clickable:hover {
+.curio-root.curio-root button.bc-score-stat.is-clickable:hover {
 	transform: translateY(-1px);
 	border-color: var(--bc-accent);
 	background: var(--bc-surface-elevated);

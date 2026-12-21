@@ -25,7 +25,7 @@ import {
 import { setLocale } from '../src/i18n';
 import { en } from '../src/i18n/locales/en';
 import { tr } from '../src/i18n/locales/tr';
-import type { BeaconSettings, FilterGroup, SpaceConfig, VaultRecord } from '../src/types';
+import type { CurioSettings, FilterGroup, SpaceConfig, VaultRecord } from '../src/types';
 
 function makeRecord(id: string, fields: Record<string, unknown>, mtime = '2026-04-15'): VaultRecord {
 	return {
@@ -662,7 +662,7 @@ describe('B5.f Backup Round-Trip: sanitizeImportedSettings 100% lossless preserv
 	it('preserves full settings losslessly including >6 pinnedFavorites, empty tagsProperties: [], and all v2 fields', () => {
 		const tenFavorites = Array.from({ length: 10 }, (_, idx) => `Library/Books/Book-${idx + 1}.md`);
 
-		const fullSettings: BeaconSettings = {
+		const fullSettings: CurioSettings = {
 			schemaVersion: 2,
 			themeMode: 'light',
 			locale: 'tr',

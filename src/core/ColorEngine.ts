@@ -145,7 +145,7 @@ function hexToRgba(hex: string, alpha: number): string {
 	return `rgba(${r}, ${g}, ${b}, ${Math.max(0, Math.min(1, alpha)).toFixed(3)})`;
 }
 
-/** Applies derived accent tokens + optional solid/gradient studio backdrop to `.beacon-root`. */
+/** Applies derived accent tokens + optional solid/gradient studio backdrop to `.curio-root`. */
 export function applyStudioTheme(
 	el: HTMLElement,
 	mode: ThemeMode,

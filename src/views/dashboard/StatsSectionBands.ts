@@ -1,5 +1,5 @@
 import type {
-	BeaconSettings,
+	CurioSettings,
 	DashboardTabConfig,
 	PropertyDescriptor,
 	SpaceConfig,
@@ -221,7 +221,7 @@ export function computeBalancedDisplaySpans(widgets: WidgetConfig[], editMode: b
  */
 export function renderStatsHeroBand(params: {
 	parent: HTMLElement;
-	settings: BeaconSettings;
+	settings: CurioSettings;
 	space: SpaceConfig;
 	tab: DashboardTabConfig;
 	records: VaultRecord[];

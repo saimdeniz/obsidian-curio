@@ -5,7 +5,7 @@ import { createIcon } from './Icon';
 
 /**
  * Zero-Win32 Editorial Archive Date Picker Popover.
- * Opens an anchored monthly mini-calendar relative to `.beacon-root`,
+ * Opens an anchored monthly mini-calendar relative to `.curio-root`,
  * with Month/Year stepping, Today shortcut, and Clear button.
  */
 export function openEditorialDatePicker(params: {

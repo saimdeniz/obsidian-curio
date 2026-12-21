@@ -16,7 +16,7 @@ export interface ChartDatum {
 }
 
 /**
- * Maps a single-series bar value to Beacon's 4-step accent intensity ramp (`--bc-heat-1`..`--bc-heat-4`),
+ * Maps a single-series bar value to Curio's 4-step accent intensity ramp (`--bc-heat-1`..`--bc-heat-4`),
  * reserving `--bc-accent` for the peak bar so time & numeric charts glow cleanly in one cohesive hue.
  */
 export function intensityBarColor(value: number, max: number): string {

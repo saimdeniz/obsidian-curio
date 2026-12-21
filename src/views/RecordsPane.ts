@@ -1,5 +1,5 @@
 import { Notice, TFile, type App } from 'obsidian';
-import type { BeaconSettings, DrilldownFilter, FilterGroup, FilterOperator, PropertyType, SavedBaseView, SpaceConfig, TableSummaryType, VaultRecord } from '../types';
+import type { CurioSettings, DrilldownFilter, FilterGroup, FilterOperator, PropertyType, SavedBaseView, SpaceConfig, TableSummaryType, VaultRecord } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
 import { QueryEngine, cloneFilterGroup, getRecordSearchHaystack } from '../core/QueryEngine';
 import { uid } from '../core/utils';
@@ -29,7 +29,7 @@ import {
 export interface RecordsPaneCallbacks {
 	app: App;
 	studioRoot: HTMLElement;
-	settings: BeaconSettings;
+	settings: CurioSettings;
 	spaceIndex: SpaceIndex;
 	onSave: (fullRefresh?: boolean) => Promise<void>;
 	onOpenSettings: () => void;

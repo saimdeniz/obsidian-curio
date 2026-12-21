@@ -1,5 +1,5 @@
 import { FuzzySuggestModal, type App, type FuzzyMatch } from 'obsidian';
-import type { BeaconSettings, SpaceConfig, StudioViewMode, VaultRecord } from '../types';
+import type { CurioSettings, SpaceConfig, StudioViewMode, VaultRecord } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
 import { safeStr } from '../core/utils';
 import { t } from '../i18n';
@@ -18,16 +18,16 @@ export interface QuickJumpTarget {
 }
 
 /**
- * Obsidian FuzzySuggestModal for instant keyboard jumping across ALL Beacon Spaces,
+ * Obsidian FuzzySuggestModal for instant keyboard jumping across ALL Curio Spaces,
  * Home, Profile, Dashboard sub-tabs, Saved Base Views, Records, Calendar, History, Notes, Shelves,
  * and records across every configured Space.
  */
-export class BeaconQuickSwitcherModal extends FuzzySuggestModal<QuickJumpTarget> {
+export class CurioQuickSwitcherModal extends FuzzySuggestModal<QuickJumpTarget> {
 	private recordsBySpace = new Map<string, { space: SpaceConfig; records: VaultRecord[] }>();
 
 	constructor(
 		app: App,
-		private settings: BeaconSettings,
+		private settings: CurioSettings,
 		private onPick: (target: QuickJumpTarget) => void,
 		private spaceIndex?: SpaceIndex,
 		private onOpenRecord?: (space: SpaceConfig, records: VaultRecord[], filePath: string) => void,

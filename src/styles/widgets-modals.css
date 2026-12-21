@@ -1,7 +1,7 @@
-/* Beacon — Category Directory Modal, Widget Builder v2 & Summary Card Modal */
+/* Curio — Category Directory Modal, Widget Builder v2 & Summary Card Modal */
 
 /* Full Category Directory Modal */
-.beacon-root .bc-modal-box.bc-dir-modal,
+.curio-root .bc-modal-box.bc-dir-modal,
 .bc-dir-modal {
 	width: min(560px, 94%);
 	max-width: 100%;
@@ -37,7 +37,7 @@
 	gap: 0;
 }
 
-.beacon-root.beacon-root button.bc-dir-row {
+.curio-root.curio-root button.bc-dir-row {
 	width: 100%;
 	flex-shrink: 0;
 	height: auto;
@@ -57,7 +57,7 @@
 	transition: background-color 0.12s ease;
 }
 
-.beacon-root.beacon-root button.bc-dir-row:hover {
+.curio-root.curio-root button.bc-dir-row:hover {
 	background: var(--bc-surface-subtle);
 }
 
@@ -121,7 +121,7 @@
 	transition: opacity 0.12s ease, color 0.12s ease;
 }
 
-.beacon-root.beacon-root button.bc-dir-row:hover .bc-dir-go {
+.curio-root.curio-root button.bc-dir-row:hover .bc-dir-go {
 	opacity: 1;
 	color: var(--bc-accent);
 }
@@ -150,14 +150,14 @@
 	margin-top: 0;
 }
 
-.beacon-root .bc-modal-box.bc-modal-builder.bc-wb-v2 {
+.curio-root .bc-modal-box.bc-modal-builder.bc-wb-v2 {
 	width: min(980px, 94%);
 	max-width: 100%;
 	height: min(680px, 92%);
 	max-height: 94%;
 }
 
-.beacon-root .bc-modal-builder.bc-wb-v2 .bc-modal-body {
+.curio-root .bc-modal-builder.bc-wb-v2 .bc-modal-body {
 	grid-template-columns: 420px minmax(0, 1fr);
 	gap: 20px;
 	padding: 16px 20px;
@@ -165,19 +165,19 @@
 	overflow: hidden;
 }
 
-.beacon-root .bc-modal-builder.bc-wb-v2 .bc-modal-form-col {
+.curio-root .bc-modal-builder.bc-wb-v2 .bc-modal-form-col {
 	min-height: 0;
 	overflow-y: auto;
 	overflow-x: hidden;
 	padding-right: 4px;
 }
 
-.beacon-root .bc-modal-builder.bc-wb-v2 .bc-modal-form-col > * {
+.curio-root .bc-modal-builder.bc-wb-v2 .bc-modal-form-col > * {
 	flex-shrink: 0;
 }
 
 /* Unified Summary Card Modal (IndexMetricModal v2 — Builder v2 Split) */
-.beacon-root .bc-modal-box.bc-modal-index.bc-wb-v2 {
+.curio-root .bc-modal-box.bc-modal-index.bc-wb-v2 {
 	width: min(820px, 94%);
 	max-width: 100%;
 	min-height: min(440px, 82%);
@@ -185,7 +185,7 @@
 	overflow: hidden;
 }
 
-.beacon-root .bc-modal-index.bc-wb-v2 .bc-modal-body {
+.curio-root .bc-modal-index.bc-wb-v2 .bc-modal-body {
 	flex: 1;
 	min-height: 0;
 	overflow: hidden;
@@ -195,14 +195,14 @@
 	padding: 16px 20px;
 }
 
-.beacon-root .bc-modal-index.bc-wb-v2 .bc-modal-form-col {
+.curio-root .bc-modal-index.bc-wb-v2 .bc-modal-form-col {
 	min-height: 0;
 	overflow-y: auto;
 	overflow-x: hidden;
 	padding-right: 4px;
 }
 
-.beacon-root .bc-modal-index.bc-wb-v2 .bc-modal-form-col > * {
+.curio-root .bc-modal-index.bc-wb-v2 .bc-modal-form-col > * {
 	flex-shrink: 0;
 }
 
@@ -244,7 +244,7 @@
 	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14);
 }
 
-.beacon-root[data-mode="light"] .bc-ix-preview-card {
+.curio-root[data-mode="light"] .bc-ix-preview-card {
 	box-shadow: 0 4px 16px rgba(26, 25, 22, 0.08);
 }
 
@@ -374,7 +374,7 @@
 	white-space: nowrap;
 }
 
-.beacon-root.beacon-root button.bc-wb-change-type-btn {
+.curio-root.curio-root button.bc-wb-change-type-btn {
 	height: 26px;
 	min-height: 26px;
 	padding: 0 9px;
@@ -390,7 +390,7 @@
 	gap: 8px;
 }
 
-.beacon-root.beacon-root button.bc-wb-back-btn {
+.curio-root.curio-root button.bc-wb-back-btn {
 	height: 24px;
 	min-height: 24px;
 	padding: 0 8px;
@@ -404,7 +404,7 @@
 	gap: 5px;
 }
 
-.beacon-root.beacon-root button.bc-wb-cat-pill {
+.curio-root.curio-root button.bc-wb-cat-pill {
 	height: 25px;
 	min-height: 25px;
 	padding: 0 9px;
@@ -422,12 +422,12 @@
 	transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease;
 }
 
-.beacon-root.beacon-root button.bc-wb-cat-pill:hover {
+.curio-root.curio-root button.bc-wb-cat-pill:hover {
 	border-color: var(--bc-border-strong);
 	color: var(--bc-ink);
 }
 
-.beacon-root.beacon-root button.bc-wb-cat-pill[data-active="true"] {
+.curio-root.curio-root button.bc-wb-cat-pill[data-active="true"] {
 	border-color: var(--bc-accent);
 	background: var(--bc-accent);
 	color: var(--bc-accent-fg);
@@ -438,7 +438,7 @@
 	gap: 7px;
 }
 
-.beacon-root.beacon-root .bc-wb-v2 button.bc-wb-type-card {
+.curio-root.curio-root .bc-wb-v2 button.bc-wb-type-card {
 	height: auto;
 	min-height: 64px;
 	padding: 9px 10px;
@@ -450,23 +450,23 @@
 	color: var(--bc-ink);
 }
 
-.beacon-root.beacon-root .bc-wb-v2 button.bc-wb-type-card:hover:not(:disabled) {
+.curio-root.curio-root .bc-wb-v2 button.bc-wb-type-card:hover:not(:disabled) {
 	border-color: var(--bc-border-strong);
 	background: var(--bc-surface-subtle);
 }
 
-.beacon-root.beacon-root .bc-wb-v2 button.bc-wb-type-card:disabled {
+.curio-root.curio-root .bc-wb-v2 button.bc-wb-type-card:disabled {
 	opacity: 0.42;
 	cursor: not-allowed;
 }
 
-.beacon-root.beacon-root .bc-wb-v2 button.bc-wb-type-card[data-active="true"] {
+.curio-root.curio-root .bc-wb-v2 button.bc-wb-type-card[data-active="true"] {
 	border-color: var(--bc-accent);
 	background: var(--bc-accent-soft);
 	color: var(--bc-ink);
 }
 
-.beacon-root.beacon-root .bc-wb-v2 button.bc-wb-type-card[data-active="true"] .bc-icon {
+.curio-root.curio-root .bc-wb-v2 button.bc-wb-type-card[data-active="true"] .bc-icon {
 	color: var(--bc-accent);
 }
 
@@ -510,7 +510,7 @@
 	gap: 7px;
 }
 
-.beacon-root.beacon-root button.bc-ix-addon-opt {
+.curio-root.curio-root button.bc-ix-addon-opt {
 	padding: 8px 10px;
 	background: var(--bc-bg);
 	border: 1px solid var(--bc-border);
@@ -527,12 +527,12 @@
 	transition: border-color 0.12s ease, background-color 0.12s ease;
 }
 
-.beacon-root.beacon-root button.bc-ix-addon-opt:hover {
+.curio-root.curio-root button.bc-ix-addon-opt:hover {
 	border-color: var(--bc-border-strong);
 	background: var(--bc-surface-subtle);
 }
 
-.beacon-root.beacon-root button.bc-ix-addon-opt[data-active="true"] {
+.curio-root.curio-root button.bc-ix-addon-opt[data-active="true"] {
 	border-color: var(--bc-accent);
 	background: var(--bc-accent-soft);
 }
@@ -631,7 +631,7 @@
 	overflow: hidden;
 }
 
-.beacon-root.beacon-root button.bc-wb-filter-toggle {
+.curio-root.curio-root button.bc-wb-filter-toggle {
 	width: 100%;
 	height: 34px;
 	min-height: 34px;
@@ -649,7 +649,7 @@
 	font-size: 11.5px;
 }
 
-.beacon-root.beacon-root button.bc-wb-filter-toggle:hover {
+.curio-root.curio-root button.bc-wb-filter-toggle:hover {
 	color: var(--bc-ink);
 	background: var(--bc-surface-subtle);
 }
@@ -690,7 +690,7 @@
 	padding-right: 8px;
 }
 
-.beacon-root.beacon-root button.bc-wb-color-toggle {
+.curio-root.curio-root button.bc-wb-color-toggle {
 	flex: 1;
 	min-width: 0;
 	height: 36px;
@@ -709,7 +709,7 @@
 	font-size: 12px;
 }
 
-.beacon-root.beacon-root button.bc-wb-color-toggle:hover {
+.curio-root.curio-root button.bc-wb-color-toggle:hover {
 	color: var(--bc-ink);
 	background: var(--bc-surface-subtle);
 }
@@ -742,7 +742,7 @@
 	white-space: nowrap;
 }
 
-.beacon-root.beacon-root button.bc-wb-color-reset {
+.curio-root.curio-root button.bc-wb-color-reset {
 	height: 22px;
 	min-height: 22px;
 	padding: 0 7px;
@@ -756,7 +756,7 @@
 	flex-shrink: 0;
 }
 
-.beacon-root.beacon-root button.bc-wb-color-reset:hover {
+.curio-root.curio-root button.bc-wb-color-reset:hover {
 	border-color: var(--bc-accent);
 	color: var(--bc-ink);
 }
@@ -795,31 +795,31 @@
 	border-radius: var(--bc-radius);
 }
 
-@container beacon (max-width: 820px) {
-	.beacon-root .bc-modal-builder.bc-wb-v2 .bc-modal-body,
-	.beacon-root .bc-modal-index.bc-wb-v2 .bc-modal-body {
+@container curio (max-width: 820px) {
+	.curio-root .bc-modal-builder.bc-wb-v2 .bc-modal-body,
+	.curio-root .bc-modal-index.bc-wb-v2 .bc-modal-body {
 		grid-template-columns: minmax(0, 1fr);
 		overflow-y: auto;
 		overflow-x: hidden;
 	}
-	.beacon-root .bc-modal-builder.bc-wb-v2 .bc-modal-form-col,
-	.beacon-root .bc-modal-builder.bc-wb-v2 .bc-modal-preview-col,
-	.beacon-root .bc-modal-index.bc-wb-v2 .bc-modal-form-col,
-	.beacon-root .bc-modal-index.bc-wb-v2 .bc-modal-preview-col {
+	.curio-root .bc-modal-builder.bc-wb-v2 .bc-modal-form-col,
+	.curio-root .bc-modal-builder.bc-wb-v2 .bc-modal-preview-col,
+	.curio-root .bc-modal-index.bc-wb-v2 .bc-modal-form-col,
+	.curio-root .bc-modal-index.bc-wb-v2 .bc-modal-preview-col {
 		overflow: visible;
 	}
-	.beacon-root .bc-modal-builder.bc-wb-v2 .bc-modal-preview-card {
+	.curio-root .bc-modal-builder.bc-wb-v2 .bc-modal-preview-card {
 		min-height: 240px;
 		max-height: 320px;
 	}
-	.beacon-root .bc-modal-index.bc-wb-v2 .bc-modal-preview-card {
+	.curio-root .bc-modal-index.bc-wb-v2 .bc-modal-preview-card {
 		min-height: 160px;
 	}
 }
 
-@container beacon (max-width: 760px) {
-	.beacon-root .bc-modal-builder.bc-wb-v2 .bc-modal-body,
-	.beacon-root .bc-modal-index.bc-wb-v2 .bc-modal-body {
+@container curio (max-width: 760px) {
+	.curio-root .bc-modal-builder.bc-wb-v2 .bc-modal-body,
+	.curio-root .bc-modal-index.bc-wb-v2 .bc-modal-body {
 		display: flex;
 		flex-direction: column;
 		gap: 14px;
@@ -827,28 +827,28 @@
 		overflow-y: auto;
 		overflow-x: hidden;
 	}
-	.beacon-root .bc-modal-builder.bc-wb-v2 .bc-modal-form-col,
-	.beacon-root .bc-modal-builder.bc-wb-v2 .bc-modal-preview-col,
-	.beacon-root .bc-modal-index.bc-wb-v2 .bc-modal-form-col,
-	.beacon-root .bc-modal-index.bc-wb-v2 .bc-modal-preview-col {
+	.curio-root .bc-modal-builder.bc-wb-v2 .bc-modal-form-col,
+	.curio-root .bc-modal-builder.bc-wb-v2 .bc-modal-preview-col,
+	.curio-root .bc-modal-index.bc-wb-v2 .bc-modal-form-col,
+	.curio-root .bc-modal-index.bc-wb-v2 .bc-modal-preview-col {
 		overflow: visible;
 		flex-shrink: 0;
 		padding-right: 0;
 	}
-	.beacon-root .bc-modal-builder.bc-wb-v2 .bc-modal-preview-card {
+	.curio-root .bc-modal-builder.bc-wb-v2 .bc-modal-preview-card {
 		min-height: 220px;
 		max-height: 300px;
 	}
-	.beacon-root .bc-modal-index.bc-wb-v2 .bc-modal-preview-card {
+	.curio-root .bc-modal-index.bc-wb-v2 .bc-modal-preview-card {
 		min-height: 140px;
 	}
-	.beacon-root .bc-modal-box.bc-wb-v2 .bc-modal-head,
-	.beacon-root .bc-modal-box.bc-wb-v2 .bc-modal-foot {
+	.curio-root .bc-modal-box.bc-wb-v2 .bc-modal-head,
+	.curio-root .bc-modal-box.bc-wb-v2 .bc-modal-foot {
 		padding: 0 14px;
 	}
 }
 
-@container beacon (max-width: 480px) {
+@container curio (max-width: 480px) {
 	.bc-wb-v2 .bc-wb-type-grid {
 		grid-template-columns: minmax(0, 1fr);
 	}
@@ -857,7 +857,7 @@
 
 /* ── Tur D: schema-aware unavailable widget types ────────────── */
 .bc-wb-type-card.is-unavailable,
-.beacon-root.beacon-root .bc-wb-v2 button.bc-wb-type-card.is-unavailable { opacity: 0.48; }
+.curio-root.curio-root .bc-wb-v2 button.bc-wb-type-card.is-unavailable { opacity: 0.48; }
 .bc-wb-type-unavail-badge {
 	display: inline-flex;
 	align-items: center;

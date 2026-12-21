@@ -1,4 +1,4 @@
-import type { BeaconSettings, SpaceConfig, VaultRecord } from '../../types';
+import type { CurioSettings, SpaceConfig, VaultRecord } from '../../types';
 import { DEFAULT_PROFILE } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { FormulaEngine } from '../../core/FormulaEngine';
@@ -15,7 +15,7 @@ import { t } from '../../i18n';
 
 export interface AwardsPaneCallbacks {
 	studioRoot: HTMLElement;
-	settings: BeaconSettings;
+	settings: CurioSettings;
 	spaceIndex: SpaceIndex;
 	onSave: (fullRefresh?: boolean) => Promise<void>;
 	onOpenInspector: (space: SpaceConfig, records: VaultRecord[], filePath: string) => void;

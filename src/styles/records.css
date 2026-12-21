@@ -1,4 +1,4 @@
-/* Beacon — Bases-Inspired Records Explorer, Table/Card Views, Popovers & Pagination */
+/* Curio — Bases-Inspired Records Explorer, Table/Card Views, Popovers & Pagination */
 
 .bc-bases-toolbar {
 	padding-bottom: 10px;
@@ -21,7 +21,7 @@
 }
 
 /* Flat borderless Bases-style view switcher button */
-.beacon-root.beacon-root button.bc-view-switcher-btn {
+.curio-root.curio-root button.bc-view-switcher-btn {
 	max-width: 240px;
 	padding: 0 8px;
 	gap: 6px;
@@ -29,7 +29,7 @@
 	color: var(--bc-ink);
 }
 
-.beacon-root.beacon-root button.bc-view-switcher-btn:hover {
+.curio-root.curio-root button.bc-view-switcher-btn:hover {
 	background-color: var(--bc-surface-subtle);
 }
 
@@ -55,7 +55,7 @@
 	flex-shrink: 0;
 }
 
-.beacon-root input.bc-bases-find-input {
+.curio-root input.bc-bases-find-input {
 	flex: 1 1 0;
 	min-width: 0;
 	height: 26px;
@@ -68,17 +68,17 @@
 	box-shadow: none;
 }
 
-.beacon-root input.bc-bases-find-input:focus {
+.curio-root input.bc-bases-find-input:focus {
 	outline: none;
 	border: none;
 	box-shadow: none;
 }
 
-.beacon-root input.bc-bases-find-input::placeholder {
+.curio-root input.bc-bases-find-input::placeholder {
 	color: var(--bc-ink-faint);
 }
 
-.beacon-root.beacon-root button.bc-bases-find-clear {
+.curio-root.curio-root button.bc-bases-find-clear {
 	width: 22px;
 	height: 22px;
 	min-height: 22px;
@@ -87,7 +87,7 @@
 	flex-shrink: 0;
 }
 
-.beacon-root.beacon-root button.bc-bases-find-clear:hover {
+.curio-root.curio-root button.bc-bases-find-clear:hover {
 	color: var(--bc-ink);
 }
 
@@ -105,7 +105,7 @@
 	flex-shrink: 0;
 }
 
-.beacon-root input.bc-views-search-in {
+.curio-root input.bc-views-search-in {
 	flex: 1 1 0;
 	min-width: 0;
 	height: 22px;
@@ -118,25 +118,25 @@
 	box-shadow: none;
 }
 
-.beacon-root input.bc-views-search-in:focus {
+.curio-root input.bc-views-search-in:focus {
 	outline: none;
 	border: none;
 	box-shadow: none;
 }
 
-.beacon-root input.bc-rec-search {
+.curio-root input.bc-rec-search {
 	width: 148px;
 	min-width: 112px;
 }
 
 /* Zero-shift active toolbar buttons (Obsidian Bases style: accent tint + color, 0px width expansion!) */
-.beacon-root.beacon-root .bc-bases-toolbar button.bc-tb-signal-btn[data-signal="true"] {
+.curio-root.curio-root .bc-bases-toolbar button.bc-tb-signal-btn[data-signal="true"] {
 	color: var(--bc-accent);
 	background-color: var(--bc-accent-soft);
 	border-color: transparent;
 }
 
-.beacon-root.beacon-root .bc-bases-toolbar button.bc-tb-signal-btn[data-signal="true"]:hover {
+.curio-root.curio-root .bc-bases-toolbar button.bc-tb-signal-btn[data-signal="true"]:hover {
 	color: var(--bc-accent);
 	background-color: color-mix(in srgb, var(--bc-accent) 22%, transparent);
 	border-color: transparent;
@@ -176,7 +176,7 @@
 	flex: 0 0 112px;
 }
 
-.beacon-root.beacon-root button.bc-sort-del-btn {
+.curio-root.curio-root button.bc-sort-del-btn {
 	width: 28px;
 	height: 28px;
 	min-height: 28px;
@@ -185,12 +185,12 @@
 	flex-shrink: 0;
 }
 
-.beacon-root.beacon-root button.bc-sort-del-btn:hover:not(:disabled) {
+.curio-root.curio-root button.bc-sort-del-btn:hover:not(:disabled) {
 	color: var(--bc-danger);
 	background-color: color-mix(in srgb, var(--bc-danger) 12%, transparent);
 }
 
-.beacon-root.beacon-root button.bc-pop-add-btn {
+.curio-root.curio-root button.bc-pop-add-btn {
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
@@ -208,12 +208,12 @@
 	transition: color 0.12s ease, background-color 0.12s ease;
 }
 
-.beacon-root.beacon-root button.bc-pop-add-btn:hover {
+.curio-root.curio-root button.bc-pop-add-btn:hover {
 	color: var(--bc-ink);
 	background-color: var(--bc-surface-subtle);
 }
 
-@container beacon (max-width: 780px) {
+@container curio (max-width: 780px) {
 	.bc-bases-toolbar {
 		gap: 8px;
 		padding-bottom: 10px;
@@ -225,19 +225,19 @@
 		gap: 5px;
 	}
 
-	.beacon-root.beacon-root .bc-bases-toolbar button.bc-btn {
+	.curio-root.curio-root .bc-bases-toolbar button.bc-btn {
 		padding: 0 8px;
 		gap: 5px;
 	}
 }
 
-@container beacon (max-width: 600px) {
+@container curio (max-width: 600px) {
 	.bc-bases-right {
 		width: 100%;
 		justify-content: flex-start;
 	}
 
-	.beacon-root input.bc-rec-search {
+	.curio-root input.bc-rec-search {
 		flex: 1 1 132px;
 		width: auto;
 	}
@@ -250,7 +250,7 @@
 	gap: 20px;
 }
 
-.beacon-root.beacon-root button.bc-group-header {
+.curio-root.curio-root button.bc-group-header {
 	width: 100%;
 	display: flex;
 	align-items: center;
@@ -267,15 +267,15 @@
 	transition: border-color 0.14s ease;
 }
 
-.beacon-root.beacon-root button.bc-group-header[data-collapsed="true"] {
+.curio-root.curio-root button.bc-group-header[data-collapsed="true"] {
 	margin-bottom: 0;
 }
 
-.beacon-root.beacon-root button.bc-group-header:hover {
+.curio-root.curio-root button.bc-group-header:hover {
 	border-bottom-color: var(--bc-border-strong);
 }
 
-.beacon-root.beacon-root button.bc-group-header:hover .bc-group-chev {
+.curio-root.curio-root button.bc-group-header:hover .bc-group-chev {
 	color: var(--bc-accent);
 }
 
@@ -415,7 +415,7 @@
 	padding: 0;
 }
 
-.beacon-root.beacon-root button.bc-th-sort-btn {
+.curio-root.curio-root button.bc-th-sort-btn {
 	width: 100%;
 	height: auto;
 	min-height: 34px;
@@ -439,18 +439,18 @@
 	transition: color 0.14s ease, background-color 0.14s ease;
 }
 
-.beacon-root.beacon-root button.bc-th-sort-btn:hover {
+.curio-root.curio-root button.bc-th-sort-btn:hover {
 	color: var(--bc-ink);
 	background-color: var(--bc-surface-subtle);
 }
 
-.beacon-root.beacon-root button.bc-th-sort-btn:focus-visible {
+.curio-root.curio-root button.bc-th-sort-btn:focus-visible {
 	outline: 1.5px solid var(--bc-accent);
 	outline-offset: -2px;
 	color: var(--bc-ink);
 }
 
-.beacon-root.beacon-root button.bc-th-sort-btn[data-sorted="true"] {
+.curio-root.curio-root button.bc-th-sort-btn[data-sorted="true"] {
 	color: var(--bc-ink);
 }
 
@@ -475,8 +475,8 @@
 	opacity: 0;
 }
 
-.beacon-root.beacon-root button.bc-th-sort-btn:hover .bc-th-sort-icon.is-idle,
-.beacon-root.beacon-root button.bc-th-sort-btn:focus-visible .bc-th-sort-icon.is-idle {
+.curio-root.curio-root button.bc-th-sort-btn:hover .bc-th-sort-icon.is-idle,
+.curio-root.curio-root button.bc-th-sort-btn:focus-visible .bc-th-sort-icon.is-idle {
 	opacity: 0.48;
 }
 
@@ -535,11 +535,11 @@
 	padding-top: 6px;
 }
 
-.beacon-root.beacon-root .bc-filter-row > input.bc-input {
+.curio-root.curio-root .bc-filter-row > input.bc-input {
 	min-width: 96px;
 }
 
-.beacon-root.beacon-root .bc-filter-row > div:not(.bc-dropdown) {
+.curio-root.curio-root .bc-filter-row > div:not(.bc-dropdown) {
 	min-width: 112px;
 }
 
@@ -582,7 +582,7 @@
 	white-space: nowrap;
 }
 
-.beacon-root.beacon-root button.bc-multi-val-chip-rm {
+.curio-root.curio-root button.bc-multi-val-chip-rm {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -598,12 +598,12 @@
 	cursor: pointer;
 }
 
-.beacon-root.beacon-root button.bc-multi-val-chip-rm:hover {
+.curio-root.curio-root button.bc-multi-val-chip-rm:hover {
 	color: var(--bc-danger);
 	background: color-mix(in srgb, var(--bc-danger) 14%, transparent);
 }
 
-.beacon-root.beacon-root input.bc-multi-val-in {
+.curio-root.curio-root input.bc-multi-val-in {
 	flex: 1 1 64px;
 	min-width: 56px;
 	height: 20px;
@@ -661,7 +661,7 @@
 	color: var(--bc-accent);
 }
 
-.beacon-root.beacon-root button.bc-prop-formula-btn {
+.curio-root.curio-root button.bc-prop-formula-btn {
 	width: 24px;
 	height: 24px;
 	min-height: 24px;
@@ -679,7 +679,7 @@
 	background-color: var(--bc-accent-soft);
 }
 
-.beacon-root.beacon-root button.bc-load-sentinel {
+.curio-root.curio-root button.bc-load-sentinel {
 	width: 100%;
 	height: 40px;
 	min-height: 40px;
@@ -697,7 +697,7 @@
 	transition: border-color 0.14s ease, color 0.14s ease;
 }
 
-.beacon-root.beacon-root button.bc-load-sentinel:hover {
+.curio-root.curio-root button.bc-load-sentinel:hover {
 	border-color: var(--bc-accent);
 	color: var(--bc-ink);
 }
@@ -726,7 +726,7 @@
 	flex-wrap: wrap;
 }
 
-.beacon-root.beacon-root button.bc-page-btn {
+.curio-root.curio-root button.bc-page-btn {
 	min-width: 28px;
 	height: 28px;
 	min-height: 28px;
@@ -744,31 +744,31 @@
 	transition: border-color 0.14s ease, color 0.14s ease, background-color 0.14s ease;
 }
 
-.beacon-root.beacon-root button.bc-page-btn.bc-page-nav {
+.curio-root.curio-root button.bc-page-btn.bc-page-nav {
 	padding: 0;
 	width: 28px;
 }
 
-.beacon-root.beacon-root button.bc-page-btn:hover:not(:disabled) {
+.curio-root.curio-root button.bc-page-btn:hover:not(:disabled) {
 	border-color: var(--bc-border-strong);
 	background-color: var(--bc-surface-elevated);
 	color: var(--bc-ink);
 }
 
-.beacon-root.beacon-root button.bc-page-btn.is-active {
+.curio-root.curio-root button.bc-page-btn.is-active {
 	border-color: var(--bc-accent);
 	background-color: var(--bc-accent);
 	color: var(--bc-accent-fg);
 	font-weight: 600;
 }
 
-.beacon-root.beacon-root button.bc-page-btn.is-active:hover {
+.curio-root.curio-root button.bc-page-btn.is-active:hover {
 	border-color: var(--bc-accent);
 	background-color: var(--bc-accent);
 	color: var(--bc-accent-fg);
 }
 
-.beacon-root.beacon-root button.bc-page-btn:disabled {
+.curio-root.curio-root button.bc-page-btn:disabled {
 	opacity: 0.35;
 	cursor: not-allowed;
 }
@@ -795,7 +795,7 @@
 	min-width: 0;
 }
 
-.beacon-root.beacon-root button.bc-view-pick {
+.curio-root.curio-root button.bc-view-pick {
 	flex: 1;
 	min-width: 0;
 	overflow: hidden;
@@ -839,7 +839,7 @@
 	background: var(--bc-surface-elevated);
 }
 
-.beacon-root input.bc-inline-cell-input {
+.curio-root input.bc-inline-cell-input {
 	width: 100%;
 	min-width: 72px;
 	height: 26px;
@@ -856,14 +856,14 @@
 	box-shadow: 0 0 0 2px var(--bc-accent-soft);
 }
 
-.beacon-root input.bc-inline-cell-input.is-invalid {
+.curio-root input.bc-inline-cell-input.is-invalid {
 	border-color: var(--bc-danger);
 	box-shadow: 0 0 0 2px rgba(180, 35, 24, 0.22);
 }
 
 
 /* ── Tur D: records toolbar icons + quick switcher badges ────── */
-.beacon-root.beacon-root button.bc-rec-icon-btn {
+.curio-root.curio-root button.bc-rec-icon-btn {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -879,8 +879,8 @@
 	cursor: pointer;
 	transition: color 120ms ease, border-color 120ms ease, background 120ms ease;
 }
-.beacon-root.beacon-root button.bc-rec-icon-btn:hover,
-.beacon-root.beacon-root button.bc-rec-icon-btn:focus-visible { color: var(--bc-ink); border-color: var(--bc-border-strong); background: var(--bc-surface-subtle); }
+.curio-root.curio-root button.bc-rec-icon-btn:hover,
+.curio-root.curio-root button.bc-rec-icon-btn:focus-visible { color: var(--bc-ink); border-color: var(--bc-border-strong); background: var(--bc-surface-subtle); }
 .bc-rec-icon-btn .bc-icon { width: 14px; height: 14px; }
 
 .bc-qs-space-badge,

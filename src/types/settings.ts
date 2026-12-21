@@ -396,17 +396,17 @@ export interface SavedDashboardTemplate {
 
 export interface AddonUserConfig {
 	enabled: boolean;
-	/** When undefined, Beacon uses the addon's default space matcher; when set, explicitly restricts to these space IDs. */
+	/** When undefined, Curio uses the addon's default space matcher; when set, explicitly restricts to these space IDs. */
 	linkedSpaceIds?: string[];
 }
 
-export interface BeaconSettings {
+export interface CurioSettings {
 	schemaVersion: number;
 	themeMode: ThemeMode;
 	locale: LocaleCode;
 	accentHex: string;             // User custom accent color (default: #C4452B editorial vermilion)
 	background: CanvasBackgroundConfig;
-	hideViewHeader: boolean;       // Hide Obsidian's native .view-header bar on Beacon leaf
+	hideViewHeader: boolean;       // Hide Obsidian's native .view-header bar on Curio leaf
 	pageWidth?: PageWidthMode;     // 'full' (edge-to-edge) | 'centered' (editorial max-width, Calendar & Banner stay full-bleed)
 	archiveBannerMode?: ArchiveBannerMode; // 'default' (Profile+sub-tabs) | 'profile_only' | 'hidden'
 	inspectorSortMode?: InspectorSortMode; // Side Inspector property ordering ('note' | 'type' | 'alpha')
@@ -415,7 +415,7 @@ export interface BeaconSettings {
 	listPageSize?: number;         // 24 | 48 | 96 | 120 (default: 48)
 	spaces: SpaceConfig[];         // Starts EMPTY ([]) — zero hardcoded tabs!
 	activeSpaceId: string;         // Active space.id (empty when no spaces exist)
-	addonConfig?: Record<string, AddonUserConfig>; // Per-addon enabled state & linked Spaces managed by Beacon
+	addonConfig?: Record<string, AddonUserConfig>; // Per-addon enabled state & linked Spaces managed by Curio
 	activeView: StudioViewMode;
 	activeTimeScope: TimeScope;
 	activeYear: number;
@@ -453,7 +453,7 @@ export const DEFAULT_BACKGROUND: CanvasBackgroundConfig = {
 	intensity: 0.35,
 };
 
-export const DEFAULT_SETTINGS: BeaconSettings = {
+export const DEFAULT_SETTINGS: CurioSettings = {
 	schemaVersion: 2,
 	themeMode: 'dark',
 	locale: 'en',

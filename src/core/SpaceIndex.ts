@@ -9,7 +9,7 @@ import type {
 } from '../types';
 import { daysBetweenInclusive, extractDate, formatDateUTC, isStrictDateString, toNumber } from './DateUtils';
 import { isRecordFavorite } from './FavoritesUtils';
-import { beaconExtensions } from './ExtensionRegistry';
+import { curioExtensions } from './ExtensionRegistry';
 import { evaluateFormula, FormulaEngine } from './FormulaEngine';
 import { QueryEngine } from './QueryEngine';
 import { lookupWikilinkProperty } from './WikilinkResolver';
@@ -94,7 +94,7 @@ export class SpaceIndex {
 	}
 
 	/**
-	 * Locates which Beacon Space owns a given vault markdown file path.
+	 * Locates which Curio Space owns a given vault markdown file path.
 	 * Searches already-cached Spaces first; when `spaces` is provided, lazily checks
 	 * uncached configured Spaces so cross-space wikilink jumps always resolve accurately.
 	 */
@@ -460,8 +460,8 @@ export class SpaceIndex {
 			? QueryEngine.filterRecords(rawRecords, { globalFilters: space.source.extraFilters, formulas: space.formulas })
 			: rawRecords;
 
-		// Merge virtual read-only fields from linked Beacon addons (never written to note YAML)
-		const addonFieldProviders = beaconExtensions.getRecordFieldsFor(space, records);
+		// Merge virtual read-only fields from linked Curio addons (never written to note YAML)
+		const addonFieldProviders = curioExtensions.getRecordFieldsFor(space, records);
 		const addonSchema: PropertyDescriptor[] = [];
 		if (addonFieldProviders.length > 0) {
 			const addonStats = new Map<string, { type: PropertyType; nonEmpty: number; uniq: Set<string>; samples: string[] }>();

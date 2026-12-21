@@ -1,5 +1,5 @@
 import { type App, Notice, TFile } from 'obsidian';
-import type { BeaconSettings, CalendarDimMode, CalendarLayoutMode, PosterDisplayConfig, SpaceConfig, VaultRecord } from '../types';
+import type { CurioSettings, CalendarDimMode, CalendarLayoutMode, PosterDisplayConfig, SpaceConfig, VaultRecord } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
 import { FormulaEngine } from '../core/FormulaEngine';
 import { extractDate, formatDateUTC } from '../core/DateUtils';
@@ -22,7 +22,7 @@ export type CalendarViewMode = 'week' | 'month' | 'year';
 
 export interface CalendarPaneCallbacks {
 	app?: App;
-	settings: BeaconSettings;
+	settings: CurioSettings;
 	spaceIndex: SpaceIndex;
 	onSave: (fullRefresh?: boolean) => Promise<void>;
 	onOpenSettings: () => void;

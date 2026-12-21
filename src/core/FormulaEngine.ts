@@ -284,7 +284,7 @@ export class FormulaEngine {
 }
 
 /**
- * Evaluates a Beacon formula expression against a property map or `VaultRecord`.
+ * Evaluates a Curio formula expression against a property map or `VaultRecord`.
  * Keeps 2-arg callers backward-compatible while supporting optional `FormulaEvalOptions`
  * (e.g. `resolveLookup` for strict read-only `lookup(linkValue, targetProp)`).
  */

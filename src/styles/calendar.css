@@ -1,4 +1,4 @@
-/* Beacon — Calendar v3 (Locked Split, Animated 54px Rail, Focus Box, List/Agenda & DnD) */
+/* Curio — Calendar v3 (Locked Split, Animated 54px Rail, Focus Box, List/Agenda & DnD) */
 
 .bc-cal-wrap {
 	width: 100%;
@@ -186,7 +186,7 @@
 	border-right: none;
 }
 
-@container beacon (max-width: 1040px) {
+@container curio (max-width: 1040px) {
 	.bc-cal-year-grid {
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 	}
@@ -198,7 +198,7 @@
 	}
 }
 
-@container beacon (max-width: 740px) {
+@container curio (max-width: 740px) {
 	.bc-cal-year-grid {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
@@ -210,7 +210,7 @@
 	}
 }
 
-@container beacon (max-width: 480px) {
+@container curio (max-width: 480px) {
 	.bc-cal-year-grid {
 		grid-template-columns: 1fr;
 	}
@@ -227,7 +227,7 @@
 	border-bottom: 1px solid var(--bc-border);
 }
 
-.beacon-root.beacon-root button.bc-cal-year-title {
+.curio-root.curio-root button.bc-cal-year-title {
 	font-size: 15px;
 	color: var(--bc-ink);
 	background: transparent;
@@ -236,7 +236,7 @@
 	padding: 0;
 }
 
-.beacon-root.beacon-root button.bc-cal-year-title:hover {
+.curio-root.curio-root button.bc-cal-year-title:hover {
 	color: var(--bc-accent);
 }
 
@@ -265,7 +265,7 @@
 	height: 22px;
 }
 
-.beacon-root.beacon-root button.bc-cal-mini-day {
+.curio-root.curio-root button.bc-cal-mini-day {
 	position: relative;
 	z-index: 1;
 	height: 22px;
@@ -284,23 +284,23 @@
 	transition: border-color 120ms ease, color 120ms ease, transform 120ms ease;
 }
 
-.beacon-root.beacon-root button.bc-cal-mini-day:hover {
+.curio-root.curio-root button.bc-cal-mini-day:hover {
 	border-color: var(--bc-ink);
 	color: var(--bc-ink);
 }
 
-.beacon-root.beacon-root button.bc-cal-mini-day[data-today="true"] {
+.curio-root.curio-root button.bc-cal-mini-day[data-today="true"] {
 	border-color: var(--bc-accent);
 	box-shadow: inset 0 0 0 1px var(--bc-accent);
 	color: var(--bc-accent);
 	font-weight: 700;
 }
 
-.beacon-root.beacon-root button.bc-cal-mini-day[data-today="true"][data-active="true"] {
+.curio-root.curio-root button.bc-cal-mini-day[data-today="true"][data-active="true"] {
 	box-shadow: 0 0 0 1.5px var(--bc-accent);
 }
 
-.beacon-root.beacon-root button.bc-cal-more {
+.curio-root.curio-root button.bc-cal-more {
 	width: fit-content;
 	padding: 2px 6px;
 	margin-top: 2px;
@@ -314,11 +314,11 @@
 	transition: border-color 0.12s ease;
 }
 
-.beacon-root.beacon-root button.bc-cal-more:hover {
+.curio-root.curio-root button.bc-cal-more:hover {
 	border-color: var(--bc-accent);
 }
 
-.beacon-root.beacon-root button.bc-cal-entry {
+.curio-root.curio-root button.bc-cal-entry {
 	width: 100%;
 	text-align: left;
 	display: flex;
@@ -336,7 +336,7 @@
 	transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease;
 }
 
-.beacon-root.beacon-root button.bc-cal-entry:hover {
+.curio-root.curio-root button.bc-cal-entry:hover {
 	border-color: var(--bc-accent);
 	background-color: var(--bc-surface-elevated);
 	transform: translateY(-1px);
@@ -424,7 +424,7 @@
 	gap: 4px;
 }
 
-.beacon-root.beacon-root button.bc-cal-step-btn {
+.curio-root.curio-root button.bc-cal-step-btn {
 	width: 26px;
 	height: 26px;
 	min-height: 26px;
@@ -497,7 +497,7 @@
 }
 
 /* Compact Card Metadata Multi-Select Popover */
-.beacon-root.beacon-root button.bc-cal-meta-trigger {
+.curio-root.curio-root button.bc-cal-meta-trigger {
 	width: 100%;
 	justify-content: space-between;
 	padding: 0 9px;
@@ -557,7 +557,7 @@
 	padding: 10px 6px;
 }
 
-.beacon-root.beacon-root button.bc-cal-rail-today {
+.curio-root.curio-root button.bc-cal-rail-today {
 	width: 40px;
 	padding: 4px 2px 5px;
 	display: flex;
@@ -573,7 +573,7 @@
 	transition: border-color 140ms ease, background-color 140ms ease;
 }
 
-.beacon-root.beacon-root button.bc-cal-rail-today:hover {
+.curio-root.curio-root button.bc-cal-rail-today:hover {
 	border-color: var(--bc-accent);
 	background: var(--bc-accent-soft);
 }
@@ -616,7 +616,7 @@
 	overflow: hidden;
 }
 
-.beacon-root.beacon-root button.bc-cal-rail-step-btn {
+.curio-root.curio-root button.bc-cal-rail-step-btn {
 	height: 20px;
 	min-height: 20px;
 	display: inline-flex;
@@ -628,11 +628,11 @@
 	transition: background-color 120ms ease, color 120ms ease;
 }
 
-.beacon-root.beacon-root button.bc-cal-rail-step-btn:first-child {
+.curio-root.curio-root button.bc-cal-rail-step-btn:first-child {
 	border-right: 1px solid var(--bc-border);
 }
 
-.beacon-root.beacon-root button.bc-cal-rail-step-btn:hover {
+.curio-root.curio-root button.bc-cal-rail-step-btn:hover {
 	background: var(--bc-surface-subtle);
 	color: var(--bc-ink);
 }
@@ -647,7 +647,7 @@
 	border-bottom: 1px solid var(--bc-border);
 }
 
-.beacon-root.beacon-root button.bc-cal-rail-icon-btn {
+.curio-root.curio-root button.bc-cal-rail-icon-btn {
 	width: 36px;
 	height: 30px;
 	min-height: 30px;
@@ -662,12 +662,12 @@
 	transition: background-color 130ms ease, color 130ms ease, border-color 130ms ease;
 }
 
-.beacon-root.beacon-root button.bc-cal-rail-icon-btn:hover {
+.curio-root.curio-root button.bc-cal-rail-icon-btn:hover {
 	background: var(--bc-surface-subtle);
 	color: var(--bc-ink);
 }
 
-.beacon-root.beacon-root button.bc-cal-rail-icon-btn[data-active="true"] {
+.curio-root.curio-root button.bc-cal-rail-icon-btn[data-active="true"] {
 	background: var(--bc-accent-soft);
 	border-color: var(--bc-accent);
 	color: var(--bc-accent);
@@ -680,7 +680,7 @@
 	gap: 4px;
 }
 
-.beacon-root.beacon-root button.bc-rail-week {
+.curio-root.curio-root button.bc-rail-week {
 	width: 100%;
 	height: 14px;
 	min-height: 14px;
@@ -694,11 +694,11 @@
 	transition: border-color 160ms ease, background-color 160ms ease;
 }
 
-.beacon-root.beacon-root button.bc-rail-week:hover {
+.curio-root.curio-root button.bc-rail-week:hover {
 	background: var(--bc-surface-subtle);
 }
 
-.beacon-root.beacon-root button.bc-rail-week.is-active {
+.curio-root.curio-root button.bc-rail-week.is-active {
 	border-color: var(--bc-accent);
 	background: var(--bc-accent-soft);
 }
@@ -741,7 +741,7 @@
 	justify-content: center;
 }
 
-.beacon-root.beacon-root button.bc-cal-collapse-btn {
+.curio-root.curio-root button.bc-cal-collapse-btn {
 	height: 28px;
 	min-height: 28px;
 	padding: 0 8px;
@@ -850,7 +850,7 @@
 	line-height: 1;
 }
 
-.beacon-root.beacon-root button.bc-cal-day-btn {
+.curio-root.curio-root button.bc-cal-day-btn {
 	background: transparent;
 	border: none;
 	padding: 0;
@@ -874,11 +874,11 @@
 	transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.beacon-root.beacon-root .bc-cal-shell button.bc-poster-card {
+.curio-root.curio-root .bc-cal-shell button.bc-poster-card {
 	transition: border-color 160ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, opacity 140ms ease;
 }
 
-.beacon-root.beacon-root .bc-cal-shell button.bc-poster-card:hover {
+.curio-root.curio-root .bc-cal-shell button.bc-poster-card:hover {
 	border-color: var(--bc-accent);
 	transform: translateY(-2px);
 	box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
@@ -969,7 +969,7 @@
 	gap: 10px;
 }
 
-.beacon-root.beacon-root .bc-today-band.bc-today-band {
+.curio-root.curio-root .bc-today-band.bc-today-band {
 	background: var(--bc-accent-soft);
 	border-left: 3px solid var(--bc-accent);
 }
@@ -978,7 +978,7 @@
 	color: var(--bc-accent);
 }
 
-.beacon-root.beacon-root button.bc-cal-day-bar-left {
+.curio-root.curio-root button.bc-cal-day-bar-left {
 	background: transparent;
 	border: none;
 	padding: 0;
@@ -1129,7 +1129,7 @@
 	cursor: grabbing;
 }
 
-.beacon-root.beacon-root .bc-drop-target.bc-drop-target {
+.curio-root.curio-root .bc-drop-target.bc-drop-target {
 	outline: 2px dashed var(--bc-accent);
 	outline-offset: -2px;
 	background: var(--bc-accent-soft);
@@ -1228,27 +1228,27 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.beacon-root.beacon-root .bc-cal-sidebar,
-	.beacon-root.beacon-root .bc-mini-focus-box,
-	.beacon-root.beacon-root .bc-cal-shell .bc-poster-img,
-	.beacon-root.beacon-root .bc-cal-agenda-thumb img,
-	.beacon-root.beacon-root .bc-cal-shell button.bc-poster-card,
-	.beacon-root.beacon-root .bc-rail-week-fill {
+	.curio-root.curio-root .bc-cal-sidebar,
+	.curio-root.curio-root .bc-mini-focus-box,
+	.curio-root.curio-root .bc-cal-shell .bc-poster-img,
+	.curio-root.curio-root .bc-cal-agenda-thumb img,
+	.curio-root.curio-root .bc-cal-shell button.bc-poster-card,
+	.curio-root.curio-root .bc-rail-week-fill {
 		transition: none;
 	}
-	.beacon-root.beacon-root .bc-cal-stage.anim-prev,
-	.beacon-root.beacon-root .bc-cal-stage.anim-next,
-	.beacon-root.beacon-root .bc-cal-stage.anim-rise,
-	.beacon-root.beacon-root .bc-cal-stage.anim-prev .bc-cal-card-enter,
-	.beacon-root.beacon-root .bc-cal-stage.anim-next .bc-cal-card-enter,
-	.beacon-root.beacon-root .bc-cal-stage.anim-rise .bc-cal-card-enter,
-	.beacon-root.beacon-root .bc-day-pulse {
+	.curio-root.curio-root .bc-cal-stage.anim-prev,
+	.curio-root.curio-root .bc-cal-stage.anim-next,
+	.curio-root.curio-root .bc-cal-stage.anim-rise,
+	.curio-root.curio-root .bc-cal-stage.anim-prev .bc-cal-card-enter,
+	.curio-root.curio-root .bc-cal-stage.anim-next .bc-cal-card-enter,
+	.curio-root.curio-root .bc-cal-stage.anim-rise .bc-cal-card-enter,
+	.curio-root.curio-root .bc-day-pulse {
 		animation: none;
 	}
 }
 
 /* ── Calendar Responsive Breakpoints ────────────────────────────────────── */
-@container beacon (max-width: 1120px) {
+@container curio (max-width: 1120px) {
 	.bc-cal-sidebar {
 		width: 220px;
 		flex: 0 0 220px;
@@ -1265,7 +1265,7 @@
 	}
 }
 
-@container beacon (max-width: 860px) {
+@container curio (max-width: 860px) {
 	.bc-cal-shell {
 		flex-direction: column;
 	}
@@ -1311,7 +1311,7 @@
 		display: none;
 	}
 
-	.beacon-root.beacon-root .bc-cal-sidebar.is-collapsed button.bc-cal-rail-today {
+	.curio-root.curio-root .bc-cal-sidebar.is-collapsed button.bc-cal-rail-today {
 		width: auto;
 		height: 28px;
 		min-height: 28px;
@@ -1353,7 +1353,7 @@
 		flex-shrink: 0;
 	}
 
-	.beacon-root.beacon-root .bc-cal-sidebar.is-collapsed button.bc-cal-rail-icon-btn {
+	.curio-root.curio-root .bc-cal-sidebar.is-collapsed button.bc-cal-rail-icon-btn {
 		width: 28px;
 		height: 28px;
 		min-height: 28px;
@@ -1377,7 +1377,7 @@
 	}
 }
 
-@container beacon (max-width: 600px) {
+@container curio (max-width: 600px) {
 	.bc-cal-body-host,
 	.bc-cal-canvas {
 		overflow-x: auto;
@@ -1399,7 +1399,7 @@
 	}
 }
 
-@container beacon (max-width: 480px) {
+@container curio (max-width: 480px) {
 	.bc-cal-agenda-row {
 		flex-wrap: wrap;
 		align-items: flex-start;
@@ -1425,23 +1425,23 @@
 }
 
 @media (pointer: coarse), (hover: none) {
-	.beacon-root.beacon-root button.bc-cal-step-btn {
+	.curio-root.curio-root button.bc-cal-step-btn {
 		width: 34px;
 		height: 34px;
 		min-height: 34px;
 	}
 
-	.beacon-root.beacon-root button.bc-cal-rail-step-btn {
+	.curio-root.curio-root button.bc-cal-rail-step-btn {
 		height: 30px;
 		min-height: 30px;
 	}
 
-	.beacon-root.beacon-root button.bc-rail-week {
+	.curio-root.curio-root button.bc-rail-week {
 		height: 24px;
 		min-height: 24px;
 	}
 
-	.beacon-root.beacon-root button.bc-cal-mini-day {
+	.curio-root.curio-root button.bc-cal-mini-day {
 		height: 30px;
 		min-height: 30px;
 	}
@@ -1454,14 +1454,14 @@
 
 /* ── Tur D: secondary date layer ─────────────────────────────── */
 .bc-cal-entry.is-secondary,
-.beacon-root.beacon-root button.bc-cal-entry.is-secondary {
+.curio-root.curio-root button.bc-cal-entry.is-secondary {
 	background: var(--bc-hue-2-soft);
 	border: 1px dashed var(--bc-hue-2);
 	border-left-style: dashed;
 	color: var(--bc-ink-muted);
 	opacity: 0.9;
 }
-.beacon-root.beacon-root button.bc-cal-entry.is-secondary:hover { background: var(--bc-hue-2-soft); border-style: solid; color: var(--bc-ink); }
+.curio-root.curio-root button.bc-cal-entry.is-secondary:hover { background: var(--bc-hue-2-soft); border-style: solid; color: var(--bc-ink); }
 .bc-cal-sec-dot {
 	display: inline-block;
 	width: 6px;
@@ -1526,7 +1526,7 @@
 	gap: 6px;
 }
 
-.beacon-root.beacon-root button.bc-cal-preset-add-btn {
+.curio-root.curio-root button.bc-cal-preset-add-btn {
 	background: transparent;
 	border: none;
 	padding: 1px 4px;
@@ -1538,7 +1538,7 @@
 	transition: color 0.12s ease;
 }
 
-.beacon-root.beacon-root button.bc-cal-preset-add-btn:hover {
+.curio-root.curio-root button.bc-cal-preset-add-btn:hover {
 	color: var(--bc-accent);
 }
 
@@ -1549,14 +1549,14 @@
 	margin-top: 6px;
 }
 
-.beacon-root input.bc-cal-preset-input {
+.curio-root input.bc-cal-preset-input {
 	flex: 1 1 0;
 	min-width: 0;
 	height: 26px;
 	font-size: 11.5px;
 }
 
-.beacon-root.beacon-root button.bc-cal-preset-ok {
+.curio-root.curio-root button.bc-cal-preset-ok {
 	width: 26px;
 	height: 26px;
 	min-height: 26px;
@@ -1586,7 +1586,7 @@
 	background: var(--bc-accent-soft);
 }
 
-.beacon-root.beacon-root button.bc-cal-preset-pick {
+.curio-root.curio-root button.bc-cal-preset-pick {
 	background: transparent;
 	border: none;
 	padding: 3px 7px;
@@ -1606,7 +1606,7 @@
 	font-weight: 500;
 }
 
-.beacon-root.beacon-root button.bc-cal-preset-del {
+.curio-root.curio-root button.bc-cal-preset-del {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -1623,7 +1623,7 @@
 	opacity: 0.6;
 }
 
-.beacon-root.beacon-root button.bc-cal-preset-del:hover {
+.curio-root.curio-root button.bc-cal-preset-del:hover {
 	color: var(--bc-danger);
 	opacity: 1;
 }

@@ -1,21 +1,21 @@
 import { Plugin, type TAbstractFile } from 'obsidian';
 import './styles/index.css';
-import { DEFAULT_BACKGROUND, DEFAULT_SETTINGS, type BeaconSettings, type DrilldownFilter, type SpaceConfig, type VaultRecord } from './types';
+import { DEFAULT_BACKGROUND, DEFAULT_SETTINGS, type CurioSettings, type DrilldownFilter, type SpaceConfig, type VaultRecord } from './types';
 import { SpaceIndex } from './core/SpaceIndex';
 import { resolveThemeMode } from './core/ColorEngine';
-import { beaconExtensions, type BeaconExtensionAPI } from './core/ExtensionRegistry';
+import { curioExtensions, type CurioExtensionAPI } from './core/ExtensionRegistry';
 import { renderSharedCollectionView } from './views/records/CollectionViewHost';
 import { setLocale, t } from './i18n';
-import { BeaconStudioView, VIEW_TYPE_BEACON } from './views/BeaconStudioView';
+import { CurioStudioView, VIEW_TYPE_CURIO } from './views/CurioStudioView';
 import { STATS_OVERVIEW_TAB_ID } from './views/dashboard/CrossSpaceOverview';
-import { BeaconSettingTab } from './settings/BeaconSettingTab';
-import { BeaconQuickSwitcherModal } from './ui/QuickSwitcherModal';
+import { CurioSettingTab } from './settings/CurioSettingTab';
+import { CurioQuickSwitcherModal } from './ui/QuickSwitcherModal';
 import { destroyAllPopoverListeners, destroyChartTooltip } from './ui/primitives';
 
-export default class BeaconPlugin extends Plugin {
-	settings: BeaconSettings = { ...DEFAULT_SETTINGS };
+export default class CurioPlugin extends Plugin {
+	settings: CurioSettings = { ...DEFAULT_SETTINGS };
 	spaceIndex!: SpaceIndex;
-	readonly api: BeaconExtensionAPI = beaconExtensions.createPublicAPI();
+	readonly api: CurioExtensionAPI = curioExtensions.createPublicAPI();
 	private refreshTimer: number | null = null;
 	private saveQueue: Promise<void> = Promise.resolve();
 
@@ -24,7 +24,7 @@ export default class BeaconPlugin extends Plugin {
 		await this.loadSettings();
 		setLocale(this.settings.locale);
 
-		beaconExtensions.configureHost({
+		curioExtensions.configureHost({
 			getTheme: () => ({
 				mode: resolveThemeMode(this.settings.themeMode),
 				accentHex: this.settings.accentHex,
@@ -52,11 +52,11 @@ export default class BeaconPlugin extends Plugin {
 		});
 
 		// Invalidate SpaceIndex whenever addons register/update virtual fields or data changes
-		beaconExtensions.onChange(() => {
+		curioExtensions.onChange(() => {
 			this.spaceIndex.invalidate();
 		});
 
-		this.registerView(VIEW_TYPE_BEACON, leaf => new BeaconStudioView(leaf, this));
+		this.registerView(VIEW_TYPE_CURIO, leaf => new CurioStudioView(leaf, this));
 
 		this.addRibbonIcon('compass', t('app_name'), () => {
 			void this.openStudio();
@@ -72,7 +72,7 @@ export default class BeaconPlugin extends Plugin {
 			id: 'quick-switch',
 			name: t('cmd_quick_switch'),
 			callback: () => {
-				new BeaconQuickSwitcherModal(
+				new CurioQuickSwitcherModal(
 					this.app,
 					this.settings,
 					(target) => {
@@ -164,8 +164,8 @@ export default class BeaconPlugin extends Plugin {
 			id: 'toggle-edit-mode',
 			name: t('cmd_toggle_edit'),
 			callback: () => {
-				const leaf = this.getActiveBeaconLeaf();
-				if (leaf?.view instanceof BeaconStudioView) {
+				const leaf = this.getActiveCurioLeaf();
+				if (leaf?.view instanceof CurioStudioView) {
 					this.app.workspace.setActiveLeaf(leaf, { focus: true });
 					leaf.view.toggleEditMode();
 				}
@@ -177,8 +177,8 @@ export default class BeaconPlugin extends Plugin {
 			name: t('cmd_pick_random'),
 			callback: async () => {
 				await this.openStudio('records');
-				const leaf = this.getActiveBeaconLeaf();
-				if (leaf?.view instanceof BeaconStudioView) {
+				const leaf = this.getActiveCurioLeaf();
+				if (leaf?.view instanceof CurioStudioView) {
 					leaf.view.pickRandomRecord();
 				}
 			},
@@ -188,8 +188,8 @@ export default class BeaconPlugin extends Plugin {
 			id: 'jump-today',
 			name: t('cmd_jump_today'),
 			callback: () => {
-				const leaf = this.getActiveBeaconLeaf();
-				if (leaf?.view instanceof BeaconStudioView) {
+				const leaf = this.getActiveCurioLeaf();
+				if (leaf?.view instanceof CurioStudioView) {
 					leaf.view.jumpToToday();
 				}
 			},
@@ -199,8 +199,8 @@ export default class BeaconPlugin extends Plugin {
 			id: 'period-prev',
 			name: t('cmd_period_prev'),
 			callback: () => {
-				const leaf = this.getActiveBeaconLeaf();
-				if (leaf?.view instanceof BeaconStudioView) {
+				const leaf = this.getActiveCurioLeaf();
+				if (leaf?.view instanceof CurioStudioView) {
 					leaf.view.stepActivePeriod(-1);
 				}
 			},
@@ -210,14 +210,14 @@ export default class BeaconPlugin extends Plugin {
 			id: 'period-next',
 			name: t('cmd_period_next'),
 			callback: () => {
-				const leaf = this.getActiveBeaconLeaf();
-				if (leaf?.view instanceof BeaconStudioView) {
+				const leaf = this.getActiveCurioLeaf();
+				if (leaf?.view instanceof CurioStudioView) {
 					leaf.view.stepActivePeriod(1);
 				}
 			},
 		});
 
-		this.addSettingTab(new BeaconSettingTab(this.app, this));
+		this.addSettingTab(new CurioSettingTab(this.app, this));
 
 		// Live cache invalidation on vault / metadata updates (targeted & debounced refresh)
 		const scheduleFileRefresh = (file?: TAbstractFile, oldPath?: string) => {
@@ -225,8 +225,8 @@ export default class BeaconPlugin extends Plugin {
 			if (this.refreshTimer) window.clearTimeout(this.refreshTimer);
 			this.refreshTimer = window.setTimeout(() => {
 				this.refreshTimer = null;
-				for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_BEACON)) {
-					if (leaf.view instanceof BeaconStudioView) {
+				for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_CURIO)) {
+					if (leaf.view instanceof CurioStudioView) {
 						leaf.view.requestExternalRefresh();
 					}
 				}
@@ -275,14 +275,13 @@ export default class BeaconPlugin extends Plugin {
 		}));
 
 		this.registerEvent(this.app.workspace.on('active-leaf-change', leaf => {
-			if (leaf?.view instanceof BeaconStudioView) {
+			if (leaf?.view instanceof CurioStudioView) {
 				leaf.view.flushPendingRefresh();
 			}
 		}));
 
 		if (typeof window !== 'undefined') {
 			window.dispatchEvent(new CustomEvent('curio:api-ready', { detail: this.api }));
-			window.dispatchEvent(new CustomEvent('beacon:api-ready', { detail: this.api }));
 		}
 	}
 
@@ -291,13 +290,13 @@ export default class BeaconPlugin extends Plugin {
 			window.clearTimeout(this.refreshTimer);
 			this.refreshTimer = null;
 		}
-		beaconExtensions.clearAll();
+		curioExtensions.clearAll();
 		destroyAllPopoverListeners();
 		destroyChartTooltip();
 	}
 
 	async loadSettings(): Promise<void> {
-		const loaded = (await this.loadData()) as Partial<BeaconSettings> | null;
+		const loaded = (await this.loadData()) as Partial<CurioSettings> | null;
 		this.settings = {
 			...DEFAULT_SETTINGS,
 			...(loaded ?? {}),
@@ -323,24 +322,24 @@ export default class BeaconPlugin extends Plugin {
 	}
 
 	refreshLiveTheme(): void {
-		for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_BEACON)) {
-			if (leaf.view instanceof BeaconStudioView) {
+		for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_CURIO)) {
+			if (leaf.view instanceof CurioStudioView) {
 				leaf.view.applyLiveTheme();
 			}
 		}
-		beaconExtensions.emitThemeChange();
+		curioExtensions.emitThemeChange();
 	}
 
 	refreshOpenViews(): void {
-		for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_BEACON)) {
-			if (leaf.view instanceof BeaconStudioView) {
+		for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_CURIO)) {
+			if (leaf.view instanceof CurioStudioView) {
 				leaf.view.refresh();
 			}
 		}
 	}
 
 	async openStudio(
-		targetView?: BeaconSettings['activeView'],
+		targetView?: CurioSettings['activeView'],
 		targetSpaceId?: string,
 		targetDashboardTabId?: string,
 		options?: { statsOverview?: boolean; baseViewId?: string },
@@ -378,10 +377,10 @@ export default class BeaconPlugin extends Plugin {
 		}
 		if (dirty) await this.saveSettings(false);
 
-		const existing = this.app.workspace.getLeavesOfType(VIEW_TYPE_BEACON);
+		const existing = this.app.workspace.getLeavesOfType(VIEW_TYPE_CURIO);
 		if (existing.length > 0) {
 			this.app.workspace.setActiveLeaf(existing[0], { focus: true });
-			if (existing[0].view instanceof BeaconStudioView) {
+			if (existing[0].view instanceof CurioStudioView) {
 				const view = existing[0].view;
 				if (targetView || targetSpaceId || targetDashboardTabId || explicitStatsOverview !== undefined || options?.baseViewId) {
 					view.openTarget({
@@ -398,22 +397,22 @@ export default class BeaconPlugin extends Plugin {
 			return;
 		}
 		const leaf = this.app.workspace.getLeaf(false);
-		await leaf.setViewState({ type: VIEW_TYPE_BEACON, active: true });
-		if (explicitStatsOverview !== undefined && leaf.view instanceof BeaconStudioView) {
+		await leaf.setViewState({ type: VIEW_TYPE_CURIO, active: true });
+		if (explicitStatsOverview !== undefined && leaf.view instanceof CurioStudioView) {
 			leaf.view.setStatsOverviewMode(explicitStatsOverview);
 		}
 	}
 
-	private getActiveBeaconLeaf() {
-		const active = this.app.workspace.getActiveViewOfType(BeaconStudioView);
+	private getActiveCurioLeaf() {
+		const active = this.app.workspace.getActiveViewOfType(CurioStudioView);
 		if (active) return active.leaf;
-		return this.app.workspace.getLeavesOfType(VIEW_TYPE_BEACON)[0];
+		return this.app.workspace.getLeavesOfType(VIEW_TYPE_CURIO)[0];
 	}
 
 	async openStudioRecord(space: SpaceConfig, records: VaultRecord[], filePath: string): Promise<void> {
 		await this.openStudio(undefined, space.id);
-		const leaf = this.getActiveBeaconLeaf();
-		if (leaf?.view instanceof BeaconStudioView) {
+		const leaf = this.getActiveCurioLeaf();
+		if (leaf?.view instanceof CurioStudioView) {
 			leaf.view.openRecordInspector(space, records, filePath);
 		}
 	}
@@ -424,16 +423,16 @@ export default class BeaconPlugin extends Plugin {
 		drilldownFilter?: DrilldownFilter | null,
 	): Promise<void> {
 		await this.openStudio();
-		const leaf = this.getActiveBeaconLeaf();
-		if (leaf?.view instanceof BeaconStudioView) {
+		const leaf = this.getActiveCurioLeaf();
+		if (leaf?.view instanceof CurioStudioView) {
 			leaf.view.openAddonView(addonViewId, params, drilldownFilter);
 		}
 	}
 
 	async openStudioAddonSettings(addonId?: string): Promise<void> {
 		await this.openStudio();
-		const leaf = this.getActiveBeaconLeaf();
-		if (leaf?.view instanceof BeaconStudioView) {
+		const leaf = this.getActiveCurioLeaf();
+		if (leaf?.view instanceof CurioStudioView) {
 			leaf.view.openAddonSettings(addonId);
 		}
 	}

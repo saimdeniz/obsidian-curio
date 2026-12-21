@@ -1,12 +1,12 @@
-import type { BeaconSettings } from '../types';
+import type { CurioSettings } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
-import { beaconExtensions } from '../core/ExtensionRegistry';
+import { curioExtensions } from '../core/ExtensionRegistry';
 import { createEditorialToggle, createIcon } from '../ui/primitives';
 import { formatLocaleNumber, t } from '../i18n';
 
 export interface AddonsTabParams {
 	parent: HTMLElement;
-	settings: BeaconSettings;
+	settings: CurioSettings;
 	spaceIndex: SpaceIndex;
 	editingAddonId: string | null;
 	onSelectAddon: (id: string | null) => void;
@@ -16,8 +16,8 @@ export interface AddonsTabParams {
 
 /**
  * Renders the Settings -> Addons Master-Detail tab (1:1 visual parity with SpacesTab):
- * - Left sticky rail: installed Beacon addons with live status dot & linked space count
- * - Right Studio Card: Enable/Disable toggle + Beacon-owned Linked Spaces selector + Addon settings UI
+ * - Left sticky rail: installed Curio addons with live status dot & linked space count
+ * - Right Studio Card: Enable/Disable toggle + Curio-owned Linked Spaces selector + Addon settings UI
  */
 export function renderAddonsTab(params: AddonsTabParams): (() => void) | null {
 	const { parent, settings, spaceIndex, editingAddonId, onSelectAddon, rerender, onSave } = params;
@@ -31,7 +31,7 @@ export function renderAddonsTab(params: AddonsTabParams): (() => void) | null {
 	h2.classList.add('bc-s-1');
 	headLeft.createDiv({ text: t('set_addons_sub'), cls: 'bc-settings-sub' });
 
-	const addons = beaconExtensions.getAddons();
+	const addons = curioExtensions.getAddons();
 	if (!addons.length) {
 		const empty = sec.createDiv('bc-empty-state');
 		const ico = empty.createDiv();
@@ -50,7 +50,7 @@ export function renderAddonsTab(params: AddonsTabParams): (() => void) | null {
 		if (Array.isArray(cfg?.linkedSpaceIds)) {
 			return cfg.linkedSpaceIds.filter(id => settings.spaces.some(sp => sp.id === id));
 		}
-		const manifest = beaconExtensions.getAddonById(addonId);
+		const manifest = curioExtensions.getAddonById(addonId);
 		const matched: string[] = [];
 		for (const sp of settings.spaces) {
 			const recs = spaceIndex.getBaseRecords(sp);
@@ -77,7 +77,7 @@ export function renderAddonsTab(params: AddonsTabParams): (() => void) | null {
 
 	// ── Left Sticky Addon Rail ──────────────────────────────────────────────
 	for (const addon of addons) {
-		const enabled = beaconExtensions.isAddonEnabled(addon.id);
+		const enabled = curioExtensions.isAddonEnabled(addon.id);
 		const linkedIds = resolveLinkedIds(addon.id);
 		const linkedNames = settings.spaces
 			.filter(sp => linkedIds.includes(sp.id))
@@ -107,7 +107,7 @@ export function renderAddonsTab(params: AddonsTabParams): (() => void) | null {
 	}
 
 	// ── Right Unified Addon Detail Card (Matches SpacesTab .bc-set-card-head + .bc-set-card-body) ─
-	const enabled = beaconExtensions.isAddonEnabled(activeAddon.id);
+	const enabled = curioExtensions.isAddonEnabled(activeAddon.id);
 	const linkedIds = resolveLinkedIds(activeAddon.id);
 
 	const cardHead = editorCard.createDiv('bc-set-card-head bc-set-card-head-col');
@@ -131,7 +131,7 @@ export function renderAddonsTab(params: AddonsTabParams): (() => void) | null {
 			const cfg = ensureAddonCfg(activeAddon.id);
 			cfg.enabled = on;
 			await onSave(true);
-			beaconExtensions.emitChange();
+			curioExtensions.emitChange();
 			rerender();
 		},
 	});
@@ -142,7 +142,7 @@ export function renderAddonsTab(params: AddonsTabParams): (() => void) | null {
 
 	const cardBody = editorCard.createDiv('bc-set-card-body');
 
-	// Beacon-Owned Linked Spaces Selector
+	// Curio-Owned Linked Spaces Selector
 	const linkSec = cardBody.createDiv('bc-addon-link-sec');
 	linkSec.classList.add('bc-s-4');
 	const linkLbl = linkSec.createDiv({ text: t('set_addon_linked_spaces'), cls: 'bc-mono bc-addon-sec-lbl' });
@@ -168,12 +168,12 @@ export function renderAddonsTab(params: AddonsTabParams): (() => void) | null {
 			else next.add(sp.id);
 			cfg.linkedSpaceIds = Array.from(next);
 			await onSave(true);
-			beaconExtensions.emitChange();
+			curioExtensions.emitChange();
 			rerender();
 		};
 	}
 
-	// Addon-Provided Settings Body (rendered via Beacon's api.ui primitives!)
+	// Addon-Provided Settings Body (rendered via Curio's api.ui primitives!)
 	const bodyHost = cardBody.createDiv('bc-addon-settings-body');
 	if (!enabled) {
 		bodyHost.classList.add('bc-s-11');
@@ -183,13 +183,13 @@ export function renderAddonsTab(params: AddonsTabParams): (() => void) | null {
 		try {
 			const cleanup = activeAddon.renderSettings({
 				container: bodyHost,
-				ui: beaconExtensions.sharedUI,
+				ui: curioExtensions.sharedUI,
 				spaces: settings.spaces,
 				linkedSpaceIds: linkedIds,
 			});
 			if (typeof cleanup === 'function') addonSettingsCleanup = cleanup;
 		} catch (err) {
-			console.error(`[Beacon] Addon "${activeAddon.id}" settings failed:`, err);
+			console.error(`[Curio] Addon "${activeAddon.id}" settings failed:`, err);
 			bodyHost.createDiv({ text: t('addon_unavailable'), cls: 'bc-mono' });
 		}
 	} else {

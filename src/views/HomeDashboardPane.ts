@@ -1,5 +1,5 @@
 import type {
-	BeaconSettings,
+	CurioSettings,
 	DrilldownFilter,
 	FilterOperator,
 	FilterRule,
@@ -44,7 +44,7 @@ import { renderSpaceHeroBanner, renderYtdStrip } from './home/HomeHeroBanner';
 
 export interface HomeDashboardCallbacks {
 	studioRoot: HTMLElement;
-	settings: BeaconSettings;
+	settings: CurioSettings;
 	spaceIndex: SpaceIndex;
 	editMode: boolean;
 	onToggleEdit: (edit: boolean) => void;

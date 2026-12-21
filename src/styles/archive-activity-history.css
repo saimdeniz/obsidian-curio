@@ -13,7 +13,7 @@
 	line-height: 1;
 }
 
-.beacon-root.beacon-root button.bc-act-yr-step {
+.curio-root.curio-root button.bc-act-yr-step {
 	width: 28px;
 	height: 28px;
 	min-height: 28px;
@@ -29,7 +29,7 @@
 	box-shadow: none;
 }
 
-.beacon-root.beacon-root button.bc-act-yr-step:hover {
+.curio-root.curio-root button.bc-act-yr-step:hover {
 	color: var(--bc-ink);
 	border-color: var(--bc-border-strong);
 }
@@ -49,7 +49,7 @@
 }
 
 .bc-act-stat-box,
-.beacon-root.beacon-root button.bc-act-stat-box {
+.curio-root.curio-root button.bc-act-stat-box {
 	height: 96px;
 	min-height: 96px;
 	padding: 14px 17px;
@@ -66,16 +66,16 @@
 	transition: border-color 0.14s ease, background-color 0.14s ease;
 }
 
-.beacon-root.beacon-root button.bc-act-stat-box.is-clickable {
+.curio-root.curio-root button.bc-act-stat-box.is-clickable {
 	cursor: pointer;
 }
 
-.beacon-root.beacon-root button.bc-act-stat-box.is-clickable:hover {
+.curio-root.curio-root button.bc-act-stat-box.is-clickable:hover {
 	border-color: var(--bc-accent);
 	background: var(--bc-surface-subtle);
 }
 
-.beacon-root.beacon-root button.bc-act-stat-box.is-active {
+.curio-root.curio-root button.bc-act-stat-box.is-active {
 	border-color: var(--bc-accent);
 	background: color-mix(in srgb, var(--bc-accent) 12%, var(--bc-surface));
 }
@@ -130,7 +130,7 @@
 	min-width: 0;
 }
 
-.beacon-root.beacon-root button.bc-act-drill-chip {
+.curio-root.curio-root button.bc-act-drill-chip {
 	height: 22px;
 	min-height: 22px;
 	padding: 0 7px;
@@ -176,7 +176,7 @@
 	color: var(--bc-ink-faint);
 }
 
-.beacon-root.beacon-root button.bc-act-feed-line {
+.curio-root.curio-root button.bc-act-feed-line {
 	width: 100%;
 	min-height: 36px;
 	padding: 7px 8px;
@@ -193,11 +193,11 @@
 	box-shadow: none;
 }
 
-.beacon-root.beacon-root button.bc-act-feed-line:last-child {
+.curio-root.curio-root button.bc-act-feed-line:last-child {
 	border-bottom: none;
 }
 
-.beacon-root.beacon-root button.bc-act-feed-line:hover {
+.curio-root.curio-root button.bc-act-feed-line:hover {
 	background: var(--bc-surface-subtle);
 }
 
@@ -223,9 +223,9 @@
 	font-weight: 700;
 }
 
-.beacon-root[data-mode='light'] .bc-act-score-pill,
-.beacon-root[data-mode='light'] .bc-gauge-badge,
-.beacon-root[data-mode='light'] .bc-lst-sh-score {
+.curio-root[data-mode='light'] .bc-act-score-pill,
+.curio-root[data-mode='light'] .bc-gauge-badge,
+.curio-root[data-mode='light'] .bc-lst-sh-score {
 	color: #FAF8F3;
 }
 
@@ -284,8 +284,8 @@
 	text-align: center;
 }
 
-.beacon-root.beacon-root button.bc-act-mo-btn,
-.beacon-root.beacon-root button.bc-act-mat-lbl {
+.curio-root.curio-root button.bc-act-mo-btn,
+.curio-root.curio-root button.bc-act-mat-lbl {
 	height: auto;
 	min-height: 0;
 	padding: 2px 0;
@@ -298,16 +298,16 @@
 	cursor: pointer;
 }
 
-.beacon-root.beacon-root button.bc-act-mo-btn:disabled,
-.beacon-root.beacon-root button.bc-act-mat-lbl:disabled {
+.curio-root.curio-root button.bc-act-mo-btn:disabled,
+.curio-root.curio-root button.bc-act-mat-lbl:disabled {
 	opacity: 0.45;
 	cursor: default;
 }
 
-.beacon-root.beacon-root button.bc-act-mo-btn:not(:disabled):hover,
-.beacon-root.beacon-root button.bc-act-mat-lbl:not(:disabled):hover,
-.beacon-root.beacon-root button.bc-act-mo-btn.is-active,
-.beacon-root.beacon-root button.bc-act-mat-lbl.is-active {
+.curio-root.curio-root button.bc-act-mo-btn:not(:disabled):hover,
+.curio-root.curio-root button.bc-act-mat-lbl:not(:disabled):hover,
+.curio-root.curio-root button.bc-act-mo-btn.is-active,
+.curio-root.curio-root button.bc-act-mat-lbl.is-active {
 	color: var(--bc-accent);
 	font-weight: 700;
 }
@@ -324,7 +324,7 @@
 	gap: 6px;
 }
 
-.beacon-root.beacon-root button.bc-act-mat-lbl {
+.curio-root.curio-root button.bc-act-mat-lbl {
 	width: 28px;
 	text-align: left;
 	flex-shrink: 0;
@@ -365,7 +365,7 @@
 }
 
 .bc-act-habit-card,
-.beacon-root.beacon-root button.bc-act-habit-card {
+.curio-root.curio-root button.bc-act-habit-card {
 	height: auto;
 	min-height: 0;
 	padding: 18px 14px;
@@ -379,12 +379,12 @@
 	box-shadow: none;
 }
 
-.beacon-root.beacon-root button.bc-act-habit-card.is-clickable {
+.curio-root.curio-root button.bc-act-habit-card.is-clickable {
 	cursor: pointer;
 	transition: border-color 0.14s ease, background-color 0.14s ease;
 }
 
-.beacon-root.beacon-root button.bc-act-habit-card.is-clickable:hover {
+.curio-root.curio-root button.bc-act-habit-card.is-clickable:hover {
 	border-color: var(--bc-accent);
 	background: var(--bc-surface-subtle);
 }
@@ -464,7 +464,7 @@
 	color: var(--bc-ink-faint);
 }
 
-.beacon-root.beacon-root button.bc-diary-hm-toggle {
+.curio-root.curio-root button.bc-diary-hm-toggle {
 	justify-self: end;
 	height: 26px;
 	min-height: 26px;
@@ -479,7 +479,7 @@
 	gap: 5px;
 }
 
-.beacon-root.beacon-root button.bc-diary-hm-mo-pill {
+.curio-root.curio-root button.bc-diary-hm-mo-pill {
 	height: 26px;
 	min-height: 26px;
 	padding: 0 4px;
@@ -492,11 +492,11 @@
 	box-shadow: none;
 }
 
-.beacon-root.beacon-root button.bc-diary-hm-mo-pill[data-empty='true'] {
+.curio-root.curio-root button.bc-diary-hm-mo-pill[data-empty='true'] {
 	opacity: 0.45;
 }
 
-.beacon-root.beacon-root button.bc-diary-hm-mo-pill[data-active='true'] {
+.curio-root.curio-root button.bc-diary-hm-mo-pill[data-active='true'] {
 	background: var(--bc-accent);
 	border-color: var(--bc-accent);
 	color: var(--bc-accent-fg, #fff);
@@ -526,7 +526,7 @@
 	gap: 3px;
 }
 
-.beacon-root.beacon-root button.bc-hist-rail-date {
+.curio-root.curio-root button.bc-hist-rail-date {
 	padding: 0;
 	border: none;
 	background: transparent;
@@ -582,8 +582,8 @@
 	border-bottom: 1px solid var(--bc-border);
 }
 
-.beacon-root.beacon-root button.bc-notes-htab,
-.beacon-root.beacon-root button.bc-notes-htab-add {
+.curio-root.curio-root button.bc-notes-htab,
+.curio-root.curio-root button.bc-notes-htab-add {
 	height: 26px;
 	min-height: 26px;
 	padding: 0 9px;
@@ -599,18 +599,18 @@
 	box-shadow: none;
 }
 
-.beacon-root.beacon-root button.bc-notes-htab[data-active='true'] {
+.curio-root.curio-root button.bc-notes-htab[data-active='true'] {
 	border-color: var(--bc-accent);
 	background: var(--bc-accent-soft);
 	color: var(--bc-accent);
 }
 
-.beacon-root.beacon-root button.bc-notes-htab-add {
+.curio-root.curio-root button.bc-notes-htab-add {
 	border-style: dashed;
 	color: var(--bc-ink-faint);
 }
 
-.beacon-root.beacon-root button.bc-notes-htab-add:hover {
+.curio-root.curio-root button.bc-notes-htab-add:hover {
 	color: var(--bc-ink);
 	border-color: var(--bc-border-strong);
 }

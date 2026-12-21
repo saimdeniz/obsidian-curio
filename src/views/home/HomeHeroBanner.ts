@@ -1,5 +1,5 @@
 import type {
-	BeaconSettings,
+	CurioSettings,
 	DrilldownFilter,
 	FilterOperator,
 	FilterRule,
@@ -55,7 +55,7 @@ export interface HeroKpiItem {
 }
 
 export interface HeroBannerOptions {
-	settings: BeaconSettings;
+	settings: CurioSettings;
 	spaceIndex: SpaceIndex;
 	subtitleParts: string[];
 	editMode?: boolean;
@@ -186,7 +186,7 @@ export function renderHeroBanner(container: HTMLElement, opts: HeroBannerOptions
 export interface SpaceHeroBannerParams {
 	container: HTMLElement;
 	studioRoot: HTMLElement;
-	settings: BeaconSettings;
+	settings: CurioSettings;
 	spaceIndex: SpaceIndex;
 	space: SpaceConfig;
 	records: VaultRecord[];

@@ -1,5 +1,5 @@
 import type { BuiltinWidgetType, PropertyDescriptor, WidgetType } from '../../types';
-import { beaconExtensions, type BeaconWidgetExtension } from '../../core/ExtensionRegistry';
+import { curioExtensions, type CurioWidgetExtension } from '../../core/ExtensionRegistry';
 import { getWidgetTypeLabel, isAddonWidgetType, isWidgetTypeUnavailable } from '../../widgets/WidgetRegistry';
 import { createIcon } from '../primitives';
 import { getWidgetTypeMeta } from '../WidgetBuilderControls';
@@ -50,7 +50,7 @@ const WIDGET_DESC_KEYS: Partial<Record<BuiltinWidgetType, I18nKey>> = {
 
 export function getWidgetDescription(type: WidgetType): string {
 	if (isAddonWidgetType(type)) {
-		return beaconExtensions.getWidgetById(type)?.description ?? '';
+		return curioExtensions.getWidgetById(type)?.description ?? '';
 	}
 	const key = WIDGET_DESC_KEYS[type as BuiltinWidgetType];
 	return key ? t(key) : getWidgetTypeMeta(type).typesBadge;
@@ -64,7 +64,7 @@ export function renderWidgetTypePicker(params: {
 	activeType: WidgetType;
 	activeCategory: BuilderCategory;
 	hasPickedOnce: boolean;
-	addonWidgets?: BeaconWidgetExtension[];
+	addonWidgets?: CurioWidgetExtension[];
 	getCompatibleProperties: (type: WidgetType) => PropertyDescriptor[];
 	onSelectCategory: (cat: BuilderCategory) => void;
 	onBack: () => void;

@@ -1,14 +1,14 @@
-import type { BeaconSettings, SpaceConfig, StudioViewMode, TimeScope } from '../types';
+import type { CurioSettings, SpaceConfig, StudioViewMode, TimeScope } from '../types';
 import { DEFAULT_HEADER_TABS, DEFAULT_PROFILE } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
-import { beaconExtensions } from '../core/ExtensionRegistry';
+import { curioExtensions } from '../core/ExtensionRegistry';
 import { extractDate } from '../core/DateUtils';
 import { FormulaEngine } from '../core/FormulaEngine';
 import { attachListDragReorder, closePopoverForHost, createAnchoredPopover, createEditorialDropdown, createEditorialSegmented, createIcon } from '../ui/primitives';
 import { formatLocaleNumber, t, tList } from '../i18n';
 
 /** Steps Stats period backward (-1) or forward (+1) when in Year or Month scope. */
-export function stepStatsPeriod(settings: BeaconSettings, delta: -1 | 1): boolean {
+export function stepStatsPeriod(settings: CurioSettings, delta: -1 | 1): boolean {
 	if (settings.activeTimeScope === 'library') return false;
 	if (settings.activeTimeScope === 'month') {
 		if (delta < 0) {
@@ -28,7 +28,7 @@ export function stepStatsPeriod(settings: BeaconSettings, delta: -1 | 1): boolea
 }
 
 /** Jumps Stats active year/month to today when in Year or Month scope. */
-export function jumpStatsToToday(settings: BeaconSettings): boolean {
+export function jumpStatsToToday(settings: CurioSettings): boolean {
 	if (settings.activeTimeScope === 'library') return false;
 	const now = new Date();
 	const y = now.getUTCFullYear();
@@ -41,7 +41,7 @@ export function jumpStatsToToday(settings: BeaconSettings): boolean {
 
 export interface StudioTopBarParams {
 	host: HTMLElement;
-	settings: BeaconSettings;
+	settings: CurioSettings;
 	spaceIndex: SpaceIndex;
 	activeSpace: SpaceConfig | null;
 	editMode: boolean;
@@ -193,8 +193,8 @@ export function renderStudioTopBar(params: StudioTopBarParams): void {
 	}
 
 	const activeSpaceRecords = activeSpace ? spaceIndex.getBaseRecords(activeSpace) : [];
-	const addonGroups = activeSpace ? beaconExtensions.getAddonsWithSpaceViewsFor(activeSpace, activeSpaceRecords) : [];
-	const activeAddonExt = beaconExtensions.getSpaceViewById(activeAddonViewId);
+	const addonGroups = activeSpace ? curioExtensions.getAddonsWithSpaceViewsFor(activeSpace, activeSpaceRecords) : [];
+	const activeAddonExt = curioExtensions.getSpaceViewById(activeAddonViewId);
 	if (addonGroups.length > 0 && onOpenAddonView) {
 		const addonsLabel = t('nav_addons');
 		const addonsBtn = nav.createEl('button', {

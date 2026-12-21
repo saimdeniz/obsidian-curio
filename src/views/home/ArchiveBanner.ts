@@ -1,13 +1,13 @@
-import type { BeaconSettings, SpaceConfig, StudioViewMode } from '../../types';
+import type { CurioSettings, SpaceConfig, StudioViewMode } from '../../types';
 import { DEFAULT_PROFILE } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
-import { beaconExtensions, type BeaconSpaceViewExtension } from '../../core/ExtensionRegistry';
+import { curioExtensions, type CurioSpaceViewExtension } from '../../core/ExtensionRegistry';
 import { attachListDragReorder, closePopoverForHost, createAnchoredPopover, createIcon } from '../../ui/primitives';
 import { appendBannerSticker } from './BannerSticker';
 import { t } from '../../i18n';
 
 export interface PersistentBannerSyncParams {
-	settings: BeaconSettings;
+	settings: CurioSettings;
 	space: SpaceConfig | null;
 	spaceIndex: SpaceIndex;
 	activeView: StudioViewMode;
@@ -107,11 +107,11 @@ export class PersistentArchiveBanner {
 		const isAddonMode = activeView === 'addon';
 		let activeAddonId = '';
 		let activeAddonName = '';
-		let addonGroupViews: BeaconSpaceViewExtension[] = [];
-		let allAddonGroups: { addonId: string; addonName: string; views: BeaconSpaceViewExtension[] }[] = [];
+		let addonGroupViews: CurioSpaceViewExtension[] = [];
+		let allAddonGroups: { addonId: string; addonName: string; views: CurioSpaceViewExtension[] }[] = [];
 		if (isAddonMode) {
-			const activeExt = beaconExtensions.getSpaceViewById(activeAddonViewId);
-			allAddonGroups = beaconExtensions.getAddonsWithSpaceViewsFor(space, records);
+			const activeExt = curioExtensions.getSpaceViewById(activeAddonViewId);
+			allAddonGroups = curioExtensions.getAddonsWithSpaceViewsFor(space, records);
 			const matchedGroup = (activeExt && allAddonGroups.find(g => g.addonId === activeExt.addonId)) ?? allAddonGroups[0];
 			if (matchedGroup) {
 				activeAddonId = matchedGroup.addonId;
@@ -187,7 +187,7 @@ export class PersistentArchiveBanner {
 	private buildBannerShell(
 		space: SpaceConfig,
 		spaceIndex: SpaceIndex,
-		settings: BeaconSettings,
+		settings: CurioSettings,
 		profile: typeof DEFAULT_PROFILE,
 		showBanner: boolean,
 		recordCount: number,
@@ -275,13 +275,13 @@ export class PersistentArchiveBanner {
 	}
 
 	private buildSubNav(
-		settings: BeaconSettings,
+		settings: CurioSettings,
 		space: SpaceConfig,
 		isAddonMode: boolean,
 		activeAddonId: string,
 		addonName: string,
-		addonViews: BeaconSpaceViewExtension[],
-		allAddonGroups: { addonId: string; addonName: string; views: BeaconSpaceViewExtension[] }[],
+		addonViews: CurioSpaceViewExtension[],
+		allAddonGroups: { addonId: string; addonName: string; views: CurioSpaceViewExtension[] }[],
 	): void {
 		if (!this.barInnerEl) return;
 		this.barInnerEl.empty();

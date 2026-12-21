@@ -5,7 +5,7 @@ import type {
 	VaultRecord,
 } from '../../types';
 import { makeTabId } from '../../core/DashboardTabs';
-import { beaconExtensions } from '../../core/ExtensionRegistry';
+import { curioExtensions } from '../../core/ExtensionRegistry';
 import {
 	attachListDragReorder,
 	closePopoverForHost,
@@ -233,7 +233,7 @@ export function renderDashboardTabBar(params: {
 	editTabBtn.onclick = (ev) => {
 		ev.stopPropagation();
 		if (closePopoverForHost(editWrap, 'dtab-edit')) return;
-		const addonViews = beaconExtensions.getSpaceViewsFor(space, spaceRecords);
+		const addonViews = curioExtensions.getSpaceViewsFor(space, spaceRecords);
 		const pop = createAnchoredPopover({
 			host: editWrap,
 			key: 'dtab-edit',

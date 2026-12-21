@@ -1,5 +1,5 @@
 import { TFile, type App } from 'obsidian';
-import type { BeaconSettings, SpaceConfig, VaultRecord } from '../../types';
+import type { CurioSettings, SpaceConfig, VaultRecord } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { FormulaEngine } from '../../core/FormulaEngine';
 import { extractDate, formatDateUTC } from '../../core/DateUtils';
@@ -12,7 +12,7 @@ import { formatLocaleNumber, t, tList } from '../../i18n';
 
 export interface ActivityPaneCallbacks {
 	app: App;
-	settings: BeaconSettings;
+	settings: CurioSettings;
 	spaceIndex: SpaceIndex;
 	onOpenInspector: (space: SpaceConfig, records: VaultRecord[], filePath: string) => void;
 }

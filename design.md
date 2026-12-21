@@ -1,14 +1,14 @@
-# Beacon (`obsidian-beacon`) — Design System Constitution (`design.md`)
+# Curio (`obsidian-curio`) — Design System Constitution (`design.md`)
 
-> **Living Design Reference.** Every stylesheet, UI primitive, widget renderer, popover, and settings control in Beacon MUST strictly conform to the rules in this document. No ad-hoc pixel values, no OS/Win32 native form controls, no hardcoded strings, and no layout shift.
+> **Living Design Reference.** Every stylesheet, UI primitive, widget renderer, popover, and settings control in Curio MUST strictly conform to the rules in this document. No ad-hoc pixel values, no OS/Win32 native form controls, no hardcoded strings, and no layout shift.
 
 ---
 
 ## 1. Visual Philosophy — *Editorial Archive*
 
-Beacon is a self-contained **in-app studio** for Obsidian inspired by Swiss archival typography, literary journals, and precision broadsheet grids.
+Curio is a self-contained **in-app studio** for Obsidian inspired by Swiss archival typography, literary journals, and precision broadsheet grids.
 
-* **Independent Studio Atmosphere:** Beacon owns its own warm archival palette, typography pairing, and structural grid in both **Dark** and **Light** modes (configurable in Settings), rather than inheriting arbitrary Obsidian theme quirks.
+* **Independent Studio Atmosphere:** Curio owns its own warm archival palette, typography pairing, and structural grid in both **Dark** and **Light** modes (configurable in Settings), rather than inheriting arbitrary Obsidian theme quirks.
 * **Structure Through Hairlines, Never Glow:** Visual hierarchy comes from `1px` structural borders, `1.5px` section masthead rules, typographic contrast (Serif display figures vs. tabular Monospace metadata), and whitespace — **never** neon glows, decorative gradients, glassmorphism blur, or heavy drop shadows.
 * **Quiet By Default:** 98% of sessions are reading and exploration. Editing controls (`Edit` layout trigger, resize handles, pin/delete icons) stay invisible or whisper-quiet until the user enters Edit Mode.
 * **Minimal, Purposeful Copy:** Avoid explanatory paragraphs, filler subtitles, or redundant labels. Let numbers, property keys, and clear 1–2 word headings speak.
@@ -17,7 +17,7 @@ Beacon is a self-contained **in-app studio** for Obsidian inspired by Swiss arch
 
 ## 2. Color & Surface Token Architecture
 
-All styles are strictly scoped under `.beacon-root[data-mode="dark" | "light"]`. Zero global CSS leaks into Obsidian's workspace.
+All styles are strictly scoped under `.curio-root[data-mode="dark" | "light"]`. Zero global CSS leaks into Obsidian's workspace.
 
 ### 2.1 Base Surface & Ink Tokens
 
@@ -37,7 +37,7 @@ All styles are strictly scoped under `.beacon-root[data-mode="dark" | "light"]`.
 
 ### 2.2 Dynamic Custom Accent Engine (Zero Fixed Color Presets Required)
 
-Users choose **any** accent color via Beacon's custom 2D Editorial Color Picker (HSL plane + Hue bar + Hex input). From the chosen `(h, s, l)`, Beacon computes contrast-safe tokens automatically for the active mode:
+Users choose **any** accent color via Curio's custom 2D Editorial Color Picker (HSL plane + Hue bar + Hex input). From the chosen `(h, s, l)`, Curio computes contrast-safe tokens automatically for the active mode:
 
 * **Adaptive Luminance Clamp:**
   * Dark Mode: `safeL = clamp(l + 10, 54, 72)`, `safeS = clamp(s, 25, 82)`
@@ -93,7 +93,7 @@ Users choose **any** accent color via Beacon's custom 2D Editorial Color Picker 
 
 ## 5. Custom UI Primitives (Zero Win32 / Native OS Controls)
 
-Native browser `<select>`, `<input type="color">`, `<input type="checkbox">`, and `<input type="range">` default chrome are **strictly forbidden**. Beacon provides its own styled Editorial primitives in `src/ui/primitives/`:
+Native browser `<select>`, `<input type="color">`, `<input type="checkbox">`, and `<input type="range">` default chrome are **strictly forbidden**. Curio provides its own styled Editorial primitives in `src/ui/primitives/`:
 
 * `EditorialDropdown` — Click-outside & `Esc`-aware anchored popover (`1px solid var(--bc-border-strong)`), keyboard arrow navigation, optional search input.
 * `EditorialPopover` — Anchored panel for Bases (`Views`, `Configure View`, `Sort`, `Group`, `Filter`, `Properties`).
@@ -103,7 +103,7 @@ Native browser `<select>`, `<input type="color">`, `<input type="checkbox">`, an
 * `EditorialSlider` — Custom `3px` hairline track + `12×12px` square accent thumb.
 * `EditorialColorPicker` — Interactive 2D Saturation/Lightness canvas + Hue rail + Hex text input + live derived ramp preview.
 * `EditorialSidePanel` — Full-height right-docked `440px` slide-in Inspector Drawer (`border-left: 1.5px solid var(--bc-border-strong)`) with fixed header, scrollable body, and fixed Prev/Next footer.
-* `EditorialIcon` (`src/ui/primitives/Icon.ts`) — **Mandatory Lucide Icon Rule:** Every UI icon across Beacon (navigation, toolbars, dropdown chevrons, property type badges, close/delete actions, calendar/diary triggers, edit handles) MUST be rendered using Obsidian's built-in **Lucide** icon set via `createIcon()` / `setLucideIcon()` (wrapping `setIcon`). Raw Unicode glyph icons (`⊞`, `⇅`, `▽`, `≡`, `⚙`, `×`, `📅`, etc.) and ad-hoc inline UI SVGs are **strictly forbidden** (pure-SVG data visualization charts inside `src/widgets/` are exempt).
+* `EditorialIcon` (`src/ui/primitives/Icon.ts`) — **Mandatory Lucide Icon Rule:** Every UI icon across Curio (navigation, toolbars, dropdown chevrons, property type badges, close/delete actions, calendar/diary triggers, edit handles) MUST be rendered using Obsidian's built-in **Lucide** icon set via `createIcon()` / `setLucideIcon()` (wrapping `setIcon`). Raw Unicode glyph icons (`⊞`, `⇅`, `▽`, `≡`, `⚙`, `×`, `📅`, etc.) and ad-hoc inline UI SVGs are **strictly forbidden** (pure-SVG data visualization charts inside `src/widgets/` are exempt).
 
 ---
 
@@ -167,7 +167,7 @@ Every widget is **100% custom-created by the user** with custom title, property 
    * Pure chronological editorial ledger (no `+ Log Entry` button — pure reading + Side Inspector editing on click).
    * Shows an `In Progress` top band for notes where `Start Date` is set and `End Date` is empty, followed by monthly grouped entries with serif day numerals, optional cover thumbnail, `Start → End · Xd` span, and user-chosen metadata columns.
 6. **Dual-Mounted Editorial Settings:**
-   * Implemented as one shared controller mounted both inside **Obsidian Settings → Community Plugins → Beacon** (`PluginSettingTab`) AND accessible via the quiet `⚙` icon in the Studio topbar.
+   * Implemented as one shared controller mounted both inside **Obsidian Settings → Community Plugins → Curio** (`PluginSettingTab`) AND accessible via the quiet `⚙` icon in the Studio topbar.
    * Houses Theme Mode (`Dark`/`Light`), Language, Studio Custom Color Picker, Spaces & Field Roles Manager, and JSON Backup/Restore.
 
 ---

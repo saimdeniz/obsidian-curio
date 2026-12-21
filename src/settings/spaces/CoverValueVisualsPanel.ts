@@ -1,6 +1,6 @@
 import type { App } from 'obsidian';
 import type {
-	BeaconSettings,
+	CurioSettings,
 	CoverStudioConfig,
 	CoverValueStyle,
 	PropertyDescriptor,
@@ -30,7 +30,7 @@ import { t } from '../../i18n';
 export interface CoverValueVisualsParams {
 	parent: HTMLElement;
 	app: App;
-	settings: BeaconSettings;
+	settings: CurioSettings;
 	space: SpaceConfig;
 	studio: CoverStudioConfig;
 	spaceIndex: SpaceIndex;

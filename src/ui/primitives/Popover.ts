@@ -1,6 +1,6 @@
 /**
- * Manages anchored Editorial popovers mounted into the nearest `.beacon-root`
- * via `position: absolute` relative to `.beacon-root`'s own bounding rect.
+ * Manages anchored Editorial popovers mounted into the nearest `.curio-root`
+ * via `position: absolute` relative to `.curio-root`'s own bounding rect.
  * Subtracting `rootRect` from `hostRect` guarantees sub-pixel alignment even when
  * Obsidian's workspace leaf or Settings modal uses CSS transforms or `contain: layout`.
  */
@@ -142,7 +142,7 @@ export function createAnchoredPopover(params: {
 		}
 	}
 
-	const portalRoot = host.closest<HTMLElement>('.beacon-root') ?? doc.body;
+	const portalRoot = host.closest<HTMLElement>('.curio-root') ?? doc.body;
 	const el = portalRoot.createDiv('bc-popover bc-scroll');
 	el.classList.add('bc-s-143');
 	el.style.zIndex = String(9990 + popoverStack.length);

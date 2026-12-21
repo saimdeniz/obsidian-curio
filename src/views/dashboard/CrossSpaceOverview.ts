@@ -1,6 +1,6 @@
 import {
 	DEFAULT_OVERVIEW_BUILTINS,
-	type BeaconSettings,
+	type CurioSettings,
 	type OverviewBuiltinCardConfig,
 	type OverviewBuiltinId,
 	type SpaceConfig,
@@ -30,7 +30,7 @@ const EXCLUDE_DATE_KEY = '__none__';
 
 export interface CrossSpaceOverviewParams {
 	container: HTMLElement;
-	settings: BeaconSettings;
+	settings: CurioSettings;
 	spaceIndex: SpaceIndex;
 	editMode: boolean;
 	timeScope: TimeScope;
@@ -53,7 +53,7 @@ export interface SpaceSeriesSummary {
 	excluded: boolean;
 }
 
-export function ensureOverviewBuiltins(settings: BeaconSettings): OverviewBuiltinCardConfig[] {
+export function ensureOverviewBuiltins(settings: CurioSettings): OverviewBuiltinCardConfig[] {
 	if (!settings.statsOverview) {
 		settings.statsOverview = {
 			builtins: DEFAULT_OVERVIEW_BUILTINS.map(b => ({ ...b })),
@@ -78,7 +78,7 @@ export function ensureOverviewBuiltins(settings: BeaconSettings): OverviewBuilti
 
 function resolveSpaceDateKey(
 	space: SpaceConfig,
-	settings: BeaconSettings,
+	settings: CurioSettings,
 ): { key: string | null; excluded: boolean; autoKey: string | null } {
 	const autoKey = space.features.diaryEndDate ?? space.roles.primaryDate ?? null;
 	const override = settings.statsOverview?.dateSourceBySpace?.[space.id];
@@ -103,7 +103,7 @@ function getBuiltinTitle(id: OverviewBuiltinId, timeScope: TimeScope, year: numb
  */
 export function openOverviewDateSourcesPopover(params: {
 	host: HTMLElement;
-	settings: BeaconSettings;
+	settings: CurioSettings;
 	spaceIndex: SpaceIndex;
 	onSave: (fullRefresh?: boolean) => Promise<void>;
 	onRedraw: () => void;
@@ -171,11 +171,11 @@ export function openOverviewDateSourcesPopover(params: {
 }
 
 /**
- * Renders the 3 native Beacon-styled Cross-Space Comparative Analytics panels
+ * Renders the 3 native Curio-styled Cross-Space Comparative Analytics panels
  * inside `Stats -> Overview`, dynamically synced with `All Time | Year | Month`:
  *  1. Archive Mix by Space (shared EditorialDonut + Horizontal Bar toggle)
  *  2. Cross-Space Activity (full-width CSS Grid stacked bars: Yearly | 12-Month | Daily)
- *  3. Unified Activity Heatmap (native Beacon heatmap + transparent Date Sources)
+ *  3. Unified Activity Heatmap (native Curio heatmap + transparent Date Sources)
  */
 export function renderCrossSpaceOverviewPanels(params: CrossSpaceOverviewParams): void {
 	const {

@@ -17,7 +17,7 @@ import {
 import { renderWidgetBody } from '../widgets/renderWidget';
 import { Aggregator } from '../core/Aggregator';
 import { applyWidgetAccentVars, hexToHsl } from '../core/ColorEngine';
-import { beaconExtensions } from '../core/ExtensionRegistry';
+import { curioExtensions } from '../core/ExtensionRegistry';
 import { toNumber } from '../core/DateUtils';
 import { FormulaEngine } from '../core/FormulaEngine';
 import { QueryEngine } from '../core/QueryEngine';
@@ -324,7 +324,7 @@ export function openWidgetBuilderModal(params: {
 				tSpan.dataset.active = String(idx === 0);
 			});
 		} else {
-			const addonExt = isAddonWidgetType(draft.type) ? beaconExtensions.getWidgetById(draft.type) : undefined;
+			const addonExt = isAddonWidgetType(draft.type) ? curioExtensions.getWidgetById(draft.type) : undefined;
 			previewHeader.createSpan({
 				text: addonExt ? addonExt.addonName : draft.field === '__schema__' ? t('prop_schema_label') : (draft.field || '—'),
 				cls: 'bc-cell-field',
@@ -360,7 +360,7 @@ export function openWidgetBuilderModal(params: {
 		formCol.empty();
 
 		if (pickingType) {
-			const addonWidgets = beaconExtensions.getWidgetsFor(space, records);
+			const addonWidgets = curioExtensions.getWidgetsFor(space, records);
 			renderWidgetTypePicker({
 				parent: formCol,
 				activeType: draft.type,

@@ -1,5 +1,5 @@
 import type { App } from 'obsidian';
-import type { BeaconSettings, SpaceConfig } from '../types';
+import type { CurioSettings, SpaceConfig } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
 import { setButtonContent } from '../ui/primitives';
 import { formatLocaleNumber, t } from '../i18n';
@@ -15,7 +15,7 @@ export type SpaceSubTabId = 'general' | 'modules' | 'appearance' | 'awards' | 'f
 export interface SpacesTabParams {
 	parent: HTMLElement;
 	app: App;
-	settings: BeaconSettings;
+	settings: CurioSettings;
 	spaceIndex: SpaceIndex;
 	editingSpaceId: string | null;
 	activeSubTab: SpaceSubTabId;
@@ -52,7 +52,7 @@ export function renderSpacesTab(params: SpacesTabParams): void {
 	});
 	addBtn.classList.add('bc-s-55');
 	addBtn.onclick = () => {
-		const studioRoot = parent.closest<HTMLElement>('.beacon-root') ?? parent.ownerDocument.body;
+		const studioRoot = parent.closest<HTMLElement>('.curio-root') ?? parent.ownerDocument.body;
 		openSpaceWizardModal({ studioRoot, app, settings, spaceIndex, onSelectSpace, rerender, onSave });
 	};
 
@@ -110,7 +110,7 @@ export function renderSpacesTab(params: SpacesTabParams): void {
 function renderSpaceDetailCard(params: {
 	editorCard: HTMLElement;
 	app: App;
-	settings: BeaconSettings;
+	settings: CurioSettings;
 	activeSpace: SpaceConfig;
 	spaceIndex: SpaceIndex;
 	activeSubTab: SpaceSubTabId;
@@ -129,7 +129,7 @@ function renderSpaceDetailCard(params: {
 	const matchedCount = baseRecords.length;
 	const noteProps = schema.filter(p => p.kind === 'note');
 	const dateProps = schema.filter(p => p.type === 'date');
-	const studioRoot = editorCard.closest<HTMLElement>('.beacon-root') ?? editorCard.ownerDocument.body;
+	const studioRoot = editorCard.closest<HTMLElement>('.curio-root') ?? editorCard.ownerDocument.body;
 
 	const mkSubLabel = (parent: HTMLElement, text: string) => {
 		const el = parent.createDiv({ text });

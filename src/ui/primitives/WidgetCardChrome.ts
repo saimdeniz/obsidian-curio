@@ -12,7 +12,7 @@ import type {
 import { applyWidgetAccentVars } from '../../core/ColorEngine';
 import { composeWidgetDrilldown } from '../../core/DrilldownComposer';
 import { QueryEngine } from '../../core/QueryEngine';
-import { beaconExtensions } from '../../core/ExtensionRegistry';
+import { curioExtensions } from '../../core/ExtensionRegistry';
 import { clampWidgetSpan, getWidgetRule, isAddonWidgetType } from '../../widgets/WidgetRegistry';
 import { renderWidgetBody } from '../../widgets/renderWidget';
 import { attachListDragReorder } from './DragReorder';
@@ -301,9 +301,9 @@ export function renderWidgetCard(opts: WidgetCardChromeOptions): WidgetCardChrom
 			// Per-widget drillTarget overrides tab default; omitted/undefined inherits tabDrillTarget
 			const targetId = config.drillTarget !== undefined ? config.drillTarget : tabDrillTarget;
 			if (!targetId || targetId === 'records') return null;
-			const ext = beaconExtensions.getSpaceViewById(targetId);
+			const ext = curioExtensions.getSpaceViewById(targetId);
 			if (!ext) return null;
-			if (!beaconExtensions.isAddonActiveForSpace(ext.addonId, space, records, ext.matchesSpace)) return null;
+			if (!curioExtensions.isAddonActiveForSpace(ext.addonId, space, records, ext.matchesSpace)) return null;
 			return targetId;
 		};
 
@@ -311,7 +311,7 @@ export function renderWidgetCard(opts: WidgetCardChromeOptions): WidgetCardChrom
 			if (onDrillToAddonView) {
 				onDrillToAddonView(addonViewId, filter);
 			} else {
-				beaconExtensions.openAddonView(addonViewId, undefined, filter);
+				curioExtensions.openAddonView(addonViewId, undefined, filter);
 			}
 		};
 
@@ -409,7 +409,7 @@ export function renderWidgetCard(opts: WidgetCardChromeOptions): WidgetCardChrom
 				},
 			});
 		} else {
-			const addonExt = isAddonWidgetType(config.type) ? beaconExtensions.getWidgetById(config.type) : undefined;
+			const addonExt = isAddonWidgetType(config.type) ? curioExtensions.getWidgetById(config.type) : undefined;
 			const fieldLabel = addonExt
 				? addonExt.addonName
 				: config.field === '__schema__'

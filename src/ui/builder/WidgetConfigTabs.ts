@@ -12,7 +12,7 @@ import type {
 	WidgetType,
 } from '../../types';
 import { Aggregator } from '../../core/Aggregator';
-import { beaconExtensions } from '../../core/ExtensionRegistry';
+import { curioExtensions } from '../../core/ExtensionRegistry';
 import {
 	getWidgetRule,
 	getCompatibleAggregations,
@@ -592,7 +592,7 @@ export function renderWidgetDataTab(ctx: WidgetConfigTabsContext): void {
 
 	// Optional Drilldown Target (only shown when active Space has >=1 linked Addon Space View)
 	if (!isAddon) {
-		const addonViews = beaconExtensions.getSpaceViewsFor(space, records);
+		const addonViews = curioExtensions.getSpaceViewsFor(space, records);
 		if (addonViews.length > 0) {
 			const targetSec = formCol.createDiv();
 			makeLabel(targetSec, t('wb_click_opens'));

@@ -10,7 +10,7 @@ import { renderInspectorNoteSection } from './inspector/InspectorNoteSection';
 import { buildSpaceValuePool, renderInspectorFieldSections } from './inspector/InspectorFieldOrganizer';
 import { renderInspectorLayoutBuilder } from './inspector/InspectorLayoutBuilder';
 import { renderInspectorStudioView } from './inspector/InspectorStudioView';
-import { beaconExtensions } from '../core/ExtensionRegistry';
+import { curioExtensions } from '../core/ExtensionRegistry';
 import { getIncomingBacklinks } from '../core/WikilinkResolver';
 import { t } from '../i18n';
 
@@ -348,7 +348,7 @@ export class SideInspector {
 			}
 
 			// ── LAYER 1.75: Opt-in Addon Inspector Sections & Hero Badges (0 addons = 0 DOM) ─
-			const addonSections = beaconExtensions.getInspectorSectionsFor(
+			const addonSections = curioExtensions.getInspectorSectionsFor(
 				rec,
 				space,
 				this.spaceIndex.getBaseRecords(space),
@@ -366,13 +366,13 @@ export class SideInspector {
 							space,
 							record: rec,
 							schema,
-							ui: beaconExtensions.sharedUI,
+							ui: curioExtensions.sharedUI,
 							onRecordMutated,
 						});
 						if (typeof cleanup === 'function') this.addonCleanups.push(cleanup);
 						if (!slotEl.childElementCount) slotEl.remove();
 					} catch (err) {
-						console.error(`[Beacon] Addon hero inspector badge "${ext.id}" failed:`, err);
+						console.error(`[Curio] Addon hero inspector badge "${ext.id}" failed:`, err);
 						slotEl.remove();
 					}
 				}
@@ -390,12 +390,12 @@ export class SideInspector {
 						space,
 						record: rec,
 						schema,
-						ui: beaconExtensions.sharedUI,
+						ui: curioExtensions.sharedUI,
 						onRecordMutated,
 					});
 					if (typeof cleanup === 'function') this.addonCleanups.push(cleanup);
 				} catch (err) {
-					console.error(`[Beacon] Addon inspector section "${ext.id}" failed:`, err);
+					console.error(`[Curio] Addon inspector section "${ext.id}" failed:`, err);
 					addonHost.remove();
 				}
 			}

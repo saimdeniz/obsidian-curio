@@ -7,7 +7,7 @@ import type {
 	WidgetSpan,
 	WidgetType,
 } from '../types';
-import { beaconExtensions } from '../core/ExtensionRegistry';
+import { curioExtensions } from '../core/ExtensionRegistry';
 import { t, type I18nKey } from '../i18n';
 
 export function isAddonWidgetType(type: WidgetType): boolean {
@@ -149,13 +149,13 @@ export const WIDGET_TYPE_ORDER: readonly WidgetType[] = [
 ];
 
 export function getWidgetRule(type: WidgetType): WidgetRuleSpec | undefined {
-	if (isAddonWidgetType(type)) return beaconExtensions.getWidgetRule(type);
+	if (isAddonWidgetType(type)) return curioExtensions.getWidgetRule(type);
 	return WIDGET_RULES[type as BuiltinWidgetType];
 }
 
 export function getWidgetTypeLabel(type: WidgetType): string {
 	if (isAddonWidgetType(type)) {
-		return beaconExtensions.getWidgetById(type)?.label ?? type.replace(/^addon:/, '');
+		return curioExtensions.getWidgetById(type)?.label ?? type.replace(/^addon:/, '');
 	}
 	return t(`wtype_${type}` as I18nKey);
 }

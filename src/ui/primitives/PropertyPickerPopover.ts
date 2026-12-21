@@ -26,7 +26,7 @@ export interface PropertyPickerPopoverOptions {
 
 /**
  * Shared searchable, scroll-stable property picker popover (used by Tags & Calendar).
- * Uses Beacon's native `createAnchoredPopover` and `createEditorialToggle` primitives.
+ * Uses Curio's native `createAnchoredPopover` and `createEditorialToggle` primitives.
  */
 export function openPropertyPickerPopover(opts: PropertyPickerPopoverOptions): { el: HTMLElement; close: () => void } {
 	const {

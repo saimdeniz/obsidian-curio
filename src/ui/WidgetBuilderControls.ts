@@ -5,7 +5,7 @@ import type {
 	WidgetConfig,
 	WidgetType,
 } from '../types';
-import { beaconExtensions } from '../core/ExtensionRegistry';
+import { curioExtensions } from '../core/ExtensionRegistry';
 import { Aggregator } from '../core/Aggregator';
 import {
 	numberFormatFromPreset,
@@ -46,7 +46,7 @@ export const WIDGET_TYPE_META: Record<BuiltinWidgetType, { icon: string; typesBa
 
 export function getWidgetTypeMeta(type: WidgetType): { icon: string; typesBadge: string } {
 	if (type.startsWith('addon:')) {
-		const ext = beaconExtensions.getWidgetById(type);
+		const ext = curioExtensions.getWidgetById(type);
 		return {
 			icon: ext?.icon ?? 'puzzle',
 			typesBadge: ext?.addonName ?? 'addon',

@@ -7,7 +7,7 @@ import {
 	type SettingDefinitionItem,
 	type SettingGroupItem,
 } from 'obsidian';
-import type BeaconPlugin from '../main';
+import type CurioPlugin from '../main';
 import type { LocaleCode, ThemeMode } from '../types';
 import { AVAILABLE_LOCALES, setLocale, t } from '../i18n';
 import { exportSettingsToClipboard, importSettingsFromClipboard } from './backupUtils';
@@ -26,8 +26,8 @@ function closeObsidianSettings(app: App): void {
  * (enabling Settings Search indexing) while keeping a `display()` fallback
  * for Obsidian versions down to `minAppVersion` (1.7.0).
  */
-export class BeaconSettingTab extends PluginSettingTab {
-	constructor(app: App, private plugin: BeaconPlugin) {
+export class CurioSettingTab extends PluginSettingTab {
+	constructor(app: App, private plugin: CurioPlugin) {
 		super(app, plugin);
 	}
 
@@ -39,7 +39,7 @@ export class BeaconSettingTab extends PluginSettingTab {
 		}
 	}
 
-	private describeSpace(sp: BeaconPlugin['settings']['spaces'][number]): string {
+	private describeSpace(sp: CurioPlugin['settings']['spaces'][number]): string {
 		const count = this.plugin.spaceIndex.getBaseRecords(sp).length;
 		const src = sp.source.mode === 'property'
 			? `${sp.source.propertyKey ?? ''}=${sp.source.propertyValue ?? ''}`

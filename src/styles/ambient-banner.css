@@ -23,16 +23,16 @@
 	z-index: 1;
 }
 
-.beacon-studio:not([data-bg-mode="solid"]):not([data-bg-mode="gradient"])[data-season="winter"] {
+.curio-studio:not([data-bg-mode="solid"]):not([data-bg-mode="gradient"])[data-season="winter"] {
 	background-image: radial-gradient(960px 440px at 50% -100px, rgba(120, 195, 245, 0.14), transparent 72%);
 }
-.beacon-studio:not([data-bg-mode="solid"]):not([data-bg-mode="gradient"])[data-season="autumn"] {
+.curio-studio:not([data-bg-mode="solid"]):not([data-bg-mode="gradient"])[data-season="autumn"] {
 	background-image: radial-gradient(960px 440px at 50% -100px, rgba(220, 118, 56, 0.14), transparent 72%);
 }
-.beacon-studio:not([data-bg-mode="solid"]):not([data-bg-mode="gradient"])[data-season="spring"] {
+.curio-studio:not([data-bg-mode="solid"]):not([data-bg-mode="gradient"])[data-season="spring"] {
 	background-image: radial-gradient(960px 440px at 50% -100px, rgba(110, 200, 185, 0.13), transparent 72%);
 }
-.beacon-studio:not([data-bg-mode="solid"]):not([data-bg-mode="gradient"])[data-season="summer"] {
+.curio-studio:not([data-bg-mode="solid"]):not([data-bg-mode="gradient"])[data-season="summer"] {
 	background-image: radial-gradient(960px 460px at 88% -80px, rgba(248, 205, 96, 0.15), transparent 70%);
 }
 
@@ -46,7 +46,7 @@
 	flex: 1;
 }
 
-.beacon-root.beacon-root button.bc-nav-edit-btn {
+.curio-root.curio-root button.bc-nav-edit-btn {
 	opacity: 0;
 	pointer-events: none;
 	width: 24px;
@@ -57,12 +57,12 @@
 }
 
 .bc-nav-wrap:hover button.bc-nav-edit-btn,
-.beacon-root.beacon-root button.bc-nav-edit-btn:focus-visible {
+.curio-root.curio-root button.bc-nav-edit-btn:focus-visible {
 	opacity: 1;
 	pointer-events: auto;
 }
 
-.beacon-root.beacon-root button.bc-avatar-btn,
+.curio-root.curio-root button.bc-avatar-btn,
 .bc-avatar-btn {
 	width: 28px;
 	height: 28px;
@@ -83,7 +83,7 @@
 	transition: border-color 0.14s ease;
 }
 
-.beacon-root.beacon-root button.bc-avatar-btn:hover {
+.curio-root.curio-root button.bc-avatar-btn:hover {
 	border-color: var(--bc-accent);
 }
 
@@ -101,7 +101,7 @@
 
 /* Profile flyout: sized against the host pane height (not 100vh) so short
    horizontal split panes scroll cleanly instead of clipping off-pane. */
-.beacon-root.beacon-root .bc-popover.bc-profile-flyout.bc-profile-flyout {
+.curio-root.curio-root .bc-popover.bc-profile-flyout.bc-profile-flyout {
 	max-height: min(560px, calc(100% - 56px));
 	overflow-y: auto;
 	overflow-x: hidden;
@@ -142,7 +142,7 @@
 	color: var(--bc-ink-faint);
 }
 
-.beacon-root.beacon-root button.bc-flyout-item {
+.curio-root.curio-root button.bc-flyout-item {
 	width: 100%;
 	height: 30px;
 	min-height: 30px;
@@ -159,11 +159,11 @@
 	box-shadow: none;
 }
 
-.beacon-root.beacon-root button.bc-flyout-item:hover {
+.curio-root.curio-root button.bc-flyout-item:hover {
 	background: var(--bc-surface-elevated);
 }
 
-.beacon-root.beacon-root button.bc-flyout-item[data-active="true"] {
+.curio-root.curio-root button.bc-flyout-item[data-active="true"] {
 	background: var(--bc-accent-soft);
 	color: var(--bc-accent);
 }
@@ -190,7 +190,7 @@
 .bc-hdr-pop-sub { font-size: 10.5px; color: var(--bc-ink-faint); margin-top: 2px; line-height: 1.35; }
 .bc-hdr-pop-list { padding: 6px; display: flex; flex-direction: column; gap: 3px; }
 
-.beacon-root.beacon-root button.bc-hdr-pop-row {
+.curio-root.curio-root button.bc-hdr-pop-row {
 	width: 100%;
 	height: 30px;
 	min-height: 30px;
@@ -207,7 +207,7 @@
 	box-shadow: none;
 }
 
-.beacon-root.beacon-root button.bc-hdr-pop-row[data-active="true"] {
+.curio-root.curio-root button.bc-hdr-pop-row[data-active="true"] {
 	border-color: var(--bc-accent);
 	background: var(--bc-accent-soft);
 	color: var(--bc-ink);
@@ -242,7 +242,7 @@
 }
 
 /* ── Shared 2:3 Editorial Poster Card (`object-fit: contain`) ───────────── */
-.beacon-root.beacon-root button.bc-poster-card {
+.curio-root.curio-root button.bc-poster-card {
 	width: 100%;
 	padding: 0;
 	text-align: left;
@@ -257,17 +257,17 @@
 	transition: border-color 0.14s ease, transform 0.14s ease, opacity 0.14s ease;
 }
 
-.beacon-root.beacon-root button.bc-poster-card:hover {
+.curio-root.curio-root button.bc-poster-card:hover {
 	border-color: var(--bc-accent);
 	transform: translateY(-1px);
 }
 
-.beacon-root.beacon-root button.bc-poster-card.is-faded {
+.curio-root.curio-root button.bc-poster-card.is-faded {
 	opacity: 0.34;
 	filter: grayscale(0.5);
 }
 
-.beacon-root.beacon-root button.bc-poster-card.is-faded:hover {
+.curio-root.curio-root button.bc-poster-card.is-faded:hover {
 	opacity: 0.8;
 }
 
@@ -421,13 +421,13 @@
 	opacity: 1;
 }
 
-.beacon-root.beacon-root .bc-profile-banner.has-photo button.bc-profile-banner-edit {
+.curio-root.curio-root .bc-profile-banner.has-photo button.bc-profile-banner-edit {
 	background-color: rgba(16, 16, 14, 0.56);
 	border-color: rgba(246, 243, 236, 0.24);
 	color: #F6F3EC;
 }
 
-.beacon-root.beacon-root .bc-profile-banner.has-photo button.bc-profile-banner-edit:hover {
+.curio-root.curio-root .bc-profile-banner.has-photo button.bc-profile-banner-edit:hover {
 	background-color: rgba(16, 16, 14, 0.78);
 	border-color: rgba(246, 243, 236, 0.45);
 	color: #F6F3EC;
@@ -516,7 +516,7 @@
 	display: none;
 }
 
-.beacon-root.beacon-root button.bc-archive-tab {
+.curio-root.curio-root button.bc-archive-tab {
 	height: 40px;
 	min-height: 40px;
 	padding: 0 11px;
@@ -537,8 +537,8 @@
 	transition: color 0.14s ease, border-bottom-color 0.14s ease;
 }
 
-.beacon-root.beacon-root button.bc-archive-tab:hover { color: var(--bc-ink); }
-.beacon-root.beacon-root button.bc-archive-tab[data-active="true"] {
+.curio-root.curio-root button.bc-archive-tab:hover { color: var(--bc-ink); }
+.curio-root.curio-root button.bc-archive-tab[data-active="true"] {
 	color: var(--bc-ink);
 	border-bottom-color: var(--bc-accent);
 }
@@ -555,7 +555,7 @@
 	flex-shrink: 0;
 }
 
-.beacon-root.beacon-root button.bc-archive-addon-switcher {
+.curio-root.curio-root button.bc-archive-addon-switcher {
 	height: 28px;
 	min-height: 28px;
 	padding: 0 12px 0 2px;
@@ -578,7 +578,7 @@
 	transition: color 0.14s ease;
 }
 
-.beacon-root.beacon-root button.bc-archive-addon-switcher:hover {
+.curio-root.curio-root button.bc-archive-addon-switcher:hover {
 	color: var(--bc-ink);
 	background: transparent;
 }
@@ -592,7 +592,7 @@
 }
 
 /* ── Responsive Profile Banner & Archive Sub-Nav ─────────────────────────── */
-@container beacon (max-width: 640px) {
+@container curio (max-width: 640px) {
 	.bc-shared-archive-shell {
 		margin: -16px -14px 16px -14px;
 		width: calc(100% + 28px);
@@ -614,7 +614,7 @@
 	.bc-archive-bar { padding: 0 14px; }
 }
 
-@container beacon (max-width: 480px) {
+@container curio (max-width: 480px) {
 	.bc-profile-banner.is-expanded { height: 240px; }
 	.bc-profile-banner.is-compact  { height: 96px; }
 	.bc-profile-banner-inner,
@@ -633,7 +633,7 @@
 
 /* ── Touch / Hover-None Accessibility for Hover-Revealed Controls ────────── */
 @media (pointer: coarse), (hover: none) {
-	.beacon-root.beacon-root button.bc-nav-edit-btn,
+	.curio-root.curio-root button.bc-nav-edit-btn,
 	.bc-profile-banner .bc-profile-banner-edit {
 		opacity: 1;
 		pointer-events: auto;
@@ -712,7 +712,7 @@
 	z-index: 6;
 }
 
-.beacon-root.beacon-root button.bc-sticker-bar-btn {
+.curio-root.curio-root button.bc-sticker-bar-btn {
 	width: 20px;
 	height: 20px;
 	min-height: 20px;
@@ -729,7 +729,7 @@
 	box-shadow: none;
 }
 
-.beacon-root.beacon-root button.bc-sticker-bar-btn:hover {
+.curio-root.curio-root button.bc-sticker-bar-btn:hover {
 	background: var(--bc-accent-soft);
 	color: var(--bc-accent);
 }
@@ -783,7 +783,7 @@
 	gap: 6px;
 }
 
-.beacon-root.beacon-root button.bc-media-upload-btn {
+.curio-root.curio-root button.bc-media-upload-btn {
 	flex-shrink: 0;
 	padding: 0 9px;
 	gap: 5px;

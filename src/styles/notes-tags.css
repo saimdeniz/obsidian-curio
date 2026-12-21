@@ -1,4 +1,4 @@
-/* Beacon — Universal Notes Feed, Tags Taxonomy View, Property Picker Popover & Wikilink Chips */
+/* Curio — Universal Notes Feed, Tags Taxonomy View, Property Picker Popover & Wikilink Chips */
 
 /* ── Universal Notes Feed & Journal Grid (Notes v2) ────────────────────── */
 .bc-notes-container { width: 100%; margin: 0 auto; }
@@ -37,7 +37,7 @@
 	display: none;
 }
 
-.beacon-root.beacon-root button.bc-note-cover-btn {
+.curio-root.curio-root button.bc-note-cover-btn {
 	width: var(--bc-note-cover-w, 78px);
 	aspect-ratio: var(--bc-note-cover-ar, 0.6667);
 	padding: 0;
@@ -50,7 +50,7 @@
 	align-self: start;
 }
 
-.beacon-root.beacon-root button.bc-note-cover-btn img {
+.curio-root.curio-root button.bc-note-cover-btn img {
 	width: 100%;
 	height: 100%;
 	display: block;
@@ -70,12 +70,12 @@
 .bc-note-head-left { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
 .bc-note-head-actions { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
 
-.beacon-root.beacon-root button.bc-note-title {
+.curio-root.curio-root button.bc-note-title {
 	background: transparent; border: none; padding: 0; font-size: 18px; line-height: 1.25; color: var(--bc-ink); cursor: pointer; text-align: left; box-shadow: none;
 }
-.beacon-root.beacon-root button.bc-note-title:hover { color: var(--bc-accent); }
+.curio-root.curio-root button.bc-note-title:hover { color: var(--bc-accent); }
 .bc-note-date { font-size: 10.5px; color: var(--bc-ink-faint); }
-.beacon-root.beacon-root button.bc-note-open-btn {
+.curio-root.curio-root button.bc-note-open-btn {
 	height: 24px;
 	min-height: 24px;
 	font-size: 11px;
@@ -153,7 +153,7 @@
 	overflow: hidden;
 	mask-image: linear-gradient(180deg, #000 72%, transparent 100%);
 }
-.beacon-root.beacon-root button.bc-note-more-btn {
+.curio-root.curio-root button.bc-note-more-btn {
 	margin-top: 10px;
 	height: 24px;
 	min-height: 24px;
@@ -170,7 +170,7 @@
 	box-shadow: none;
 	transition: border-color 0.14s ease, background-color 0.14s ease;
 }
-.beacon-root.beacon-root button.bc-note-more-btn:hover {
+.curio-root.curio-root button.bc-note-more-btn:hover {
 	border-color: var(--bc-accent);
 	background: var(--bc-accent-soft);
 }
@@ -183,8 +183,8 @@
 	gap: 8px;
 }
 
-.beacon-root .bc-note-inline-editor textarea,
-.beacon-root textarea.bc-note-textarea {
+.curio-root .bc-note-inline-editor textarea,
+.curio-root textarea.bc-note-textarea {
 	width: 100%;
 	min-height: 120px;
 	padding: 10px 12px;
@@ -200,8 +200,8 @@
 	box-shadow: none;
 }
 
-.beacon-root .bc-note-inline-editor textarea:focus,
-.beacon-root textarea.bc-note-textarea:focus {
+.curio-root .bc-note-inline-editor textarea:focus,
+.curio-root textarea.bc-note-textarea:focus {
 	border-color: var(--bc-accent);
 }
 
@@ -242,7 +242,7 @@
 	border-bottom: 1px solid var(--bc-border);
 }
 
-.beacon-root.beacon-root button.bc-tax-chip {
+.curio-root.curio-root button.bc-tax-chip {
 	height: 26px;
 	min-height: 26px;
 	padding: 0 10px;
@@ -260,13 +260,13 @@
 	transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
 }
 
-.beacon-root.beacon-root button.bc-tax-chip:hover {
+.curio-root.curio-root button.bc-tax-chip:hover {
 	border-color: var(--bc-border-strong);
 	color: var(--bc-ink);
 }
 
-.beacon-root.beacon-root button.bc-tax-chip.is-active,
-.beacon-root.beacon-root button.bc-tax-chip[data-active="true"] {
+.curio-root.curio-root button.bc-tax-chip.is-active,
+.curio-root.curio-root button.bc-tax-chip[data-active="true"] {
 	border-color: var(--bc-accent);
 	background-color: var(--bc-accent-soft);
 	color: var(--bc-accent);
@@ -274,7 +274,7 @@
 }
 
 /* Shared Searchable Property Picker Popover (Tags & Calendar) */
-.beacon-root .bc-popover.bc-prop-picker-pop {
+.curio-root .bc-popover.bc-prop-picker-pop {
 	padding: 0;
 	gap: 0;
 	overflow: hidden;
@@ -323,14 +323,14 @@
 	color: var(--bc-accent);
 }
 
-.beacon-root.beacon-root button.bc-prop-picker-reset {
+.curio-root.curio-root button.bc-prop-picker-reset {
 	height: 22px;
 	min-height: 22px;
 	padding: 0 8px;
 	font-size: 10.5px;
 }
 
-.beacon-root.beacon-root button.bc-prop-picker-reset:disabled {
+.curio-root.curio-root button.bc-prop-picker-reset:disabled {
 	opacity: 0.4;
 	cursor: default;
 	pointer-events: none;
@@ -348,7 +348,7 @@
 	flex-shrink: 0;
 }
 
-.beacon-root input.bc-prop-picker-search {
+.curio-root input.bc-prop-picker-search {
 	width: 100%;
 	height: 26px;
 	min-height: 26px;
@@ -356,7 +356,7 @@
 	font-size: 11.5px;
 }
 
-.beacon-root.beacon-root button.bc-prop-picker-clear {
+.curio-root.curio-root button.bc-prop-picker-clear {
 	position: absolute;
 	right: 12px;
 	width: 18px;
@@ -375,7 +375,7 @@
 	box-shadow: none;
 }
 
-.beacon-root.beacon-root button.bc-prop-picker-clear:hover {
+.curio-root.curio-root button.bc-prop-picker-clear:hover {
 	color: var(--bc-ink);
 	background: var(--bc-surface-subtle);
 }
@@ -444,7 +444,7 @@
 	gap: 8px;
 }
 
-.beacon-root.beacon-root button.bc-tag-tile {
+.curio-root.curio-root button.bc-tag-tile {
 	position: relative;
 	width: 100%;
 	height: auto;
@@ -468,7 +468,7 @@
 	contain: layout style paint;
 }
 
-.beacon-root.beacon-root button.bc-tag-tile:hover {
+.curio-root.curio-root button.bc-tag-tile:hover {
 	border-color: var(--bc-accent);
 	background-color: var(--bc-surface-elevated);
 	transform: translateY(-1px);
@@ -515,7 +515,7 @@
 	transition: opacity 0.14s ease;
 }
 
-.beacon-root.beacon-root button.bc-tag-tile:hover .bc-tag-bar {
+.curio-root.curio-root button.bc-tag-tile:hover .bc-tag-bar {
 	opacity: 1;
 }
 
@@ -525,7 +525,7 @@
 	gap: 14px;
 }
 
-.beacon-root.beacon-root button.bc-tag-card {
+.curio-root.curio-root button.bc-tag-card {
 	width: 100%;
 	height: auto;
 	padding: 0;
@@ -547,7 +547,7 @@
 	contain: layout style paint;
 }
 
-.beacon-root.beacon-root button.bc-tag-card:hover {
+.curio-root.curio-root button.bc-tag-card:hover {
 	border-color: var(--bc-accent);
 	transform: translateY(-1px);
 }
@@ -628,21 +628,21 @@
 	color: var(--bc-ink-muted);
 }
 
-@container beacon (max-width: 860px) {
+@container curio (max-width: 860px) {
 	.bc-notes-feed.is-grid { grid-template-columns: 1fr; }
 }
 
-@container beacon (max-width: 580px) {
+@container curio (max-width: 580px) {
 	.bc-note-card { grid-template-columns: min(var(--bc-note-cover-w, 58px), 58px) minmax(0, 1fr); gap: 12px; padding: 12px; }
 	.bc-note-card.no-cover,
 	.bc-notes-feed.no-covers .bc-note-card { grid-template-columns: minmax(0, 1fr); }
-	.beacon-root.beacon-root button.bc-note-cover-btn { width: min(var(--bc-note-cover-w, 58px), 58px); }
+	.curio-root.curio-root button.bc-note-cover-btn { width: min(var(--bc-note-cover-w, 58px), 58px); }
 	.bc-tags-dense-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 	.bc-tags-cards-grid { grid-template-columns: 1fr; }
 }
 
 @media (pointer: coarse), (hover: none) {
-	.beacon-root.beacon-root button.bc-prop-picker-clear {
+	.curio-root.curio-root button.bc-prop-picker-clear {
 		width: 28px;
 		min-width: 28px;
 		height: 28px;
@@ -650,13 +650,13 @@
 		right: 8px;
 	}
 
-	.beacon-root input.bc-prop-picker-search {
+	.curio-root input.bc-prop-picker-search {
 		padding-right: 32px;
 	}
 }
 
 /* ─── Strict Read-Only Cross-Space Wikilink Chips ─── */
-.beacon-root.beacon-root button.bc-wikilink-chip {
+.curio-root.curio-root button.bc-wikilink-chip {
 	display: inline-flex;
 	align-items: center;
 	gap: 4px;
@@ -677,28 +677,28 @@
 	transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }
 
-.beacon-root.beacon-root button.bc-wikilink-chip > span {
+.curio-root.curio-root button.bc-wikilink-chip > span {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
-.beacon-root.beacon-root button.bc-wikilink-chip .bc-icon {
+.curio-root.curio-root button.bc-wikilink-chip .bc-icon {
 	flex-shrink: 0;
 	opacity: 0.85;
 }
 
-.beacon-root.beacon-root button.bc-wikilink-chip:hover {
+.curio-root.curio-root button.bc-wikilink-chip:hover {
 	background: var(--bc-accent-soft);
 	color: var(--bc-accent);
 }
 
-.beacon-root.beacon-root button.bc-wikilink-chip:focus-visible {
+.curio-root.curio-root button.bc-wikilink-chip:focus-visible {
 	outline: 1.5px solid var(--bc-accent);
 	outline-offset: 1px;
 }
 
-.beacon-root.beacon-root button.bc-wikilink-chip.bc-wikilink-chip-jump {
+.curio-root.curio-root button.bc-wikilink-chip.bc-wikilink-chip-jump {
 	flex-shrink: 0;
 	max-width: 132px;
 	height: 26px;
@@ -710,7 +710,7 @@
 	color: var(--bc-accent);
 }
 
-.beacon-root.beacon-root button.bc-wikilink-chip.bc-wikilink-chip-jump:hover {
+.curio-root.curio-root button.bc-wikilink-chip.bc-wikilink-chip-jump:hover {
 	background: var(--bc-accent-soft);
 	border-color: var(--bc-accent);
 	color: var(--bc-accent);

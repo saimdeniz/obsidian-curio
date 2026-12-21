@@ -1,6 +1,6 @@
 import { type App } from 'obsidian';
 import type {
-	BeaconSettings,
+	CurioSettings,
 	CoverCornerDirection,
 	CoverSlotConfig,
 	CoverSlotDisplayMode,
@@ -32,7 +32,7 @@ import { t } from '../../i18n';
 export interface SpaceAppearanceSubTabParams {
 	cardBody: HTMLElement;
 	app: App;
-	settings: BeaconSettings;
+	settings: CurioSettings;
 	activeSpace: SpaceConfig;
 	spaceIndex: SpaceIndex;
 	schema: PropertyDescriptor[];

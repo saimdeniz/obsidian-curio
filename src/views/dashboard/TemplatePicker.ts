@@ -1,5 +1,5 @@
 import type {
-	BeaconSettings,
+	CurioSettings,
 	IndexMetricConfig,
 	PropertyDescriptor,
 	SavedDashboardTemplate,
@@ -25,7 +25,7 @@ export interface TemplatePayload {
  */
 export function renderEmptyTemplateGallery(params: {
 	parent: HTMLElement;
-	settings: BeaconSettings;
+	settings: CurioSettings;
 	space: SpaceConfig;
 	records: VaultRecord[];
 	schema: PropertyDescriptor[];
@@ -71,7 +71,7 @@ export function renderEmptyTemplateGallery(params: {
  */
 export function openTemplatePickerModal(params: {
 	studioRoot: HTMLElement;
-	settings: BeaconSettings;
+	settings: CurioSettings;
 	space: SpaceConfig;
 	activeTabName?: string;
 	currentWidgets: WidgetConfig[];

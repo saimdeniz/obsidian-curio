@@ -46,7 +46,7 @@ export function tList(key: 'days_short' | 'months_short' | 'months_full'): reado
 	return dict[key] ?? en[key];
 }
 
-/** Format a number using the active Beacon locale (`tr-TR` or `en-US`). */
+/** Format a number using the active Curio locale (`tr-TR` or `en-US`). */
 export function formatLocaleNumber(val: number, opts?: Intl.NumberFormatOptions): string {
 	return val.toLocaleString(getLocale() === 'tr' ? 'tr-TR' : 'en-US', opts);
 }

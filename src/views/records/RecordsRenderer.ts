@@ -2,7 +2,7 @@ import { Notice } from 'obsidian';
 import type { NumberFormatConfig, PropertyDescriptor, PropertyType, SavedBaseView, SpaceConfig, TableSummaryType, VaultRecord } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { FormulaEngine } from '../../core/FormulaEngine';
-import { beaconExtensions } from '../../core/ExtensionRegistry';
+import { curioExtensions } from '../../core/ExtensionRegistry';
 import { QueryEngine, isValueEmpty } from '../../core/QueryEngine';
 import { safeStr } from '../../core/utils';
 import { renderCoverStudioOverlays } from '../../core/CoverStudio';
@@ -17,7 +17,7 @@ const BLOCKED_FIELDS = new Set(['__proto__', 'constructor', 'prototype']);
 export function isWritableField(field: string): boolean {
 	if (typeof field !== 'string') return false;
 	const f = field.trim();
-	return Boolean(f) && !f.startsWith('file.') && !f.startsWith('formula.') && !BLOCKED_FIELDS.has(f) && !beaconExtensions.isAddonFieldKey(f);
+	return Boolean(f) && !f.startsWith('file.') && !f.startsWith('formula.') && !BLOCKED_FIELDS.has(f) && !curioExtensions.isAddonFieldKey(f);
 }
 
 function isValidIsoDate(raw: string): boolean {

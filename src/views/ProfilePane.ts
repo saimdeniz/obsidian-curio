@@ -1,7 +1,7 @@
 import type { App } from 'obsidian';
 import { safeStr } from '../core/utils';
 import type {
-	BeaconSettings,
+	CurioSettings,
 	DrilldownFilter,
 	FilterOperator,
 	ProfileBentoItem,
@@ -34,7 +34,7 @@ import { renderProfileAllTimeHero, renderProfileShowcaseModules } from './profil
 export interface ProfilePaneCallbacks {
 	app: App;
 	studioRoot: HTMLElement;
-	settings: BeaconSettings;
+	settings: CurioSettings;
 	spaceIndex: SpaceIndex;
 	editMode: boolean;
 	onToggleEdit: (edit: boolean) => void;

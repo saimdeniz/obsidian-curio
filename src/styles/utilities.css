@@ -1,70 +1,70 @@
 /* ═══════════════════════════════════════════════════════════════════════════
    Shared Static Utility Classes (Extracted from inline style assignments)
-   Elevated specificity inside .beacon-root & portaled overlays
+   Elevated specificity inside .curio-root & portaled overlays
    ═══════════════════════════════════════════════════════════════════════════ */
 
-.beacon-root.beacon-root .bc-hidden.bc-hidden,
+.curio-root.curio-root .bc-hidden.bc-hidden,
 .bc-hidden.bc-hidden {
 	display: none;
 }
 
-.beacon-root.beacon-root .bc-w-full.bc-w-full,
+.curio-root.curio-root .bc-w-full.bc-w-full,
 .bc-w-full.bc-w-full {
 	width: 100%;
 }
 
-.beacon-root.beacon-root .bc-flex-1.bc-flex-1,
+.curio-root.curio-root .bc-flex-1.bc-flex-1,
 .bc-flex-1.bc-flex-1 {
 	flex: 1;
 	min-width: 0;
 }
 
-.beacon-root.beacon-root .bc-s-1.bc-s-1,
+.curio-root.curio-root .bc-s-1.bc-s-1,
 .bc-s-1.bc-s-1 {
 	font-size: 21px;
 	line-height: 1.2;
 	margin: 0;
 }
 
-.beacon-root.beacon-root .bc-s-2.bc-s-2,
+.curio-root.curio-root .bc-s-2.bc-s-2,
 .bc-s-2.bc-s-2 {
 	border-bottom: none;
 	padding-bottom: 0;
 }
 
-.beacon-root.beacon-root .bc-s-3.bc-s-3,
+.curio-root.curio-root .bc-s-3.bc-s-3,
 .bc-s-3.bc-s-3 {
 	color: var(--bc-ink-muted);
 	font-size: 11px;
 }
 
-.beacon-root.beacon-root .bc-s-4.bc-s-4,
+.curio-root.curio-root .bc-s-4.bc-s-4,
 .bc-s-4.bc-s-4 {
 	padding-top: 0;
 }
 
-.beacon-root.beacon-root .bc-s-5.bc-s-5,
+.curio-root.curio-root .bc-s-5.bc-s-5,
 .bc-s-5.bc-s-5 {
 	margin-bottom: 3px;
 }
 
-.beacon-root.beacon-root .bc-s-6.bc-s-6,
+.curio-root.curio-root .bc-s-6.bc-s-6,
 .bc-s-6.bc-s-6 {
 	margin-bottom: 8px;
 }
 
-.beacon-root.beacon-root .bc-s-7.bc-s-7,
+.curio-root.curio-root .bc-s-7.bc-s-7,
 .bc-s-7.bc-s-7 {
 	color: var(--bc-ink-faint);
 	opacity: 0.7;
 }
 
-.beacon-root.beacon-root .bc-s-8.bc-s-8,
+.curio-root.curio-root .bc-s-8.bc-s-8,
 .bc-s-8.bc-s-8 {
 	min-width: 0;
 }
 
-.beacon-root.beacon-root .bc-s-9.bc-s-9,
+.curio-root.curio-root .bc-s-9.bc-s-9,
 .bc-s-9.bc-s-9 {
 	font-size: 13px;
 	font-weight: 600;
@@ -73,7 +73,7 @@
 	white-space: nowrap;
 }
 
-.beacon-root.beacon-root .bc-s-10.bc-s-10,
+.curio-root.curio-root .bc-s-10.bc-s-10,
 .bc-s-10.bc-s-10 {
 	color: var(--bc-ink-faint);
 	font-size: 10.5px;
@@ -83,20 +83,20 @@
 	white-space: nowrap;
 }
 
-.beacon-root.beacon-root .bc-s-11.bc-s-11,
+.curio-root.curio-root .bc-s-11.bc-s-11,
 .bc-s-11.bc-s-11 {
 	opacity: 0.5;
 	pointer-events: none;
 }
 
-.beacon-root.beacon-root .bc-s-12.bc-s-12,
+.curio-root.curio-root .bc-s-12.bc-s-12,
 .bc-s-12.bc-s-12 {
 	color: var(--bc-ink-faint);
 	font-size: 11.5px;
 	padding: 12px 0;
 }
 
-.beacon-root.beacon-root .bc-s-13.bc-s-13,
+.curio-root.curio-root .bc-s-13.bc-s-13,
 .bc-s-13.bc-s-13 {
 	color: var(--bc-ink-faint);
 	font-size: 10.5px;
@@ -104,47 +104,47 @@
 	text-transform: uppercase;
 }
 
-.beacon-root.beacon-root .bc-s-14.bc-s-14,
+.curio-root.curio-root .bc-s-14.bc-s-14,
 .bc-s-14.bc-s-14 {
 	align-items: center;
 	display: inline-flex;
 	gap: 10px;
 }
 
-.beacon-root.beacon-root .bc-s-15.bc-s-15,
+.curio-root.curio-root .bc-s-15.bc-s-15,
 .bc-s-15.bc-s-15 {
 	color: var(--bc-ink-muted);
 	font-size: 12px;
 }
 
-.beacon-root.beacon-root .bc-s-16.bc-s-16,
+.curio-root.curio-root .bc-s-16.bc-s-16,
 .bc-s-16.bc-s-16 {
 	color: var(--bc-ink-muted);
 	font-size: 12px;
 	line-height: 1.5;
 }
 
-.beacon-root.beacon-root .bc-s-17.bc-s-17,
+.curio-root.curio-root .bc-s-17.bc-s-17,
 .bc-s-17.bc-s-17 {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 8px;
 }
 
-.beacon-root.beacon-root .bc-s-18.bc-s-18,
+.curio-root.curio-root .bc-s-18.bc-s-18,
 .bc-s-18.bc-s-18 {
 	align-items: center;
 	display: inline-flex;
 	gap: 8px;
 }
 
-.beacon-root.beacon-root .bc-s-19.bc-s-19,
+.curio-root.curio-root .bc-s-19.bc-s-19,
 .bc-s-19.bc-s-19 {
 	color: var(--bc-ink-faint);
 	font-size: 10.5px;
 }
 
-.beacon-root.beacon-root .bc-s-20.bc-s-20,
+.curio-root.curio-root .bc-s-20.bc-s-20,
 .bc-s-20.bc-s-20 {
 	align-items: center;
 	display: flex;
@@ -153,18 +153,18 @@
 	margin-bottom: 5px;
 }
 
-.beacon-root.beacon-root .bc-s-21.bc-s-21,
+.curio-root.curio-root .bc-s-21.bc-s-21,
 .bc-s-21.bc-s-21 {
 	color: var(--bc-ink-muted);
 	font-size: 11.5px;
 }
 
-.beacon-root.beacon-root .bc-s-22.bc-s-22,
+.curio-root.curio-root .bc-s-22.bc-s-22,
 .bc-s-22.bc-s-22 {
 	margin-bottom: 6px;
 }
 
-.beacon-root.beacon-root .bc-s-23.bc-s-23,
+.curio-root.curio-root .bc-s-23.bc-s-23,
 .bc-s-23.bc-s-23 {
 	color: var(--bc-accent);
 	font-size: 11px;
@@ -172,12 +172,12 @@
 	min-height: 24px;
 }
 
-.beacon-root.beacon-root .bc-s-24.bc-s-24,
+.curio-root.curio-root .bc-s-24.bc-s-24,
 .bc-s-24.bc-s-24 {
 	color: var(--bc-s4);
 }
 
-.beacon-root.beacon-root .bc-s-25.bc-s-25,
+.curio-root.curio-root .bc-s-25.bc-s-25,
 .bc-s-25.bc-s-25 {
 	border: 1px dashed var(--bc-border);
 	border-radius: var(--bc-radius);
@@ -186,14 +186,14 @@
 	padding: 11px 12px;
 }
 
-.beacon-root.beacon-root .bc-s-26.bc-s-26,
+.curio-root.curio-root .bc-s-26.bc-s-26,
 .bc-s-26.bc-s-26 {
 	display: flex;
 	flex-direction: column;
 	gap: 6px;
 }
 
-.beacon-root.beacon-root .bc-s-27.bc-s-27,
+.curio-root.curio-root .bc-s-27.bc-s-27,
 .bc-s-27.bc-s-27 {
 	display: flex;
 	flex: 1;
@@ -202,7 +202,7 @@
 	min-width: 0;
 }
 
-.beacon-root.beacon-root .bc-s-28.bc-s-28,
+.curio-root.curio-root .bc-s-28.bc-s-28,
 .bc-s-28.bc-s-28 {
 	color: var(--bc-ink);
 	font-size: 12px;
@@ -212,7 +212,7 @@
 	white-space: nowrap;
 }
 
-.beacon-root.beacon-root .bc-s-29.bc-s-29,
+.curio-root.curio-root .bc-s-29.bc-s-29,
 .bc-s-29.bc-s-29 {
 	color: var(--bc-ink-faint);
 	font-size: 11px;
@@ -221,7 +221,7 @@
 	white-space: nowrap;
 }
 
-.beacon-root.beacon-root .bc-s-30.bc-s-30,
+.curio-root.curio-root .bc-s-30.bc-s-30,
 .bc-s-30.bc-s-30 {
 	align-items: center;
 	display: inline-flex;
@@ -229,12 +229,12 @@
 	gap: 4px;
 }
 
-.beacon-root.beacon-root .bc-s-31.bc-s-31,
+.curio-root.curio-root .bc-s-31.bc-s-31,
 .bc-s-31.bc-s-31 {
 	color: var(--bc-ink-faint);
 }
 
-.beacon-root.beacon-root .bc-s-32.bc-s-32,
+.curio-root.curio-root .bc-s-32.bc-s-32,
 .bc-s-32.bc-s-32 {
 	align-items: center;
 	display: flex;
@@ -242,36 +242,36 @@
 	gap: 8px;
 }
 
-.beacon-root.beacon-root .bc-s-33.bc-s-33,
+.curio-root.curio-root .bc-s-33.bc-s-33,
 .bc-s-33.bc-s-33 {
 	flex-wrap: wrap;
 }
 
-.beacon-root.beacon-root .bc-s-34.bc-s-34,
+.curio-root.curio-root .bc-s-34.bc-s-34,
 .bc-s-34.bc-s-34 {
 	color: var(--bc-accent);
 	font-size: 12px;
 	padding: 0 4px;
 }
 
-.beacon-root.beacon-root .bc-s-35.bc-s-35,
+.curio-root.curio-root .bc-s-35.bc-s-35,
 .bc-s-35.bc-s-35 {
 	flex: 1;
 	min-width: 110px;
 }
 
-.beacon-root.beacon-root .bc-s-36.bc-s-36,
+.curio-root.curio-root .bc-s-36.bc-s-36,
 .bc-s-36.bc-s-36 {
 	flex: 1;
 	min-width: 140px;
 }
 
-.beacon-root.beacon-root .bc-s-37.bc-s-37,
+.curio-root.curio-root .bc-s-37.bc-s-37,
 .bc-s-37.bc-s-37 {
 	align-items: end;
 }
 
-.beacon-root.beacon-root .bc-s-38.bc-s-38,
+.curio-root.curio-root .bc-s-38.bc-s-38,
 .bc-s-38.bc-s-38 {
 	height: 32px;
 	justify-content: space-between;
@@ -279,13 +279,13 @@
 	width: 100%;
 }
 
-.beacon-root.beacon-root .bc-s-39.bc-s-39,
+.curio-root.curio-root .bc-s-39.bc-s-39,
 .bc-s-39.bc-s-39 {
 	height: 32px;
 	padding: 0 10px;
 }
 
-.beacon-root.beacon-root .bc-s-40.bc-s-40,
+.curio-root.curio-root .bc-s-40.bc-s-40,
 .bc-s-40.bc-s-40 {
 	color: var(--bc-ink-muted);
 	font-size: 12px;
@@ -294,14 +294,14 @@
 	white-space: nowrap;
 }
 
-.beacon-root.beacon-root .bc-s-41.bc-s-41,
+.curio-root.curio-root .bc-s-41.bc-s-41,
 .bc-s-41.bc-s-41 {
 	flex-shrink: 0;
 	font-size: 10px;
 	padding: 1px 6px;
 }
 
-.beacon-root.beacon-root .bc-s-42.bc-s-42,
+.curio-root.curio-root .bc-s-42.bc-s-42,
 .bc-s-42.bc-s-42 {
 	display: flex;
 	flex-direction: column;
@@ -309,7 +309,7 @@
 	padding: 20px;
 }
 
-.beacon-root.beacon-root .bc-s-43.bc-s-43,
+.curio-root.curio-root .bc-s-43.bc-s-43,
 .bc-s-43.bc-s-43 {
 	align-items: center;
 	display: flex;
@@ -317,19 +317,19 @@
 	gap: 10px;
 }
 
-.beacon-root.beacon-root .bc-s-44.bc-s-44,
+.curio-root.curio-root .bc-s-44.bc-s-44,
 .bc-s-44.bc-s-44 {
 	font-size: 16px;
 }
 
-.beacon-root.beacon-root .bc-s-45.bc-s-45,
+.curio-root.curio-root .bc-s-45.bc-s-45,
 .bc-s-45.bc-s-45 {
 	align-items: center;
 	display: inline-flex;
 	gap: 4px;
 }
 
-.beacon-root.beacon-root .bc-s-46.bc-s-46,
+.curio-root.curio-root .bc-s-46.bc-s-46,
 .bc-s-46.bc-s-46 {
 	color: var(--bc-ink-faint);
 	font-size: 11px;
@@ -337,14 +337,14 @@
 	text-transform: uppercase;
 }
 
-.beacon-root.beacon-root .bc-s-47.bc-s-47,
+.curio-root.curio-root .bc-s-47.bc-s-47,
 .bc-s-47.bc-s-47 {
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
 }
 
-.beacon-root.beacon-root .bc-s-48.bc-s-48,
+.curio-root.curio-root .bc-s-48.bc-s-48,
 .bc-s-48.bc-s-48 {
 	align-items: center;
 	display: flex;
@@ -352,19 +352,19 @@
 	justify-content: space-between;
 }
 
-.beacon-root.beacon-root .bc-s-49.bc-s-49,
+.curio-root.curio-root .bc-s-49.bc-s-49,
 .bc-s-49.bc-s-49 {
 	align-items: center;
 	display: inline-flex;
 	gap: 6px;
 }
 
-.beacon-root.beacon-root .bc-s-50.bc-s-50,
+.curio-root.curio-root .bc-s-50.bc-s-50,
 .bc-s-50.bc-s-50 {
 	color: var(--bc-accent);
 }
 
-.beacon-root.beacon-root .bc-s-51.bc-s-51,
+.curio-root.curio-root .bc-s-51.bc-s-51,
 .bc-s-51.bc-s-51 {
 	border-top: 1px solid var(--bc-border);
 	display: flex;
@@ -373,12 +373,12 @@
 	padding-top: 12px;
 }
 
-.beacon-root.beacon-root .bc-s-52.bc-s-52,
+.curio-root.curio-root .bc-s-52.bc-s-52,
 .bc-s-52.bc-s-52 {
 	color: var(--bc-ink);
 }
 
-.beacon-root.beacon-root .bc-s-53.bc-s-53,
+.curio-root.curio-root .bc-s-53.bc-s-53,
 .bc-s-53.bc-s-53 {
 	align-items: center;
 	border-top: 1px solid var(--bc-border);
@@ -388,19 +388,19 @@
 	padding-top: 12px;
 }
 
-.beacon-root.beacon-root .bc-s-54.bc-s-54,
+.curio-root.curio-root .bc-s-54.bc-s-54,
 .bc-s-54.bc-s-54 {
 	display: inline-flex;
 	gap: 8px;
 }
 
-.beacon-root.beacon-root .bc-s-55.bc-s-55,
+.curio-root.curio-root .bc-s-55.bc-s-55,
 .bc-s-55.bc-s-55 {
 	height: 30px;
 	min-height: 30px;
 }
 
-.beacon-root.beacon-root .bc-s-56.bc-s-56,
+.curio-root.curio-root .bc-s-56.bc-s-56,
 .bc-s-56.bc-s-56 {
 	border: 1px dashed var(--bc-border);
 	color: var(--bc-ink-faint);
@@ -408,7 +408,7 @@
 	padding: 16px;
 }
 
-.beacon-root.beacon-root .bc-s-57.bc-s-57,
+.curio-root.curio-root .bc-s-57.bc-s-57,
 .bc-s-57.bc-s-57 {
 	color: var(--bc-ink-faint);
 	font-size: 12px;
@@ -416,7 +416,7 @@
 	text-align: center;
 }
 
-.beacon-root.beacon-root .bc-s-58.bc-s-58,
+.curio-root.curio-root .bc-s-58.bc-s-58,
 .bc-s-58.bc-s-58 {
 	align-items: center;
 	display: flex;
@@ -425,7 +425,7 @@
 	justify-content: space-between;
 }
 
-.beacon-root.beacon-root .bc-s-59.bc-s-59,
+.curio-root.curio-root .bc-s-59.bc-s-59,
 .bc-s-59.bc-s-59 {
 	align-items: center;
 	display: flex;
@@ -435,7 +435,7 @@
 	min-width: 200px;
 }
 
-.beacon-root.beacon-root .bc-s-60.bc-s-60,
+.curio-root.curio-root .bc-s-60.bc-s-60,
 .bc-s-60.bc-s-60 {
 	font-size: 14px;
 	font-weight: 600;
@@ -443,7 +443,7 @@
 	width: 210px;
 }
 
-.beacon-root.beacon-root .bc-s-61.bc-s-61,
+.curio-root.curio-root .bc-s-61.bc-s-61,
 .bc-s-61.bc-s-61 {
 	align-items: center;
 	display: inline-flex;
@@ -451,66 +451,66 @@
 	gap: 6px;
 }
 
-.beacon-root.beacon-root .bc-s-62.bc-s-62,
+.curio-root.curio-root .bc-s-62.bc-s-62,
 .bc-s-62.bc-s-62 {
 	color: var(--bc-ink-muted);
 	font-size: 11.5px;
 	margin-bottom: 5px;
 }
 
-.beacon-root.beacon-root .bc-s-63.bc-s-63,
+.curio-root.curio-root .bc-s-63.bc-s-63,
 .bc-s-63.bc-s-63 {
 	background-color: var(--bc-danger);
 	border-color: var(--bc-danger);
 	color: #fff;
 }
 
-.beacon-root.beacon-root .bc-s-64.bc-s-64,
+.curio-root.curio-root .bc-s-64.bc-s-64,
 .bc-s-64.bc-s-64 {
 	font-size: 10px;
 	opacity: 0.72;
 }
 
-.beacon-root.beacon-root .bc-s-65.bc-s-65,
+.curio-root.curio-root .bc-s-65.bc-s-65,
 .bc-s-65.bc-s-65 {
 	color: var(--bc-danger);
 	font-size: 12px;
 }
 
-.beacon-root.beacon-root .bc-s-66.bc-s-66,
+.curio-root.curio-root .bc-s-66.bc-s-66,
 .bc-s-66.bc-s-66 {
 	color: var(--bc-danger);
 	font-size: 11.5px;
 }
 
-.beacon-root.beacon-root .bc-s-67.bc-s-67,
+.curio-root.curio-root .bc-s-67.bc-s-67,
 .bc-s-67.bc-s-67 {
 	margin-top: 6px;
 }
 
-.beacon-root.beacon-root .bc-s-68.bc-s-68,
+.curio-root.curio-root .bc-s-68.bc-s-68,
 .bc-s-68.bc-s-68 {
 	margin-bottom: 0;
 }
 
-.beacon-root.beacon-root .bc-s-69.bc-s-69,
+.curio-root.curio-root .bc-s-69.bc-s-69,
 .bc-s-69.bc-s-69 {
 	color: var(--bc-accent);
 	font-size: 10.5px;
 }
 
-.beacon-root.beacon-root .bc-s-70.bc-s-70,
+.curio-root.curio-root .bc-s-70.bc-s-70,
 .bc-s-70.bc-s-70 {
 	font-size: 12px;
 }
 
-.beacon-root.beacon-root .bc-s-71.bc-s-71,
+.curio-root.curio-root .bc-s-71.bc-s-71,
 .bc-s-71.bc-s-71 {
 	display: flex;
 	flex-direction: column;
 }
 
-.beacon-root.beacon-root .bc-s-72.bc-s-72,
+.curio-root.curio-root .bc-s-72.bc-s-72,
 .bc-s-72.bc-s-72 {
 	align-items: center;
 	display: flex;
@@ -518,19 +518,19 @@
 	gap: 6px;
 }
 
-.beacon-root.beacon-root .bc-s-73.bc-s-73,
+.curio-root.curio-root .bc-s-73.bc-s-73,
 .bc-s-73.bc-s-73 {
 	border-style: dashed;
 	width: fit-content;
 }
 
-.beacon-root.beacon-root .bc-s-74.bc-s-74,
+.curio-root.curio-root .bc-s-74.bc-s-74,
 .bc-s-74.bc-s-74 {
 	color: var(--bc-ink-faint);
 	font-size: 11px;
 }
 
-.beacon-root.beacon-root .bc-s-75.bc-s-75,
+.curio-root.curio-root .bc-s-75.bc-s-75,
 .bc-s-75.bc-s-75 {
 	color: var(--bc-ink-faint);
 	flex-shrink: 0;
@@ -538,13 +538,13 @@
 	width: 36px;
 }
 
-.beacon-root.beacon-root .bc-s-76.bc-s-76,
+.curio-root.curio-root .bc-s-76.bc-s-76,
 .bc-s-76.bc-s-76 {
 	flex: 1;
 	min-width: 92px;
 }
 
-.beacon-root.beacon-root .bc-s-77.bc-s-77,
+.curio-root.curio-root .bc-s-77.bc-s-77,
 .bc-s-77.bc-s-77 {
 	align-items: center;
 	display: flex;
@@ -553,7 +553,7 @@
 	min-width: 0;
 }
 
-.beacon-root.beacon-root .bc-s-78.bc-s-78,
+.curio-root.curio-root .bc-s-78.bc-s-78,
 .bc-s-78.bc-s-78 {
 	display: flex;
 	flex-wrap: wrap;
@@ -562,7 +562,7 @@
 	padding-left: 42px;
 }
 
-.beacon-root.beacon-root .bc-s-79.bc-s-79,
+.curio-root.curio-root .bc-s-79.bc-s-79,
 .bc-s-79.bc-s-79 {
 	font-size: 10px;
 	height: 20px;
@@ -570,14 +570,14 @@
 	padding: 0 6px;
 }
 
-.beacon-root.beacon-root .bc-s-80.bc-s-80,
+.curio-root.curio-root .bc-s-80.bc-s-80,
 .bc-s-80.bc-s-80 {
 	border-style: dashed;
 	color: var(--bc-ink-muted);
 	width: fit-content;
 }
 
-.beacon-root.beacon-root .bc-s-81.bc-s-81,
+.curio-root.curio-root .bc-s-81.bc-s-81,
 .bc-s-81.bc-s-81 {
 	color: var(--bc-ink-faint);
 	font-size: 10.5px;
@@ -585,49 +585,49 @@
 	margin-top: 6px;
 }
 
-.beacon-root.beacon-root .bc-s-82.bc-s-82,
+.curio-root.curio-root .bc-s-82.bc-s-82,
 .bc-s-82.bc-s-82 {
 	margin-top: 8px;
 }
 
-.beacon-root.beacon-root .bc-s-83.bc-s-83,
+.curio-root.curio-root .bc-s-83.bc-s-83,
 .bc-s-83.bc-s-83 {
 	font-size: 11px;
 	margin-top: 8px;
 }
 
-.beacon-root.beacon-root .bc-s-84.bc-s-84,
+.curio-root.curio-root .bc-s-84.bc-s-84,
 .bc-s-84.bc-s-84 {
 	height: 24px;
 	padding: 0 7px;
 }
 
-.beacon-root.beacon-root .bc-s-85.bc-s-85,
+.curio-root.curio-root .bc-s-85.bc-s-85,
 .bc-s-85.bc-s-85 {
 	color: var(--bc-danger);
 }
 
-.beacon-root.beacon-root .bc-s-86.bc-s-86,
+.curio-root.curio-root .bc-s-86.bc-s-86,
 .bc-s-86.bc-s-86 {
 	align-items: center;
 	display: flex;
 	gap: 8px;
 }
 
-.beacon-root.beacon-root .bc-s-87.bc-s-87,
+.curio-root.curio-root .bc-s-87.bc-s-87,
 .bc-s-87.bc-s-87 {
 	flex-shrink: 0;
 	height: 22px;
 }
 
-.beacon-root.beacon-root .bc-s-88.bc-s-88,
+.curio-root.curio-root .bc-s-88.bc-s-88,
 .bc-s-88.bc-s-88 {
 	align-items: center;
 	display: flex;
 	gap: 5px;
 }
 
-.beacon-root.beacon-root .bc-s-89.bc-s-89,
+.curio-root.curio-root .bc-s-89.bc-s-89,
 .bc-s-89.bc-s-89 {
 	flex: 1;
 	min-width: 0;
@@ -636,18 +636,18 @@
 	white-space: nowrap;
 }
 
-.beacon-root.beacon-root .bc-s-90.bc-s-90,
+.curio-root.curio-root .bc-s-90.bc-s-90,
 .bc-s-90.bc-s-90 {
 	grid-column: 1 / -1;
 }
 
-.beacon-root.beacon-root .bc-s-91.bc-s-91,
+.curio-root.curio-root .bc-s-91.bc-s-91,
 .bc-s-91.bc-s-91 {
 	text-align: left;
 	width: 100%;
 }
 
-.beacon-root.beacon-root .bc-s-92.bc-s-92,
+.curio-root.curio-root .bc-s-92.bc-s-92,
 .bc-s-92.bc-s-92 {
 	color: var(--bc-ink-faint);
 	font-size: 11px;
@@ -655,7 +655,7 @@
 	text-transform: uppercase;
 }
 
-.beacon-root.beacon-root .bc-s-93.bc-s-93,
+.curio-root.curio-root .bc-s-93.bc-s-93,
 .bc-s-93.bc-s-93 {
 	font-size: 11px;
 	height: 24px;
@@ -663,7 +663,7 @@
 	padding: 0 8px;
 }
 
-.beacon-root.beacon-root .bc-s-94.bc-s-94,
+.curio-root.curio-root .bc-s-94.bc-s-94,
 .bc-s-94.bc-s-94 {
 	align-items: center;
 	border-bottom: 1.5px solid var(--bc-border-strong);
@@ -674,37 +674,37 @@
 	padding-bottom: 8px;
 }
 
-.beacon-root.beacon-root .bc-s-95.bc-s-95,
+.curio-root.curio-root .bc-s-95.bc-s-95,
 .bc-s-95.bc-s-95 {
 	align-items: center;
 	display: flex;
 	gap: 6px;
 }
 
-.beacon-root.beacon-root .bc-s-96.bc-s-96,
+.curio-root.curio-root .bc-s-96.bc-s-96,
 .bc-s-96.bc-s-96 {
 	height: 24px;
 }
 
-.beacon-root.beacon-root .bc-s-97.bc-s-97,
+.curio-root.curio-root .bc-s-97.bc-s-97,
 .bc-s-97.bc-s-97 {
 	cursor: pointer;
 }
 
-.beacon-root.beacon-root .bc-s-98.bc-s-98,
+.curio-root.curio-root .bc-s-98.bc-s-98,
 .bc-s-98.bc-s-98 {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
-.beacon-root.beacon-root .bc-s-99.bc-s-99,
+.curio-root.curio-root .bc-s-99.bc-s-99,
 .bc-s-99.bc-s-99 {
 	border-color: var(--bc-accent);
 	color: var(--bc-accent);
 }
 
-.beacon-root.beacon-root .bc-s-100.bc-s-100,
+.curio-root.curio-root .bc-s-100.bc-s-100,
 .bc-s-100.bc-s-100 {
 	font-size: 10px;
 	height: 22px;
@@ -712,26 +712,26 @@
 	padding: 0 7px;
 }
 
-.beacon-root.beacon-root .bc-s-101.bc-s-101,
+.curio-root.curio-root .bc-s-101.bc-s-101,
 .bc-s-101.bc-s-101 {
 	font-size: 11px;
 	height: 24px;
 	min-height: 24px;
 }
 
-.beacon-root.beacon-root .bc-s-102.bc-s-102,
+.curio-root.curio-root .bc-s-102.bc-s-102,
 .bc-s-102.bc-s-102 {
 	color: var(--bc-accent);
 	font-size: 12px;
 }
 
-.beacon-root.beacon-root .bc-s-103.bc-s-103,
+.curio-root.curio-root .bc-s-103.bc-s-103,
 .bc-s-103.bc-s-103 {
 	align-items: center;
 	display: inline-flex;
 }
 
-.beacon-root.beacon-root .bc-s-104.bc-s-104,
+.curio-root.curio-root .bc-s-104.bc-s-104,
 .bc-s-104.bc-s-104 {
 	color: var(--bc-accent);
 	font-size: 11px;
@@ -740,37 +740,37 @@
 	white-space: nowrap;
 }
 
-.beacon-root.beacon-root .bc-s-105.bc-s-105,
+.curio-root.curio-root .bc-s-105.bc-s-105,
 .bc-s-105.bc-s-105 {
 	font-size: 21px;
 	line-height: 1.2;
 }
 
-.beacon-root.beacon-root .bc-s-106.bc-s-106,
+.curio-root.curio-root .bc-s-106.bc-s-106,
 .bc-s-106.bc-s-106 {
 	color: var(--bc-ink-faint);
 	font-size: 11px;
 	word-break: break-all;
 }
 
-.beacon-root.beacon-root .bc-s-107.bc-s-107,
+.curio-root.curio-root .bc-s-107.bc-s-107,
 .bc-s-107.bc-s-107 {
 	flex-shrink: 0;
 }
 
-.beacon-root.beacon-root .bc-s-108.bc-s-108,
+.curio-root.curio-root .bc-s-108.bc-s-108,
 .bc-s-108.bc-s-108 {
 	align-items: center;
 	display: inline-flex;
 	gap: 1px;
 }
 
-.beacon-root.beacon-root .bc-s-109.bc-s-109,
+.curio-root.curio-root .bc-s-109.bc-s-109,
 .bc-s-109.bc-s-109 {
 	cursor: default;
 }
 
-.beacon-root.beacon-root .bc-s-110.bc-s-110,
+.curio-root.curio-root .bc-s-110.bc-s-110,
 .bc-s-110.bc-s-110 {
 	align-items: center;
 	display: flex;
@@ -778,7 +778,7 @@
 	min-width: 0;
 }
 
-.beacon-root.beacon-root .bc-s-111.bc-s-111,
+.curio-root.curio-root .bc-s-111.bc-s-111,
 .bc-s-111.bc-s-111 {
 	border: 1px solid var(--bc-border);
 	border-radius: 2px;
@@ -790,7 +790,7 @@
 	white-space: nowrap;
 }
 
-.beacon-root.beacon-root .bc-s-112.bc-s-112,
+.curio-root.curio-root .bc-s-112.bc-s-112,
 .bc-s-112.bc-s-112 {
 	flex-shrink: 0;
 	font-size: 11px;
@@ -799,7 +799,7 @@
 	padding: 0 8px;
 }
 
-.beacon-root.beacon-root .bc-s-113.bc-s-113,
+.curio-root.curio-root .bc-s-113.bc-s-113,
 .bc-s-113.bc-s-113 {
 	font-size: 12px;
 	line-height: 1.5;
@@ -809,7 +809,7 @@
 	width: 100%;
 }
 
-.beacon-root.beacon-root .bc-s-114.bc-s-114,
+.curio-root.curio-root .bc-s-114.bc-s-114,
 .bc-s-114.bc-s-114 {
 	align-items: center;
 	display: flex;
@@ -819,19 +819,19 @@
 	margin-top: 8px;
 }
 
-.beacon-root.beacon-root .bc-s-115.bc-s-115,
+.curio-root.curio-root .bc-s-115.bc-s-115,
 .bc-s-115.bc-s-115 {
 	display: flex;
 	gap: 6px;
 }
 
-.beacon-root.beacon-root .bc-s-116.bc-s-116,
+.curio-root.curio-root .bc-s-116.bc-s-116,
 .bc-s-116.bc-s-116 {
 	height: 26px;
 	min-height: 26px;
 }
 
-.beacon-root.beacon-root .bc-s-117.bc-s-117,
+.curio-root.curio-root .bc-s-117.bc-s-117,
 .bc-s-117.bc-s-117 {
 	color: var(--bc-ink-faint);
 	font-size: 10.5px;
@@ -839,7 +839,7 @@
 	text-transform: uppercase;
 }
 
-.beacon-root.beacon-root .bc-s-118.bc-s-118,
+.curio-root.curio-root .bc-s-118.bc-s-118,
 .bc-s-118.bc-s-118 {
 	font-size: 11.5px;
 	height: 26px;
@@ -847,7 +847,7 @@
 	min-height: 26px;
 }
 
-.beacon-root.beacon-root .bc-s-119.bc-s-119,
+.curio-root.curio-root .bc-s-119.bc-s-119,
 .bc-s-119.bc-s-119 {
 	flex: 1;
 	height: 26px;
@@ -855,7 +855,7 @@
 	min-width: 0;
 }
 
-.beacon-root.beacon-root .bc-s-120.bc-s-120,
+.curio-root.curio-root .bc-s-120.bc-s-120,
 .bc-s-120.bc-s-120 {
 	flex: 1;
 	height: 26px;
@@ -863,21 +863,21 @@
 	min-width: 104px;
 }
 
-.beacon-root.beacon-root .bc-s-121.bc-s-121,
+.curio-root.curio-root .bc-s-121.bc-s-121,
 .bc-s-121.bc-s-121 {
 	height: 26px;
 	min-height: 26px;
 	width: 26px;
 }
 
-.beacon-root.beacon-root .bc-s-122.bc-s-122,
+.curio-root.curio-root .bc-s-122.bc-s-122,
 .bc-s-122.bc-s-122 {
 	height: 26px;
 	min-height: 26px;
 	width: 24px;
 }
 
-.beacon-root.beacon-root .bc-s-123.bc-s-123,
+.curio-root.curio-root .bc-s-123.bc-s-123,
 .bc-s-123.bc-s-123 {
 	height: 26px;
 	min-height: 26px;
@@ -885,7 +885,7 @@
 	width: 120px;
 }
 
-.beacon-root.beacon-root .bc-s-124.bc-s-124,
+.curio-root.curio-root .bc-s-124.bc-s-124,
 .bc-s-124.bc-s-124 {
 	flex-shrink: 0;
 	height: 26px;
@@ -893,14 +893,14 @@
 	width: 26px;
 }
 
-.beacon-root.beacon-root .bc-s-125.bc-s-125,
+.curio-root.curio-root .bc-s-125.bc-s-125,
 .bc-s-125.bc-s-125 {
 	color: var(--bc-ink-faint);
 	font-size: 10.5px;
 	text-transform: uppercase;
 }
 
-.beacon-root.beacon-root .bc-s-126.bc-s-126,
+.curio-root.curio-root .bc-s-126.bc-s-126,
 .bc-s-126.bc-s-126 {
 	color: var(--bc-ink-faint);
 	font-size: 11px;
@@ -911,7 +911,7 @@
 	white-space: nowrap;
 }
 
-.beacon-root.beacon-root .bc-s-127.bc-s-127,
+.curio-root.curio-root .bc-s-127.bc-s-127,
 .bc-s-127.bc-s-127 {
 	flex: 1;
 	font-size: 11px;
@@ -920,14 +920,14 @@
 	min-width: 0;
 }
 
-.beacon-root.beacon-root .bc-s-128.bc-s-128,
+.curio-root.curio-root .bc-s-128.bc-s-128,
 .bc-s-128.bc-s-128 {
 	height: 24px;
 	min-height: 24px;
 	width: 24px;
 }
 
-.beacon-root.beacon-root .bc-s-129.bc-s-129,
+.curio-root.curio-root .bc-s-129.bc-s-129,
 .bc-s-129.bc-s-129 {
 	left: 0;
 	pointer-events: none;
@@ -936,7 +936,7 @@
 	z-index: 9999;
 }
 
-.beacon-root.beacon-root .bc-s-130.bc-s-130,
+.curio-root.curio-root .bc-s-130.bc-s-130,
 .bc-s-130.bc-s-130 {
 	color: var(--bc-ink-faint);
 	font-size: 11px;
@@ -944,7 +944,7 @@
 	text-transform: uppercase;
 }
 
-.beacon-root.beacon-root .bc-s-131.bc-s-131,
+.curio-root.curio-root .bc-s-131.bc-s-131,
 .bc-s-131.bc-s-131 {
 	border: 1px solid var(--bc-border-strong);
 	flex-shrink: 0;
@@ -952,19 +952,19 @@
 	width: 24px;
 }
 
-.beacon-root.beacon-root .bc-s-132.bc-s-132,
+.curio-root.curio-root .bc-s-132.bc-s-132,
 .bc-s-132.bc-s-132 {
 	color: var(--bc-ink);
 	font-size: 12px;
 }
 
-.beacon-root.beacon-root .bc-s-133.bc-s-133,
+.curio-root.curio-root .bc-s-133.bc-s-133,
 .bc-s-133.bc-s-133 {
 	color: var(--bc-ink);
 	justify-content: space-between;
 }
 
-.beacon-root.beacon-root .bc-s-134.bc-s-134,
+.curio-root.curio-root .bc-s-134.bc-s-134,
 .bc-s-134.bc-s-134 {
 	align-items: center;
 	display: inline-flex;
@@ -973,32 +973,32 @@
 	overflow: hidden;
 }
 
-.beacon-root.beacon-root .bc-s-135.bc-s-135,
+.curio-root.curio-root .bc-s-135.bc-s-135,
 .bc-s-135.bc-s-135 {
 	flex-shrink: 0;
 	opacity: 0.6;
 }
 
-.beacon-root.beacon-root .bc-s-136.bc-s-136,
+.curio-root.curio-root .bc-s-136.bc-s-136,
 .bc-s-136.bc-s-136 {
 	flex-shrink: 0;
 	opacity: 0.68;
 }
 
-.beacon-root.beacon-root .bc-s-137.bc-s-137,
+.curio-root.curio-root .bc-s-137.bc-s-137,
 .bc-s-137.bc-s-137 {
 	margin-bottom: 6px;
 	width: 100%;
 }
 
-.beacon-root.beacon-root .bc-s-138.bc-s-138,
+.curio-root.curio-root .bc-s-138.bc-s-138,
 .bc-s-138.bc-s-138 {
 	color: var(--bc-ink-faint);
 	font-size: 12px;
 	padding: 8px 10px;
 }
 
-.beacon-root.beacon-root .bc-s-139.bc-s-139,
+.curio-root.curio-root .bc-s-139.bc-s-139,
 .bc-s-139.bc-s-139 {
 	align-items: center;
 	display: inline-flex;
@@ -1007,20 +1007,20 @@
 	overflow: hidden;
 }
 
-.beacon-root.beacon-root .bc-s-140.bc-s-140,
+.curio-root.curio-root .bc-s-140.bc-s-140,
 .bc-s-140.bc-s-140 {
 	flex-shrink: 0;
 	opacity: 0.65;
 }
 
-.beacon-root.beacon-root .bc-s-141.bc-s-141,
+.curio-root.curio-root .bc-s-141.bc-s-141,
 .bc-s-141.bc-s-141 {
 	flex-shrink: 0;
 	font-size: 11px;
 	opacity: 0.55;
 }
 
-.beacon-root.beacon-root .bc-s-142.bc-s-142,
+.curio-root.curio-root .bc-s-142.bc-s-142,
 .bc-s-142.bc-s-142 {
 	align-items: baseline;
 	display: flex;
@@ -1028,32 +1028,32 @@
 	min-width: 0;
 }
 
-.beacon-root.beacon-root .bc-s-143.bc-s-143,
+.curio-root.curio-root .bc-s-143.bc-s-143,
 .bc-s-143.bc-s-143 {
 	position: absolute;
 }
 
-.beacon-root.beacon-root .bc-s-144.bc-s-144,
+.curio-root.curio-root .bc-s-144.bc-s-144,
 .bc-s-144.bc-s-144 {
 	visibility: hidden;
 }
 
-.beacon-root.beacon-root .bc-s-145.bc-s-145,
+.curio-root.curio-root .bc-s-145.bc-s-145,
 .bc-s-145.bc-s-145 {
 	right: auto;
 }
 
-.beacon-root.beacon-root .bc-s-146.bc-s-146,
+.curio-root.curio-root .bc-s-146.bc-s-146,
 .bc-s-146.bc-s-146 {
 	visibility: visible;
 }
 
-.beacon-root.beacon-root .bc-s-147.bc-s-147,
+.curio-root.curio-root .bc-s-147.bc-s-147,
 .bc-s-147.bc-s-147 {
 	bottom: auto;
 }
 
-.beacon-root.beacon-root .bc-s-148.bc-s-148,
+.curio-root.curio-root .bc-s-148.bc-s-148,
 .bc-s-148.bc-s-148 {
 	align-items: center;
 	display: flex;
@@ -1061,7 +1061,7 @@
 	justify-content: space-between;
 }
 
-.beacon-root.beacon-root .bc-s-149.bc-s-149,
+.curio-root.curio-root .bc-s-149.bc-s-149,
 .bc-s-149.bc-s-149 {
 	display: flex;
 	flex-direction: column;
@@ -1069,19 +1069,19 @@
 	padding: 12px;
 }
 
-.beacon-root.beacon-root .bc-s-150.bc-s-150,
+.curio-root.curio-root .bc-s-150.bc-s-150,
 .bc-s-150.bc-s-150 {
 	color: var(--bc-ink-muted);
 }
 
-.beacon-root.beacon-root .bc-s-151.bc-s-151,
+.curio-root.curio-root .bc-s-151.bc-s-151,
 .bc-s-151.bc-s-151 {
 	color: var(--bc-ink-faint);
 	font-size: 10px;
 	margin-bottom: 4px;
 }
 
-.beacon-root.beacon-root .bc-s-152.bc-s-152,
+.curio-root.curio-root .bc-s-152.bc-s-152,
 .bc-s-152.bc-s-152 {
 	align-items: center;
 	display: flex;
@@ -1090,7 +1090,7 @@
 	margin-top: 8px;
 }
 
-.beacon-root.beacon-root .bc-s-153.bc-s-153,
+.curio-root.curio-root .bc-s-153.bc-s-153,
 .bc-s-153.bc-s-153 {
 	align-items: center;
 	display: flex;
@@ -1098,24 +1098,24 @@
 	margin-top: 8px;
 }
 
-.beacon-root.beacon-root .bc-s-154.bc-s-154,
+.curio-root.curio-root .bc-s-154.bc-s-154,
 .bc-s-154.bc-s-154 {
 	flex: 1;
 }
 
-.beacon-root.beacon-root .bc-s-155.bc-s-155,
+.curio-root.curio-root .bc-s-155.bc-s-155,
 .bc-s-155.bc-s-155 {
 	color: var(--bc-ink);
 	justify-content: space-between;
 	width: 100%;
 }
 
-.beacon-root.beacon-root .bc-s-156.bc-s-156,
+.curio-root.curio-root .bc-s-156.bc-s-156,
 .bc-s-156.bc-s-156 {
 	opacity: 0.6;
 }
 
-.beacon-root.beacon-root .bc-s-157.bc-s-157,
+.curio-root.curio-root .bc-s-157.bc-s-157,
 .bc-s-157.bc-s-157 {
 	align-items: center;
 	display: inline-flex;
@@ -1124,36 +1124,36 @@
 	overflow: hidden;
 }
 
-.beacon-root.beacon-root .bc-s-158.bc-s-158,
+.curio-root.curio-root .bc-s-158.bc-s-158,
 .bc-s-158.bc-s-158 {
 	display: flex;
 }
 
-.beacon-root.beacon-root .bc-s-159.bc-s-159,
+.curio-root.curio-root .bc-s-159.bc-s-159,
 .bc-s-159.bc-s-159 {
 	overflow: hidden;
 	padding: 0;
 }
 
-.beacon-root.beacon-root .bc-s-160.bc-s-160,
+.curio-root.curio-root .bc-s-160.bc-s-160,
 .bc-s-160.bc-s-160 {
 	overflow-anchor: none;
 }
 
-.beacon-root.beacon-root .bc-s-163.bc-s-163,
+.curio-root.curio-root .bc-s-163.bc-s-163,
 .bc-s-163.bc-s-163 {
 	color: var(--bc-accent);
 	flex-shrink: 0;
 	font-size: 9px;
 }
 
-.beacon-root.beacon-root .bc-s-164.bc-s-164,
+.curio-root.curio-root .bc-s-164.bc-s-164,
 .bc-s-164.bc-s-164 {
 	flex-wrap: wrap;
 	margin-top: 6px;
 }
 
-.beacon-root.beacon-root .bc-s-165.bc-s-165,
+.curio-root.curio-root .bc-s-165.bc-s-165,
 .bc-s-165.bc-s-165 {
 	background: var(--bc-accent);
 	border-radius: 50%;
@@ -1163,47 +1163,47 @@
 	width: 6px;
 }
 
-.beacon-root.beacon-root .bc-s-166.bc-s-166,
+.curio-root.curio-root .bc-s-166.bc-s-166,
 .bc-s-166.bc-s-166 {
 	margin-top: 6px;
 	width: 100%;
 }
 
-.beacon-root.beacon-root .bc-s-167.bc-s-167,
+.curio-root.curio-root .bc-s-167.bc-s-167,
 .bc-s-167.bc-s-167 {
 	font-size: 11px;
 }
 
-.beacon-root.beacon-root .bc-s-168.bc-s-168,
+.curio-root.curio-root .bc-s-168.bc-s-168,
 .bc-s-168.bc-s-168 {
 	margin-left: 4px;
 }
 
-.beacon-root.beacon-root .bc-s-169.bc-s-169,
+.curio-root.curio-root .bc-s-169.bc-s-169,
 .bc-s-169.bc-s-169 {
 	position: relative;
 }
 
-.beacon-root.beacon-root .bc-s-170.bc-s-170,
+.curio-root.curio-root .bc-s-170.bc-s-170,
 .bc-s-170.bc-s-170 {
 	position: absolute;
 	right: 2px;
 	top: 2px;
 }
 
-.beacon-root.beacon-root .bc-s-171.bc-s-171,
+.curio-root.curio-root .bc-s-171.bc-s-171,
 .bc-s-171.bc-s-171 {
 	outline: none;
 }
 
-.beacon-root.beacon-root .bc-s-172.bc-s-172,
+.curio-root.curio-root .bc-s-172.bc-s-172,
 .bc-s-172.bc-s-172 {
 	color: var(--bc-ink);
 	font-size: 12.5px;
 	font-weight: 600;
 }
 
-.beacon-root.beacon-root .bc-s-173.bc-s-173,
+.curio-root.curio-root .bc-s-173.bc-s-173,
 .bc-s-173.bc-s-173 {
 	color: var(--bc-ink-faint);
 	font-size: 11px;
@@ -1211,7 +1211,7 @@
 	margin-bottom: 4px;
 }
 
-.beacon-root.beacon-root .bc-s-174.bc-s-174,
+.curio-root.curio-root .bc-s-174.bc-s-174,
 .bc-s-174.bc-s-174 {
 	align-items: center;
 	display: flex;
@@ -1220,7 +1220,7 @@
 	padding: 4px 0;
 }
 
-.beacon-root.beacon-root .bc-s-175.bc-s-175,
+.curio-root.curio-root .bc-s-175.bc-s-175,
 .bc-s-175.bc-s-175 {
 	align-items: center;
 	display: inline-flex;
@@ -1229,7 +1229,7 @@
 	min-width: 0;
 }
 
-.beacon-root.beacon-root .bc-s-176.bc-s-176,
+.curio-root.curio-root .bc-s-176.bc-s-176,
 .bc-s-176.bc-s-176 {
 	color: var(--bc-ink);
 	font-size: 12px;
@@ -1238,14 +1238,14 @@
 	white-space: nowrap;
 }
 
-.beacon-root.beacon-root .bc-s-177.bc-s-177,
+.curio-root.curio-root .bc-s-177.bc-s-177,
 .bc-s-177.bc-s-177 {
 	color: var(--bc-ink-faint);
 	font-size: 11px;
 	text-transform: uppercase;
 }
 
-.beacon-root.beacon-root .bc-s-178.bc-s-178,
+.curio-root.curio-root .bc-s-178.bc-s-178,
 .bc-s-178.bc-s-178 {
 	display: flex;
 	flex-direction: column;
@@ -1253,7 +1253,7 @@
 	padding-top: 8px;
 }
 
-.beacon-root.beacon-root .bc-s-179.bc-s-179,
+.curio-root.curio-root .bc-s-179.bc-s-179,
 .bc-s-179.bc-s-179 {
 	align-items: center;
 	display: flex;
@@ -1262,18 +1262,18 @@
 	padding-top: 6px;
 }
 
-.beacon-root.beacon-root .bc-s-180.bc-s-180,
+.curio-root.curio-root .bc-s-180.bc-s-180,
 .bc-s-180.bc-s-180 {
 	display: inline-flex;
 	gap: 4px;
 }
 
-.beacon-root.beacon-root .bc-s-181.bc-s-181,
+.curio-root.curio-root .bc-s-181.bc-s-181,
 .bc-s-181.bc-s-181 {
 	padding-top: 6px;
 }
 
-.beacon-root.beacon-root .bc-s-182.bc-s-182,
+.curio-root.curio-root .bc-s-182.bc-s-182,
 .bc-s-182.bc-s-182 {
 	align-items: center;
 	color: var(--bc-danger);
@@ -1281,7 +1281,7 @@
 	gap: 6px;
 }
 
-.beacon-root.beacon-root .bc-s-183.bc-s-183,
+.curio-root.curio-root .bc-s-183.bc-s-183,
 .bc-s-183.bc-s-183 {
 	align-items: center;
 	display: flex;
@@ -1289,29 +1289,29 @@
 	gap: 4px;
 }
 
-.beacon-root.beacon-root .bc-s-184.bc-s-184,
+.curio-root.curio-root .bc-s-184.bc-s-184,
 .bc-s-184.bc-s-184 {
 	color: var(--bc-accent);
 	font-weight: 700;
 }
 
-.beacon-root.beacon-root .bc-s-185.bc-s-185,
+.curio-root.curio-root .bc-s-185.bc-s-185,
 .bc-s-185.bc-s-185 {
 	opacity: 0;
 	pointer-events: none;
 }
 
-.beacon-root.beacon-root .bc-s-186.bc-s-186,
+.curio-root.curio-root .bc-s-186.bc-s-186,
 .bc-s-186.bc-s-186 {
 	opacity: 0.32;
 }
 
-.beacon-root.beacon-root .bc-s-187.bc-s-187,
+.curio-root.curio-root .bc-s-187.bc-s-187,
 .bc-s-187.bc-s-187 {
 	margin-bottom: 10px;
 }
 
-.beacon-root.beacon-root .bc-s-188.bc-s-188,
+.curio-root.curio-root .bc-s-188.bc-s-188,
 .bc-s-188.bc-s-188 {
 	display: flex;
 	flex-direction: column;
@@ -1320,12 +1320,12 @@
 	padding: 18px;
 }
 
-.beacon-root.beacon-root .bc-s-189.bc-s-189,
+.curio-root.curio-root .bc-s-189.bc-s-189,
 .bc-s-189.bc-s-189 {
 	font-size: 18px;
 }
 
-.beacon-root.beacon-root .bc-s-190.bc-s-190,
+.curio-root.curio-root .bc-s-190.bc-s-190,
 .bc-s-190.bc-s-190 {
 	align-items: baseline;
 	display: flex;
@@ -1334,7 +1334,7 @@
 	margin-bottom: 8px;
 }
 
-.beacon-root.beacon-root .bc-s-191.bc-s-191,
+.curio-root.curio-root .bc-s-191.bc-s-191,
 .bc-s-191.bc-s-191 {
 	display: flex;
 	flex-direction: column;
@@ -1342,7 +1342,7 @@
 	min-width: 0;
 }
 
-.beacon-root.beacon-root .bc-s-192.bc-s-192,
+.curio-root.curio-root .bc-s-192.bc-s-192,
 .bc-s-192.bc-s-192 {
 	align-items: center;
 	display: flex;
@@ -1350,12 +1350,12 @@
 	width: 100%;
 }
 
-.beacon-root.beacon-root .bc-s-193.bc-s-193,
+.curio-root.curio-root .bc-s-193.bc-s-193,
 .bc-s-193.bc-s-193 {
 	gap: 2px;
 }
 
-.beacon-root.beacon-root .bc-s-194.bc-s-194,
+.curio-root.curio-root .bc-s-194.bc-s-194,
 .bc-s-194.bc-s-194 {
 	display: flex;
 	flex-direction: column;
@@ -1364,7 +1364,7 @@
 	padding-top: 6px;
 }
 
-.beacon-root.beacon-root .bc-s-195.bc-s-195,
+.curio-root.curio-root .bc-s-195.bc-s-195,
 .bc-s-195.bc-s-195 {
 	color: var(--bc-ink-faint);
 	font-size: 10px;
@@ -1372,7 +1372,7 @@
 	text-transform: uppercase;
 }
 
-.beacon-root.beacon-root .bc-s-196.bc-s-196,
+.curio-root.curio-root .bc-s-196.bc-s-196,
 .bc-s-196.bc-s-196 {
 	align-items: center;
 	display: inline-flex;
@@ -1380,39 +1380,39 @@
 	min-width: 0;
 }
 
-.beacon-root.beacon-root .bc-s-197.bc-s-197,
+.curio-root.curio-root .bc-s-197.bc-s-197,
 .bc-s-197.bc-s-197 {
 	color: var(--bc-ink-faint);
 	font-size: 10px;
 	margin-left: 4px;
 }
 
-.beacon-root.beacon-root .bc-s-201.bc-s-201,
+.curio-root.curio-root .bc-s-201.bc-s-201,
 .bc-s-201.bc-s-201 {
 	align-self: center;
 }
 
-.beacon-root.beacon-root .bc-s-202.bc-s-202,
+.curio-root.curio-root .bc-s-202.bc-s-202,
 .bc-s-202.bc-s-202 {
 	flex: 1 1 130px;
 	max-width: 180px;
 	min-width: 96px;
 }
 
-.beacon-root.beacon-root .bc-s-203.bc-s-203,
+.curio-root.curio-root .bc-s-203.bc-s-203,
 .bc-s-203.bc-s-203 {
 	align-items: center;
 	display: inline-flex;
 	gap: 3px;
 }
 
-.beacon-root.beacon-root .bc-s-204.bc-s-204,
+.curio-root.curio-root .bc-s-204.bc-s-204,
 .bc-s-204.bc-s-204 {
 	font-size: 11px;
 	opacity: 0.55;
 }
 
-.beacon-root.beacon-root .bc-s-205.bc-s-205,
+.curio-root.curio-root .bc-s-205.bc-s-205,
 .bc-s-205.bc-s-205 {
 	display: flex;
 	flex-direction: column;
@@ -1420,14 +1420,14 @@
 	padding: 12px;
 }
 
-.beacon-root.beacon-root .bc-s-206.bc-s-206,
+.curio-root.curio-root .bc-s-206.bc-s-206,
 .bc-s-206.bc-s-206 {
 	display: flex;
 	flex-direction: column;
 	gap: 10px;
 }
 
-.beacon-root.beacon-root .bc-s-207.bc-s-207,
+.curio-root.curio-root .bc-s-207.bc-s-207,
 .bc-s-207.bc-s-207 {
 	align-items: center;
 	display: inline-flex;
@@ -1436,12 +1436,12 @@
 	overflow: hidden;
 }
 
-.beacon-root.beacon-root .bc-s-208.bc-s-208,
+.curio-root.curio-root .bc-s-208.bc-s-208,
 .bc-s-208.bc-s-208 {
 	border: none;
 }
 
-.beacon-root.beacon-root .bc-s-209.bc-s-209,
+.curio-root.curio-root .bc-s-209.bc-s-209,
 .bc-s-209.bc-s-209 {
 	color: var(--bc-ink-faint);
 	font-size: 12px;
@@ -1449,7 +1449,7 @@
 	white-space: nowrap;
 }
 
-.beacon-root.beacon-root .bc-s-210.bc-s-210,
+.curio-root.curio-root .bc-s-210.bc-s-210,
 .bc-s-210.bc-s-210 {
 	border-color: var(--bc-accent);
 	color: var(--bc-accent);
@@ -1458,20 +1458,20 @@
 	min-height: 26px;
 }
 
-.beacon-root.beacon-root .bc-s-211.bc-s-211,
+.curio-root.curio-root .bc-s-211.bc-s-211,
 .bc-s-211.bc-s-211 {
 	color: var(--bc-ink);
 	font-size: 15px;
 }
 
-.beacon-root.beacon-root .bc-s-212.bc-s-212,
+.curio-root.curio-root .bc-s-212.bc-s-212,
 .bc-s-212.bc-s-212 {
 	color: var(--bc-ink);
 	font-family: var(--bc-font-display);
 	font-size: 13.5px;
 }
 
-.beacon-root.beacon-root .bc-s-213.bc-s-213,
+.curio-root.curio-root .bc-s-213.bc-s-213,
 .bc-s-213.bc-s-213 {
 	font-size: 11px;
 	height: 24px;
@@ -1481,29 +1481,29 @@
 	padding: 0 6px;
 }
 
-.beacon-root.beacon-root .bc-s-214.bc-s-214,
+.curio-root.curio-root .bc-s-214.bc-s-214,
 .bc-s-214.bc-s-214 {
 	opacity: 0.45;
 }
 
-.beacon-root.beacon-root .bc-s-215.bc-s-215,
+.curio-root.curio-root .bc-s-215.bc-s-215,
 .bc-s-215.bc-s-215 {
 	color: var(--bc-ink);
 	font-size: 14px;
 }
 
-.beacon-root.beacon-root .bc-s-217.bc-s-217,
+.curio-root.curio-root .bc-s-217.bc-s-217,
 .bc-s-217.bc-s-217 {
 	width: 268px;
 }
 
-.beacon-root.beacon-root .bc-s-218.bc-s-218,
+.curio-root.curio-root .bc-s-218.bc-s-218,
 .bc-s-218.bc-s-218 {
 	margin-top: 6px;
 	padding-top: 6px;
 }
 
-.beacon-root.beacon-root .bc-s-219.bc-s-219,
+.curio-root.curio-root .bc-s-219.bc-s-219,
 .bc-s-219.bc-s-219 {
 	flex-shrink: 0;
 	height: 26px;
@@ -1512,7 +1512,7 @@
 	width: 26px;
 }
 
-.beacon-root.beacon-root .bc-s-220.bc-s-220,
+.curio-root.curio-root .bc-s-220.bc-s-220,
 .bc-s-220.bc-s-220 {
 	border-bottom: 1px solid var(--bc-border);
 	display: flex;
@@ -1520,14 +1520,14 @@
 	padding-bottom: 8px;
 }
 
-.beacon-root.beacon-root .bc-s-221.bc-s-221,
+.curio-root.curio-root .bc-s-221.bc-s-221,
 .bc-s-221.bc-s-221 {
 	height: 24px;
 	min-height: 24px;
 	padding: 0 4px;
 }
 
-.beacon-root.beacon-root .bc-s-222.bc-s-222,
+.curio-root.curio-root .bc-s-222.bc-s-222,
 .bc-s-222.bc-s-222 {
 	height: 24px;
 	min-height: 24px;
@@ -1535,13 +1535,13 @@
 	width: 24px;
 }
 
-.beacon-root.beacon-root .bc-s-223.bc-s-223,
+.curio-root.curio-root .bc-s-223.bc-s-223,
 .bc-s-223.bc-s-223 {
 	margin: 4px 0 2px;
 	padding-top: 8px;
 }
 
-.beacon-root.beacon-root .bc-s-224.bc-s-224,
+.curio-root.curio-root .bc-s-224.bc-s-224,
 .bc-s-224.bc-s-224 {
 	color: var(--bc-ink-faint);
 	font-size: 11px;
@@ -1549,25 +1549,25 @@
 	text-transform: uppercase;
 }
 
-.beacon-root.beacon-root .bc-s-225.bc-s-225,
+.curio-root.curio-root .bc-s-225.bc-s-225,
 .bc-s-225.bc-s-225 {
 	color: var(--bc-ink-faint);
 	font-size: 12px;
 	margin-left: 6px;
 }
 
-.beacon-root.beacon-root .bc-s-226.bc-s-226,
+.curio-root.curio-root .bc-s-226.bc-s-226,
 .bc-s-226.bc-s-226 {
 	font-size: 17px;
 }
 
-.beacon-root.beacon-root .bc-s-227.bc-s-227,
+.curio-root.curio-root .bc-s-227.bc-s-227,
 .bc-s-227.bc-s-227 {
 	color: var(--bc-ink-faint);
 	font-size: 12px;
 }
 
-.beacon-root.beacon-root .bc-s-228.bc-s-228,
+.curio-root.curio-root .bc-s-228.bc-s-228,
 .bc-s-228.bc-s-228 {
 	align-items: center;
 	display: inline-flex;
@@ -1575,18 +1575,18 @@
 	gap: 6px;
 }
 
-.beacon-root.beacon-root .bc-s-229.bc-s-229,
+.curio-root.curio-root .bc-s-229.bc-s-229,
 .bc-s-229.bc-s-229 {
 	color: var(--bc-ink-muted);
 	flex-shrink: 0;
 }
 
-.beacon-root.beacon-root .bc-s-230.bc-s-230,
+.curio-root.curio-root .bc-s-230.bc-s-230,
 .bc-s-230.bc-s-230 {
 	margin-top: 0;
 }
 
-.beacon-root.beacon-root .bc-s-231.bc-s-231,
+.curio-root.curio-root .bc-s-231.bc-s-231,
 .bc-s-231.bc-s-231 {
 	min-width: 0;
 	overflow: hidden;
@@ -1594,7 +1594,7 @@
 	white-space: nowrap;
 }
 
-.beacon-root.beacon-root .bc-s-233.bc-s-233,
+.curio-root.curio-root .bc-s-233.bc-s-233,
 .bc-s-233.bc-s-233 {
 	display: flex;
 	font-size: 12px;
@@ -1602,7 +1602,7 @@
 	justify-content: space-between;
 }
 
-.beacon-root.beacon-root .bc-s-234.bc-s-234,
+.curio-root.curio-root .bc-s-234.bc-s-234,
 .bc-s-234.bc-s-234 {
 	color: var(--bc-ink-muted);
 	overflow: hidden;
@@ -1610,13 +1610,13 @@
 	white-space: nowrap;
 }
 
-.beacon-root.beacon-root .bc-s-235.bc-s-235,
+.curio-root.curio-root .bc-s-235.bc-s-235,
 .bc-s-235.bc-s-235 {
 	height: 5px;
 	margin-top: 0;
 }
 
-.beacon-root.beacon-root .bc-s-236.bc-s-236,
+.curio-root.curio-root .bc-s-236.bc-s-236,
 .bc-s-236.bc-s-236 {
 	display: grid;
 	gap: 4px;
@@ -1625,7 +1625,7 @@
 	width: 100%;
 }
 
-.beacon-root.beacon-root .bc-s-237.bc-s-237,
+.curio-root.curio-root .bc-s-237.bc-s-237,
 .bc-s-237.bc-s-237 {
 	color: var(--bc-ink-faint);
 	font-size: 11px;
@@ -1633,7 +1633,7 @@
 	text-align: center;
 }
 
-.beacon-root.beacon-root .bc-s-238.bc-s-238,
+.curio-root.curio-root .bc-s-238.bc-s-238,
 .bc-s-238.bc-s-238 {
 	display: flex;
 	flex: 1;
@@ -1643,52 +1643,52 @@
 }
 
 /* Semantic state & layout helpers */
-.beacon-root.beacon-root .bc-cursor-default.bc-cursor-default,
+.curio-root.curio-root .bc-cursor-default.bc-cursor-default,
 .bc-cursor-default.bc-cursor-default { cursor: default; }
 
-.beacon-root.beacon-root .bc-text-accent.bc-text-accent,
+.curio-root.curio-root .bc-text-accent.bc-text-accent,
 .bc-text-accent.bc-text-accent { color: var(--bc-accent); }
 
-.beacon-root.beacon-root .bc-text-faint.bc-text-faint,
+.curio-root.curio-root .bc-text-faint.bc-text-faint,
 .bc-text-faint.bc-text-faint { color: var(--bc-ink-faint); }
 
-.beacon-root.beacon-root .bc-dim-60.bc-dim-60,
+.curio-root.curio-root .bc-dim-60.bc-dim-60,
 .bc-dim-60.bc-dim-60 { opacity: 0.6; }
 
-.beacon-root.beacon-root .bc-dim-50.bc-dim-50,
+.curio-root.curio-root .bc-dim-50.bc-dim-50,
 .bc-dim-50.bc-dim-50 { opacity: 0.5; }
 
-.beacon-root.beacon-root .bc-dim-45.bc-dim-45,
+.curio-root.curio-root .bc-dim-45.bc-dim-45,
 .bc-dim-45.bc-dim-45 { opacity: 0.45; }
 
-.beacon-root.beacon-root .bc-gap-2.bc-gap-2,
+.curio-root.curio-root .bc-gap-2.bc-gap-2,
 .bc-gap-2.bc-gap-2 { gap: 2px; }
 
-.beacon-root.beacon-root .bc-gap-3.bc-gap-3,
+.curio-root.curio-root .bc-gap-3.bc-gap-3,
 .bc-gap-3.bc-gap-3 { gap: 3px; }
 
-.beacon-root.beacon-root .bc-w-88.bc-w-88,
+.curio-root.curio-root .bc-w-88.bc-w-88,
 .bc-w-88.bc-w-88 { width: 88%; }
 
-.beacon-root.beacon-root .bc-pad-4-6.bc-pad-4-6,
+.curio-root.curio-root .bc-pad-4-6.bc-pad-4-6,
 .bc-pad-4-6.bc-pad-4-6 { padding: 4px 6px; }
 
-.beacon-root.beacon-root .bc-heatmap-out.bc-heatmap-out,
+.curio-root.curio-root .bc-heatmap-out.bc-heatmap-out,
 .bc-heatmap-out.bc-heatmap-out { opacity: 0; pointer-events: none; }
 
-.beacon-root.beacon-root .bc-fmt-dd-btn.bc-fmt-dd-btn,
+.curio-root.curio-root .bc-fmt-dd-btn.bc-fmt-dd-btn,
 .bc-fmt-dd-btn.bc-fmt-dd-btn { height: 24px; min-height: 24px; font-size: 11px; color: var(--bc-accent); }
 
-.beacon-root.beacon-root .bc-bio-counter.bc-bio-counter,
+.curio-root.curio-root .bc-bio-counter.bc-bio-counter,
 .bc-bio-counter.bc-bio-counter { font-size: 11px; }
 
-.beacon-root.beacon-root .bc-h-full.bc-h-full,
+.curio-root.curio-root .bc-h-full.bc-h-full,
 .bc-h-full.bc-h-full { height: 100%; }
 
-.beacon-root.beacon-root .bc-h-2px.bc-h-2px,
+.curio-root.curio-root .bc-h-2px.bc-h-2px,
 .bc-h-2px.bc-h-2px { height: 2px; }
 
-.beacon-root.beacon-root .bc-text-hue-1.bc-text-hue-1,
+.curio-root.curio-root .bc-text-hue-1.bc-text-hue-1,
 .bc-text-hue-1.bc-text-hue-1 { color: var(--bc-hue-1); }
 
 .bc-streak-stat.is-current { --st-accent: var(--bc-s1); }

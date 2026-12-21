@@ -1,4 +1,4 @@
-/* Beacon — Editorial Diary Ledger & History Poster Feed */
+/* Curio — Editorial Diary Ledger & History Poster Feed */
 
 /* ── Editorial Diary Ledger (Letterboxd-Inspired Continuous Ledger) ───────── */
 .bc-diary-container {
@@ -78,8 +78,8 @@
 	overflow: hidden;
 }
 
-.beacon-root.beacon-root .bc-diary-stamp-mo,
-.beacon-root.beacon-root button.bc-diary-stamp-mo {
+.curio-root.curio-root .bc-diary-stamp-mo,
+.curio-root.curio-root button.bc-diary-stamp-mo {
 	width: 100%;
 	height: 20px;
 	min-height: 20px;
@@ -97,8 +97,8 @@
 	justify-content: center;
 }
 
-.beacon-root.beacon-root .bc-diary-stamp-yr,
-.beacon-root.beacon-root button.bc-diary-stamp-yr {
+.curio-root.curio-root .bc-diary-stamp-yr,
+.curio-root.curio-root button.bc-diary-stamp-yr {
 	width: 100%;
 	height: 17px;
 	min-height: 17px;
@@ -113,14 +113,14 @@
 	justify-content: center;
 }
 
-.beacon-root.beacon-root button.bc-diary-stamp-mo:hover,
-.beacon-root.beacon-root button.bc-diary-stamp-yr:hover {
+.curio-root.curio-root button.bc-diary-stamp-mo:hover,
+.curio-root.curio-root button.bc-diary-stamp-yr:hover {
 	background: var(--bc-accent-soft);
 	color: var(--bc-accent);
 }
 
-.beacon-root.beacon-root button.bc-diary-stamp-mo[data-active="true"],
-.beacon-root.beacon-root button.bc-diary-stamp-yr[data-active="true"] {
+.curio-root.curio-root button.bc-diary-stamp-mo[data-active="true"],
+.curio-root.curio-root button.bc-diary-stamp-yr[data-active="true"] {
 	background: var(--bc-accent);
 	color: var(--bc-accent-fg);
 }
@@ -206,7 +206,7 @@
 	justify-content: flex-end;
 }
 
-.beacon-root.beacon-root button.bc-diary-open-btn {
+.curio-root.curio-root button.bc-diary-open-btn {
 	width: 24px;
 	height: 24px;
 	min-height: 24px;
@@ -224,7 +224,7 @@
 	opacity: 1;
 }
 
-.beacon-root.beacon-root button.bc-diary-open-btn:hover {
+.curio-root.curio-root button.bc-diary-open-btn:hover {
 	color: var(--bc-accent);
 	border-color: var(--bc-accent);
 }
@@ -239,7 +239,7 @@
 	gap: 6px;
 }
 
-.beacon-root.beacon-root button.bc-diary-rule-btn {
+.curio-root.curio-root button.bc-diary-rule-btn {
 	width: 24px;
 	height: 24px;
 	min-height: 24px;
@@ -247,7 +247,7 @@
 	color: var(--bc-ink-muted);
 }
 
-.beacon-root.beacon-root button.bc-diary-rule-btn:hover {
+.curio-root.curio-root button.bc-diary-rule-btn:hover {
 	color: var(--bc-ink);
 }
 
@@ -322,10 +322,10 @@
 	border-bottom: 1px solid var(--bc-border-strong);
 }
 .bc-hist-day-left { display: inline-flex; align-items: baseline; gap: 8px; }
-.beacon-root.beacon-root button.bc-hist-yr-btn {
+.curio-root.curio-root button.bc-hist-yr-btn {
 	background: transparent; border: none; padding: 0; font-size: 11px; color: var(--bc-ink-faint); cursor: pointer; box-shadow: none;
 }
-.beacon-root.beacon-root button.bc-hist-yr-btn:hover { color: var(--bc-accent); }
+.curio-root.curio-root button.bc-hist-yr-btn:hover { color: var(--bc-accent); }
 .bc-hist-wk { font-size: 10.5px; color: var(--bc-ink-faint); }
 
 .bc-hist-poster-strip,
@@ -361,7 +361,7 @@
 	line-height: 1.1;
 	color: var(--bc-accent);
 }
-.beacon-root.beacon-root button.bc-otd-collapse-btn {
+.curio-root.curio-root button.bc-otd-collapse-btn {
 	height: 22px;
 	min-height: 22px;
 	padding: 0 4px;
@@ -375,14 +375,14 @@
 	color: var(--bc-ink-faint);
 	cursor: pointer;
 }
-.beacon-root.beacon-root button.bc-otd-collapse-btn:hover {
+.curio-root.curio-root button.bc-otd-collapse-btn:hover {
 	color: var(--bc-ink);
 }
 .bc-otd-ledger-sec {
 	margin-bottom: 14px;
 }
 .bc-otd-ledger-head,
-.beacon-root.beacon-root button.bc-otd-ledger-head {
+.curio-root.curio-root button.bc-otd-ledger-head {
 	width: 100%;
 	height: auto;
 	min-height: 28px;
@@ -399,7 +399,7 @@
 	cursor: pointer;
 	color: var(--bc-ink-muted);
 }
-.beacon-root.beacon-root button.bc-otd-ledger-head:hover {
+.curio-root.curio-root button.bc-otd-ledger-head:hover {
 	color: var(--bc-ink);
 }
 .bc-otd-head-left {
@@ -438,7 +438,7 @@
 }
 
 @media (pointer: coarse), (hover: none) {
-	.beacon-root.beacon-root button.bc-diary-open-btn {
+	.curio-root.curio-root button.bc-diary-open-btn {
 		opacity: 1;
 		pointer-events: auto;
 		width: 32px;
@@ -446,8 +446,8 @@
 		min-height: 32px;
 	}
 
-	.beacon-root.beacon-root button.bc-diary-stamp-mo,
-	.beacon-root.beacon-root button.bc-diary-stamp-yr {
+	.curio-root.curio-root button.bc-diary-stamp-mo,
+	.curio-root.curio-root button.bc-diary-stamp-yr {
 		height: 24px;
 		min-height: 24px;
 	}

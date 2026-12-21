@@ -1,4 +1,4 @@
-import type { BeaconSettings, DrilldownFilter, StudioViewMode } from '../../types';
+import type { CurioSettings, DrilldownFilter, StudioViewMode } from '../../types';
 
 export interface PaneSlot {
 	el: HTMLElement;
@@ -7,7 +7,7 @@ export interface PaneSlot {
 }
 
 export interface PaneCacheKeyParams {
-	settings: BeaconSettings;
+	settings: CurioSettings;
 	view: StudioViewMode;
 	statsOverviewMode: boolean;
 	editMode: boolean;

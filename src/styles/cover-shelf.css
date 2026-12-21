@@ -262,7 +262,7 @@
 	color: var(--bc-ink-faint);
 }
 
-.beacon-root.beacon-root button.bc-cs-dir-btn {
+.curio-root.curio-root button.bc-cs-dir-btn {
 	height: 22px;
 	min-height: 22px;
 	padding: 0 6px;
@@ -340,7 +340,7 @@
 	flex-shrink: 0;
 }
 
-.beacon-root.beacon-root button.bc-cs-mode-chip {
+.curio-root.curio-root button.bc-cs-mode-chip {
 	height: 22px;
 	min-height: 22px;
 	padding: 0 6px;
@@ -358,8 +358,8 @@
 	flex-shrink: 0;
 }
 
-.beacon-root.beacon-root button.bc-cs-mode-chip:hover,
-.beacon-root.beacon-root button.bc-cs-mode-chip.is-active {
+.curio-root.curio-root button.bc-cs-mode-chip:hover,
+.curio-root.curio-root button.bc-cs-mode-chip.is-active {
 	border-color: var(--bc-accent);
 	background: var(--bc-accent-soft);
 	color: var(--bc-ink);
@@ -456,7 +456,7 @@
 	overflow-y: auto;
 }
 
-.beacon-root.beacon-root button.bc-cs-icon-cell {
+.curio-root.curio-root button.bc-cs-icon-cell {
 	height: 28px;
 	min-height: 28px;
 	padding: 0;
@@ -472,26 +472,26 @@
 	box-shadow: none;
 }
 
-.beacon-root.beacon-root button.bc-cs-icon-cell.is-custom {
+.curio-root.curio-root button.bc-cs-icon-cell.is-custom {
 	grid-column: 1 / -1;
 	padding: 0 8px;
 	justify-content: flex-start;
 	font-size: 11px;
 }
 
-.beacon-root.beacon-root button.bc-cs-icon-cell:hover {
+.curio-root.curio-root button.bc-cs-icon-cell:hover {
 	border-color: var(--bc-accent);
 	background: var(--bc-accent-soft);
 	color: var(--bc-ink);
 }
 
-.beacon-root.beacon-root button.bc-cs-icon-cell.is-active {
+.curio-root.curio-root button.bc-cs-icon-cell.is-active {
 	border-color: var(--bc-accent);
 	background: var(--bc-accent);
 	color: var(--bc-accent-fg, #fff);
 }
 
-.beacon-root.beacon-root button.bc-cs-badge-rm {
+.curio-root.curio-root button.bc-cs-badge-rm {
 	width: 20px;
 	height: 20px;
 	min-height: 20px;
@@ -508,7 +508,7 @@
 	flex-shrink: 0;
 }
 
-.beacon-root.beacon-root button.bc-cs-badge-rm:hover {
+.curio-root.curio-root button.bc-cs-badge-rm:hover {
 	color: var(--bc-danger);
 	background: color-mix(in srgb, var(--bc-danger) 14%, transparent);
 }
@@ -690,7 +690,7 @@
 	min-width: 0;
 }
 
-.beacon-root.beacon-root button.bc-cs-val-color-btn {
+.curio-root.curio-root button.bc-cs-val-color-btn {
 	width: 18px;
 	height: 18px;
 	min-height: 18px;
@@ -704,12 +704,12 @@
 	transition: transform 0.12s ease, border-color 0.12s ease;
 }
 
-.beacon-root.beacon-root button.bc-cs-val-color-btn:hover {
+.curio-root.curio-root button.bc-cs-val-color-btn:hover {
 	transform: scale(1.12);
 	border-color: var(--bc-ink);
 }
 
-.beacon-root.beacon-root button.bc-cs-val-color-btn[data-custom='true'] {
+.curio-root.curio-root button.bc-cs-val-color-btn[data-custom='true'] {
 	box-shadow: 0 0 0 1.5px var(--bc-accent);
 }
 
@@ -755,7 +755,7 @@
 }
 
 /* Bookshelf Spine (0ms GPU cost — pure CSS lighting, zero blur/img) */
-.beacon-root.beacon-root button.bc-book-spine {
+.curio-root.curio-root button.bc-book-spine {
 	position: relative;
 	width: var(--bc-spine-w, 38px);
 	height: var(--bc-spine-h, 210px);
@@ -776,7 +776,7 @@
 	transition: transform 0.14s ease, border-color 0.14s ease;
 }
 
-.beacon-root.beacon-root button.bc-book-spine:hover {
+.curio-root.curio-root button.bc-book-spine:hover {
 	transform: translateY(-8px);
 	z-index: 3;
 	border-color: var(--bc-accent);
@@ -808,7 +808,7 @@
 }
 
 /* Gameshelf Side-View Case Spine (0ms GPU cost) */
-.beacon-root.beacon-root button.bc-game-spine {
+.curio-root.curio-root button.bc-game-spine {
 	position: relative;
 	width: 34px;
 	height: 214px;
@@ -825,18 +825,18 @@
 	transition: transform 0.14s ease, border-color 0.14s ease;
 }
 
-.beacon-root.beacon-root button.bc-game-spine:hover {
+.curio-root.curio-root button.bc-game-spine:hover {
 	transform: translateY(-8px);
 	z-index: 3;
 	border-color: var(--bc-accent);
 }
 
-.beacon-root[data-mode='light'] button.bc-game-spine {
+.curio-root[data-mode='light'] button.bc-game-spine {
 	border-color: rgba(0, 0, 0, 0.14);
 	background: linear-gradient(90deg, rgba(255, 255, 255, 0.7), #ebe8e0 30%, #dedad0);
 }
 
-.beacon-root[data-mode='light'] .bc-game-spine-body .bc-spine-title {
+.curio-root[data-mode='light'] .bc-game-spine-body .bc-spine-title {
 	color: var(--bc-ink);
 }
 
@@ -1086,7 +1086,7 @@
 	opacity: 0.45;
 }
 
-@container beacon (max-width: 860px) {
+@container curio (max-width: 860px) {
 	.bc-cs-studio-layout {
 		grid-template-columns: 1fr;
 	}

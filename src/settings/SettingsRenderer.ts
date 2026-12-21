@@ -1,5 +1,5 @@
 import type { App } from 'obsidian';
-import type { BeaconSettings, SavedBaseView, SpaceConfig } from '../types';
+import type { CurioSettings, SavedBaseView, SpaceConfig } from '../types';
 import { DEFAULT_BACKGROUND } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
 import { applyStudioTheme } from '../core/ColorEngine';
@@ -57,7 +57,7 @@ export type SettingsTabId = 'spaces' | 'profile' | 'appearance' | 'addons' | 'ba
 
 export interface SettingsHostCallbacks {
 	app: App;
-	settings: BeaconSettings;
+	settings: CurioSettings;
 	spaceIndex: SpaceIndex;
 	isEmbeddedInStudio: boolean;
 	onSave: (fullRefresh?: boolean) => Promise<void>;
@@ -66,7 +66,7 @@ export interface SettingsHostCallbacks {
 }
 
 /**
- * Thin Editorial Settings shell mounted in Beacon Studio (`⚙`).
+ * Thin Editorial Settings shell mounted in Curio Studio (`⚙`).
  * Delegates tab rendering cleanly to `SpacesTab`, `AppearanceTab`, and `BackupTab`.
  */
 export class SettingsRenderer {
@@ -109,7 +109,7 @@ export class SettingsRenderer {
 
 		const root = isEmbeddedInStudio
 			? container.createDiv('bc-settings-wrap')
-			: container.createDiv('beacon-root bc-settings-tab-host');
+			: container.createDiv('curio-root bc-settings-tab-host');
 
 		const applySelfTheme = () => {
 			if (!isEmbeddedInStudio) {

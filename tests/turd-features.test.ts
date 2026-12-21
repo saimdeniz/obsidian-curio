@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { BeaconSettings, FilterGroup, SpaceConfig, VaultRecord } from '../src/types';
+import type { CurioSettings, FilterGroup, SpaceConfig, VaultRecord } from '../src/types';
 import {
 	crosstabKey,
 	crosstabMatrix,
@@ -9,7 +9,7 @@ import {
 	isoWeekDateRange,
 } from '../src/core/aggregation/TimeAggregator';
 import { applyWidgetAccentVars } from '../src/core/ColorEngine';
-import { beaconExtensions } from '../src/core/ExtensionRegistry';
+import { curioExtensions } from '../src/core/ExtensionRegistry';
 import { FormulaEngine } from '../src/core/FormulaEngine';
 import { getWidgetRule, isAddonWidgetType } from '../src/widgets/WidgetRegistry';
 import { cloneFilterGroup } from '../src/core/QueryEngine';
@@ -120,7 +120,7 @@ describe('Navigation Helpers, Deep Clone & EN/TR i18n Parity', () => {
 	});
 
 	it('steps Stats periods across year boundaries and jumps to today', () => {
-		const s = { activeTimeScope: 'month', activeYear: 2026, activeMonth: 1 } as BeaconSettings;
+		const s = { activeTimeScope: 'month', activeYear: 2026, activeMonth: 1 } as CurioSettings;
 		expect(stepStatsPeriod(s, -1)).toBe(true);
 		expect(s.activeYear).toBe(2025);
 		expect(s.activeMonth).toBe(12);
@@ -180,8 +180,8 @@ describe('Navigation Helpers, Deep Clone & EN/TR i18n Parity', () => {
 	});
 
 	it('ExtensionRegistry isolates addon space views, widgets, and inspector sections by matcher & disposes cleanly', () => {
-		beaconExtensions.clearAll();
-		const api = beaconExtensions.createPublicAPI();
+		curioExtensions.clearAll();
+		const api = curioExtensions.createPublicAPI();
 		const gamesSpace = { id: 'sp-games', name: 'Alpha', source: { mode: 'folder', value: 'db/alpha' } } as unknown as SpaceConfig;
 		const booksSpace = { id: 'sp-books', name: 'Beta', source: { mode: 'folder', value: 'db/beta' } } as unknown as SpaceConfig;
 		const recMatch = makeRec(1, { extId: 42 });
@@ -217,27 +217,27 @@ describe('Navigation Helpers, Deep Clone & EN/TR i18n Parity', () => {
 			render: () => {},
 		});
 
-		expect(beaconExtensions.getSpaceViewsFor(gamesSpace, [recMatch])).toHaveLength(1);
-		expect(beaconExtensions.getSpaceViewsFor(booksSpace, [recOther])).toHaveLength(0);
+		expect(curioExtensions.getSpaceViewsFor(gamesSpace, [recMatch])).toHaveLength(1);
+		expect(curioExtensions.getSpaceViewsFor(booksSpace, [recOther])).toHaveLength(0);
 		expect(isAddonWidgetType('addon:sample:kpi')).toBe(true);
 		expect(getWidgetRule('addon:sample:kpi')?.allowedSpans).toEqual([4, 6, 12]);
-		expect(beaconExtensions.getWidgetsFor(gamesSpace, [recMatch])).toHaveLength(1);
-		expect(beaconExtensions.getWidgetsFor(booksSpace, [recOther])).toHaveLength(0);
-		expect(beaconExtensions.getInspectorSectionsFor(recMatch, gamesSpace)).toHaveLength(1);
-		expect(beaconExtensions.getInspectorSectionsFor(recOther, gamesSpace)).toHaveLength(0);
+		expect(curioExtensions.getWidgetsFor(gamesSpace, [recMatch])).toHaveLength(1);
+		expect(curioExtensions.getWidgetsFor(booksSpace, [recOther])).toHaveLength(0);
+		expect(curioExtensions.getInspectorSectionsFor(recMatch, gamesSpace)).toHaveLength(1);
+		expect(curioExtensions.getInspectorSectionsFor(recOther, gamesSpace)).toHaveLength(0);
 
 		unsubView();
 		unsubWidget();
 		unsubInsp();
-		expect(beaconExtensions.getSpaceViewsFor(gamesSpace, [recMatch])).toHaveLength(0);
-		expect(beaconExtensions.getWidgetsFor(gamesSpace, [recMatch])).toHaveLength(0);
-		expect(beaconExtensions.getInspectorSectionsFor(recMatch, gamesSpace)).toHaveLength(0);
+		expect(curioExtensions.getSpaceViewsFor(gamesSpace, [recMatch])).toHaveLength(0);
+		expect(curioExtensions.getWidgetsFor(gamesSpace, [recMatch])).toHaveLength(0);
+		expect(curioExtensions.getInspectorSectionsFor(recMatch, gamesSpace)).toHaveLength(0);
 	});
 
-	it('ExtensionRegistry enforces Beacon-owned addon enable/disable, linkedSpaceIds, and registerIndexMetric', () => {
-		beaconExtensions.clearAll();
+	it('ExtensionRegistry enforces Curio-owned addon enable/disable, linkedSpaceIds, and registerIndexMetric', () => {
+		curioExtensions.clearAll();
 		const cfgMap: Record<string, { enabled: boolean; linkedSpaceIds?: string[] }> = {};
-		beaconExtensions.configureHost({
+		curioExtensions.configureHost({
 			getTheme: () => ({
 				mode: 'dark',
 				accentHex: '#7C83F7',
@@ -250,7 +250,7 @@ describe('Navigation Helpers, Deep Clone & EN/TR i18n Parity', () => {
 			renderCollectionView: () => () => {},
 		});
 
-		const api = beaconExtensions.createPublicAPI();
+		const api = curioExtensions.createPublicAPI();
 		const spA = { id: 'sp-a', name: 'A', source: { mode: 'folder', value: 'a' } } as unknown as SpaceConfig;
 		const spB = { id: 'sp-b', name: 'B', source: { mode: 'folder', value: 'b' } } as unknown as SpaceConfig;
 		const rec = makeRec(1, {});
@@ -272,27 +272,27 @@ describe('Navigation Helpers, Deep Clone & EN/TR i18n Parity', () => {
 		});
 
 		// Default matcher activates only on spA
-		expect(beaconExtensions.getIndexMetricsFor(spA, [rec])).toHaveLength(1);
-		expect(beaconExtensions.getIndexMetricsFor(spB, [rec])).toHaveLength(0);
+		expect(curioExtensions.getIndexMetricsFor(spA, [rec])).toHaveLength(1);
+		expect(curioExtensions.getIndexMetricsFor(spB, [rec])).toHaveLength(0);
 
 		// Explicit linkedSpaceIds overrides default matcher -> now active on spB only
 		cfgMap['demo'] = { enabled: true, linkedSpaceIds: ['sp-b'] };
-		expect(beaconExtensions.getIndexMetricsFor(spA, [rec])).toHaveLength(0);
-		expect(beaconExtensions.getIndexMetricsFor(spB, [rec])).toHaveLength(1);
+		expect(curioExtensions.getIndexMetricsFor(spA, [rec])).toHaveLength(0);
+		expect(curioExtensions.getIndexMetricsFor(spB, [rec])).toHaveLength(1);
 
-		// Disabled in Beacon Settings -> hidden everywhere
+		// Disabled in Curio Settings -> hidden everywhere
 		cfgMap['demo'] = { enabled: false, linkedSpaceIds: ['sp-b'] };
-		expect(beaconExtensions.getIndexMetricsFor(spB, [rec])).toHaveLength(0);
-		expect(beaconExtensions.getIndexMetricById('addon:demo:count')).toBeUndefined();
+		expect(curioExtensions.getIndexMetricsFor(spB, [rec])).toHaveLength(0);
+		expect(curioExtensions.getIndexMetricById('addon:demo:count')).toBeUndefined();
 
 		unsubMetric();
 		unsubAddon();
-		beaconExtensions.clearAll();
+		curioExtensions.clearAll();
 	});
 
 	it('registerRecordFields resolves virtual addon fields via FormulaEngine without mutating YAML fields', () => {
-		beaconExtensions.clearAll();
-		const api = beaconExtensions.createPublicAPI();
+		curioExtensions.clearAll();
+		const api = curioExtensions.createPublicAPI();
 		const sp = { id: 'sp-1', name: 'Space', source: { mode: 'folder', value: 'db' } } as unknown as SpaceConfig;
 		const rec = makeRec(1, { rawProp: 10 });
 
@@ -304,14 +304,14 @@ describe('Navigation Helpers, Deep Clone & EN/TR i18n Parity', () => {
 			resolve: (r) => ({ 'demo.score': Number(r.fields.rawProp) * 2 }),
 		});
 
-		const providers = beaconExtensions.getRecordFieldsFor(sp, [rec]);
+		const providers = curioExtensions.getRecordFieldsFor(sp, [rec]);
 		expect(providers).toHaveLength(1);
 		rec.addonFields = providers[0].resolve(rec, sp) ?? undefined;
 		expect(FormulaEngine.getRecordValue(rec, 'demo.score')).toBe(20);
 		expect('demo.score' in rec.fields).toBe(false);
-		expect(beaconExtensions.isAddonFieldKey('demo.score')).toBe(true);
+		expect(curioExtensions.isAddonFieldKey('demo.score')).toBe(true);
 
 		unsub();
-		beaconExtensions.clearAll();
+		curioExtensions.clearAll();
 	});
 });

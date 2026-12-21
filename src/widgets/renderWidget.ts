@@ -1,4 +1,4 @@
-import { beaconExtensions } from '../core/ExtensionRegistry';
+import { curioExtensions } from '../core/ExtensionRegistry';
 import { t } from '../i18n';
 import { createIcon } from '../ui/primitives';
 import {
@@ -34,7 +34,7 @@ export function renderWidgetBody(ctx: WidgetRenderContext, showMissingFootnote =
 	let missingCount = 0;
 
 	if (config.type.startsWith('addon:')) {
-		const ext = beaconExtensions.getWidgetById(config.type);
+		const ext = curioExtensions.getWidgetById(config.type);
 		if (!ext) {
 			container.createDiv({ text: t('addon_unavailable'), cls: 'bc-widget-empty' });
 			return;
@@ -50,7 +50,7 @@ export function renderWidgetBody(ctx: WidgetRenderContext, showMissingFootnote =
 			month: ctx.month,
 			timeScope: ctx.timeScope,
 			onOpenInspector: ctx.onOpenRecord,
-			onNavigateAddonView: (addonViewId, params) => beaconExtensions.createPublicAPI().openAddonView(addonViewId, params),
+			onNavigateAddonView: (addonViewId, params) => curioExtensions.createPublicAPI().openAddonView(addonViewId, params),
 		});
 		return;
 	}

@@ -1,6 +1,6 @@
-# Beacon — Code Architecture & Maintainability Rules
+# Curio — Code Architecture & Maintainability Rules
 
-This document complements [design.md](./design.md) and defines the permanent structural rules that keep `obsidian-beacon` modular, fast, and free of spaghetti code as new features are added.
+This document complements [design.md](./design.md) and defines the permanent structural rules that keep `obsidian-curio` modular, fast, and free of spaghetti code as new features are added.
 
 ---
 
@@ -27,7 +27,7 @@ src/views/ · src/widgets/ · src/settings/  → Feature orchestration & renderi
 
 ## 3. Zero Duplicated Interactive Primitives
 Any UI behavior needed in 2 or more views MUST live in `src/ui/primitives/`:
-- `Popover.ts` — `.beacon-root`-anchored portal popovers with nested stack & flip-up
+- `Popover.ts` — `.curio-root`-anchored portal popovers with nested stack & flip-up
 - `Dropdown.ts` — Searchable Editorial select menu
 - `Segmented.ts` — Hairline-ruled Editorial segmented control
 - `DatePicker.ts` — Zero-Win32 Editorial calendar date picker

@@ -1,6 +1,6 @@
 /* ── Phase 6: Full Mobile & Narrow-Pane Responsive Icon Mode (< 640px / Narrow Split Panes) ── */
 
-@container beacon (max-width: 720px) {
+@container curio (max-width: 720px) {
 	.bc-topbar {
 		padding: 0 10px;
 		gap: 6px;
@@ -58,7 +58,7 @@
 		scrollbar-width: none;
 	}
 
-	.beacon-root.beacon-root button.bc-archive-tab {
+	.curio-root.curio-root button.bc-archive-tab {
 		padding: 0 10px;
 		gap: 0;
 		flex-shrink: 0;
@@ -69,7 +69,7 @@
 	}
 
 	/* Compact Icon Mode for Library, Addon, History, Notes & Calendar Toolbar Buttons */
-	.beacon-root.beacon-root button.bc-tb-signal-btn {
+	.curio-root.curio-root button.bc-tb-signal-btn {
 		width: 30px;
 		min-width: 30px;
 		padding: 0;
@@ -77,8 +77,8 @@
 		gap: 0;
 	}
 
-	.beacon-root.beacon-root button.bc-tb-signal-btn .bc-btn-lbl,
-	.beacon-root.beacon-root button.bc-tb-signal-btn > span:not(.bc-icon) {
+	.curio-root.curio-root button.bc-tb-signal-btn .bc-btn-lbl,
+	.curio-root.curio-root button.bc-tb-signal-btn > span:not(.bc-icon) {
 		display: none;
 	}
 
@@ -140,7 +140,7 @@
 	}
 }
 
-@container beacon (max-width: 520px) {
+@container curio (max-width: 520px) {
 	.bc-rat-grid {
 		grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
 		gap: 8px;

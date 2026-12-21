@@ -1,5 +1,5 @@
 import type {
-	BeaconSettings,
+	CurioSettings,
 	DrilldownFilter,
 	FilterOperator,
 	SpaceConfig,
@@ -28,7 +28,7 @@ export type DrilldownTarget =
 	| { field: string; value: string | null; isEmptyCheck?: boolean; operator?: FilterOperator };
 
 export interface StudioNavigationHost {
-	getSettings: () => BeaconSettings;
+	getSettings: () => CurioSettings;
 	getDrilldownFilter: () => DrilldownFilter | null;
 	getSubState?: () => NavSubState | undefined;
 	applyDrilldownTarget: (target: DrilldownTarget) => void;
@@ -49,7 +49,7 @@ export function viewSupportsEditMode(view: StudioViewMode): boolean {
  * Normalizes `settings.activeSpaceId` and `settings.activeView` against currently
  * configured spaces and enabled per-space feature flags, returning the active Space.
  */
-export function resolveValidStudioState(settings: BeaconSettings): SpaceConfig | null {
+export function resolveValidStudioState(settings: CurioSettings): SpaceConfig | null {
 	if (settings.spaces.length > 0) {
 		if (!settings.spaces.some(s => s.id === settings.activeSpaceId)) {
 			settings.activeSpaceId = settings.spaces[0].id;

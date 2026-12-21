@@ -56,7 +56,7 @@ export function attachCalendarDragSource(
 		e.stopPropagation();
 		bridge.setActive(payload);
 		if (e.dataTransfer) {
-			e.dataTransfer.setData('application/x-beacon-cal-drag', JSON.stringify(payload));
+			e.dataTransfer.setData('application/x-curio-cal-drag', JSON.stringify(payload));
 			e.dataTransfer.setData('text/plain', payload.title);
 			e.dataTransfer.effectAllowed = 'move';
 		}
@@ -108,7 +108,7 @@ export function attachCalendarDropTarget(
 		el.classList.remove('bc-drop-target');
 
 		let payload: CalendarDragPayload | null = null;
-		const raw = e.dataTransfer?.getData('application/x-beacon-cal-drag');
+		const raw = e.dataTransfer?.getData('application/x-curio-cal-drag');
 		if (raw) {
 			try {
 				payload = JSON.parse(raw) as CalendarDragPayload;

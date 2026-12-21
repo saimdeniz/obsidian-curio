@@ -1,4 +1,4 @@
-import type { BeaconSettings, DiaryLayoutMode, SpaceConfig, VaultRecord } from '../types';
+import type { CurioSettings, DiaryLayoutMode, SpaceConfig, VaultRecord } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
 import { daysBetweenInclusive, formatDateUTC, getIsoWeekdayIndex } from '../core/DateUtils';
 import { appendStarRating } from '../core/RatingUtils';
@@ -41,7 +41,7 @@ import { renderPageHeroBand } from '../ui/PageHeroBand';
 const DIARY_BATCH_SIZE = 40;
 
 export interface DiaryPaneCallbacks {
-	settings: BeaconSettings;
+	settings: CurioSettings;
 	spaceIndex: SpaceIndex;
 	onSave?: (fullRefresh?: boolean) => Promise<void>;
 	onOpenSettings: () => void;

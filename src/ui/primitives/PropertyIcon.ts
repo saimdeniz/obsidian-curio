@@ -2,7 +2,7 @@ import type { PropertyDescriptor, PropertyType } from '../../types';
 import { t } from '../../i18n';
 
 /**
- * Single source of truth for Obsidian Bases-style property type icons across all Beacon pickers
+ * Single source of truth for Obsidian Bases-style property type icons across all Curio pickers
  * (Properties, Sort, Group, Filter, Widget Builder, Index Metric Modal, Shelves, Calendar & Inspector).
  */
 export function getPropertyTypeIcon(desc?: Pick<PropertyDescriptor, 'type' | 'kind'> | { type?: string; kind?: string } | null): string {

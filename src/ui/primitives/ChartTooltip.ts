@@ -29,7 +29,7 @@ let activeInstance: TooltipInstance | null = null;
 
 function createTooltipInstance(doc: Document): TooltipInstance {
 	const el = createDiv();
-	el.className = 'beacon-root bc-chart-tooltip';
+	el.className = 'curio-root bc-chart-tooltip';
 	el.setAttribute('role', 'tooltip');
 	el.setAttribute('aria-hidden', 'true');
 	el.classList.add('bc-s-129');
@@ -113,7 +113,7 @@ function hideInstance(inst: TooltipInstance): void {
 }
 
 function syncThemeFromTarget(inst: TooltipInstance, target: Element): void {
-	const root = target.closest<HTMLElement>('.beacon-root');
+	const root = target.closest<HTMLElement>('.curio-root');
 	const mode = root?.getAttribute('data-mode') || 'dark';
 	if (inst.el.getAttribute('data-mode') !== mode) {
 		inst.el.setAttribute('data-mode', mode);

@@ -1,4 +1,4 @@
-import type { BeaconSettings, SpaceConfig, VaultRecord } from '../../types';
+import type { CurioSettings, SpaceConfig, VaultRecord } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { FormulaEngine } from '../../core/FormulaEngine';
 import { extractDate, formatDateUTC } from '../../core/DateUtils';
@@ -14,7 +14,7 @@ import {
 import { formatLocaleNumber, t } from '../../i18n';
 
 export interface RatingsPaneCallbacks {
-	settings: BeaconSettings;
+	settings: CurioSettings;
 	spaceIndex: SpaceIndex;
 	onOpenInspector: (space: SpaceConfig, records: VaultRecord[], filePath: string) => void;
 	onOpenSettings: () => void;

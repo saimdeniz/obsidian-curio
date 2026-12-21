@@ -9,7 +9,7 @@ import {
 	DEFAULT_PROFILE,
 	DEFAULT_SETTINGS,
 	type AmbientConfig,
-	type BeaconSettings,
+	type CurioSettings,
 	type CalendarDimRule,
 	type CalendarLayoutMode,
 	type CalendarPreset,
@@ -478,7 +478,7 @@ function sanitizePinnedLinkProperties(val: unknown): PinnedLinkConfig[] | undefi
  * Protects against malformed payloads, missing nested objects, prototype pollution,
  * invalid colors, and unsafe formulas while preserving all v2 settings fields.
  */
-export function sanitizeImportedSettings(rawJson: string): BeaconSettings {
+export function sanitizeImportedSettings(rawJson: string): CurioSettings {
 	const parsedRaw = safeJsonParse(rawJson);
 	if (!isPlainObject(parsedRaw) || !Array.isArray(parsedRaw.spaces)) {
 		throw new Error('Invalid Curio settings JSON');
@@ -656,7 +656,7 @@ export function sanitizeImportedSettings(rawJson: string): BeaconSettings {
 				? parsed.activeMonth
 				: DEFAULT_SETTINGS.activeMonth,
 		overviewPins: Array.isArray(parsed.overviewPins)
-			? (parsed.overviewPins.filter(isPlainObject) as unknown as BeaconSettings['overviewPins'])
+			? (parsed.overviewPins.filter(isPlainObject) as unknown as CurioSettings['overviewPins'])
 			: [],
 		statsOverview: sanitizeStatsOverview(parsed.statsOverview),
 		customTemplates: Array.isArray(parsed.customTemplates)
@@ -684,11 +684,11 @@ export type ClipboardExportResult =
 	| { ok: false; reason: 'clipboard'; error: unknown };
 
 export type ClipboardImportResult =
-	| { ok: true; settings: BeaconSettings }
+	| { ok: true; settings: CurioSettings }
 	| { ok: false; reason: 'clipboard' | 'parse'; error: unknown };
 
 export interface ImportSettingsFromClipboardParams {
-	settings: BeaconSettings;
+	settings: CurioSettings;
 	spaceIndex: SpaceIndex;
 	onSave: (fullRefresh?: boolean) => Promise<void>;
 	onImported?: () => void;
@@ -701,7 +701,7 @@ function formatClipboardError(error: unknown): string {
 }
 
 export async function exportSettingsToClipboard(
-	settings: BeaconSettings,
+	settings: CurioSettings,
 	onNotice?: (message: string) => void,
 ): Promise<ClipboardExportResult> {
 	try {
@@ -727,7 +727,7 @@ export async function importSettingsFromClipboard(
 		return { ok: false, reason: 'clipboard', error };
 	}
 
-	let clean: BeaconSettings;
+	let clean: CurioSettings;
 	try {
 		clean = sanitizeImportedSettings(raw);
 	} catch (error) {

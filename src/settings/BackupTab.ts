@@ -1,5 +1,5 @@
 import { Notice } from 'obsidian';
-import type { BeaconSettings } from '../types';
+import type { CurioSettings } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
 import { downloadJsonFile, pickJsonFileText } from '../core/ExportUtils';
 import { formatLocaleNumber, setLocale, t } from '../i18n';
@@ -8,7 +8,7 @@ import { exportSettingsToClipboard, importSettingsFromClipboard, sanitizeImporte
 
 export interface BackupTabParams {
 	parent: HTMLElement;
-	settings: BeaconSettings;
+	settings: CurioSettings;
 	spaceIndex: SpaceIndex;
 	rerender: () => void;
 	onSave: (fullRefresh?: boolean) => Promise<void>;
@@ -113,7 +113,7 @@ export function renderBackupTab(params: BackupTabParams): void {
 	ulBtn.onclick = async () => {
 		const raw = await pickJsonFileText();
 		if (raw === null) return;
-		let clean: BeaconSettings;
+		let clean: CurioSettings;
 		try {
 			clean = sanitizeImportedSettings(raw);
 		} catch {

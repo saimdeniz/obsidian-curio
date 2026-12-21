@@ -7,10 +7,10 @@
  * @see ./ADDONS.md for full lifecycle, UI kit, and best-practice documentation.
  */
 
-export type BeaconLocaleCode = 'en' | 'tr';
-export type BeaconThemeMode = 'dark' | 'light';
-export type BeaconPropertyType = 'text' | 'number' | 'date' | 'boolean' | 'list';
-export type BeaconStudioViewMode =
+export type CurioLocaleCode = 'en' | 'tr';
+export type CurioThemeMode = 'dark' | 'light';
+export type CurioPropertyType = 'text' | 'number' | 'date' | 'boolean' | 'list';
+export type CurioStudioViewMode =
 	| 'home'
 	| 'dashboard'
 	| 'profile'
@@ -22,7 +22,7 @@ export type BeaconStudioViewMode =
 	| 'settings'
 	| 'addon';
 
-export interface BeaconSpaceConfig {
+export interface CurioSpaceConfig {
 	id: string;
 	name: string;
 	source?: {
@@ -44,21 +44,21 @@ export interface BeaconSpaceConfig {
 	}>;
 }
 
-export interface BeaconVaultRecord {
+export interface CurioVaultRecord {
 	filePath: string;
 	basename: string;
 	title: string;
 	fields: Record<string, unknown>;
 }
 
-export interface BeaconPropertyDescriptor {
+export interface CurioPropertyDescriptor {
 	key: string;
-	type: BeaconPropertyType;
+	type: CurioPropertyType;
 	kind: 'note' | 'file' | 'formula' | 'addon';
 	coverage?: number;
 }
 
-export interface BeaconDrilldownRule {
+export interface CurioDrilldownRule {
 	id: string;
 	property: string;
 	operator:
@@ -77,36 +77,36 @@ export interface BeaconDrilldownRule {
 	value: string;
 }
 
-export interface BeaconDrilldownFilter {
-	rules: BeaconDrilldownRule[];
+export interface CurioDrilldownFilter {
+	rules: CurioDrilldownRule[];
 	label?: string;
 }
 
-export interface BeaconThemeSnapshot {
-	mode: BeaconThemeMode;
+export interface CurioThemeSnapshot {
+	mode: CurioThemeMode;
 	accentHex: string;
-	locale: BeaconLocaleCode;
+	locale: CurioLocaleCode;
 }
 
-export interface BeaconCollectionExtraSort {
+export interface CurioCollectionExtraSort {
 	id: string;
 	label: string;
-	compare: (a: BeaconVaultRecord, b: BeaconVaultRecord) => number;
+	compare: (a: CurioVaultRecord, b: CurioVaultRecord) => number;
 }
 
-export interface BeaconCollectionExtraColumn {
+export interface CurioCollectionExtraColumn {
 	id: string;
 	label: string;
 	numeric?: boolean;
-	render: (td: HTMLElement, record: BeaconVaultRecord) => void;
+	render: (td: HTMLElement, record: CurioVaultRecord) => void;
 }
 
-export interface BeaconSharedCollectionViewOptions {
+export interface CurioSharedCollectionViewOptions {
 	container: HTMLElement;
 	studioRoot: HTMLElement;
-	space: BeaconSpaceConfig;
-	records: BeaconVaultRecord[];
-	schema: BeaconPropertyDescriptor[];
+	space: CurioSpaceConfig;
+	records: CurioVaultRecord[];
+	schema: CurioPropertyDescriptor[];
 	/** Persistent SavedBaseView[] owned by your addon's plugin settings. */
 	savedViews: unknown[];
 	/** Optional persistent "All views" FilterGroup owned by this addon view (isolated from Space Library's globalFilters). */
@@ -116,12 +116,12 @@ export interface BeaconSharedCollectionViewOptions {
 	onSave: () => Promise<void>;
 	onOpenInspector: (filePath: string, poolPaths: string[]) => void;
 	/** Optional pre-filter executed after Saved Views and drilldown filters. */
-	filterVisible?: (records: BeaconVaultRecord[]) => BeaconVaultRecord[];
-	extraSorts?: BeaconCollectionExtraSort[];
+	filterVisible?: (records: CurioVaultRecord[]) => CurioVaultRecord[];
+	extraSorts?: CurioCollectionExtraSort[];
 	activeExtraSortId?: string;
 	onExtraSortChange?: (id: string) => void;
 	/** Optional summary suffix appended next to the result count (e.g. " · $420.00"). */
-	extraMetaText?: (visible: BeaconVaultRecord[]) => string;
+	extraMetaText?: (visible: CurioVaultRecord[]) => string;
 	/** Optional right-toolbar buttons mounted before Sort / Group / Filter / Properties. */
 	renderToolbarActions?: (rightEl: HTMLElement, triggerRefresh: () => void) => void;
 	/**
@@ -131,18 +131,18 @@ export interface BeaconSharedCollectionViewOptions {
 	mountBelowToolbar?: (
 		hostEl: HTMLElement,
 		triggerRefresh: () => void,
-	) => ((visible: BeaconVaultRecord[]) => void) | void;
-	renderCardOverlay?: (mediaEl: HTMLElement, record: BeaconVaultRecord) => void;
-	isCardHighlighted?: (record: BeaconVaultRecord) => boolean;
-	renderCardFooter?: (bodyEl: HTMLElement, record: BeaconVaultRecord) => void;
-	extraTableColumns?: BeaconCollectionExtraColumn[];
+	) => ((visible: CurioVaultRecord[]) => void) | void;
+	renderCardOverlay?: (mediaEl: HTMLElement, record: CurioVaultRecord) => void;
+	isCardHighlighted?: (record: CurioVaultRecord) => boolean;
+	renderCardFooter?: (bodyEl: HTMLElement, record: CurioVaultRecord) => void;
+	extraTableColumns?: CurioCollectionExtraColumn[];
 	/** Transient drilldown filter passed from Stats widgets or Index Strip metrics. */
-	drilldownFilter?: BeaconDrilldownFilter | null;
+	drilldownFilter?: CurioDrilldownFilter | null;
 	onClearDrilldown?: () => void;
 	emptyText?: string;
 }
 
-export interface BeaconSharedUI {
+export interface CurioSharedUI {
 	createDropdown: <T extends string = string>(opts: {
 		parent: HTMLElement;
 		value: T;
@@ -193,47 +193,47 @@ export interface BeaconSharedUI {
 		cacheCandidates?: boolean;
 	}) => void;
 
-	/** Mounts Beacon's full Library-parity explorer (Saved Views, Display sliders, Sort/Group/Filter/Properties, Cards + Table). */
-	renderCollectionView: (opts: BeaconSharedCollectionViewOptions) => () => void;
+	/** Mounts Curio's full Library-parity explorer (Saved Views, Display sliders, Sort/Group/Filter/Properties, Cards + Table). */
+	renderCollectionView: (opts: CurioSharedCollectionViewOptions) => () => void;
 }
 
-export interface BeaconAddonSettingsContext {
+export interface CurioAddonSettingsContext {
 	container: HTMLElement;
-	ui: BeaconSharedUI;
-	spaces: BeaconSpaceConfig[];
+	ui: CurioSharedUI;
+	spaces: CurioSpaceConfig[];
 	linkedSpaceIds: string[];
 }
 
-export interface BeaconAddonManifest {
+export interface CurioAddonManifest {
 	id: string;
 	name: string;
 	version: string;
 	description: string;
 	icon?: string;
 	getStatusText?: () => string;
-	/** Default matcher used until the user explicitly assigns Linked Spaces in Beacon Settings -> Addons. */
-	defaultMatchesSpace?: (space: BeaconSpaceConfig, records: BeaconVaultRecord[]) => boolean;
-	/** Renders addon settings inside Beacon's Settings -> Addons detail panel. */
-	renderSettings?: (ctx: BeaconAddonSettingsContext) => (() => void) | void;
+	/** Default matcher used until the user explicitly assigns Linked Spaces in Curio Settings -> Addons. */
+	defaultMatchesSpace?: (space: CurioSpaceConfig, records: CurioVaultRecord[]) => boolean;
+	/** Renders addon settings inside Curio's Settings -> Addons detail panel. */
+	renderSettings?: (ctx: CurioAddonSettingsContext) => (() => void) | void;
 }
 
-export interface BeaconSpaceViewContext {
+export interface CurioSpaceViewContext {
 	container: HTMLElement;
 	studioRoot: HTMLElement;
-	space: BeaconSpaceConfig;
-	records: BeaconVaultRecord[];
-	schema: BeaconPropertyDescriptor[];
-	ui: BeaconSharedUI;
+	space: CurioSpaceConfig;
+	records: CurioVaultRecord[];
+	schema: CurioPropertyDescriptor[];
+	ui: CurioSharedUI;
 	params?: Record<string, string>;
-	drilldownFilter?: BeaconDrilldownFilter | null;
+	drilldownFilter?: CurioDrilldownFilter | null;
 	onClearDrilldown: () => void;
 	onOpenInspector: (filePath: string, poolPaths?: string[]) => void;
-	onNavigateView: (view: BeaconStudioViewMode) => void;
+	onNavigateView: (view: CurioStudioViewMode) => void;
 	onOpenAddonSettings: (addonId?: string) => void;
 	onRefreshStudio: () => void;
 }
 
-export interface BeaconSpaceViewExtension {
+export interface CurioSpaceViewExtension {
 	/** Globally unique ID, recommended format: `<addonId>:<viewKey>` (e.g. `myaddon:tracker`). */
 	id: string;
 	addonId: string;
@@ -241,26 +241,26 @@ export interface BeaconSpaceViewExtension {
 	label: string;
 	icon: string;
 	subtitle?: string;
-	getBadge?: (space: BeaconSpaceConfig, records: BeaconVaultRecord[]) => string | null;
-	matchesSpace: (space: BeaconSpaceConfig, records: BeaconVaultRecord[]) => boolean;
-	/** Optional right-aligned controls rendered inside Beacon's shared Addon Shell sub-nav bar. */
-	renderHeaderActions?: (container: HTMLElement, ctx: BeaconSpaceViewContext) => (() => void) | void;
-	/** Optional minimal icon-only action button(s) mounted in Beacon's Top Bar left of the Profile Avatar. */
-	renderTopBarActions?: (container: HTMLElement, ctx: BeaconSpaceViewContext) => (() => void) | void;
-	render: (ctx: BeaconSpaceViewContext) => (() => void) | void;
+	getBadge?: (space: CurioSpaceConfig, records: CurioVaultRecord[]) => string | null;
+	matchesSpace: (space: CurioSpaceConfig, records: CurioVaultRecord[]) => boolean;
+	/** Optional right-aligned controls rendered inside Curio's shared Addon Shell sub-nav bar. */
+	renderHeaderActions?: (container: HTMLElement, ctx: CurioSpaceViewContext) => (() => void) | void;
+	/** Optional minimal icon-only action button(s) mounted in Curio's Top Bar left of the Profile Avatar. */
+	renderTopBarActions?: (container: HTMLElement, ctx: CurioSpaceViewContext) => (() => void) | void;
+	render: (ctx: CurioSpaceViewContext) => (() => void) | void;
 }
 
-export interface BeaconRecordFieldsExtension {
+export interface CurioRecordFieldsExtension {
 	id: string;
 	addonId: string;
 	addonName: string;
 	/** Recommended key prefix: `<addonId>.<fieldName>` (e.g. `myaddon.score`). Never written to YAML. */
-	fields: { key: string; type: BeaconPropertyType; label?: string }[];
-	matchesSpace?: (space: BeaconSpaceConfig, records: BeaconVaultRecord[]) => boolean;
-	resolve: (record: BeaconVaultRecord, space: BeaconSpaceConfig) => Record<string, unknown> | null;
+	fields: { key: string; type: CurioPropertyType; label?: string }[];
+	matchesSpace?: (space: CurioSpaceConfig, records: CurioVaultRecord[]) => boolean;
+	resolve: (record: CurioVaultRecord, space: CurioSpaceConfig) => Record<string, unknown> | null;
 }
 
-export interface BeaconIndexMetricExtension {
+export interface CurioIndexMetricExtension {
 	/** Must start with `addon:` (e.g. `addon:myaddon:active-count`). */
 	id: string;
 	addonId: string;
@@ -268,41 +268,41 @@ export interface BeaconIndexMetricExtension {
 	label: string;
 	description: string;
 	icon?: string;
-	matchesSpace?: (space: BeaconSpaceConfig, records: BeaconVaultRecord[]) => boolean;
-	compute: (ctx: { space: BeaconSpaceConfig; records: BeaconVaultRecord[] }) => {
+	matchesSpace?: (space: CurioSpaceConfig, records: CurioVaultRecord[]) => boolean;
+	compute: (ctx: { space: CurioSpaceConfig; records: CurioVaultRecord[] }) => {
 		display: string;
 		sub?: string;
 		accent?: boolean;
 	};
 	onClick?: (ctx: {
-		space: BeaconSpaceConfig;
+		space: CurioSpaceConfig;
 		openAddonView: (
 			addonViewId: string,
 			params?: Record<string, string>,
-			drilldownFilter?: BeaconDrilldownFilter | null,
+			drilldownFilter?: CurioDrilldownFilter | null,
 		) => void;
 	}) => void;
 }
 
-export interface BeaconInspectorExtension {
+export interface CurioInspectorExtension {
 	id: string;
 	addonId: string;
 	addonName: string;
 	/** Mounting slot inside the Side Inspector. `'body'` (default) renders a full section; `'hero'` mounts compact icon badges at the bottom-right corner of the Hero header. */
 	slot?: 'body' | 'hero';
-	matchesRecord: (record: BeaconVaultRecord, space: BeaconSpaceConfig) => boolean;
+	matchesRecord: (record: CurioVaultRecord, space: CurioSpaceConfig) => boolean;
 	render: (ctx: {
 		container: HTMLElement;
 		studioRoot: HTMLElement;
-		space: BeaconSpaceConfig;
-		record: BeaconVaultRecord;
-		schema: BeaconPropertyDescriptor[];
-		ui: BeaconSharedUI;
+		space: CurioSpaceConfig;
+		record: CurioVaultRecord;
+		schema: CurioPropertyDescriptor[];
+		ui: CurioSharedUI;
 		onRecordMutated: () => void;
 	}) => (() => void) | void;
 }
 
-export interface BeaconWidgetExtension {
+export interface CurioWidgetExtension {
 	/** Must start with `addon:` (e.g. `addon:myaddon:custom-chart`). */
 	id: string;
 	addonId: string;
@@ -313,13 +313,13 @@ export interface BeaconWidgetExtension {
 	allowedSpans: (3 | 4 | 5 | 6 | 7 | 8 | 12)[];
 	defaultSpan: 3 | 4 | 5 | 6 | 7 | 8 | 12;
 	heightTier: 'compact' | 'standard';
-	matchesSpace: (space: BeaconSpaceConfig, records: BeaconVaultRecord[]) => boolean;
+	matchesSpace: (space: CurioSpaceConfig, records: CurioVaultRecord[]) => boolean;
 	render: (ctx: {
 		container: HTMLElement;
 		studioRoot?: HTMLElement;
-		space: BeaconSpaceConfig;
-		records: BeaconVaultRecord[];
-		schema: BeaconPropertyDescriptor[];
+		space: CurioSpaceConfig;
+		records: CurioVaultRecord[];
+		schema: CurioPropertyDescriptor[];
 		year: number;
 		month: number;
 		timeScope: 'library' | 'year' | 'month';
@@ -328,21 +328,21 @@ export interface BeaconWidgetExtension {
 	}) => void;
 }
 
-export interface BeaconExtensionAPI {
+export interface CurioExtensionAPI {
 	readonly version: number;
-	readonly ui: BeaconSharedUI;
-	registerAddon: (manifest: BeaconAddonManifest) => () => void;
-	registerSpaceView: (ext: BeaconSpaceViewExtension) => () => void;
-	registerRecordFields: (ext: BeaconRecordFieldsExtension) => () => void;
-	registerIndexMetric: (ext: BeaconIndexMetricExtension) => () => void;
-	registerInspectorSection: (ext: BeaconInspectorExtension) => () => void;
-	registerWidgetType: (ext: BeaconWidgetExtension) => () => void;
-	getTheme: () => BeaconThemeSnapshot;
-	onThemeChange: (cb: (theme: BeaconThemeSnapshot) => void) => () => void;
+	readonly ui: CurioSharedUI;
+	registerAddon: (manifest: CurioAddonManifest) => () => void;
+	registerSpaceView: (ext: CurioSpaceViewExtension) => () => void;
+	registerRecordFields: (ext: CurioRecordFieldsExtension) => () => void;
+	registerIndexMetric: (ext: CurioIndexMetricExtension) => () => void;
+	registerInspectorSection: (ext: CurioInspectorExtension) => () => void;
+	registerWidgetType: (ext: CurioWidgetExtension) => () => void;
+	getTheme: () => CurioThemeSnapshot;
+	onThemeChange: (cb: (theme: CurioThemeSnapshot) => void) => () => void;
 	openAddonView: (
 		addonViewId: string,
 		params?: Record<string, string>,
-		drilldownFilter?: BeaconDrilldownFilter | null,
+		drilldownFilter?: CurioDrilldownFilter | null,
 	) => void;
 	openAddonSettings: (addonId?: string) => void;
 	notifyDataChanged: () => void;
@@ -350,6 +350,6 @@ export interface BeaconExtensionAPI {
 
 declare global {
 	interface WindowEventMap {
-		'beacon:api-ready': CustomEvent<BeaconExtensionAPI>;
+		'curio:api-ready': CustomEvent<CurioExtensionAPI>;
 	}
 }

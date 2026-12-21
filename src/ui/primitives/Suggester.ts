@@ -10,7 +10,7 @@ export interface EditorialSuggesterOptions {
 }
 
 /**
- * Reusable Editorial Archive autocomplete suggester backed by `.beacon-root` Popover.
+ * Reusable Editorial Archive autocomplete suggester backed by `.curio-root` Popover.
  * Shared across Settings (Vault Folder/Tag/Property) and Side Inspector (Space Smart Complete).
  */
 export function attachEditorialSuggester(opts: EditorialSuggesterOptions): void {

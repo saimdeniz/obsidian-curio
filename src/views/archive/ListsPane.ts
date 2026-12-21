@@ -1,4 +1,4 @@
-import type { BeaconSettings, FilterGroup, FilterOperator, SpaceConfig, SpaceListConfig, VaultRecord } from '../../types';
+import type { CurioSettings, FilterGroup, FilterOperator, SpaceConfig, SpaceListConfig, VaultRecord } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { FormulaEngine } from '../../core/FormulaEngine';
 import { QueryEngine } from '../../core/QueryEngine';
@@ -22,7 +22,7 @@ import { formatLocaleNumber, t } from '../../i18n';
 
 export interface ListsPaneCallbacks {
 	studioRoot: HTMLElement;
-	settings: BeaconSettings;
+	settings: CurioSettings;
 	spaceIndex: SpaceIndex;
 	onSave: (fullRefresh?: boolean) => Promise<void>;
 	onOpenInspector: (space: SpaceConfig, records: VaultRecord[], filePath: string) => void;

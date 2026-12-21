@@ -1,5 +1,5 @@
 import type { App } from 'obsidian';
-import type { BannerStickerConfig, BeaconSettings } from '../types';
+import type { BannerStickerConfig, CurioSettings } from '../types';
 import { DEFAULT_PROFILE } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
 import {
@@ -25,7 +25,7 @@ import { openLocalImageUploader, resolveDefaultMediaFolder } from './ProfileMedi
 export interface ProfileTabParams {
 	parent: HTMLElement;
 	app: App;
-	settings: BeaconSettings;
+	settings: CurioSettings;
 	spaceIndex: SpaceIndex;
 	previewMode: 'expanded' | 'slim';
 	onSelectPreviewMode: (mode: 'expanded' | 'slim') => void;

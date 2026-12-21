@@ -1,8 +1,8 @@
 /* ═══════════════════════════════════════════════════════════════════════════
-   Beacon — Editorial Archive Design Tokens (Scoped strictly to .beacon-root)
+   Curio — Editorial Archive Design Tokens (Scoped strictly to .curio-root)
    ═══════════════════════════════════════════════════════════════════════════ */
 
-.beacon-root[data-mode="light"] {
+.curio-root[data-mode="light"] {
 	--bc-bg: #F6F3EC;
 	--bc-surface: #F6F3EC;
 	--bc-surface-elevated: #FBF9F4;
@@ -43,7 +43,7 @@
 	--bc-hue-6-soft: rgba(181, 142, 36, 0.11);
 }
 
-.beacon-root[data-mode="dark"] {
+.curio-root[data-mode="dark"] {
 	--bc-bg: #141311;
 	--bc-surface: #141311;
 	--bc-surface-elevated: #1C1A17;
@@ -84,7 +84,7 @@
 	--bc-hue-6-soft: rgba(217, 195, 74, 0.12);
 }
 
-.beacon-root {
+.curio-root {
 	--bc-font-display: Georgia, "Iowan Old Style", "Palatino Linotype", "Times New Roman", serif;
 	--bc-font-ui: var(--font-interface, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif);
 	--bc-font-mono: var(--font-monospace, ui-monospace, "Cascadia Mono", "SFMono-Regular", Consolas, monospace);
@@ -100,18 +100,18 @@
 	-webkit-font-smoothing: antialiased;
 }
 
-.beacon-root *,
-.beacon-root *::before,
-.beacon-root *::after {
+.curio-root *,
+.curio-root *::before,
+.curio-root *::after {
 	box-sizing: border-box;
 }
 
 /* Strict Obsidian Theme Isolation (prevents community themes like Baseline/Minimal leaking in) */
-.beacon-root h1,
-.beacon-root h2,
-.beacon-root h3,
-.beacon-root h4,
-.beacon-root p {
+.curio-root h1,
+.curio-root h2,
+.curio-root h3,
+.curio-root h4,
+.curio-root p {
 	margin: 0;
 	padding: 0;
 	border: none;
@@ -119,14 +119,14 @@
 	box-shadow: none;
 }
 
-.beacon-root.beacon-root h1::before,
-.beacon-root.beacon-root h2::before,
-.beacon-root.beacon-root h3::before {
+.curio-root.curio-root h1::before,
+.curio-root.curio-root h2::before,
+.curio-root.curio-root h3::before {
 	content: none;
 	display: none;
 }
 
-.beacon-root button {
+.curio-root button {
 	margin: 0;
 	padding: 0;
 	border: none;
@@ -145,16 +145,16 @@
 	appearance: none;
 }
 
-.beacon-root button:hover,
-.beacon-root button:focus,
-.beacon-root button:active {
+.curio-root button:hover,
+.curio-root button:focus,
+.curio-root button:active {
 	box-shadow: none;
 	background-image: none;
 }
 
-.beacon-root input[type="text"],
-.beacon-root input[type="number"],
-.beacon-root input[type="search"] {
+.curio-root input[type="text"],
+.curio-root input[type="number"],
+.curio-root input[type="search"] {
 	margin: 0;
 	min-height: 0;
 	box-shadow: none;
