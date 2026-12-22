@@ -740,19 +740,6 @@
 	white-space: nowrap;
 }
 
-.curio-root.curio-root .bc-s-105.bc-s-105,
-.bc-s-105.bc-s-105 {
-	font-size: 21px;
-	line-height: 1.2;
-}
-
-.curio-root.curio-root .bc-s-106.bc-s-106,
-.bc-s-106.bc-s-106 {
-	color: var(--bc-ink-faint);
-	font-size: 11px;
-	word-break: break-all;
-}
-
 .curio-root.curio-root .bc-s-107.bc-s-107,
 .bc-s-107.bc-s-107 {
 	flex-shrink: 0;

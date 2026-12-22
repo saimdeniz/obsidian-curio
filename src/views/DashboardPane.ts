@@ -27,10 +27,10 @@ import {
 	autoBandWidgets,
 	computeBalancedDisplaySpans,
 	groupWidgetsBySections,
+	openCreateSectionPopover,
 	renderStatsHeroBand,
 	renderStatsPeriodSelector,
 	renderStatsSectionHeader,
-	STATS_SECTION_TINTS,
 } from './dashboard/StatsSectionBands';
 import {
 	openOverviewDateSourcesPopover,
@@ -189,19 +189,29 @@ export class DashboardPane {
 
 			const addSecBtn = subRight.createEl('button', { type: 'button', cls: 'bc-btn bc-mono' });
 			setButtonContent(addSecBtn, 'layers', t('sec_add_btn'), 13);
-			addSecBtn.onclick = async () => {
+			addSecBtn.onclick = (e) => {
+				e.stopPropagation();
 				const existingSecCount = activeTab.widgets.filter(w => w.isSection).length;
-				const nextTint = STATS_SECTION_TINTS[(existingSecCount + 1) % STATS_SECTION_TINTS.length];
-				activeTab.widgets.push({
-					id: uid('sec'),
-					type: 'metric',
-					title: t('sec_default_title'),
-					field: '',
-					span: 12,
-					isSection: true,
-					sectionTint: nextTint,
+				const suggestedCycle = ['indigo', 'charcoal', 'teal', 'charcoal', 'violet'] as const;
+				const suggestedTint = suggestedCycle[existingSecCount % suggestedCycle.length];
+				openCreateSectionPopover({
+					host: addSecBtn,
+					suggestedTint,
+					onCreate: async ({ title, subtitle, tint, color }) => {
+						activeTab.widgets.push({
+							id: uid('sec'),
+							type: 'metric',
+							title,
+							sectionSubtitle: subtitle,
+							field: '',
+							span: 12,
+							isSection: true,
+							sectionTint: tint,
+							sectionColor: color,
+						});
+						await this.cb.onSave(true);
+					},
 				});
-				await this.cb.onSave(true);
 			};
 
 			const addBtn = subRight.createEl('button', {

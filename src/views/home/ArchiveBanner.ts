@@ -2,6 +2,12 @@ import type { CurioSettings, SpaceConfig, StudioViewMode } from '../../types';
 import { DEFAULT_PROFILE } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { curioExtensions, type CurioSpaceViewExtension } from '../../core/ExtensionRegistry';
+import {
+	appendAvatarSeasonalCharm,
+	appendBannerSeasonalDecor,
+	resolveEffectiveSeason,
+	resolveSeasonDecor,
+} from '../../core/SeasonalDecor';
 import { attachListDragReorder, closePopoverForHost, createAnchoredPopover, createIcon } from '../../ui/primitives';
 import { appendBannerSticker } from './BannerSticker';
 import { t } from '../../i18n';
@@ -57,6 +63,7 @@ const DEFAULT_PROFILE_TABS: readonly StudioViewMode[] = [
 export class PersistentArchiveBanner {
 	private hostEl: HTMLElement;
 	private bannerEl: HTMLElement | null = null;
+	private avatarWrapEl: HTMLElement | null = null;
 	private avatarEl: HTMLElement | null = null;
 	private nameEl: HTMLElement | null = null;
 	private barInnerEl: HTMLElement | null = null;
@@ -123,6 +130,8 @@ export class PersistentArchiveBanner {
 			}
 		}
 
+		const effectiveSeason = resolveEffectiveSeason(settings.ambient?.season);
+		const seasonDecor = resolveSeasonDecor(settings.ambient);
 		const canEditSticker = Boolean(editMode && activeView === 'profile' && settings.profile?.bannerSticker?.enabled);
 		const nextKey = [
 			settings.locale,
@@ -131,6 +140,8 @@ export class PersistentArchiveBanner {
 			recordCount,
 			showBanner ? '1' : '0',
 			canEditSticker ? 'edit' : 'view',
+			effectiveSeason,
+			seasonDecor,
 			profile.displayName,
 			profile.bio ?? '',
 			profile.avatarPath ?? '',
@@ -174,6 +185,10 @@ export class PersistentArchiveBanner {
 
 			this.bannerEl.classList.toggle('is-expanded', isExpanded);
 			this.bannerEl.classList.toggle('is-compact', !isExpanded);
+			if (this.avatarWrapEl) {
+				this.avatarWrapEl.classList.toggle('is-lg', isExpanded);
+				this.avatarWrapEl.classList.toggle('is-sm', !isExpanded);
+			}
 			if (this.avatarEl) {
 				this.avatarEl.classList.toggle('is-lg', isExpanded);
 				this.avatarEl.classList.toggle('is-sm', !isExpanded);
@@ -220,6 +235,7 @@ export class PersistentArchiveBanner {
 	): void {
 		this.hostEl.empty();
 		this.bannerEl = null;
+		this.avatarWrapEl = null;
 		this.avatarEl = null;
 		this.nameEl = null;
 		this.barInnerEl = null;
@@ -246,9 +262,20 @@ export class PersistentArchiveBanner {
 				banner.createDiv('bc-profile-banner-fallback');
 			}
 
+			const effectiveSeason = resolveEffectiveSeason(settings.ambient?.season);
+			const seasonDecor = resolveSeasonDecor(settings.ambient);
+			const activeSticker = settings.profile?.bannerSticker ?? profile.bannerSticker;
+			const hasCustomSticker = Boolean(activeSticker?.enabled && activeSticker.path?.trim());
+			appendBannerSeasonalDecor(
+				banner,
+				effectiveSeason,
+				seasonDecor,
+				hasCustomSticker,
+			);
+
 			appendBannerSticker(
 				banner,
-				settings.profile?.bannerSticker ?? profile.bannerSticker,
+				activeSticker,
 				spaceIndex,
 				canEditSticker
 					? {
@@ -260,13 +287,16 @@ export class PersistentArchiveBanner {
 			const inner = banner.createDiv('bc-profile-banner-inner');
 			const idWrap = inner.createDiv('bc-hero-id');
 
-			const av = idWrap.createDiv(`bc-hero-avatar ${isExpanded ? 'is-lg' : 'is-sm'}`);
+			const avWrap = idWrap.createDiv(`bc-hero-avatar-wrap ${isExpanded ? 'is-lg' : 'is-sm'}`);
+			this.avatarWrapEl = avWrap;
+			const av = avWrap.createDiv(`bc-hero-avatar ${isExpanded ? 'is-lg' : 'is-sm'}`);
 			this.avatarEl = av;
 			if (avatarSrc) {
 				av.createEl('img', { attr: { src: avatarSrc, alt: displayName } });
 			} else {
 				av.createSpan({ text: displayName.slice(0, 1).toUpperCase(), cls: 'bc-display' });
 			}
+			appendAvatarSeasonalCharm(avWrap, effectiveSeason, seasonDecor, 'hero');
 
 			const metaCol = idWrap.createDiv('bc-hero-meta-col');
 			this.nameEl = metaCol.createDiv({

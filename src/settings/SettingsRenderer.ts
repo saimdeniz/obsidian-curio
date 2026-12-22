@@ -3,6 +3,7 @@ import type { CurioSettings, SavedBaseView, SpaceConfig } from '../types';
 import { DEFAULT_BACKGROUND } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
 import { applyStudioTheme } from '../core/ColorEngine';
+import { uid } from '../core/utils';
 import { setButtonContent } from '../ui/primitives';
 import { t } from '../i18n';
 import { renderSpacesTab, type SpaceSubTabId } from './SpacesTab';
@@ -11,9 +12,7 @@ import { renderProfileTab } from './ProfileTab';
 import { renderAddonsTab } from './AddonsTab';
 import { renderBackupTab } from './BackupTab';
 
-export function uid(prefix = 'id'): string {
-	return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
-}
+export { uid };
 
 export function createDefaultBaseView(name: string, coverRole = ''): SavedBaseView {
 	return {

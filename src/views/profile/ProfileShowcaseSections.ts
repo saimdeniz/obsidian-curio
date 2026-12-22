@@ -344,7 +344,9 @@ export function renderProfileShowcaseModules(ctx: ProfileShowcaseContext): void 
 			: [];
 
 		if (ranked.length > 0 || editMode) {
-			const sec = parent.createDiv('bc-home-block bc-prof-mod');
+			const spotBand = parent.createEl('section', { cls: 'bc-stats-band bc-fullbleed-band bc-prof-showcase-band' });
+			spotBand.dataset.tint = 'indigo';
+			const sec = spotBand.createDiv('bc-prof-mod');
 			const head = sec.createDiv('bc-wt-sec-head');
 			const headL = head.createDiv('bc-prof-sec-title-wrap');
 			headL.createSpan('bc-wt-sec-bar');
@@ -423,10 +425,8 @@ export function renderProfileShowcaseModules(ctx: ProfileShowcaseContext): void 
 	const hasHabitsRatings = (cfg.showHabitsRatings !== false && Boolean(dateField || ratingKey)) || editMode;
 
 	if (!hasBreakdowns && !hasHabitsRatings) return;
-	const tonalBand = parent.createEl('section', { cls: 'bc-stats-band bc-fullbleed-band bc-prof-tonal-band' });
-	tonalBand.dataset.tint = 'teal';
 
-	// ── B. 3-Column Zero-Hardcoded Dynamic Breakdowns ───────────────────────
+	// ── B. 3-Column Zero-Hardcoded Dynamic Breakdowns (Neutral Matte breathing band) ──
 	if (hasBreakdowns) {
 		const defaultBreakdowns: string[] = [];
 		if (catCandidates[0]) defaultBreakdowns.push(catCandidates[0]);
@@ -443,7 +443,9 @@ export function renderProfileShowcaseModules(ctx: ProfileShowcaseContext): void 
 			: fields.map((f, idx) => (f ? idx : -1)).filter(idx => idx >= 0);
 
 		if (visibleSlots.length > 0 || editMode) {
-			const sec = tonalBand.createDiv('bc-prof-mod');
+			const bkBand = parent.createEl('section', { cls: 'bc-stats-band bc-fullbleed-band bc-prof-showcase-band' });
+			bkBand.dataset.tint = 'charcoal';
+			const sec = bkBand.createDiv('bc-prof-mod');
 			if (editMode) {
 				const eHead = sec.createDiv('bc-wt-sec-head');
 				const eL = eHead.createDiv('bc-prof-sec-title-wrap');
@@ -545,8 +547,10 @@ export function renderProfileShowcaseModules(ctx: ProfileShowcaseContext): void 
 		}
 	}
 
-	// ── C. Habits (2x2) + Ratings Spectrum Split ────────────────────────────
+	// ── C. Habits (2x2) + Ratings Spectrum Split (Ocean Teal Option A band) ──
 	if (hasHabitsRatings) {
+		const tonalBand = parent.createEl('section', { cls: 'bc-stats-band bc-fullbleed-band bc-prof-showcase-band' });
+		tonalBand.dataset.tint = 'teal';
 		const sec = tonalBand.createDiv('bc-prof-mod');
 		if (editMode) {
 			const eHead = sec.createDiv('bc-wt-sec-head');

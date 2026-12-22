@@ -203,7 +203,7 @@
 .curio-root.curio-root .bc-hue-top-4.bc-hue-top-4 { border-top: 2px solid var(--bc-hue-4); }
 
 .bc-ytd-bleed {
-	margin: 0 -24px 22px -24px;
+	margin: 0 -24px 0 -24px;
 	width: calc(100% + 48px);
 	background: var(--bc-surface);
 	border-bottom: 1px solid var(--bc-border-strong);
@@ -250,11 +250,30 @@
 	margin-bottom: 22px;
 }
 
+.bc-home-band {
+	margin-bottom: 0;
+	padding-top: 22px;
+	padding-bottom: 26px;
+}
+
+.bc-ytd-bleed + .bc-home-band,
+.bc-home-hero-bleed + .bc-home-band {
+	border-top: none;
+}
+
 .bc-home-block.is-editing {
 	padding: 12px 14px;
 	border: 1px dashed var(--bc-border-strong);
 	border-radius: var(--bc-radius);
 	background: rgba(255, 255, 255, 0.015);
+}
+
+.bc-home-band.is-editing {
+	padding-top: 18px;
+	padding-bottom: 22px;
+	border-radius: 0;
+	border-left: none;
+	border-right: none;
 }
 
 .curio-root[data-mode="light"] .bc-home-block.is-editing {
@@ -550,7 +569,6 @@
 
 @container curio (max-width: 580px) {
 	.bc-pagination-bar { justify-content: center; }
-	.bc-period-stepper { width: 108px; min-width: 108px; }
 }
 
 @container curio (max-width: 480px) {

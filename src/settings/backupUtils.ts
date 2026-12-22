@@ -24,6 +24,7 @@ import {
 	type PinnedLinkConfig,
 	type PosterDisplayConfig,
 	type ProfileConfig,
+	type SeasonDecorMode,
 	type SeasonTheme,
 	type SpaceConfig,
 	type SpaceFeatures,
@@ -286,15 +287,23 @@ function sanitizeProfile(val: unknown): ProfileConfig {
 function sanitizeAmbient(val: unknown): AmbientConfig {
 	if (!isPlainObject(val)) return { ...DEFAULT_AMBIENT };
 	const season: SeasonTheme =
+		val.season === 'auto' ||
 		val.season === 'winter' ||
 		val.season === 'autumn' ||
 		val.season === 'spring' ||
 		val.season === 'summer'
 			? val.season
 			: 'default';
+	const decor: SeasonDecorMode | undefined =
+		val.decor === 'particles' ||
+		val.decor === 'editorial' ||
+		val.decor === 'festive'
+			? val.decor
+			: undefined;
 	return {
 		season,
 		animated: typeof val.animated === 'boolean' ? val.animated : DEFAULT_AMBIENT.animated,
+		...(decor ? { decor } : {}),
 	};
 }
 

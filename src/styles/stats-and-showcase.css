@@ -3,14 +3,19 @@
    WeTrakr Lists Showcase & Blurred Hero, Zero-Hardcoded Profile Showcase
    ═══════════════════════════════════════════════════════════════════════════ */
 
-/* ── Centered WeTrakr Editorial Stats Hero Band (Crisp Curio Language, Seamless) ── */
+/* ── Centered WeTrakr Editorial Stats Hero Band (Crisp Option A Top-Down Wash) ── */
 .bc-stats-hero-band {
 	position: relative;
 	isolation: isolate;
-	padding-top: 14px;
+	padding-top: 16px;
 	padding-bottom: 24px;
 	border-bottom: none;
-	background: transparent;
+	background: linear-gradient(
+		180deg,
+		color-mix(in srgb, var(--bc-accent) 11%, var(--bc-bg)) 0%,
+		color-mix(in srgb, var(--bc-accent) 4%, var(--bc-bg)) 52%,
+		transparent 100%
+	);
 	display: flex;
 	flex-direction: column;
 	align-items: center;
@@ -18,13 +23,12 @@
 	gap: 12px;
 }
 
-.bc-stats-hero-band::before {
-	content: '';
-	position: absolute;
-	inset: -44px 0 -48px 0;
-	z-index: -1;
-	pointer-events: none;
-	background: radial-gradient(ellipse 58% 68% at 50% 44%, rgba(129, 140, 248, 0.14), transparent 72%);
+.curio-root[data-mode='light'] .bc-stats-hero-band {
+	background: linear-gradient(
+		180deg,
+		color-mix(in srgb, var(--bc-accent) 7%, var(--bc-bg)) 0%,
+		transparent 100%
+	);
 }
 
 .bc-stats-hero-band.bc-stats-hero-band-ov {
@@ -310,7 +314,7 @@
 	color: var(--bc-ink-faint);
 }
 
-/* ── True Zero-Seam Overflowing Atmospheric Halo Bands (::before bleeds across boundaries!) ── */
+/* ── Crisp 1px Hairline + Top-Down Linear Fade Section Bands (Zero Color Clash) ── */
 .bc-stats-bands {
 	display: flex;
 	flex-direction: column;
@@ -319,62 +323,60 @@
 .bc-stats-band {
 	position: relative;
 	isolation: isolate;
-	padding-top: 22px;
-	padding-bottom: 26px;
+	padding-top: 26px;
+	padding-bottom: 32px;
+	border-top: 1px solid var(--bc-border);
 	border-bottom: none;
 	background: transparent;
 	display: flex;
 	flex-direction: column;
-	gap: 14px;
+	gap: 16px;
+	transition: background 0.2s ease, border-color 0.2s ease;
 }
 
-.bc-stats-band::before {
-	content: '';
-	position: absolute;
-	inset: -52px 0;
-	z-index: -1;
-	pointer-events: none;
+.bc-stats-band:first-child {
+	border-top: none;
 }
 
-.bc-stats-band[data-tint='charcoal']::before {
-	background: radial-gradient(ellipse 68% 58% at 50% 50%, color-mix(in srgb, var(--bc-ink) 3%, transparent), transparent 72%);
+.bc-stats-kpi-band + .bc-stats-bands > .bc-stats-band:first-child,
+.bc-stats-hero-band + .bc-stats-bands > .bc-stats-band:first-child {
+	border-top: 1px solid var(--bc-border);
 }
 
-.bc-stats-band[data-tint='indigo']::before {
-	background: radial-gradient(ellipse 76% 62% at 32% 50%, rgba(99, 102, 241, 0.22), transparent 72%);
+.bc-stats-band[data-tint='indigo'] { --bc-band-accent: #5b62f4; }
+.bc-stats-band[data-tint='teal']   { --bc-band-accent: #1798a6; }
+.bc-stats-band[data-tint='violet'] { --bc-band-accent: #8b5cf6; }
+.bc-stats-band[data-tint='amber']  { --bc-band-accent: #d97706; }
+.bc-stats-band[data-tint='rose']   { --bc-band-accent: #e11d48; }
+
+.bc-stats-band[data-colored='true'],
+.bc-stats-band[data-tint='indigo'],
+.bc-stats-band[data-tint='teal'],
+.bc-stats-band[data-tint='violet'],
+.bc-stats-band[data-tint='amber'],
+.bc-stats-band[data-tint='rose'] {
+	border-top: 1px solid color-mix(in srgb, var(--bc-band-accent, var(--bc-accent)) 34%, var(--bc-border));
+	background: linear-gradient(
+		180deg,
+		color-mix(in srgb, var(--bc-band-accent, var(--bc-accent)) 22%, var(--bc-bg)) 0%,
+		color-mix(in srgb, var(--bc-band-accent, var(--bc-accent)) 9%, var(--bc-bg)) 42%,
+		transparent 100%
+	);
 }
 
-.bc-stats-band[data-tint='teal']::before {
-	background: radial-gradient(ellipse 76% 62% at 68% 50%, rgba(20, 184, 166, 0.20), transparent 72%);
-}
-
-.bc-stats-band[data-tint='violet']::before {
-	background: radial-gradient(ellipse 76% 62% at 35% 50%, rgba(168, 85, 247, 0.22), transparent 72%);
-}
-
-.bc-stats-band[data-tint='amber']::before {
-	background: radial-gradient(ellipse 76% 62% at 66% 50%, rgba(245, 158, 11, 0.16), transparent 72%);
-}
-
-.bc-stats-band[data-tint='rose']::before {
-	background: radial-gradient(ellipse 76% 62% at 34% 50%, rgba(244, 63, 94, 0.18), transparent 72%);
-}
-
-.bc-stats-band[data-custom-color='true']::before {
-	background: radial-gradient(ellipse 76% 62% at 36% 50%, color-mix(in srgb, var(--bc-band-glow) 22%, transparent), transparent 72%);
-}
-
-.curio-root[data-mode='light'] .bc-stats-band[data-tint='indigo']::before {
-	background: radial-gradient(ellipse 76% 62% at 32% 50%, rgba(99, 102, 241, 0.13), transparent 72%);
-}
-.curio-root[data-mode='light'] .bc-stats-band[data-tint='teal']::before {
-	background: radial-gradient(ellipse 76% 62% at 68% 50%, rgba(20, 184, 166, 0.12), transparent 72%);
-}
-.curio-root[data-mode='light'] .bc-stats-band[data-tint='violet']::before {
-	background: radial-gradient(ellipse 76% 62% at 35% 50%, rgba(168, 85, 247, 0.13), transparent 72%);
-}
-.curio-root[data-mode='light'] .bc-stats-band[data-custom-color='true']::before {
-	background: radial-gradient(ellipse 76% 62% at 36% 50%, color-mix(in srgb, var(--bc-band-glow) 13%, transparent), transparent 72%);
+.curio-root[data-mode='light'] .bc-stats-band[data-colored='true'],
+.curio-root[data-mode='light'] .bc-stats-band[data-tint='indigo'],
+.curio-root[data-mode='light'] .bc-stats-band[data-tint='teal'],
+.curio-root[data-mode='light'] .bc-stats-band[data-tint='violet'],
+.curio-root[data-mode='light'] .bc-stats-band[data-tint='amber'],
+.curio-root[data-mode='light'] .bc-stats-band[data-tint='rose'] {
+	border-top-color: color-mix(in srgb, var(--bc-band-accent, var(--bc-accent)) 26%, var(--bc-border));
+	background: linear-gradient(
+		180deg,
+		color-mix(in srgb, var(--bc-band-accent, var(--bc-accent)) 12%, var(--bc-bg)) 0%,
+		color-mix(in srgb, var(--bc-band-accent, var(--bc-accent)) 4%, var(--bc-bg)) 46%,
+		transparent 100%
+	);
 }
 
 /* Crisp Curio Editorial Cards inside Atmospheric Bands (No Stray Top Rule, Exact var(--bc-radius)) */
@@ -407,6 +409,27 @@
 	justify-content: space-between;
 	gap: 14px;
 	flex-wrap: wrap;
+}
+
+.bc-stats-band-l-wrap {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
+}
+
+.bc-stats-band-accent-bar {
+	width: 3px;
+	align-self: stretch;
+	min-height: 22px;
+	border-radius: 2px;
+	background: var(--bc-band-accent, var(--bc-accent));
+	display: none;
+	flex-shrink: 0;
+}
+
+.bc-stats-band[data-colored='true'] .bc-stats-band-accent-bar {
+	display: block;
 }
 
 .bc-stats-band-l {
@@ -496,12 +519,117 @@
 	border-top: 1px solid var(--bc-border);
 	display: flex;
 	justify-content: flex-end;
+	gap: 6px;
 }
 
 .bc-sec-color-foot .bc-btn {
 	font-size: 11px;
 	height: 26px;
 	min-height: 26px;
+}
+
+/* Curated Section Color Palette Swatch Grid & +Section Create Popover */
+.bc-sec-pal-lbl {
+	font-size: 10px;
+	letter-spacing: 0.07em;
+	text-transform: uppercase;
+	color: var(--bc-ink-faint);
+}
+
+.bc-sec-pal-grid {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 6px;
+}
+
+.curio-root.curio-root button.bc-sec-pal-btn {
+	padding: 5px 4px;
+	height: auto;
+	min-height: 0;
+	border: 1px solid var(--bc-border);
+	border-radius: var(--bc-radius);
+	background: var(--bc-bg);
+	color: var(--bc-ink-muted);
+	font-size: 9.5px;
+	line-height: 1.1;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 4px;
+	cursor: pointer;
+	box-shadow: none;
+	transition: border-color 0.12s ease, color 0.12s ease, transform 0.12s ease;
+}
+
+.curio-root.curio-root button.bc-sec-pal-btn:hover {
+	border-color: var(--bc-ink-faint);
+	color: var(--bc-ink);
+	transform: translateY(-1px);
+}
+
+.curio-root.curio-root button.bc-sec-pal-btn[data-active='true'] {
+	border-color: var(--bc-accent);
+	background: color-mix(in srgb, var(--bc-accent) 14%, var(--bc-bg));
+	color: var(--bc-ink);
+}
+
+.bc-sec-pal-chip {
+	width: 100%;
+	height: 16px;
+	border-radius: 2px;
+	border: 1px solid color-mix(in srgb, var(--bc-ink) 16%, transparent);
+	background: linear-gradient(180deg, var(--bc-pal-c, transparent), color-mix(in srgb, var(--bc-pal-c, transparent) 30%, var(--bc-bg)));
+}
+
+.bc-sec-pal-chip[data-empty='true'] {
+	background: repeating-linear-gradient(
+		-45deg,
+		transparent 0 4px,
+		color-mix(in srgb, var(--bc-ink) 22%, transparent) 4px 5px
+	);
+}
+
+.bc-sec-picker-host {
+	padding-top: 8px;
+	border-top: 1px solid var(--bc-border);
+}
+
+.bc-sec-create-pop {
+	padding: 12px;
+	display: flex;
+	flex-direction: column;
+	gap: 9px;
+}
+
+.bc-sec-create-head {
+	font-size: 12.5px;
+	font-weight: 600;
+	color: var(--bc-ink);
+}
+
+.bc-sec-custom-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding-top: 4px;
+}
+
+.bc-sec-native-color {
+	width: 30px;
+	height: 28px;
+	padding: 1px;
+	border: 1px solid var(--bc-border-strong);
+	border-radius: var(--bc-radius);
+	background: transparent;
+	cursor: pointer;
+	flex-shrink: 0;
+}
+
+.curio-root input.bc-input.bc-sec-hex-in {
+	flex: 1;
+	height: 28px;
+	min-height: 28px;
+	font-size: 11px;
 }
 
 .bc-stats-band-empty {
@@ -1425,27 +1553,38 @@
 	gap: 24px;
 }
 
-/* ── Stats KPI Overflowing Atmospheric Band (Zero Seam Edge!) ── */
+/* ── Stats KPI / Metric Strip Band (Unified Option A 1px Hairline + Top-Down Wash) ── */
 .bc-stats-kpi-band {
 	position: relative;
 	isolation: isolate;
-	padding-top: 16px;
-	padding-bottom: 20px;
+	padding-top: 20px;
+	padding-bottom: 22px;
+	border-top: 1px solid color-mix(in srgb, #5b62f4 32%, var(--bc-border));
 	border-bottom: none;
-	background: transparent;
+	background: linear-gradient(
+		180deg,
+		color-mix(in srgb, #5b62f4 20%, var(--bc-bg)) 0%,
+		color-mix(in srgb, #5b62f4 8%, var(--bc-bg)) 48%,
+		transparent 100%
+	);
 }
 
-.bc-stats-kpi-band::before {
-	content: '';
-	position: absolute;
-	inset: -44px 0 -48px 0;
-	z-index: -1;
-	pointer-events: none;
-	background: radial-gradient(ellipse 78% 64% at 48% 50%, rgba(99, 102, 241, 0.22), transparent 72%);
+.curio-root[data-mode='light'] .bc-stats-kpi-band {
+	border-top-color: color-mix(in srgb, #5b62f4 24%, var(--bc-border));
+	background: linear-gradient(
+		180deg,
+		color-mix(in srgb, #5b62f4 11%, var(--bc-bg)) 0%,
+		color-mix(in srgb, #5b62f4 4%, var(--bc-bg)) 50%,
+		transparent 100%
+	);
 }
 
-.curio-root[data-mode='light'] .bc-stats-kpi-band::before {
-	background: radial-gradient(ellipse 78% 64% at 48% 50%, rgba(99, 102, 241, 0.13), transparent 72%);
+.bc-prof-showcase-band {
+	margin-top: 8px;
+}
+
+.bc-prof-showcase-band + .bc-prof-showcase-band {
+	margin-top: 0;
 }
 
 .bc-page-band + .bc-stats-kpi-band {

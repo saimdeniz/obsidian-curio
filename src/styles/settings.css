@@ -628,7 +628,7 @@
 
 .bc-season-grid {
 	display: grid;
-	grid-template-columns: repeat(5, minmax(0, 1fr));
+	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: 8px;
 }
 
@@ -681,10 +681,29 @@
 }
 
 .bc-season-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--bc-ink-faint); }
-.bc-season-tile[data-season="winter"] .bc-season-dot { background: #7cc4e8; }
+.bc-season-tile[data-season="auto"] .bc-season-dot { background: conic-gradient(#7cc4fa 0deg 90deg, #f48fb1 90deg 180deg, #f2c95e 180deg 270deg, #d97a41 270deg 360deg); }
+.bc-season-tile[data-season="winter"] .bc-season-dot { background: #7cc4fa; }
 .bc-season-tile[data-season="autumn"] .bc-season-dot { background: #d97a41; }
-.bc-season-tile[data-season="spring"] .bc-season-dot { background: #6ec8b9; }
+.bc-season-tile[data-season="spring"] .bc-season-dot { background: #f48fb1; }
 .bc-season-tile[data-season="summer"] .bc-season-dot { background: #f2c95e; }
+
+.bc-season-decor-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 14px;
+	margin-top: 12px;
+	padding-top: 12px;
+	border-top: 1px solid var(--bc-border);
+	flex-wrap: wrap;
+}
+.bc-season-decor-info {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 180px;
+	flex: 1 1 220px;
+}
 
 .bc-set-info-strip {
 	display: flex;

@@ -391,9 +391,21 @@ export class HomeDashboardPane {
 
 		const ms = tList('months_short');
 
+		const HOME_BAND_CYCLE = ['indigo', 'charcoal', 'teal', 'charcoal', 'violet', 'charcoal'] as const;
+		let bandSeq = 0;
+		const nextBandTint = (preferColored = false): typeof HOME_BAND_CYCLE[number] => {
+			if (preferColored && HOME_BAND_CYCLE[bandSeq % HOME_BAND_CYCLE.length] === 'charcoal') {
+				bandSeq++;
+			}
+			const tint = HOME_BAND_CYCLE[bandSeq % HOME_BAND_CYCLE.length];
+			bandSeq++;
+			return tint;
+		};
+
 		const mountLiveShelf = (
 			block: HomeBlockConfig,
 			idx: number,
+			bandTint: typeof HOME_BAND_CYCLE[number],
 			compute: () => {
 				title: string;
 				meta?: string;
@@ -402,7 +414,17 @@ export class HomeDashboardPane {
 				items: { rec: VaultRecord; badge?: string; meta?: string; showRating?: boolean }[];
 			},
 		) => {
-			const sec = wrap.createDiv(`bc-home-block bc-home-shelf-sec ${editMode ? 'is-editing' : ''}`);
+			const sec = wrap.createEl('section', { cls: `bc-home-block bc-home-shelf-sec ${editMode ? 'is-editing' : ''}` });
+			const syncBandShell = () => {
+				const isHalf = block.width === 'half';
+				sec.toggleClass('is-half', isHalf);
+				sec.toggleClass('bc-stats-band', !isHalf);
+				sec.toggleClass('bc-fullbleed-band', !isHalf);
+				sec.toggleClass('bc-home-band', !isHalf);
+				if (isHalf) delete sec.dataset.tint;
+				else sec.dataset.tint = bandTint;
+			};
+			syncBandShell();
 			const head = sec.createDiv('bc-home-sec-head');
 			const titleWrap = head.createDiv('bc-home-sec-title-wrap');
 			const bar = titleWrap.createSpan('bc-wt-sec-bar');
@@ -415,7 +437,7 @@ export class HomeDashboardPane {
 			const bodyHost = sec.createDiv();
 
 			const draw = () => {
-				sec.toggleClass('is-half', block.width === 'half');
+				syncBandShell();
 				const data = compute();
 				titleEl.setText(data.title);
 				metaEl.setText(data.meta ?? '');
@@ -506,8 +528,8 @@ export class HomeDashboardPane {
 				idx = endIdx;
 				if (!runWidgets.length) continue;
 
-				const wBand = wrap.createEl('section', { cls: `bc-stats-band bc-fullbleed-band bc-home-widgets-band${editMode ? ' is-editing' : ''}` });
-				wBand.dataset.tint = 'indigo';
+				const wBand = wrap.createEl('section', { cls: `bc-stats-band bc-fullbleed-band bc-home-band bc-home-widgets-band${editMode ? ' is-editing' : ''}` });
+				wBand.dataset.tint = nextBandTint(true);
 
 				if (editMode) {
 					const wBar = wBand.createDiv('bc-home-wband-bar');
@@ -569,7 +591,8 @@ export class HomeDashboardPane {
 			}
 
 			if (block.type === 'custom_shelf' || block.type === 'in_progress' || block.type === 'upcoming' || block.type === 'recent' || block.type === 'on_this_day') {
-				mountLiveShelf(block, idx, () => {
+				const shelfTint = block.width === 'half' ? 'charcoal' : nextBandTint();
+				mountLiveShelf(block, idx, shelfTint, () => {
 					const mode = getEffectiveRuleMode(block);
 					const fallbackTitle = block.type === 'in_progress'
 						? t('home_shelf_in_progress')
@@ -704,7 +727,8 @@ export class HomeDashboardPane {
 					};
 				});
 			} else if (block.type === 'pinned_view') {
-				mountLiveShelf(block, idx, () => {
+				const pinnedTint = block.width === 'half' ? 'charcoal' : nextBandTint();
+				mountLiveShelf(block, idx, pinnedTint, () => {
 					const bv = space.baseViews.find(v => v.id === block.viewId) ?? space.baseViews[0];
 					if (!bv) return { title: block.title || t('home_shelf_pinned'), items: [] };
 					const filtered = QueryEngine.filterRecords(records, {

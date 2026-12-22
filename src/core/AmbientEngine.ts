@@ -1,4 +1,5 @@
-import type { SeasonTheme } from '../types';
+import type { ResolvedSeasonTheme, SeasonDecorMode, SeasonTheme } from '../types';
+import { resolveEffectiveSeason } from './SeasonalDecor';
 
 interface SnowParticle {
 	x: number;
@@ -31,21 +32,20 @@ interface LeafParticle {
 	alpha: number;
 }
 
-interface RainDrop {
+interface SakuraPetal {
 	x: number;
 	y: number;
-	len: number;
+	size: number;
 	vy: number;
 	vx: number;
-	alpha: number;
-	width: number;
-}
-
-interface RainRipple {
-	x: number;
-	y: number;
-	r: number;
-	maxR: number;
+	swayAmp: number;
+	swayFreq: number;
+	phase: number;
+	tumble: number;
+	tumbleSpeed: number;
+	rot: number;
+	rotSpeed: number;
+	spriteIdx: number;
 	alpha: number;
 }
 
@@ -61,17 +61,15 @@ interface SunMote {
 }
 
 const AUTUMN_COLORS = ['#df783c', '#c84b3c', '#e6ad45', '#b95832'];
+const SAKURA_COLORS = ['#fbcfe8', '#f9a8d4', '#f472b6', '#fde2f3'];
 const MOTE_COLORS = ['255, 232, 148', '250, 198, 95'];
-const RAIN_SLOPE = 0.18;
-const RAIN_ANGLE = Math.atan2(RAIN_SLOPE, 1);
-const RAIN_LEN_SCALE = Math.hypot(RAIN_SLOPE, 1);
 const RESIZE_DEBOUNCE_MS = 120;
 
 /**
  * Crafted, GPU-friendly Single-<canvas> Seasonal Ambient Engine:
  * - Winter: Parallax bokeh snow + pre-rendered 6-point crystalline snowflakes with wind sway
  * - Autumn: Tumbling 3D-tilting vector autumn leaves (4 rich tones) with central veins
- * - Spring: Layered diagonal spring rain streaks with bottom-edge micro water ripples
+ * - Spring: Drifting 3D-fluttering sakura cherry blossom petals in 4 soft rose tones
  * - Summer: Softly breathing diagonal golden sunbeams + glowing sunlit motes
  *
  * Uses tiny offscreen sprite caches (<0.2ms/frame, zero per-frame gradient allocation)
@@ -82,7 +80,8 @@ export class AmbientEngine {
 	private win: Window;
 	private canvas: HTMLCanvasElement;
 	private ctx: CanvasRenderingContext2D | null;
-	private season: SeasonTheme = 'default';
+	private season: ResolvedSeasonTheme = 'default';
+	private decor: SeasonDecorMode = 'editorial';
 	private animated = true;
 	private rafId: number | null = null;
 	private resizeTimer: number | null = null;
@@ -99,15 +98,14 @@ export class AmbientEngine {
 	// Season-specific particle pools
 	private snow: SnowParticle[] = [];
 	private leaves: LeafParticle[] = [];
-	private rain: RainDrop[] = [];
-	private ripples: RainRipple[] = [];
+	private petals: SakuraPetal[] = [];
 	private motes: SunMote[] = [];
 
 	// Pre-rendered offscreen sprites (zero per-frame vector path or CanvasGradient overhead)
 	private snowflakeSprite: HTMLCanvasElement | null = null;
 	private snowBokehSprite: HTMLCanvasElement | null = null;
 	private leafSprites: HTMLCanvasElement[] = [];
-	private rainDropSprite: HTMLCanvasElement | null = null;
+	private sakuraSprites: HTMLCanvasElement[] = [];
 	private moteSprites: HTMLCanvasElement[] = [];
 	private sunGlowSprite: HTMLCanvasElement | null = null;
 	private sunRaySprite: HTMLCanvasElement | null = null;
@@ -159,17 +157,22 @@ export class AmbientEngine {
 		this.doc.addEventListener('visibilitychange', this.visHandler);
 	}
 
-	update(season: SeasonTheme, animated: boolean): void {
+	update(season: SeasonTheme, animated: boolean, decor: SeasonDecorMode = 'editorial'): void {
 		if (this.destroyed) return;
-		const changedSeason = this.season !== season;
-		this.season = season;
+		const resolved = resolveEffectiveSeason(season);
+		const nextDecor: SeasonDecorMode = resolved === 'default' ? 'particles' : decor;
+		const changedSeason = this.season !== resolved;
+		const changedFestive = (this.decor === 'festive') !== (nextDecor === 'festive');
+		this.season = resolved;
+		this.decor = nextDecor;
 		this.animated = animated;
-		this.host.dataset.season = season;
+		this.host.dataset.season = resolved;
+		this.host.dataset.seasonDecor = nextDecor;
 
 		if (!this.resizeObs) {
 			this.resize();
 		}
-		if (changedSeason) {
+		if (changedSeason || changedFestive) {
 			this.clearResizeTimer();
 			this.initSeason();
 		}
@@ -198,14 +201,13 @@ export class AmbientEngine {
 		this.snowflakeSprite = null;
 		this.snowBokehSprite = null;
 		this.leafSprites = [];
-		this.rainDropSprite = null;
+		this.sakuraSprites = [];
 		this.moteSprites = [];
 		this.sunGlowSprite = null;
 		this.sunRaySprite = null;
 		this.snow = [];
 		this.leaves = [];
-		this.rain = [];
-		this.ripples = [];
+		this.petals = [];
 		this.motes = [];
 		this.ctx = null;
 		this.canvas.remove();
@@ -345,26 +347,32 @@ export class AmbientEngine {
 		return this.leafSprites;
 	}
 
-	private ensureRainDropSprite(): HTMLCanvasElement {
-		if (this.rainDropSprite) return this.rainDropSprite;
-		const s = createEl('canvas');
-		s.width = 8;
-		s.height = 64;
-		const c = s.getContext('2d');
-		if (c) {
-			const grad = c.createLinearGradient(4, 0, 4, 64);
-			grad.addColorStop(0, 'rgba(175, 225, 218, 0)');
-			grad.addColorStop(1, 'rgba(190, 238, 230, 1)');
-			c.strokeStyle = grad;
-			c.lineWidth = 3;
-			c.lineCap = 'round';
-			c.beginPath();
-			c.moveTo(4, 2);
-			c.lineTo(4, 62);
-			c.stroke();
-		}
-		this.rainDropSprite = s;
-		return s;
+	private ensureSakuraSprites(): HTMLCanvasElement[] {
+		if (this.sakuraSprites.length) return this.sakuraSprites;
+		this.sakuraSprites = SAKURA_COLORS.map(hex => {
+			const s = createEl('canvas');
+			s.width = 32;
+			s.height = 32;
+			const c = s.getContext('2d');
+			if (c) {
+				c.translate(16, 16);
+				const grad = c.createRadialGradient(0, 4, 1, 0, -2, 13);
+				grad.addColorStop(0, '#fff5f9');
+				grad.addColorStop(0.55, hex);
+				grad.addColorStop(1, 'rgba(244, 114, 182, 0.85)');
+				c.fillStyle = grad;
+				c.beginPath();
+				c.moveTo(0, 11);
+				c.bezierCurveTo(8, 7, 10, -4, 4, -10);
+				c.quadraticCurveTo(1.5, -11.5, 0, -8.2);
+				c.quadraticCurveTo(-1.5, -11.5, -4, -10);
+				c.bezierCurveTo(-10, -4, -8, 7, 0, 11);
+				c.closePath();
+				c.fill();
+			}
+			return s;
+		});
+		return this.sakuraSprites;
 	}
 
 	private ensureMoteSprites(): HTMLCanvasElement[] {
@@ -433,19 +441,23 @@ export class AmbientEngine {
 		const h = Math.max(300, this.canvas.height);
 		this.snow = [];
 		this.leaves = [];
-		this.rain = [];
-		this.ripples = [];
+		this.petals = [];
 		this.motes = [];
 
+		const festive = this.decor === 'festive';
 		if (this.season === 'winter') {
 			this.ensureSnowflakeSprite();
 			this.ensureSnowBokehSprite();
-			for (let i = 0; i < 44; i++) {
-				const crystalline = i < 16;
+			const total = festive ? 76 : 44;
+			const crystalCount = festive ? 32 : 16;
+			for (let i = 0; i < total; i++) {
+				const crystalline = i < crystalCount;
 				this.snow.push({
 					x: Math.random() * w,
 					y: Math.random() * h,
-					size: crystalline ? 8 + Math.random() * 8 : 2 + Math.random() * 4.5,
+					size: crystalline
+						? (festive ? 10 + Math.random() * 11 : 8 + Math.random() * 8)
+						: (festive ? 2.5 + Math.random() * 5.2 : 2 + Math.random() * 4.5),
 					vy: crystalline ? 0.55 + Math.random() * 0.65 : 0.25 + Math.random() * 0.55,
 					vx: 0.12 + Math.random() * 0.25,
 					swayAmp: 0.35 + Math.random() * 0.65,
@@ -453,17 +465,20 @@ export class AmbientEngine {
 					phase: Math.random() * Math.PI * 2,
 					rot: Math.random() * Math.PI * 2,
 					rotSpeed: (Math.random() - 0.5) * 0.018,
-					alpha: crystalline ? 0.28 + Math.random() * 0.32 : 0.16 + Math.random() * 0.28,
+					alpha: crystalline
+						? (festive ? 0.48 + Math.random() * 0.38 : 0.28 + Math.random() * 0.32)
+						: (festive ? 0.24 + Math.random() * 0.34 : 0.16 + Math.random() * 0.28),
 					crystalline,
 				});
 			}
 		} else if (this.season === 'autumn') {
 			this.ensureLeafSprites();
-			for (let i = 0; i < 22; i++) {
+			const count = festive ? 34 : 22;
+			for (let i = 0; i < count; i++) {
 				this.leaves.push({
 					x: Math.random() * w,
 					y: Math.random() * h,
-					size: 13 + Math.random() * 11,
+					size: festive ? 14 + Math.random() * 12 : 13 + Math.random() * 11,
 					vy: 0.45 + Math.random() * 0.55,
 					vx: 0.28 + Math.random() * 0.42,
 					swayAmp: 0.65 + Math.random() * 0.9,
@@ -473,33 +488,40 @@ export class AmbientEngine {
 					rot: Math.random() * Math.PI * 2,
 					rotSpeed: (Math.random() - 0.5) * 0.025,
 					spriteIdx: i % AUTUMN_COLORS.length,
-					alpha: 0.28 + Math.random() * 0.34,
+					alpha: festive ? 0.46 + Math.random() * 0.38 : 0.28 + Math.random() * 0.34,
 				});
 			}
 		} else if (this.season === 'spring') {
-			this.ensureRainDropSprite();
-			for (let i = 0; i < 56; i++) {
-				const fg = i < 20;
-				const speed = fg ? 6.2 + Math.random() * 3.4 : 3.6 + Math.random() * 2.2;
-				this.rain.push({
-					x: Math.random() * (w + 180) - 90,
+			this.ensureSakuraSprites();
+			const count = festive ? 48 : 32;
+			for (let i = 0; i < count; i++) {
+				this.petals.push({
+					x: Math.random() * w,
 					y: Math.random() * h,
-					len: fg ? 18 + Math.random() * 16 : 10 + Math.random() * 10,
-					vy: speed,
-					vx: -speed * RAIN_SLOPE,
-					alpha: fg ? 0.22 + Math.random() * 0.18 : 0.09 + Math.random() * 0.12,
-					width: fg ? 1.25 : 0.8,
+					size: festive ? 9 + Math.random() * 9 : 8 + Math.random() * 8,
+					vy: 0.36 + Math.random() * 0.5,
+					vx: 0.24 + Math.random() * 0.42,
+					swayAmp: 0.45 + Math.random() * 0.75,
+					swayFreq: 0.015 + Math.random() * 0.018,
+					phase: Math.random() * Math.PI * 2,
+					tumble: Math.random() * Math.PI * 2,
+					tumbleSpeed: 0.022 + Math.random() * 0.032,
+					rot: Math.random() * Math.PI * 2,
+					rotSpeed: (Math.random() - 0.5) * 0.026,
+					spriteIdx: i % SAKURA_COLORS.length,
+					alpha: festive ? 0.5 + Math.random() * 0.36 : 0.34 + Math.random() * 0.38,
 				});
 			}
 		} else if (this.season === 'summer') {
 			this.ensureMoteSprites();
 			this.ensureSunGlowSprite();
 			this.ensureSunRaySprite();
-			for (let i = 0; i < 28; i++) {
+			const count = festive ? 44 : 28;
+			for (let i = 0; i < count; i++) {
 				this.motes.push({
 					x: Math.random() * w,
 					y: Math.random() * h,
-					r: 1.5 + Math.random() * 2.6,
+					r: festive ? 1.8 + Math.random() * 3.1 : 1.5 + Math.random() * 2.6,
 					vx: (Math.random() - 0.5) * 0.22,
 					vy: -0.14 - Math.random() * 0.24,
 					phase: Math.random() * Math.PI * 2,
@@ -547,7 +569,7 @@ export class AmbientEngine {
 
 		if (this.season === 'winter') this.drawWinter(ctx, w, h);
 		else if (this.season === 'autumn') this.drawAutumn(ctx, w, h);
-		else if (this.season === 'spring') this.drawSpringRain(ctx, w, h);
+		else if (this.season === 'spring') this.drawSpringSakura(ctx, w, h);
 		else if (this.season === 'summer') this.drawSummerSun(ctx, w, h);
 
 		this.rafId = this.win.requestAnimationFrame(this.tick);
@@ -605,54 +627,29 @@ export class AmbientEngine {
 		}
 	}
 
-	private drawSpringRain(ctx: CanvasRenderingContext2D, w: number, h: number): void {
-		const rainSprite = this.ensureRainDropSprite();
-		ctx.save();
-		for (const d of this.rain) {
-			d.x += d.vx;
-			d.y += d.vy;
+	private drawSpringSakura(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+		const sprites = this.ensureSakuraSprites();
+		for (const pt of this.petals) {
+			pt.phase += pt.swayFreq;
+			pt.tumble += pt.tumbleSpeed;
+			pt.rot += pt.rotSpeed;
+			pt.x += pt.vx + Math.sin(pt.phase) * pt.swayAmp;
+			pt.y += pt.vy + Math.cos(pt.phase * 1.2) * 0.12;
 
-			if (d.y > h + 16) {
-				// Spawn a delicate bottom ripple on ~18% of foreground drops
-				if (d.width > 1 && this.ripples.length < 14 && Math.random() < 0.22) {
-					this.ripples.push({
-						x: d.x,
-						y: h - 4 - Math.random() * 14,
-						r: 1.5,
-						maxR: 12 + Math.random() * 12,
-						alpha: 0.32,
-					});
-				}
-				d.y = -d.len - Math.random() * 80;
-				d.x = Math.random() * (w + 180) - 40;
-			}
+			if (pt.y > h + 24) { pt.y = -24; pt.x = Math.random() * (w * 1.1) - w * 0.1; }
+			if (pt.x > w + 24) pt.x = -24;
+			if (pt.x < -24) pt.x = w + 24;
 
-			const streakLen = d.len * RAIN_LEN_SCALE;
-			const streakW = d.width * 2.6;
 			ctx.save();
-			ctx.globalAlpha = d.alpha;
-			ctx.translate(d.x, d.y);
-			ctx.rotate(RAIN_ANGLE);
-			ctx.drawImage(rainSprite, -streakW / 2, -streakLen, streakW, streakLen);
+			ctx.globalAlpha = pt.alpha;
+			ctx.translate(pt.x, pt.y);
+			ctx.rotate(pt.rot);
+			const flutter = 0.42 + Math.abs(Math.cos(pt.tumble)) * 0.58;
+			ctx.scale(1, flutter);
+			ctx.drawImage(sprites[pt.spriteIdx], -pt.size / 2, -pt.size / 2, pt.size, pt.size);
 			ctx.restore();
 		}
-
-		// Draw expanding micro ripples along bottom edge
-		for (let i = this.ripples.length - 1; i >= 0; i--) {
-			const rp = this.ripples[i];
-			rp.r += 0.42;
-			rp.alpha *= 0.94;
-			if (rp.r >= rp.maxR || rp.alpha < 0.02) {
-				this.ripples.splice(i, 1);
-				continue;
-			}
-			ctx.strokeStyle = `rgba(180, 232, 224, ${rp.alpha.toFixed(2)})`;
-			ctx.lineWidth = 0.9;
-			ctx.beginPath();
-			ctx.ellipse(rp.x, rp.y, rp.r, rp.r * 0.32, 0, 0, Math.PI * 2);
-			ctx.stroke();
-		}
-		ctx.restore();
+		ctx.globalAlpha = 1;
 	}
 
 	private drawSummerSun(ctx: CanvasRenderingContext2D, w: number, h: number): void {
@@ -661,11 +658,12 @@ export class AmbientEngine {
 		const moteSprites = this.ensureMoteSprites();
 
 		// 1. Slow-breathing diagonal golden sunbeams from top-right corner
+		const festive = this.decor === 'festive';
 		ctx.save();
 		const sunX = w * 0.88;
 		const sunY = -h * 0.08;
 		const sunR = Math.max(w, h) * 0.62;
-		const pulse = 0.09 + Math.sin(this.time * 0.7) * 0.025;
+		const pulse = (festive ? 0.15 : 0.09) + Math.sin(this.time * 0.7) * (festive ? 0.035 : 0.025);
 		ctx.globalAlpha = pulse;
 		ctx.drawImage(sunGlowSprite, sunX - sunR, sunY - sunR, sunR * 2, sunR * 2);
 
@@ -674,7 +672,7 @@ export class AmbientEngine {
 		for (let i = 0; i < 3; i++) {
 			const angle = 2.15 + i * 0.22 + Math.sin(this.time * 0.45 + i) * 0.03;
 			const spread = 0.075 + i * 0.02;
-			const rayAlpha = 0.028 + ((Math.sin(this.time * 0.6 + i * 1.9) + 1) * 0.012);
+			const rayAlpha = (festive ? 0.048 : 0.028) + ((Math.sin(this.time * 0.6 + i * 1.9) + 1) * (festive ? 0.018 : 0.012));
 			const halfW = Math.tan(spread) * rayLen;
 
 			ctx.save();

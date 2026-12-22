@@ -3,7 +3,7 @@ import type { NotesSourceMode, SpaceConfig, VaultRecord } from '../../types';
 import { FormulaEngine } from '../../core/FormulaEngine';
 import { extractDate, toNumber } from '../../core/DateUtils';
 
-function isVaultFile(f: unknown): f is TFile {
+export function isVaultFile(f: unknown): f is TFile {
 	return Boolean(f && typeof f === 'object' && 'stat' in f && 'extension' in f);
 }
 

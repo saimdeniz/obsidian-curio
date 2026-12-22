@@ -8,6 +8,7 @@ import type {
 } from '../types';
 import { tList } from '../i18n';
 import { cloneFilterGroup } from './QueryEngine';
+import { hasActiveFilterGroup } from './SpaceIndex';
 import { clamp } from './utils';
 
 export interface ComposeWidgetDrilldownParams {
@@ -25,13 +26,6 @@ export interface ComposeWidgetDrilldownParams {
 	isEmptyCheck?: boolean;
 	operator?: FilterOperator;
 	label?: string;
-}
-
-function hasActiveFilterGroup(group?: FilterGroup | null): group is FilterGroup {
-	if (!group) return false;
-	if (group.rules.some(r => Boolean(r.property))) return true;
-	if (group.groups?.some(g => hasActiveFilterGroup(g))) return true;
-	return false;
 }
 
 /**

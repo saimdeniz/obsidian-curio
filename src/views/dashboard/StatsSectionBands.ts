@@ -39,14 +39,32 @@ export const STATS_SECTION_TINTS: readonly StatsSectionTint[] = [
 
 const TINT_DEFAULT_HEX: Record<StatsSectionTint, string> = {
 	charcoal: '#475569',
-	indigo: '#6366f1',
-	teal: '#14b8a6',
-	violet: '#a855f7',
-	amber: '#f59e0b',
-	rose: '#f43f5e',
+	indigo: '#5b62f4',
+	teal: '#1798a6',
+	violet: '#8b5cf6',
+	amber: '#d97706',
+	rose: '#e11d48',
 };
 
-/** Applies either a custom 16M hex atmospheric glow or a preset/neutral tint to a Stats band. */
+export interface SectionPalettePreset {
+	id: string;
+	label: string;
+	hex: string | null;
+	tint?: StatsSectionTint;
+}
+
+export const CURATED_SECTION_PALETTE: readonly SectionPalettePreset[] = [
+	{ id: 'none',    label: 'Matte',      hex: null,      tint: 'charcoal' },
+	{ id: 'indigo',  label: 'Indigo',     hex: '#5b62f4', tint: 'indigo' },
+	{ id: 'teal',    label: 'Ocean Teal', hex: '#1798a6', tint: 'teal' },
+	{ id: 'violet',  label: 'Violet',     hex: '#8b5cf6', tint: 'violet' },
+	{ id: 'cobalt',  label: 'Cobalt',     hex: '#3b82f6' },
+	{ id: 'emerald', label: 'Emerald',    hex: '#10b981' },
+	{ id: 'amber',   label: 'Amber',      hex: '#d97706', tint: 'amber' },
+	{ id: 'rose',    label: 'Dusk Rose',  hex: '#e11d48', tint: 'rose' },
+];
+
+/** Applies either a custom 16M hex top-down wash or a preset/neutral tint to a Stats band. */
 export function applyStatsBandColor(
 	band: HTMLElement,
 	section: WidgetConfig | null,
@@ -55,19 +73,31 @@ export function applyStatsBandColor(
 	const custom = section?.sectionColor;
 	if (custom === 'none') {
 		delete band.dataset.customColor;
+		band.dataset.colored = 'false';
 		band.style.removeProperty('--bc-band-glow');
+		band.style.removeProperty('--bc-band-accent');
 		band.dataset.tint = 'charcoal';
 		return;
 	}
 	if (custom && HEX_COLOR_RE.test(custom)) {
 		band.dataset.customColor = 'true';
+		band.dataset.colored = 'true';
 		band.style.setProperty('--bc-band-glow', custom);
+		band.style.setProperty('--bc-band-accent', custom);
 		delete band.dataset.tint;
 		return;
 	}
+	const resolvedTint = section?.sectionTint ?? fallbackTint;
 	delete band.dataset.customColor;
 	band.style.removeProperty('--bc-band-glow');
-	band.dataset.tint = section?.sectionTint ?? fallbackTint;
+	band.dataset.tint = resolvedTint;
+	if (resolvedTint === 'charcoal') {
+		band.dataset.colored = 'false';
+		band.style.removeProperty('--bc-band-accent');
+	} else {
+		band.dataset.colored = 'true';
+		band.style.setProperty('--bc-band-accent', TINT_DEFAULT_HEX[resolvedTint] ?? '#5b62f4');
+	}
 }
 
 /** Picks one stable Space-level categorical property when no explicit Hero insight property is set. */
@@ -109,10 +139,10 @@ export function buildStatsInsightPropertyOptions(
 const AUTO_BAND_CYCLE: readonly StatsSectionTint[] = [
 	'charcoal',
 	'indigo',
+	'charcoal',
 	'teal',
+	'charcoal',
 	'violet',
-	'amber',
-	'rose',
 ];
 
 export interface StatsSectionGroup {
@@ -537,7 +567,9 @@ export function renderStatsSectionHeader(params: {
 }): void {
 	const { band, section, tab, editMode, themeMode, onSave } = params;
 	const head = band.createDiv('bc-stats-band-head');
-	const left = head.createDiv('bc-stats-band-l');
+	const leftWrap = head.createDiv('bc-stats-band-l-wrap');
+	leftWrap.createDiv('bc-stats-band-accent-bar');
+	const left = leftWrap.createDiv('bc-stats-band-l');
 
 	if (editMode) {
 		const titleIn = left.createEl('input', {
@@ -610,26 +642,77 @@ export function renderStatsSectionHeader(params: {
 			host: colorBtn,
 			key: popKey,
 			align: 'right',
-			width: '286px',
+			width: '296px',
 		});
 		pop.addClass('bc-sec-color-pop');
 
-		createEditorialColorPicker({
-			parent: pop,
-			hex: resolveCurrentHex(),
-			themeMode,
-			onLiveChange: (hex) => {
-				section.sectionColor = hex;
-				applyStatsBandColor(band, section, 'indigo');
+		// 1. Curated 8-swatch WeTrakr-harmonized Section Palette
+		pop.createDiv({ text: t('sec_palette_label'), cls: 'bc-sec-pal-lbl bc-mono' });
+		const palGrid = pop.createDiv('bc-sec-pal-grid');
+		const pickerHost = pop.createDiv('bc-sec-picker-host');
+
+		const mountPicker = (hex: string) => {
+			pickerHost.empty();
+			createEditorialColorPicker({
+				parent: pickerHost,
+				hex,
+				themeMode,
+				onLiveChange: (nextHex) => {
+					section.sectionColor = nextHex;
+					applyStatsBandColor(band, section, 'indigo');
+					syncColorBtn();
+					syncPaletteSelection();
+				},
+				onCommit: (nextHex) => {
+					section.sectionColor = nextHex;
+					applyStatsBandColor(band, section, 'indigo');
+					syncColorBtn();
+					syncPaletteSelection();
+					void onSave(false);
+				},
+			});
+		};
+
+		const palButtons: { btn: HTMLButtonElement; preset: SectionPalettePreset }[] = [];
+		const syncPaletteSelection = () => {
+			const neutralNow = isNeutral();
+			const curHex = neutralNow ? null : resolveCurrentHex().toLowerCase();
+			for (const { btn, preset } of palButtons) {
+				const selected = preset.hex === null
+					? neutralNow
+					: curHex === preset.hex.toLowerCase();
+				btn.dataset.active = String(selected);
+			}
+		};
+
+		for (const preset of CURATED_SECTION_PALETTE) {
+			const pBtn = palGrid.createEl('button', { type: 'button', cls: 'bc-sec-pal-btn bc-mono' });
+			const chip = pBtn.createSpan('bc-sec-pal-chip');
+			if (preset.hex) {
+				chip.style.setProperty('--bc-pal-c', preset.hex);
+			} else {
+				chip.dataset.empty = 'true';
+			}
+			pBtn.createSpan({ text: preset.hex ? preset.label : t('sec_palette_matte') });
+			pBtn.onclick = () => {
+				if (preset.hex === null) {
+					section.sectionColor = 'none';
+					section.sectionTint = 'charcoal';
+					applyStatsBandColor(band, section, 'charcoal');
+				} else {
+					section.sectionColor = preset.hex;
+					if (preset.tint) section.sectionTint = preset.tint;
+					applyStatsBandColor(band, section, preset.tint ?? 'indigo');
+					mountPicker(preset.hex);
+				}
 				syncColorBtn();
-			},
-			onCommit: (hex) => {
-				section.sectionColor = hex;
-				applyStatsBandColor(band, section, 'indigo');
-				syncColorBtn();
+				syncPaletteSelection();
 				void onSave(false);
-			},
-		});
+			};
+			palButtons.push({ btn: pBtn, preset });
+		}
+		syncPaletteSelection();
+		mountPicker(resolveCurrentHex());
 
 		const foot = pop.createDiv('bc-sec-color-foot');
 		const clearBtn = foot.createEl('button', {
@@ -642,6 +725,7 @@ export function renderStatsSectionHeader(params: {
 			section.sectionTint = 'charcoal';
 			applyStatsBandColor(band, section, 'charcoal');
 			syncColorBtn();
+			syncPaletteSelection();
 			close();
 			void onSave(false);
 		};
@@ -673,4 +757,130 @@ export function renderStatsSectionHeader(params: {
 		tab.widgets = tab.widgets.filter(w => w.id !== section.id);
 		void onSave(true);
 	};
+}
+
+/**
+ * Anchored Section creation popover with title, optional subtitle, and Curated Color Palette
+ * (plus custom hex) so users pick the band's visual identity right when adding a section.
+ */
+export function openCreateSectionPopover(params: {
+	host: HTMLElement;
+	suggestedTint: StatsSectionTint;
+	onCreate: (opts: { title: string; subtitle?: string; tint: StatsSectionTint; color?: string }) => Promise<void>;
+}): void {
+	const { host, suggestedTint, onCreate } = params;
+	if (closePopoverForHost(host, 'create-stats-section')) return;
+	const { el: pop, close } = createAnchoredPopover({
+		host,
+		key: 'create-stats-section',
+		align: 'right',
+		width: '308px',
+	});
+	pop.addClass('bc-sec-create-pop');
+
+	pop.createDiv({ text: t('sec_create_title'), cls: 'bc-sec-create-head' });
+
+	const titleIn = pop.createEl('input', {
+		type: 'text',
+		cls: 'bc-input bc-w-full',
+		placeholder: t('sec_default_title'),
+		value: '',
+	});
+	const subIn = pop.createEl('input', {
+		type: 'text',
+		cls: 'bc-input bc-w-full',
+		placeholder: t('sec_sub_ph'),
+		value: '',
+	});
+
+	pop.createDiv({ text: t('sec_palette_label'), cls: 'bc-sec-pal-lbl bc-mono' });
+	const palGrid = pop.createDiv('bc-sec-pal-grid');
+
+	let selectedTint: StatsSectionTint = suggestedTint;
+	let selectedColor: string | undefined = suggestedTint === 'charcoal' ? 'none' : TINT_DEFAULT_HEX[suggestedTint];
+
+	const palButtons: { btn: HTMLButtonElement; preset: SectionPalettePreset }[] = [];
+	const syncSelection = () => {
+		for (const { btn, preset } of palButtons) {
+			const active = preset.hex === null
+				? selectedColor === 'none'
+				: selectedColor?.toLowerCase() === preset.hex.toLowerCase();
+			btn.dataset.active = String(active);
+		}
+	};
+
+	const customRow = pop.createDiv('bc-sec-custom-row');
+	const colorInput = customRow.createEl('input', {
+		type: 'color',
+		cls: 'bc-sec-native-color',
+		value: (selectedColor && HEX_COLOR_RE.test(selectedColor)) ? selectedColor : '#5b62f4',
+	});
+	const hexInput = customRow.createEl('input', {
+		type: 'text',
+		cls: 'bc-input bc-mono bc-sec-hex-in',
+		value: ((selectedColor && HEX_COLOR_RE.test(selectedColor)) ? selectedColor : '#5b62f4').toUpperCase(),
+		placeholder: '#5B62F4',
+	});
+
+	for (const preset of CURATED_SECTION_PALETTE) {
+		const pBtn = palGrid.createEl('button', { type: 'button', cls: 'bc-sec-pal-btn bc-mono' });
+		const chip = pBtn.createSpan('bc-sec-pal-chip');
+		if (preset.hex) {
+			chip.style.setProperty('--bc-pal-c', preset.hex);
+		} else {
+			chip.dataset.empty = 'true';
+		}
+		pBtn.createSpan({ text: preset.hex ? preset.label : t('sec_palette_matte') });
+		pBtn.onclick = () => {
+			if (preset.hex === null) {
+				selectedTint = 'charcoal';
+				selectedColor = 'none';
+			} else {
+				selectedTint = preset.tint ?? 'indigo';
+				selectedColor = preset.hex;
+				colorInput.value = preset.hex;
+				hexInput.value = preset.hex.toUpperCase();
+			}
+			syncSelection();
+		};
+		palButtons.push({ btn: pBtn, preset });
+	}
+	syncSelection();
+
+	colorInput.addEventListener('input', () => {
+		selectedColor = colorInput.value;
+		hexInput.value = colorInput.value.toUpperCase();
+		syncSelection();
+	});
+	hexInput.addEventListener('change', () => {
+		const val = hexInput.value.trim();
+		if (HEX_COLOR_RE.test(val)) {
+			selectedColor = val;
+			colorInput.value = val;
+			hexInput.value = val.toUpperCase();
+			syncSelection();
+		}
+	});
+
+	const submit = async () => {
+		const title = titleIn.value.trim() || t('sec_default_title');
+		const subtitle = subIn.value.trim() || undefined;
+		close();
+		await onCreate({ title, subtitle, tint: selectedTint, color: selectedColor });
+	};
+
+	const foot = pop.createDiv('bc-sec-color-foot');
+	const cancelBtn = foot.createEl('button', { type: 'button', text: t('cancel'), cls: 'bc-btn bc-btn-ghost bc-mono' });
+	cancelBtn.onclick = close;
+	const okBtn = foot.createEl('button', { type: 'button', text: t('sec_create_submit'), cls: 'bc-btn bc-btn-accent bc-mono' });
+	okBtn.onclick = () => void submit();
+
+	titleIn.addEventListener('keydown', (e) => {
+		if (e.key === 'Enter') { e.preventDefault(); void submit(); }
+	});
+	subIn.addEventListener('keydown', (e) => {
+		if (e.key === 'Enter') { e.preventDefault(); void submit(); }
+	});
+
+	window.requestAnimationFrame(() => titleIn.focus());
 }

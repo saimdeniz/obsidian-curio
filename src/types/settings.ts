@@ -36,7 +36,9 @@ export interface InspectorSectionConfig {
 	fields: string[];
 	collapsed?: boolean;
 }
-export type SeasonTheme = 'default' | 'winter' | 'autumn' | 'spring' | 'summer';
+export type SeasonTheme = 'default' | 'auto' | 'winter' | 'autumn' | 'spring' | 'summer';
+export type ResolvedSeasonTheme = 'default' | 'winter' | 'autumn' | 'spring' | 'summer';
+export type SeasonDecorMode = 'particles' | 'editorial' | 'festive';
 export type CalendarLayoutMode = 'grid' | 'agenda' | 'list';
 export type CalendarDimMode = 'show' | 'fade' | 'hide';
 export type DiaryLayoutMode = 'ledger' | 'posters';
@@ -115,6 +117,7 @@ export interface ProfileConfig {
 export interface AmbientConfig {
 	season: SeasonTheme;
 	animated: boolean;
+	decor?: SeasonDecorMode;
 }
 
 export interface CalendarDimRule {
@@ -485,6 +488,7 @@ export const DEFAULT_PROFILE: ProfileConfig = {
 export const DEFAULT_AMBIENT: AmbientConfig = {
 	season: 'default',
 	animated: true,
+	decor: 'editorial',
 };
 
 export const DEFAULT_BACKGROUND: CanvasBackgroundConfig = {

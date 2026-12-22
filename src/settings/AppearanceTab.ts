@@ -5,10 +5,12 @@ import type {
 	GradientStyle,
 	ListPaginationMode,
 	PageWidthMode,
+	SeasonDecorMode,
 	SeasonTheme,
 	ThemeMode,
 } from '../types';
 import { DEFAULT_AMBIENT, DEFAULT_BACKGROUND } from '../types';
+import { resolveEffectiveSeason, resolveSeasonDecor } from '../core/SeasonalDecor';
 import { AVAILABLE_LOCALES, setLocale, t } from '../i18n';
 import {
 	createEditorialColorPicker,
@@ -342,8 +344,17 @@ export function renderAppearanceTab(params: AppearanceTabParams): void {
 
 	const seasonBody = seasonCard.createDiv('bc-set-card-body');
 	const seasonGrid = seasonBody.createDiv('bc-season-grid');
+	const autoResolved = resolveEffectiveSeason('auto');
+	const autoLabelMap = {
+		winter: t('set_season_winter'),
+		autumn: t('set_season_autumn'),
+		spring: t('set_season_spring'),
+		summer: t('set_season_summer'),
+		default: t('set_season_default'),
+	} as const;
 	const seasons: { id: SeasonTheme; label: string; sub: string }[] = [
 		{ id: 'default', label: t('set_season_default'), sub: t('set_season_default_sub') },
+		{ id: 'auto',    label: t('set_season_auto'),    sub: t('set_season_auto_sub', { season: autoLabelMap[autoResolved] }) },
 		{ id: 'winter',  label: t('set_season_winter'),  sub: t('set_season_winter_sub') },
 		{ id: 'autumn',  label: t('set_season_autumn'),  sub: t('set_season_autumn_sub') },
 		{ id: 'spring',  label: t('set_season_spring'),  sub: t('set_season_spring_sub') },
@@ -364,6 +375,27 @@ export function renderAppearanceTab(params: AppearanceTabParams): void {
 			await onSave(false);
 			rerender();
 		};
+	}
+
+	if (ambient.season !== 'default') {
+		const decorRow = seasonBody.createDiv('bc-season-decor-row');
+		const decorInfo = decorRow.createDiv('bc-season-decor-info');
+		decorInfo.createDiv({ text: t('set_season_decor_lbl'), cls: 'bc-set-row-label' });
+		decorInfo.createDiv({ text: t('set_season_decor_desc'), cls: 'bc-set-row-desc' });
+		createEditorialSegmented<SeasonDecorMode>({
+			parent: decorRow,
+			value: resolveSeasonDecor(ambient),
+			options: [
+				{ value: 'particles', label: t('set_season_decor_particles') },
+				{ value: 'editorial', label: t('set_season_decor_editorial') },
+				{ value: 'festive',   label: t('set_season_decor_festive') },
+			],
+			onChange: async (mode) => {
+				ambient.decor = mode;
+				applyLiveTheme();
+				await onSave(false);
+			},
+		});
 	}
 
 	if (bg.mode !== 'default' && ambient.season !== 'default') {

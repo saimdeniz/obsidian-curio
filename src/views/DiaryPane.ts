@@ -247,8 +247,9 @@ export class DiaryPane {
 			renderBody();
 		});
 
-		const heatmapHost = wrap.createDiv('bc-diary-hm-host');
-		const ledgerHost = wrap.createDiv();
+		const heatmapHost = wrap.createEl('section', { cls: 'bc-diary-hm-host bc-stats-band bc-fullbleed-band bc-diary-band' });
+		heatmapHost.dataset.tint = 'indigo';
+		const ledgerHost = wrap.createDiv('bc-diary-bands');
 
 		// Customizable Ledger Columns picker (up to 4 user-chosen note/formula properties)
 		if (layout === 'ledger') {
@@ -488,8 +489,10 @@ export class DiaryPane {
 			visibleEvents.forEach(x => pushRec(x.rec));
 
 			if (onThisDayRes.hits.length > 0) {
+				const otdBand = ledgerHost.createEl('section', { cls: 'bc-stats-band bc-fullbleed-band bc-diary-band' });
+				otdBand.dataset.tint = 'violet';
 				renderDiaryOnThisDaySection({
-					parent: ledgerHost,
+					parent: otdBand,
 					layout,
 					space,
 					spaceIndex,
@@ -608,8 +611,10 @@ export class DiaryPane {
 					drawCfg();
 				};
 
+				const inProgBand = ledgerHost.createEl('section', { cls: 'bc-stats-band bc-fullbleed-band bc-diary-band' });
+				inProgBand.dataset.tint = 'charcoal';
 				renderDiaryInProgressSection({
-					parent: ledgerHost,
+					parent: inProgBand,
 					layout,
 					space,
 					spaceIndex,
@@ -635,10 +640,13 @@ export class DiaryPane {
 				? visibleEvents.slice((this.currentPage - 1) * pageSize, this.currentPage * pageSize)
 				: visibleEvents;
 
+			const historyBand = ledgerHost.createEl('section', { cls: 'bc-stats-band bc-fullbleed-band bc-diary-band' });
+			historyBand.dataset.tint = 'teal';
+
 			const appendBottomPagination = () => {
 				if (!isPaginated) return;
 				renderPaginationBar({
-					parent: ledgerHost,
+					parent: historyBand,
 					currentPage: this.currentPage,
 					totalItems: visibleEvents.length,
 					pageSize,
@@ -653,7 +661,7 @@ export class DiaryPane {
 
 			if (layout === 'posters') {
 				renderDiaryPosterView({
-					parent: ledgerHost,
+					parent: historyBand,
 					space,
 					spaceIndex,
 					events: activeEvents,
@@ -679,7 +687,7 @@ export class DiaryPane {
 			}
 
 			// Classic Editorial Ledger (Letterboxd-style + 5★ Rating column)
-			const ledgerWrap = ledgerHost.createDiv('bc-diary-ledger-scroll bc-scroll');
+			const ledgerWrap = historyBand.createDiv('bc-diary-ledger-scroll bc-scroll');
 			const ledger = ledgerWrap.createDiv('bc-diary-ledger');
 
 			const ledgerGridTemplate = getLedgerGridTemplate();
@@ -864,7 +872,7 @@ export class DiaryPane {
 				appendBottomPagination();
 			} else {
 				attachBatchLoader({
-					parent: ledgerHost,
+					parent: historyBand,
 					total: visibleEvents.length,
 					batchSize: DIARY_BATCH_SIZE,
 					rootMargin: '360px',
@@ -877,6 +885,8 @@ export class DiaryPane {
 		const rebuildAll = () => {
 			const stream = getStream();
 			rebuildYearDropdown(stream);
+			heatmapHost.dataset.tint = this.heatmapCollapsed ? 'charcoal' : 'indigo';
+			heatmapHost.classList.toggle('is-collapsed', this.heatmapCollapsed);
 			renderDiaryHeatmapBar({
 				host: heatmapHost,
 				stream: stream.events,

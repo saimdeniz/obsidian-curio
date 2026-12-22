@@ -575,7 +575,8 @@ export class CurioStudioView extends ItemView {
 			this.studioRootEl.dataset.pageWidth = s.pageWidth ?? 'full';
 			applyStudioTheme(this.studioRootEl, s.themeMode, s.accentHex, s.background);
 			const amb = s.ambient ?? DEFAULT_AMBIENT;
-			this.ambientEngine?.update(amb.season, amb.animated !== false);
+			this.ambientEngine?.update(amb.season, amb.animated !== false, amb.decor ?? 'editorial');
+			this.renderTopBar(resolveValidStudioState(this.viewSettings));
 		}
 	}
 
@@ -949,7 +950,7 @@ export class CurioStudioView extends ItemView {
 		this.ambientEngine?.destroy();
 		this.ambientEngine = new AmbientEngine(root);
 		const amb = settings.ambient ?? DEFAULT_AMBIENT;
-		this.ambientEngine.update(amb.season, amb.animated !== false);
+		this.ambientEngine.update(amb.season, amb.animated !== false, amb.decor ?? 'editorial');
 
 		this.topbarHostEl = root.createDiv('bc-topbar-host');
 		this.topbarHostEl.classList.add('bc-s-107');
@@ -967,7 +968,7 @@ export class CurioStudioView extends ItemView {
 		root.dataset.pageWidth = settings.pageWidth ?? 'full';
 		applyStudioTheme(root, settings.themeMode, settings.accentHex, settings.background);
 		const amb = settings.ambient ?? DEFAULT_AMBIENT;
-		this.ambientEngine?.update(amb.season, amb.animated !== false);
+		this.ambientEngine?.update(amb.season, amb.animated !== false, amb.decor ?? 'editorial');
 		this.containerEl.toggleClass('bc-hide-view-header', settings.hideViewHeader ?? true);
 
 		const activeSpace = resolveValidStudioState(settings);

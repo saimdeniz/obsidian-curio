@@ -30,10 +30,335 @@
 	background-image: radial-gradient(960px 440px at 50% -100px, rgba(220, 118, 56, 0.14), transparent 72%);
 }
 .curio-studio:not([data-bg-mode="solid"]):not([data-bg-mode="gradient"])[data-season="spring"] {
-	background-image: radial-gradient(960px 440px at 50% -100px, rgba(110, 200, 185, 0.13), transparent 72%);
+	background-image: radial-gradient(960px 440px at 50% -100px, rgba(244, 143, 177, 0.14), transparent 72%);
 }
 .curio-studio:not([data-bg-mode="solid"]):not([data-bg-mode="gradient"])[data-season="summer"] {
 	background-image: radial-gradient(960px 460px at 88% -80px, rgba(248, 205, 96, 0.15), transparent 70%);
+}
+
+/* ── Seasonal Top Bar & Archive Banner Decor (Editorial & Festive) ─────────── */
+.curio-studio[data-season="winter"] { --bc-season-accent: #7cc4fa; --bc-season-surface: #1d2154; }
+.curio-studio[data-season="autumn"] { --bc-season-accent: #e58a48; --bc-season-surface: #3b1c15; }
+.curio-studio[data-season="spring"] { --bc-season-accent: #f48fb1; --bc-season-surface: #361b39; }
+.curio-studio[data-season="summer"] { --bc-season-accent: #f6c453; --bc-season-surface: #352b18; }
+
+/* Editorial mode: subtle refined atmospheric tint on Top Bar */
+.curio-studio[data-season="winter"][data-season-decor="editorial"] .bc-topbar {
+	background: linear-gradient(90deg, color-mix(in srgb, #141b34 86%, var(--bc-surface)) 0%, color-mix(in srgb, #1d274b 86%, var(--bc-surface)) 50%, color-mix(in srgb, #151f3b 86%, var(--bc-surface)) 100%);
+	border-bottom-color: rgba(155, 208, 255, 0.24);
+}
+.curio-studio[data-season="autumn"][data-season-decor="editorial"] .bc-topbar {
+	background: linear-gradient(90deg, color-mix(in srgb, #231512 86%, var(--bc-surface)) 0%, color-mix(in srgb, #311d16 86%, var(--bc-surface)) 52%, color-mix(in srgb, #251619 86%, var(--bc-surface)) 100%);
+	border-bottom-color: rgba(235, 146, 82, 0.26);
+}
+.curio-studio[data-season="spring"][data-season-decor="editorial"] .bc-topbar {
+	background: linear-gradient(90deg, color-mix(in srgb, #1f1626 86%, var(--bc-surface)) 0%, color-mix(in srgb, #2c1d32 86%, var(--bc-surface)) 52%, color-mix(in srgb, #1b222a 86%, var(--bc-surface)) 100%);
+	border-bottom-color: rgba(244, 155, 190, 0.24);
+}
+.curio-studio[data-season="summer"][data-season-decor="editorial"] .bc-topbar {
+	background: linear-gradient(90deg, color-mix(in srgb, #1f1b13 86%, var(--bc-surface)) 0%, color-mix(in srgb, #2a2316 86%, var(--bc-surface)) 52%, color-mix(in srgb, #182028 86%, var(--bc-surface)) 100%);
+	border-bottom-color: rgba(248, 200, 96, 0.25);
+}
+
+/* Festive mode: unmistakable vibrant twilight seasonal sky on Top Bar */
+.curio-studio[data-season="winter"][data-season-decor="festive"] .bc-topbar {
+	background: linear-gradient(100deg, #161341 0%, #262064 36%, #2f2977 66%, #182557 100%);
+	border-bottom-color: rgba(182, 228, 255, 0.52);
+	box-shadow: inset 0 1px 0 rgba(190, 232, 255, 0.22), 0 4px 18px rgba(18, 20, 68, 0.42);
+}
+.curio-studio[data-season="autumn"][data-season-decor="festive"] .bc-topbar {
+	background: linear-gradient(100deg, #2d1414 0%, #4b2117 40%, #572a19 68%, #2e151a 100%);
+	border-bottom-color: rgba(248, 174, 96, 0.48);
+	box-shadow: inset 0 1px 0 rgba(255, 204, 140, 0.18), 0 4px 18px rgba(56, 20, 14, 0.4);
+}
+.curio-studio[data-season="spring"][data-season-decor="festive"] .bc-topbar {
+	background: linear-gradient(100deg, #281430 0%, #441f46 40%, #4f254b 68%, #271b37 100%);
+	border-bottom-color: rgba(251, 182, 218, 0.48);
+	box-shadow: inset 0 1px 0 rgba(254, 215, 236, 0.2), 0 4px 18px rgba(54, 18, 52, 0.4);
+}
+.curio-studio[data-season="summer"][data-season-decor="festive"] .bc-topbar {
+	background: linear-gradient(100deg, #1b2436 0%, #2a3345 36%, #45331d 72%, #52391a 100%);
+	border-bottom-color: rgba(253, 220, 114, 0.46);
+	box-shadow: inset 0 1px 0 rgba(254, 240, 168, 0.2), 0 4px 18px rgba(52, 36, 14, 0.36);
+}
+
+.bc-topbar {
+	position: relative;
+	overflow: visible;
+}
+.bc-topbar > .bc-topbar-left,
+.bc-topbar > .bc-topbar-right {
+	position: relative;
+	z-index: 2;
+}
+
+.bc-topbar-season-trim {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: -1px;
+	height: 9px;
+	pointer-events: none;
+	z-index: 3;
+	overflow: hidden;
+	opacity: 0.72;
+}
+.curio-studio[data-season-decor="festive"] .bc-topbar-season-trim {
+	height: 13px;
+	opacity: 0.98;
+}
+.bc-topbar-season-trim svg,
+.bc-banner-season-ridge svg {
+	width: 100%;
+	height: 100%;
+	display: block;
+}
+
+.bc-topbar-festive-sky {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	z-index: 0;
+	overflow: hidden;
+	opacity: 0.96;
+}
+.bc-topbar-festive-sky svg {
+	width: 100%;
+	height: 100%;
+	display: block;
+}
+
+.curio-root.curio-root button.bc-space-switcher {
+	position: relative;
+	overflow: visible;
+}
+/* High specificity to override .curio-root .bc-btn svg { width: 14px; height: 14px; } */
+.curio-root.curio-root button.bc-space-switcher > svg.bc-frost-cap {
+	position: absolute;
+	top: -6px;
+	left: -2px;
+	right: -2px;
+	width: calc(100% + 4px);
+	height: 10px;
+	pointer-events: none;
+	opacity: 0.82;
+	z-index: 3;
+	filter: drop-shadow(0 1px 2px rgba(10, 20, 48, 0.35));
+}
+.curio-studio[data-season-decor="festive"] .curio-root button.bc-space-switcher > svg.bc-frost-cap,
+.curio-studio[data-season-decor="festive"] button.bc-space-switcher > svg.bc-frost-cap {
+	top: -7px;
+	height: 13px;
+	opacity: 1;
+}
+.curio-root.curio-root button.bc-space-switcher > svg.bc-switcher-charm {
+	position: absolute;
+	top: -7px;
+	right: -6px;
+	width: 16px;
+	height: 16px;
+	pointer-events: none;
+	z-index: 3;
+	filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.45));
+}
+
+.bc-avatar-wrap {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	overflow: visible;
+}
+.curio-studio:not([data-season="default"])[data-season-decor="editorial"] .bc-avatar-wrap .bc-avatar-btn {
+	border-color: var(--bc-season-accent, var(--bc-accent));
+	box-shadow: 0 0 0 2px color-mix(in srgb, var(--bc-season-accent, var(--bc-accent)) 28%, transparent);
+}
+.curio-studio:not([data-season="default"])[data-season-decor="festive"] .bc-avatar-wrap .bc-avatar-btn {
+	border-color: var(--bc-season-accent, var(--bc-accent));
+	box-shadow: 0 0 0 2px color-mix(in srgb, var(--bc-season-accent, var(--bc-accent)) 42%, transparent), 0 0 12px color-mix(in srgb, var(--bc-season-accent, var(--bc-accent)) 55%, transparent);
+}
+.bc-avatar-charm {
+	position: absolute;
+	top: -6px;
+	right: -5px;
+	width: 18px;
+	height: 18px;
+	pointer-events: none;
+	z-index: 4;
+	display: inline-flex;
+	filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.5));
+}
+.bc-avatar-charm svg {
+	width: 100%;
+	height: 100%;
+	display: block;
+}
+
+/* Big Profile Hero Avatar Seasonal Ring & Festive Charm */
+.bc-hero-avatar-wrap {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	overflow: visible;
+}
+.curio-studio:not([data-season="default"])[data-season-decor="editorial"] .bc-hero-avatar {
+	border-color: var(--bc-season-accent, var(--bc-accent));
+	box-shadow: 0 0 0 2px color-mix(in srgb, var(--bc-season-accent, var(--bc-accent)) 24%, transparent);
+}
+.curio-studio:not([data-season="default"])[data-season-decor="festive"] .bc-hero-avatar {
+	border-width: 3px;
+	border-color: var(--bc-season-accent, var(--bc-accent));
+	box-shadow:
+		0 0 0 3px color-mix(in srgb, var(--bc-season-accent, var(--bc-accent)) 28%, transparent),
+		0 0 22px color-mix(in srgb, var(--bc-season-accent, var(--bc-accent)) 62%, transparent);
+}
+.bc-hero-avatar-wrap .bc-hero-avatar-charm {
+	top: -12px;
+	right: -8px;
+	width: 34px;
+	height: 34px;
+	transform: rotate(10deg);
+	transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1), height 0.24s cubic-bezier(0.22, 1, 0.36, 1), top 0.24s cubic-bezier(0.22, 1, 0.36, 1), right 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.bc-hero-avatar-wrap.is-sm .bc-hero-avatar-charm {
+	top: -8px;
+	right: -5px;
+	width: 22px;
+	height: 22px;
+}
+
+/* Banner Seasonal Atmosphere & Twilight Edge Framing */
+.bc-banner-season-tint {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	z-index: 1;
+	opacity: 0.58;
+}
+.curio-studio[data-season="winter"] .bc-banner-season-tint {
+	background: radial-gradient(ellipse 80% 70% at 50% 0%, rgba(130, 200, 255, 0.24), transparent 72%);
+}
+.curio-studio[data-season="autumn"] .bc-banner-season-tint {
+	background: radial-gradient(ellipse 80% 70% at 50% 0%, rgba(235, 132, 62, 0.24), transparent 72%);
+}
+.curio-studio[data-season="spring"] .bc-banner-season-tint {
+	background: radial-gradient(ellipse 80% 70% at 50% 0%, rgba(244, 152, 192, 0.24), transparent 72%);
+}
+.curio-studio[data-season="summer"] .bc-banner-season-tint {
+	background: radial-gradient(ellipse 80% 70% at 80% 0%, rgba(250, 206, 98, 0.26), transparent 72%);
+}
+
+/* Festive mode: WeTrakr-style luminous seasonal edge framing over any banner photo */
+.curio-studio[data-season-decor="festive"] .bc-banner-season-tint {
+	opacity: 1;
+}
+.curio-studio[data-season="winter"][data-season-decor="festive"] .bc-banner-season-tint {
+	background:
+		radial-gradient(ellipse 68% 84% at 50% 52%, transparent 32%, rgba(26, 22, 86, 0.56) 74%, rgba(20, 18, 72, 0.88) 100%),
+		linear-gradient(180deg, rgba(84, 168, 255, 0.26) 0%, rgba(44, 38, 122, 0.14) 44%, rgba(18, 22, 62, 0.34) 100%);
+}
+.curio-studio[data-season="autumn"][data-season-decor="festive"] .bc-banner-season-tint {
+	background:
+		radial-gradient(ellipse 68% 84% at 50% 52%, transparent 34%, rgba(72, 26, 16, 0.52) 76%, rgba(48, 18, 14, 0.86) 100%),
+		linear-gradient(180deg, rgba(244, 148, 68, 0.24) 0%, rgba(120, 44, 22, 0.12) 48%, rgba(42, 18, 14, 0.3) 100%);
+}
+.curio-studio[data-season="spring"][data-season-decor="festive"] .bc-banner-season-tint {
+	background:
+		radial-gradient(ellipse 68% 84% at 50% 52%, transparent 34%, rgba(68, 22, 64, 0.5) 76%, rgba(44, 16, 48, 0.84) 100%),
+		linear-gradient(180deg, rgba(249, 168, 212, 0.26) 0%, rgba(126, 46, 102, 0.12) 46%, rgba(40, 18, 44, 0.28) 100%);
+}
+.curio-studio[data-season="summer"][data-season-decor="festive"] .bc-banner-season-tint {
+	background:
+		radial-gradient(ellipse 72% 84% at 50% 54%, transparent 36%, rgba(56, 38, 16, 0.44) 78%, rgba(34, 24, 16, 0.78) 100%),
+		radial-gradient(ellipse 55% 60% at 88% 0%, rgba(254, 224, 118, 0.34), transparent 70%);
+}
+
+.bc-banner-season-ridge {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	height: 9px;
+	pointer-events: none;
+	z-index: 4;
+	opacity: 0.48;
+}
+.curio-studio[data-season-decor="festive"] .bc-banner-season-ridge {
+	height: 20px;
+	opacity: 0.96;
+}
+.curio-studio[data-season-decor="festive"] .bc-profile-banner.is-compact .bc-banner-season-ridge {
+	height: 14px;
+}
+
+.bc-banner-festive-top-left {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 280px;
+	height: 120px;
+	pointer-events: none;
+	z-index: 2;
+	opacity: 0.96;
+	filter: drop-shadow(0 3px 10px rgba(8, 12, 34, 0.42));
+}
+.bc-profile-banner.is-compact .bc-banner-festive-top-left {
+	width: 200px;
+	height: 86px;
+	opacity: 0.88;
+}
+.bc-banner-festive-top-right {
+	position: absolute;
+	top: 0;
+	right: 10px;
+	width: 220px;
+	height: 96px;
+	pointer-events: none;
+	z-index: 2;
+	opacity: 0.92;
+}
+.bc-banner-festive-corner {
+	position: absolute;
+	right: 22px;
+	bottom: 0;
+	height: 150px;
+	width: 174px;
+	pointer-events: none;
+	z-index: 2;
+	opacity: 0.96;
+	filter: drop-shadow(0 4px 14px rgba(8, 14, 38, 0.45));
+}
+.bc-profile-banner.is-compact .bc-banner-festive-corner {
+	height: 108px;
+	width: 126px;
+}
+.bc-banner-festive-top-left svg,
+.bc-banner-festive-top-right svg,
+.bc-banner-festive-corner svg {
+	width: 100%;
+	height: 100%;
+	display: block;
+}
+
+/* Festive Sub-Nav, Active Tabs & Page Hero Band Cohesion */
+.curio-studio:not([data-season="default"])[data-season-decor="festive"] .bc-archive-bar {
+	background: linear-gradient(180deg, color-mix(in srgb, var(--bc-season-surface) 58%, var(--bc-surface)) 0%, var(--bc-surface) 100%);
+	border-bottom-color: color-mix(in srgb, var(--bc-season-accent) 26%, var(--bc-border));
+}
+.curio-studio:not([data-season="default"])[data-season-decor="festive"] .bc-nav button.bc-nav-tab[data-active="true"],
+.curio-studio:not([data-season="default"])[data-season-decor="festive"] button.bc-archive-tab[data-active="true"] {
+	border-bottom-color: var(--bc-season-accent);
+	text-shadow: 0 0 12px color-mix(in srgb, var(--bc-season-accent) 45%, transparent);
+}
+.curio-studio:not([data-season="default"])[data-season-decor="festive"] .bc-page-band {
+	border-bottom-color: color-mix(in srgb, var(--bc-season-accent) 22%, var(--bc-border));
+}
+.curio-studio[data-season="winter"][data-season-decor="festive"] .bc-page-band .bc-input {
+	border-color: rgba(150, 212, 255, 0.32);
+	box-shadow: inset 0 2px 0 rgba(235, 248, 255, 0.24);
 }
 
 /* ── Hover-Only Topbar Edit Button & Avatar Profile Flyout ──────────────── */

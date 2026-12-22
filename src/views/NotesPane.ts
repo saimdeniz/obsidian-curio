@@ -1,4 +1,4 @@
-import { Component, MarkdownRenderer, Notice, type App, type TFile } from 'obsidian';
+import { Component, MarkdownRenderer, Notice, type App } from 'obsidian';
 import type { CurioSettings, NotesLayoutMode, PosterDisplayConfig, SpaceConfig, VaultRecord } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
 import { formatDateUTC } from '../core/DateUtils';
@@ -21,6 +21,7 @@ import type { CurioActiveSelectionSource } from '../core/ExtensionRegistry';
 import { formatLocaleNumber, t } from '../i18n';
 import {
 	cleanExtractedMarkdown,
+	isVaultFile,
 	NotesExtractor,
 	writeNoteContent,
 	type ExtractedNoteEntry,
@@ -36,10 +37,6 @@ export interface NotesPaneCallbacks {
 	onOpenSettings: () => void;
 	onOpenFile: (filePath: string, heading?: string) => void;
 	onOpenInspector: (space: SpaceConfig, records: VaultRecord[], filePath: string) => void;
-}
-
-function isVaultFile(f: unknown): f is TFile {
-	return Boolean(f && typeof f === 'object' && 'stat' in f && 'extension' in f);
 }
 
 function resolveNotesCoverStyle(space: SpaceConfig): PosterDisplayConfig {

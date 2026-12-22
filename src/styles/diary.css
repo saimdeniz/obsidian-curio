@@ -6,6 +6,43 @@
 	margin: 0 auto;
 }
 
+.bc-diary-subbar {
+	margin-bottom: 0;
+}
+
+.bc-diary-bands {
+	display: flex;
+	flex-direction: column;
+}
+
+.bc-diary-band {
+	padding-top: 22px;
+	padding-bottom: 26px;
+}
+
+.bc-diary-hm-host:empty {
+	display: none;
+}
+
+.bc-diary-hm-host.is-collapsed {
+	padding-top: 10px;
+	padding-bottom: 10px;
+}
+
+.bc-diary-subbar + .bc-diary-hm-host {
+	border-top: none;
+}
+
+.bc-diary-hm-host + .bc-diary-bands > .bc-diary-band:first-child {
+	border-top: 1px solid var(--bc-border);
+}
+
+.bc-diary-band .bc-diary-section,
+.bc-diary-band .bc-otd-poster-group,
+.bc-diary-band .bc-otd-ledger-sec {
+	margin-bottom: 0;
+}
+
 .bc-diary-ledger-scroll {
 	width: 100%;
 	overflow-x: auto;

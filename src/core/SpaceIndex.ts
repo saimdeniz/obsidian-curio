@@ -60,7 +60,7 @@ interface CachedSpaceData {
 	hasLookupFormula: boolean;
 }
 
-function hasActiveFilterGroup(group?: FilterGroup): boolean {
+export function hasActiveFilterGroup(group?: FilterGroup | null): group is FilterGroup {
 	if (!group) return false;
 	if (group.rules.some(r => Boolean(r.property))) return true;
 	if (group.groups?.some(g => hasActiveFilterGroup(g))) return true;

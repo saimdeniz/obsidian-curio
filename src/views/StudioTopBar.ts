@@ -4,6 +4,13 @@ import { DEFAULT_HEADER_TABS, DEFAULT_PROFILE } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
 import { curioExtensions } from '../core/ExtensionRegistry';
 import { executeSpaceQuickAction, resolveCommandName } from '../core/QuickActions';
+import {
+	appendAvatarSeasonalCharm,
+	appendFrostCap,
+	appendTopBarSeasonalDecor,
+	resolveEffectiveSeason,
+	resolveSeasonDecor,
+} from '../core/SeasonalDecor';
 import { attachListDragReorder, closePopoverForHost, createAnchoredPopover, createEditorialDropdown, createIcon } from '../ui/primitives';
 import { formatLocaleNumber, t, tList } from '../i18n';
 
@@ -120,6 +127,10 @@ export function renderStudioTopBar(params: StudioTopBarParams): void {
 	bar.dataset.hasEdit = supportsEdit ? 'true' : 'false';
 	bar.dataset.navMode = 'text';
 
+	const effectiveSeason = resolveEffectiveSeason(settings.ambient?.season);
+	const seasonDecor = resolveSeasonDecor(settings.ambient);
+	appendTopBarSeasonalDecor(bar, effectiveSeason, seasonDecor);
+
 	// Left: Back/Forward + Space Dropdown + Customizable Nav Tabs + Hover-Only Edit Pencil
 	const left = bar.createDiv('bc-topbar-left');
 
@@ -170,6 +181,7 @@ export function renderStudioTopBar(params: StudioTopBarParams): void {
 			onChange: onSwitchSpace,
 		});
 		spaceBtn.addClass('bc-space-switcher');
+		appendFrostCap(spaceBtn, effectiveSeason, seasonDecor);
 		left.createDiv('bc-topbar-divider');
 	}
 
@@ -406,7 +418,8 @@ export function renderStudioTopBar(params: StudioTopBarParams): void {
 	const displayName = profile.displayName.trim() || DEFAULT_PROFILE.displayName;
 	const avatarSrc = profile.avatarPath ? spaceIndex.resolveImageSrc(profile.avatarPath) : null;
 
-	const avatarBtn = utils.createEl('button', {
+	const avatarWrap = utils.createDiv('bc-avatar-wrap');
+	const avatarBtn = avatarWrap.createEl('button', {
 		type: 'button',
 		cls: 'bc-avatar-btn',
 	});
@@ -415,6 +428,7 @@ export function renderStudioTopBar(params: StudioTopBarParams): void {
 	} else {
 		avatarBtn.createSpan({ text: displayName.slice(0, 1).toUpperCase(), cls: 'bc-mono' });
 	}
+	appendAvatarSeasonalCharm(avatarWrap, effectiveSeason, seasonDecor);
 
 	avatarBtn.onclick = () => {
 		if (closePopoverForHost(avatarBtn)) return;
