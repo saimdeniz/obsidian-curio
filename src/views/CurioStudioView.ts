@@ -316,6 +316,17 @@ export class CurioStudioView extends ItemView {
 					files: toFiles(sel.records),
 				};
 			}
+		} else if (view === 'calendar') {
+			const sel = this.calendarPane?.getActiveSelection(space);
+			if (sel) {
+				return {
+					label: sel.label,
+					source: sel.source,
+					spaceId: space.id,
+					spaceName: space.name,
+					files: toFiles(sel.records),
+				};
+			}
 		} else if (view === 'collection') {
 			const sel = this.collectionPane?.getActiveSelection(space);
 			if (sel) {
@@ -1352,6 +1363,7 @@ export class CurioStudioView extends ItemView {
 					onDrillToAddonView: (addonViewId, filter) => this.openAddonView(addonViewId, undefined, filter),
 					onOpenInspector: openInspector,
 					onActiveTabChanged: (tabId) => {
+						this.statsOverviewMode = false;
 						this.dashboardTabId = tabId;
 						this.nav.pushSnapshot();
 						this.renderTopBar(resolveValidStudioState(this.viewSettings));

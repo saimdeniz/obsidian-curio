@@ -1,6 +1,7 @@
 import { type App, Notice, TFile } from 'obsidian';
 import type { CurioSettings, CalendarDimMode, CalendarLayoutMode, PosterDisplayConfig, SpaceConfig, VaultRecord } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
+import type { CurioActiveSelectionSource } from '../core/ExtensionRegistry';
 import { FormulaEngine } from '../core/FormulaEngine';
 import { extractDate, formatDateUTC } from '../core/DateUtils';
 import { closeAllPopovers, createEditorialSegmented, createIcon } from '../ui/primitives';
@@ -54,6 +55,7 @@ export class CalendarPane {
 	private activeDrag: CalendarDragPayload | null = null;
 	private navAnim: 'prev' | 'next' | 'rise' | null = null;
 	private containerEl: HTMLElement | null = null;
+	private lastSelection: { spaceId: string; label: string; records: VaultRecord[] } | null = null;
 
 	constructor(private cb: CalendarPaneCallbacks) {
 		const now = new Date();
@@ -73,6 +75,15 @@ export class CalendarPane {
 		this.activeDrag = null;
 		this.hostWin = null;
 		this.containerEl = null;
+	}
+
+	getActiveSelection(space: SpaceConfig): { records: VaultRecord[]; label: string; source: CurioActiveSelectionSource } | null {
+		if (!this.lastSelection || this.lastSelection.spaceId !== space.id) return null;
+		return {
+			records: this.lastSelection.records,
+			label: this.lastSelection.label,
+			source: 'calendar',
+		};
 	}
 
 	/**
@@ -503,6 +514,50 @@ export class CalendarPane {
 			bodyHost.empty();
 			const filteredIndex = precomputedIndex ?? buildActiveIndex();
 			const secondaryLayer = buildSecondaryLayer();
+
+			// Track the exact visible period records (respecting week/month/year window, search, and hide rules)
+			const visibleRecs: VaultRecord[] = [];
+			const seenPaths = new Set<string>();
+			let periodLabel: string;
+			let isoMatches: (iso: string) => boolean;
+			if (this.mode === 'year') {
+				const prefix = `${String(y).padStart(4, '0')}-`;
+				isoMatches = (iso) => iso.startsWith(prefix);
+				periodLabel = String(y);
+			} else if (this.mode === 'week') {
+				const dayIdx = (this.anchorDate.getUTCDay() + 6) % 7;
+				const monDate = new Date(this.anchorDate.getTime() - dayIdx * 86400000);
+				const sunDate = new Date(this.anchorDate.getTime() + (6 - dayIdx) * 86400000);
+				const monIso = formatDateUTC(monDate);
+				const sunIso = formatDateUTC(sunDate);
+				isoMatches = (iso) => iso >= monIso && iso <= sunIso;
+				periodLabel = `${monIso} – ${sunIso}`;
+			} else {
+				const prefix = `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-`;
+				isoMatches = (iso) => iso.startsWith(prefix);
+				const monthNames = tList('months_full');
+				periodLabel = `${monthNames[m - 1] ?? String(m)} ${y}`;
+			}
+			const collectFromIndex = (idxMap: Map<string, VaultRecord[]>) => {
+				for (const [iso, recs] of idxMap.entries()) {
+					if (!isoMatches(iso)) continue;
+					for (const r of recs) {
+						if (seenPaths.has(r.filePath)) continue;
+						seenPaths.add(r.filePath);
+						visibleRecs.push(r);
+					}
+				}
+			};
+			collectFromIndex(filteredIndex);
+			if (secondaryLayer) collectFromIndex(secondaryLayer.byIso);
+			const qTrim = this.searchQuery.trim();
+			const calParts = [periodLabel, ...(qTrim ? [`"${qTrim}"`] : [])];
+			this.lastSelection = {
+				spaceId: space.id,
+				label: `${space.name} · ${t('nav_calendar')} (${calParts.join(' · ')})`,
+				records: visibleRecs,
+			};
+
 			const animKind = skipAnim ? null : this.navAnim;
 			this.navAnim = null;
 

@@ -28,6 +28,7 @@ import {
 	computeBalancedDisplaySpans,
 	groupWidgetsBySections,
 	renderStatsHeroBand,
+	renderStatsPeriodSelector,
 	renderStatsSectionHeader,
 	STATS_SECTION_TINTS,
 } from './dashboard/StatsSectionBands';
@@ -334,10 +335,11 @@ export class DashboardPane {
 			heroSubEl?.setText(t('notes_count', { count: records.length }));
 			bodyHost.empty();
 
-			// ── Centered WeTrakr Stats Hero Band (Fast onTimeChanged + Customizable Insight Pill) ──
+			// ── Centered WeTrakr Stats Hero Band (Period Picker Popover + Customizable Insight Pill) ──
 			renderStatsHeroBand({
 				parent: bodyHost,
 				settings,
+				spaceIndex,
 				space,
 				tab: activeTab,
 				records,
@@ -436,7 +438,7 @@ export class DashboardPane {
 			}
 		};
 
-		// ── Seamless Merged Stats Tab Strip (Overview stays exclusively in Top Bar!) ───
+		// ── Seamless Merged Stats Tab Strip (`Overview | Main | Sales`) ───
 		renderDashboardTabBar({
 			parent: tabStripHost,
 			space,
@@ -445,6 +447,9 @@ export class DashboardPane {
 			schema,
 			spaceRecords,
 			editMode: this.cb.editMode,
+			showOverviewToggle: settings.spaces.length > 1,
+			statsOverviewActive: false,
+			onToggleOverview: this.cb.onToggleOverview,
 			onSave: this.cb.onSave,
 			onFastTabSwitch: this.cb.onTimeChanged,
 			onLiveBodyRefresh: renderTabBody,
@@ -606,6 +611,40 @@ export class DashboardPane {
 			});
 			doneBtn.onclick = () => this.cb.onToggleEdit(false);
 		}
+
+		// Keep the unified `Overview | Main | Sales` tab strip right below the hero band
+		const activeSpace = settings.spaces.find(s => s.id === settings.activeSpaceId) ?? settings.spaces[0];
+		if (activeSpace) {
+			const tabs = ensureDashboardTabs(activeSpace, t('dtab_default_name'));
+			const activeTab = getActiveDashboardTab(activeSpace, t('dtab_default_name'));
+			renderDashboardTabBar({
+				parent: container,
+				space: activeSpace,
+				tabs,
+				activeTab,
+				schema: spaceIndex.getSchema(activeSpace),
+				spaceRecords: [],
+				editMode: false,
+				showOverviewToggle: true,
+				statsOverviewActive: true,
+				onToggleOverview: this.cb.onToggleOverview,
+				onSave: this.cb.onSave,
+				onFastTabSwitch: this.cb.onTimeChanged,
+				onLiveBodyRefresh: redrawOverview,
+				onActiveTabChanged: this.cb.onActiveTabChanged,
+			});
+		}
+
+		// Centered WeTrakr-style Period Selector for Cross-Space Overview (`All Time | Months | Years`)
+		const ovHeroBand = container.createEl('section', { cls: 'bc-stats-hero-band bc-stats-hero-band-ov bc-fullbleed-band' });
+		renderStatsPeriodSelector({
+			parent: ovHeroBand,
+			settings,
+			spaceIndex,
+			spaces: settings.spaces,
+			onTimeChanged: this.cb.onTimeChanged,
+			onSave: this.cb.onSave,
+		});
 
 		// 3 Native Curio-Styled Cross-Space Comparative Analytics Panels synced with All Time | Year | Month
 		renderCrossSpaceOverviewPanels({

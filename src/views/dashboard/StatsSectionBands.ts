@@ -9,7 +9,10 @@ import type {
 	WidgetConfig,
 	WidgetSpan,
 } from '../../types';
+import type { SpaceIndex } from '../../core/SpaceIndex';
 import { Aggregator } from '../../core/Aggregator';
+import { extractDate } from '../../core/DateUtils';
+import { FormulaEngine } from '../../core/FormulaEngine';
 import { resolvePropertyFormat } from '../../core/NumberFormat';
 import { extractRecordRating, getSpaceRatingConfig } from '../../core/RatingUtils';
 import {
@@ -214,14 +217,208 @@ export function computeBalancedDisplaySpans(widgets: WidgetConfig[], editMode: b
 }
 
 /**
+ * Renders the centered WeTrakr-style Period Selector (`< 2026 ⌄ >` / `< Aug 2026 ⌄ >` / `All Time ⌄`):
+ * - Clicking `<` / `>` steps year or month immediately
+ * - Clicking the centered title opens a compact popover showing All Time, Months of active year (3x4 grid),
+ *   and available Years with live record counts — all visible immediately with zero chevron jump.
+ */
+export function renderStatsPeriodSelector(params: {
+	parent: HTMLElement;
+	settings: CurioSettings;
+	spaceIndex: SpaceIndex;
+	spaces: SpaceConfig[];
+	onTimeChanged?: () => void;
+	onSave: (fullRefresh?: boolean) => Promise<void>;
+}): void {
+	const { parent, settings, spaceIndex, spaces, onTimeChanged, onSave } = params;
+
+	const commitChange = () => {
+		if (onTimeChanged) onTimeChanged();
+		else void onSave(true);
+	};
+
+	const periodRow = parent.createDiv('bc-stats-hero-period');
+	const monthsShort = tList('months_short');
+	const monthsFull = tList('months_full');
+	const scope = settings.activeTimeScope;
+	const isLib = scope === 'library';
+	const now = new Date();
+	const nowYear = now.getUTCFullYear();
+	const activeYear = settings.activeYear || nowYear;
+	const activeMonth = Math.max(1, Math.min(12, settings.activeMonth || (now.getUTCMonth() + 1)));
+
+	const prevBtn = periodRow.createEl('button', {
+		type: 'button',
+		cls: 'bc-stats-hero-step',
+		attr: { 'aria-label': t('cmd_period_prev') },
+	});
+	prevBtn.disabled = isLib;
+	createIcon(prevBtn, 'chevron-left', 15);
+	prevBtn.onclick = () => {
+		if (settings.activeTimeScope === 'library') return;
+		if (settings.activeTimeScope === 'year') {
+			settings.activeYear = activeYear - 1;
+		} else {
+			if (activeMonth <= 1) { settings.activeMonth = 12; settings.activeYear = activeYear - 1; }
+			else settings.activeMonth = activeMonth - 1;
+		}
+		commitChange();
+	};
+
+	const periodLabel = isLib
+		? t('scope_library')
+		: scope === 'year'
+			? String(activeYear)
+			: `${monthsFull[activeMonth - 1] ?? monthsShort[activeMonth - 1]} ${activeYear}`;
+
+	const triggerBtn = periodRow.createEl('button', {
+		type: 'button',
+		cls: 'bc-stats-hero-trigger',
+		attr: { 'aria-label': t('period_jump_title') },
+	});
+	triggerBtn.createSpan({ text: periodLabel, cls: 'bc-stats-hero-year bc-display' });
+	const chevWrap = triggerBtn.createSpan('bc-stats-hero-chev');
+	createIcon(chevWrap, 'chevron-down', 15);
+
+	const nextBtn = periodRow.createEl('button', {
+		type: 'button',
+		cls: 'bc-stats-hero-step',
+		attr: { 'aria-label': t('cmd_period_next') },
+	});
+	nextBtn.disabled = isLib;
+	createIcon(nextBtn, 'chevron-right', 15);
+	nextBtn.onclick = () => {
+		if (settings.activeTimeScope === 'library') return;
+		if (settings.activeTimeScope === 'year') {
+			settings.activeYear = activeYear + 1;
+		} else {
+			if (activeMonth >= 12) { settings.activeMonth = 1; settings.activeYear = activeYear + 1; }
+			else settings.activeMonth = activeMonth + 1;
+		}
+		commitChange();
+	};
+
+	const collectPeriodStats = () => {
+		let allTimeTotal = 0;
+		const yearCounts = new Map<number, number>();
+		const monthCountsByYear = new Map<number, number[]>();
+
+		for (const sp of spaces) {
+			const recs = spaceIndex.getBaseRecords(sp);
+			allTimeTotal += recs.length;
+			const dateField = sp.roles.primaryDate || sp.roles.rangeStartDate;
+			if (!dateField) continue;
+			for (const rec of recs) {
+				const dt = extractDate(FormulaEngine.getRecordValue(rec, dateField, sp.formulas));
+				if (!dt) continue;
+				const yr = dt.getUTCFullYear();
+				if (yr < 1900 || yr > 2150) continue;
+				yearCounts.set(yr, (yearCounts.get(yr) ?? 0) + 1);
+				let arr = monthCountsByYear.get(yr);
+				if (!arr) {
+					arr = new Array<number>(12).fill(0);
+					monthCountsByYear.set(yr, arr);
+				}
+				arr[dt.getUTCMonth()]++;
+			}
+		}
+
+		if (!yearCounts.has(nowYear)) yearCounts.set(nowYear, 0);
+		if (!yearCounts.has(activeYear)) yearCounts.set(activeYear, 0);
+
+		const sortedYears = [...yearCounts.keys()].sort((a, b) => b - a);
+		return { allTimeTotal, yearCounts, monthCountsByYear, sortedYears };
+	};
+
+	triggerBtn.onclick = (e) => {
+		e.stopPropagation();
+		if (closePopoverForHost(triggerBtn, 'stats-period-picker')) {
+			triggerBtn.dataset.open = 'false';
+			return;
+		}
+
+		triggerBtn.dataset.open = 'true';
+		const { allTimeTotal, yearCounts, monthCountsByYear, sortedYears } = collectPeriodStats();
+
+		const { el: pop, close } = createAnchoredPopover({
+			host: triggerBtn,
+			key: 'stats-period-picker',
+			align: 'center',
+			width: '236px',
+			maxHeight: 490,
+			onClose: () => {
+				if (triggerBtn.isConnected) triggerBtn.dataset.open = 'false';
+			},
+		});
+		pop.addClass('bc-period-picker-pop');
+
+		// 1. All Time row
+		const allBtn = pop.createEl('button', { type: 'button', cls: 'bc-pp-item' });
+		allBtn.dataset.active = String(scope === 'library');
+		allBtn.createSpan({ text: t('scope_library') });
+		allBtn.createSpan({ text: formatLocaleNumber(allTimeTotal), cls: 'bc-pp-cnt bc-mono' });
+		allBtn.onclick = () => {
+			settings.activeTimeScope = 'library';
+			close();
+			commitChange();
+		};
+
+		pop.createDiv('bc-pp-div');
+
+		// 2. Months of active year (3x4 grid)
+		pop.createDiv({ text: `${t('scope_month').toUpperCase()} · ${activeYear}`, cls: 'bc-pp-sec bc-mono' });
+		const mGrid = pop.createDiv('bc-pp-months');
+		const activeYearMonths = monthCountsByYear.get(activeYear) ?? new Array<number>(12).fill(0);
+		for (let m = 1; m <= 12; m++) {
+			const mCnt = activeYearMonths[m - 1] ?? 0;
+			const mBtn = mGrid.createEl('button', {
+				type: 'button',
+				text: monthsShort[m - 1] ?? String(m),
+				cls: 'bc-pp-month',
+				attr: { title: `${monthsFull[m - 1] ?? monthsShort[m - 1]} ${activeYear} · ${formatLocaleNumber(mCnt)}` },
+			});
+			mBtn.dataset.active = String(scope === 'month' && activeMonth === m);
+			if (mCnt === 0) mBtn.addClass('is-empty');
+			mBtn.onclick = () => {
+				settings.activeTimeScope = 'month';
+				settings.activeYear = activeYear;
+				settings.activeMonth = m;
+				close();
+				commitChange();
+			};
+		}
+
+		pop.createDiv('bc-pp-div');
+
+		// 3. Years list (visible immediately without scrolling for recent years)
+		pop.createDiv({ text: t('scope_year').toUpperCase(), cls: 'bc-pp-sec bc-mono' });
+		const yList = pop.createDiv('bc-pp-years bc-scroll');
+		for (const yr of sortedYears) {
+			const cnt = yearCounts.get(yr) ?? 0;
+			const yBtn = yList.createEl('button', { type: 'button', cls: 'bc-pp-item' });
+			yBtn.dataset.active = String(scope === 'year' && activeYear === yr);
+			yBtn.createSpan({ text: String(yr) });
+			yBtn.createSpan({ text: formatLocaleNumber(cnt), cls: 'bc-pp-cnt bc-mono' });
+			yBtn.onclick = () => {
+				settings.activeTimeScope = 'year';
+				settings.activeYear = yr;
+				close();
+				commitChange();
+			};
+		}
+	};
+}
+
+/**
  * Renders the WeTrakr-inspired Centered Editorial Stats Hero Band (Zero-Hardcoded & Instant):
- * - Interactive `< 2026 >` / `< Dec 2026 >` / `All Time` stepper using fast `onTimeChanged`
+ * - Interactive `< 2026 ⌄ >` / `< August 2026 ⌄ >` / `All Time ⌄` picker using fast `onTimeChanged`
  * - Smart schema-driven insight pill (skips technical metadata keys like `dataSource` / `url` / `id`)
  * - 3 crisp headline figures from `activeTab.indexStrip`
  */
 export function renderStatsHeroBand(params: {
 	parent: HTMLElement;
 	settings: CurioSettings;
+	spaceIndex: SpaceIndex;
 	space: SpaceConfig;
 	tab: DashboardTabConfig;
 	records: VaultRecord[];
@@ -231,7 +428,7 @@ export function renderStatsHeroBand(params: {
 	onInsightChanged?: () => void;
 	onSave: (fullRefresh?: boolean) => Promise<void>;
 }): void {
-	const { parent, settings, space, tab, records, schema, editMode, onTimeChanged, onInsightChanged, onSave } = params;
+	const { parent, settings, spaceIndex, space, tab, records, schema, editMode, onTimeChanged, onInsightChanged, onSave } = params;
 	const band = parent.createEl('section', { cls: 'bc-stats-hero-band bc-fullbleed-band' });
 
 	const commitStep = () => {
@@ -239,52 +436,14 @@ export function renderStatsHeroBand(params: {
 		else void onSave(true);
 	};
 
-	const periodRow = band.createDiv('bc-stats-hero-period');
-	const monthsShort = tList('months_short');
-	const scope = settings.activeTimeScope;
-
-	if (scope !== 'library') {
-		const prevBtn = periodRow.createEl('button', {
-			type: 'button',
-			cls: 'bc-stats-hero-step',
-			attr: { 'aria-label': t('cmd_period_prev') },
-		});
-		createIcon(prevBtn, 'chevron-left', 15);
-		prevBtn.onclick = () => {
-			if (scope === 'year') {
-				settings.activeYear = (settings.activeYear || new Date().getUTCFullYear()) - 1;
-			} else {
-				if (settings.activeMonth <= 1) { settings.activeMonth = 12; settings.activeYear--; }
-				else settings.activeMonth--;
-			}
-			commitStep();
-		};
-	}
-
-	const periodLabel = scope === 'library'
-		? t('scope_library')
-		: scope === 'year'
-			? String(settings.activeYear)
-			: `${monthsShort[Math.max(0, Math.min(11, settings.activeMonth - 1))]} ${settings.activeYear}`;
-	periodRow.createSpan({ text: periodLabel, cls: 'bc-stats-hero-year bc-display' });
-
-	if (scope !== 'library') {
-		const nextBtn = periodRow.createEl('button', {
-			type: 'button',
-			cls: 'bc-stats-hero-step',
-			attr: { 'aria-label': t('cmd_period_next') },
-		});
-		createIcon(nextBtn, 'chevron-right', 15);
-		nextBtn.onclick = () => {
-			if (scope === 'year') {
-				settings.activeYear = (settings.activeYear || new Date().getUTCFullYear()) + 1;
-			} else {
-				if (settings.activeMonth >= 12) { settings.activeMonth = 1; settings.activeYear++; }
-				else settings.activeMonth++;
-			}
-			commitStep();
-		};
-	}
+	renderStatsPeriodSelector({
+		parent: band,
+		settings,
+		spaceIndex,
+		spaces: [space],
+		onTimeChanged,
+		onSave,
+	});
 
 	// Stable Zero-Hardcoded Insight Pill (respects tab.insightProperty override, '__none__' to hide, or stable auto-pick)
 	const insightParts: { label: string; value: string }[] = [];

@@ -231,10 +231,19 @@
 }
 
 .curio-root.curio-root button.bc-dash-tab-ov {
-	margin-left: 4px;
+	margin-left: 0;
 	display: inline-flex;
 	align-items: center;
 	gap: 5px;
+}
+
+.bc-dash-tab-sep {
+	width: 1px;
+	height: 15px;
+	background: var(--bc-border-strong);
+	margin: 0 6px;
+	align-self: center;
+	flex-shrink: 0;
 }
 
 .bc-diary-container > .bc-diary-subbar.bc-action-band {

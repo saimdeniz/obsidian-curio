@@ -348,7 +348,7 @@ export interface CurioWidgetExtension {
 	}) => void;
 }
 
-export type CurioActiveSelectionSource = 'library' | 'list' | 'favorites' | 'ratings' | 'notes' | 'space';
+export type CurioActiveSelectionSource = 'library' | 'calendar' | 'list' | 'favorites' | 'ratings' | 'notes' | 'space';
 
 export interface CurioActiveSelection {
 	label: string;

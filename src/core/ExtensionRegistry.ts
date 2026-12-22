@@ -217,7 +217,7 @@ export interface CurioTopBarActionExtension {
 	render: (ctx: CurioTopBarActionContext) => (() => void) | void;
 }
 
-export type CurioActiveSelectionSource = 'library' | 'list' | 'favorites' | 'ratings' | 'notes' | 'space';
+export type CurioActiveSelectionSource = 'library' | 'calendar' | 'list' | 'favorites' | 'ratings' | 'notes' | 'space';
 
 export interface CurioActiveSelection {
 	/** Human-readable description of the current view/filter, e.g. "Games · Library (Favorites)". */

@@ -4,9 +4,7 @@ import { DEFAULT_HEADER_TABS, DEFAULT_PROFILE } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
 import { curioExtensions } from '../core/ExtensionRegistry';
 import { executeSpaceQuickAction, resolveCommandName } from '../core/QuickActions';
-import { extractDate } from '../core/DateUtils';
-import { FormulaEngine } from '../core/FormulaEngine';
-import { attachListDragReorder, closePopoverForHost, createAnchoredPopover, createEditorialDropdown, createEditorialSegmented, createIcon } from '../ui/primitives';
+import { attachListDragReorder, closePopoverForHost, createAnchoredPopover, createEditorialDropdown, createIcon } from '../ui/primitives';
 import { formatLocaleNumber, t, tList } from '../i18n';
 
 /** Steps Stats period backward (-1) or forward (+1) when in Year or Month scope. */
@@ -58,9 +56,9 @@ export interface StudioTopBarParams {
 	onNavigateView: (view: StudioViewMode) => void;
 	onOpenAddonView?: (addonViewId: string) => void;
 	onJumpStatsScope: (scope: TimeScope) => void;
-	onToggleStatsOverview: () => void;
+	onToggleStatsOverview?: () => void;
 	onOpenStatsOverview: () => void;
-	onTimeChanged: () => Promise<void>;
+	onTimeChanged?: () => Promise<void>;
 	onToggleEditMode: () => void;
 	onHeaderTabsChanged: () => Promise<void>;
 	mountAddonTopBarActions?: (utilsContainer: HTMLElement) => (() => void) | void;
@@ -102,7 +100,7 @@ export function renderStudioTopBar(params: StudioTopBarParams): void {
 	const {
 		app, host, settings, spaceIndex, activeSpace, editMode, statsOverviewActive,
 		activeAddonViewId, canGoBack, canGoForward, onGoBack, onGoForward, onSwitchSpace,
-		onNavigateView, onOpenAddonView, onJumpStatsScope, onToggleStatsOverview, onOpenStatsOverview, onTimeChanged,
+		onNavigateView, onOpenAddonView, onJumpStatsScope, onOpenStatsOverview,
 		onToggleEditMode, onHeaderTabsChanged, mountAddonTopBarActions,
 	} = params;
 
@@ -114,7 +112,7 @@ export function renderStudioTopBar(params: StudioTopBarParams): void {
 
 	host.empty();
 	const isStatsView = settings.activeView === 'dashboard' || settings.activeView === 'profile_stats';
-	const showTimeControls = isStatsView;
+	const showTimeControls = false;
 	const supportsEdit = isStatsView || settings.activeView === 'home' || settings.activeView === 'profile';
 
 	const bar = host.createEl('header', { cls: 'bc-topbar' });
@@ -302,234 +300,8 @@ export function renderStudioTopBar(params: StudioTopBarParams): void {
 	editNavBtn.onclick = () => openHeaderCustomizer(editNavBtn);
 
 	// Right: Stats Time Controls + Context Utility + Avatar Profile Flyout
+	// Right: Clean Utility Icons (Quick Actions + Addon Actions + Edit + Profile Avatar)
 	const right = bar.createDiv('bc-topbar-right');
-	const timeGroup = right.createDiv('bc-time-controls');
-
-	if (settings.spaces.length > 1) {
-		const ovLabel = t('ov_tab_label');
-		const ovToggleBtn = timeGroup.createEl('button', {
-			type: 'button',
-			cls: 'bc-btn bc-ov-topbar-toggle',
-		});
-		createIcon(ovToggleBtn, 'layers', 14, 'bc-ov-ico');
-		ovToggleBtn.createSpan({ text: ovLabel, cls: 'bc-ov-lbl' });
-		ovToggleBtn.dataset.active = String(statsOverviewActive);
-		ovToggleBtn.onclick = onToggleStatsOverview;
-	}
-
-	const segHost = timeGroup.createDiv('bc-time-seg');
-	const stepper = timeGroup.createDiv('bc-btn bc-mono bc-period-stepper');
-	const prev = stepper.createEl('button', {
-		type: 'button',
-		cls: 'bc-period-arrow',
-		attr: { 'aria-label': t('inspector_prev') },
-	});
-	createIcon(prev, 'chevron-left', 13);
-	const periodLbl = stepper.createEl('button', {
-		type: 'button',
-		cls: 'bc-period-label',
-		attr: { 'aria-label': t('period_jump_title') },
-	});
-	const next = stepper.createEl('button', {
-		type: 'button',
-		cls: 'bc-period-arrow',
-		attr: { 'aria-label': `${t('inspector_next')} (])` },
-	});
-	createIcon(next, 'chevron-right', 13);
-
-	const syncPeriodUi = () => {
-		const isLib = settings.activeTimeScope === 'library';
-		prev.disabled = isLib;
-		next.disabled = isLib;
-		prev.dataset.disabled = String(isLib);
-		next.dataset.disabled = String(isLib);
-		periodLbl.disabled = isLib;
-		const text = isLib
-			? t('scope_library')
-			: settings.activeTimeScope === 'year'
-			? String(settings.activeYear)
-			: `${tList('months_short')[settings.activeMonth - 1]} ${settings.activeYear}`;
-		periodLbl.setText(text);
-	};
-
-	createEditorialSegmented<TimeScope>({
-		parent: segHost,
-		value: settings.activeTimeScope,
-		options: [
-			{ value: 'library', label: t('scope_library') },
-			{ value: 'year',    label: t('scope_year') },
-			{ value: 'month',   label: t('scope_month') },
-		],
-		onChange: async (scope) => {
-			settings.activeTimeScope = scope;
-			syncPeriodUi();
-			await onTimeChanged();
-		},
-	});
-
-	prev.onclick = async () => {
-		if (!stepStatsPeriod(settings, -1)) return;
-		syncPeriodUi();
-		await onTimeChanged();
-	};
-
-	const collectAvailableYears = (): Set<number> => {
-		const years = new Set<number>();
-		const nowY = new Date().getUTCFullYear();
-		years.add(nowY);
-		years.add(settings.activeYear);
-		const targetSpaces = statsOverviewActive ? settings.spaces : (activeSpace ? [activeSpace] : []);
-		for (const sp of targetSpaces) {
-			const dateField = sp.roles.primaryDate || sp.roles.rangeStartDate;
-			if (!dateField) continue;
-			const recs = spaceIndex.getBaseRecords(sp);
-			for (const rec of recs) {
-				const raw = FormulaEngine.getRecordValue(rec, dateField, sp.formulas);
-				const dt = extractDate(raw);
-				if (dt) years.add(dt.getUTCFullYear());
-			}
-		}
-		return years;
-	};
-
-	periodLbl.onclick = (e) => {
-		e.stopPropagation();
-		if (settings.activeTimeScope === 'library') return;
-		if (closePopoverForHost(stepper, 'period-jump')) return;
-
-		const { el: pop, close } = createAnchoredPopover({
-			host: stepper,
-			key: 'period-jump',
-			align: 'right',
-			width: '248px',
-		});
-		pop.addClass('bc-period-jump-pop');
-
-		const yearsSet = collectAvailableYears();
-		const now = new Date();
-		const nowYear = now.getUTCFullYear();
-		const nowMonth = now.getUTCMonth() + 1;
-		const months = tList('months_short');
-
-		let viewMode: 'years' | 'months' = settings.activeTimeScope === 'month' ? 'months' : 'years';
-		let cursorYear = settings.activeYear;
-		let pageEndYear = Math.max(nowYear, settings.activeYear);
-
-		const drawPicker = () => {
-			pop.empty();
-			const head = pop.createDiv('bc-pj-head');
-			const nav = head.createDiv('bc-pj-nav');
-
-			const prevStep = nav.createEl('button', {
-				type: 'button',
-				cls: 'bc-pj-step-btn',
-				attr: { 'aria-label': t('inspector_prev') },
-			});
-			createIcon(prevStep, 'chevron-left', 13);
-
-			const titleBtn = nav.createEl('button', {
-				type: 'button',
-				cls: 'bc-pj-title-btn bc-mono',
-			});
-
-			const nextStep = nav.createEl('button', {
-				type: 'button',
-				cls: 'bc-pj-step-btn',
-				attr: { 'aria-label': t('inspector_next') },
-			});
-			createIcon(nextStep, 'chevron-right', 13);
-
-			const todayBtn = head.createEl('button', {
-				type: 'button',
-				text: t('cal_today'),
-				cls: 'bc-pj-today-btn bc-mono',
-			});
-			todayBtn.onclick = async () => {
-				settings.activeYear = nowYear;
-				settings.activeMonth = nowMonth;
-				syncPeriodUi();
-				close();
-				await onTimeChanged();
-			};
-
-			const grid = pop.createDiv('bc-pj-grid');
-
-			if (viewMode === 'months') {
-				titleBtn.setText(String(cursorYear));
-				titleBtn.onclick = () => {
-					viewMode = 'years';
-					pageEndYear = Math.max(nowYear, cursorYear);
-					drawPicker();
-				};
-				prevStep.onclick = () => { cursorYear -= 1; drawPicker(); };
-				nextStep.onclick = () => { cursorYear += 1; drawPicker(); };
-
-				for (let m = 1; m <= 12; m++) {
-					const btn = grid.createEl('button', {
-						type: 'button',
-						text: months[m - 1] ?? String(m),
-						cls: 'bc-period-jump-btn bc-mono',
-					});
-					if (cursorYear === settings.activeYear && m === settings.activeMonth) {
-						btn.addClass('is-active');
-					}
-					if (cursorYear === nowYear && m === nowMonth) {
-						btn.addClass('is-today');
-					}
-					btn.onclick = async () => {
-						settings.activeYear = cursorYear;
-						settings.activeMonth = m;
-						syncPeriodUi();
-						close();
-						await onTimeChanged();
-					};
-				}
-			} else {
-				const startYr = pageEndYear - 11;
-				titleBtn.setText(`${startYr}–${pageEndYear}`);
-				titleBtn.disabled = true;
-				prevStep.onclick = () => { pageEndYear -= 12; drawPicker(); };
-				nextStep.onclick = () => { pageEndYear += 12; drawPicker(); };
-
-				for (let yr = pageEndYear; yr >= startYr; yr--) {
-					const btn = grid.createEl('button', {
-						type: 'button',
-						text: String(yr),
-						cls: 'bc-period-jump-btn bc-mono',
-					});
-					if (yr === settings.activeYear) btn.addClass('is-active');
-					if (yr === nowYear) btn.addClass('is-today');
-					if (!yearsSet.has(yr)) btn.addClass('is-empty');
-					btn.onclick = async () => {
-						settings.activeYear = yr;
-						cursorYear = yr;
-						syncPeriodUi();
-						if (settings.activeTimeScope === 'month') {
-							viewMode = 'months';
-							drawPicker();
-							await onTimeChanged();
-						} else {
-							close();
-							await onTimeChanged();
-						}
-					};
-				}
-			}
-		};
-
-		drawPicker();
-	};
-
-	next.onclick = async () => {
-		if (!stepStatsPeriod(settings, 1)) return;
-		syncPeriodUi();
-		await onTimeChanged();
-	};
-
-	syncPeriodUi();
-
-	right.createDiv('bc-topbar-divider bc-time-divider');
-
 	const utils = right.createDiv('bc-utility-icons');
 
 	// Space-level Top Bar Quick Action (zero-hardcoded Obsidian command shortcut: 1 = instant click, 2+ = popover)

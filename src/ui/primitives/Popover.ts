@@ -123,7 +123,7 @@ export function closePopoverForHost(host: HTMLElement, key?: string): boolean {
 export function createAnchoredPopover(params: {
 	host: HTMLElement;
 	key?: string;
-	align?: 'left' | 'right';
+	align?: 'left' | 'right' | 'center';
 	width?: string;
 	maxHeight?: number;
 	onClose?: () => void;
@@ -180,7 +180,11 @@ export function createAnchoredPopover(params: {
 		const popH = el.offsetHeight || 220;
 
 		// Compute workspace/viewport-safe horizontal position, then convert to portalRoot-relative coordinates
-		const idealViewportLeft = align === 'right' ? hostRect.right - popW : hostRect.left;
+		const idealViewportLeft = align === 'right'
+			? hostRect.right - popW
+			: align === 'center'
+				? hostRect.left + (hostRect.width - popW) / 2
+				: hostRect.left;
 		const minViewportLeft = boundsLeft + margin;
 		const maxViewportLeft = boundsRight - popW - margin;
 		const clampedViewportLeft = maxViewportLeft >= minViewportLeft

@@ -67,6 +67,17 @@ export function renderDashboardTabBar(params: {
 	const leftList = strip.createDiv('bc-dash-tab-list');
 	let draggedTabId: string | null = null;
 
+	if (showOverviewToggle && onToggleOverview) {
+		const ovBtn = leftList.createEl('button', { type: 'button', cls: 'bc-dash-tab bc-dash-tab-ov' });
+		ovBtn.dataset.active = String(Boolean(statsOverviewActive));
+		createIcon(ovBtn, 'layers', 12);
+		ovBtn.createSpan({ text: t('ov_tab_label') });
+		ovBtn.onclick = () => {
+			if (!statsOverviewActive) onToggleOverview();
+		};
+		leftList.createDiv('bc-dash-tab-sep');
+	}
+
 	for (const tab of tabs) {
 		const isActive = !statsOverviewActive && tab.id === activeTab.id;
 		const ruleCount = countFilterRules(tab.filter);
@@ -78,7 +89,7 @@ export function renderDashboardTabBar(params: {
 			const badge = tabBtn.createSpan({ text: String(ruleCount), cls: 'bc-dash-tab-badge bc-mono' });
 			badge.title = t('dtab_filtered_hint', { count: ruleCount });
 		}
-		if (editMode && tabs.length > 1) {
+		if (editMode && !statsOverviewActive && tabs.length > 1) {
 			attachListDragReorder({
 				el: tabBtn,
 				container: leftList,
@@ -108,14 +119,6 @@ export function renderDashboardTabBar(params: {
 				await onSave(true);
 			}
 		};
-	}
-
-	if (showOverviewToggle && onToggleOverview) {
-		const ovBtn = leftList.createEl('button', { type: 'button', cls: 'bc-dash-tab bc-dash-tab-ov' });
-		ovBtn.dataset.active = String(Boolean(statsOverviewActive));
-		createIcon(ovBtn, 'layers', 12);
-		ovBtn.createSpan({ text: t('ov_tab_label') });
-		ovBtn.onclick = onToggleOverview;
 	}
 
 	if (!editMode) return;
