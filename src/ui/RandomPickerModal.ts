@@ -547,26 +547,22 @@ export function openRandomPickerModal(params: RandomPickerModalParams): void {
 
 		const rollTag = poster.createSpan({
 			cls: `bc-rand-roll-tag bc-mono${isCrit ? ' is-crit' : ''}`,
-			text: isCrit ? 'NAT 20' : `D20 · ${diceVal}`,
 		});
 		if (isCrit) {
-			const sp = doc.createElement('span');
-			sp.className = 'bc-rand-crit-ico';
+			const sp = rollTag.createSpan('bc-rand-crit-ico');
 			createIcon(sp, 'sparkles', 10);
-			rollTag.prepend(sp);
 		}
+		rollTag.createSpan({ text: isCrit ? 'NAT 20' : `D20 · ${diceVal}` });
 
 		const info = winnerStage.createDiv('bc-rand-winner-info');
 		const eyebrow = info.createDiv({
 			cls: `bc-rand-winner-eyebrow bc-mono${isCrit ? ' is-crit' : ''}`,
-			text: isCrit ? t('rand_crit_match') : t('rand_selected_pool'),
 		});
 		if (isCrit) {
-			const ico = doc.createElement('span');
-			ico.className = 'bc-rand-eyebrow-ico';
+			const ico = eyebrow.createSpan('bc-rand-eyebrow-ico');
 			createIcon(ico, 'sparkles', 11);
-			eyebrow.prepend(ico);
 		}
+		eyebrow.createSpan({ text: isCrit ? t('rand_crit_match') : t('rand_selected_pool') });
 
 		info.createEl('h3', { cls: 'bc-rand-winner-title bc-display', text: rec.title });
 
@@ -658,21 +654,18 @@ export function openRandomPickerModal(params: RandomPickerModalParams): void {
 		}
 	};
 
-	const createReelTile = (rec: VaultRecord): HTMLElement => {
-		const tile = doc.createElement('div');
-		tile.className = 'bc-rand-tile';
+	const appendReelTile = (parent: HTMLElement, rec: VaultRecord): HTMLElement => {
+		const tile = parent.createDiv('bc-rand-tile');
 		const src = resolveCover(rec);
 		if (src) {
-			const img = doc.createElement('img');
-			img.decoding = 'async';
-			img.alt = rec.title;
-			img.src = src;
-			tile.appendChild(img);
+			tile.createEl('img', {
+				attr: { decoding: 'async', alt: rec.title, src },
+			});
 		} else {
-			const ph = doc.createElement('div');
-			ph.className = 'bc-rand-ph bc-display';
-			ph.textContent = rec.title.slice(0, 2).toUpperCase();
-			tile.appendChild(ph);
+			tile.createDiv({
+				cls: 'bc-rand-ph bc-display',
+				text: rec.title.slice(0, 2).toUpperCase(),
+			});
 		}
 		return tile;
 	};
@@ -693,12 +686,11 @@ export function openRandomPickerModal(params: RandomPickerModalParams): void {
 		}
 		activeWinnerCard = null;
 		strip.forEach((rec, i) => {
-			const tile = createReelTile(rec);
+			const tile = appendReelTile(reelTrack, rec);
 			if (i === sideCount) {
 				tile.classList.add('is-winner');
 				activeWinnerCard = tile;
 			}
-			reelTrack.appendChild(tile);
 		});
 		reelTrack.style.setProperty('--bc-reel-x', `${centerOffsetForIndex(sideCount)}px`);
 		reelSection.classList.remove('is-spinning');
@@ -810,9 +802,8 @@ export function openRandomPickerModal(params: RandomPickerModalParams): void {
 		reelTrack.empty();
 		activeWinnerCard = null;
 		strip.forEach((rec, idx) => {
-			const tile = createReelTile(rec);
+			const tile = appendReelTile(reelTrack, rec);
 			if (idx === REEL_WIN_INDEX) activeWinnerCard = tile;
-			reelTrack.appendChild(tile);
 		});
 
 		rolling = true;
