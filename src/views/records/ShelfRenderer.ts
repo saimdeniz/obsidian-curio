@@ -144,7 +144,7 @@ export function renderShelfView(params: ShelfRenderParams): void {
 						if (brand?.logo?.kind === 'image') {
 							topBand.createEl('img', {
 								cls: 'bc-shelf-spine-logo',
-								attr: { src: brand.logo.src, alt: brand.logo.label, loading: 'lazy', decoding: 'async' },
+								attr: { loading: 'lazy', decoding: 'async', alt: brand.logo.label, src: brand.logo.src },
 							});
 						} else if (brand?.logo?.kind === 'icon') {
 							createIcon(topBand, brand.logo.icon, 13);
@@ -175,7 +175,7 @@ export function renderShelfView(params: ShelfRenderParams): void {
 							if (brand.logo?.kind === 'image') {
 								hdr.createEl('img', {
 									cls: 'bc-shelf-box-logo',
-									attr: { src: brand.logo.src, alt: brand.logo.label, loading: 'lazy', decoding: 'async' },
+									attr: { loading: 'lazy', decoding: 'async', alt: brand.logo.label, src: brand.logo.src },
 								});
 							} else if (brand.logo?.kind === 'icon') {
 								createIcon(hdr, brand.logo.icon, 12);
@@ -187,7 +187,7 @@ export function renderShelfView(params: ShelfRenderParams): void {
 						if (coverSrc) {
 							cover.createEl('img', {
 								cls: 'bc-game-box-img',
-								attr: { src: coverSrc, alt: rec.title, loading: 'lazy', decoding: 'async' },
+								attr: { loading: 'lazy', decoding: 'async', alt: rec.title, src: coverSrc },
 							});
 						} else {
 							cover.createDiv({ text: rec.title, cls: 'bc-game-box-fallback' });

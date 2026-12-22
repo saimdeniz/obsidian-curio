@@ -11,6 +11,7 @@ import {
 	hasRawField,
 	type FormulaEvalOptions,
 } from './formula/FormulaEvaluator';
+import { getLocalIsoToday } from './utils';
 
 export type { CompiledExpr } from './formula/FormulaCompiler';
 export type { FormulaEvalOptions } from './formula/FormulaEvaluator';
@@ -22,13 +23,7 @@ const MAX_RECORD_FORMULA_CACHE = 64;
 const LOOKUP_EXPR_RE = /\blookup\s*\(/;
 const TODAY_EXPR_RE = /\btoday\s*\(/;
 
-function getTodayDateKey(): string {
-	const now = new Date();
-	const y = now.getFullYear();
-	const m = String(now.getMonth() + 1).padStart(2, '0');
-	const d = String(now.getDate()).padStart(2, '0');
-	return `${y}-${m}-${d}`;
-}
+const getTodayDateKey = getLocalIsoToday;
 
 export class FormulaEngine {
 	private static compiledCache = new Map<string, CompiledExpr>();

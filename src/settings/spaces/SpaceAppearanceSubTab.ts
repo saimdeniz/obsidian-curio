@@ -2,6 +2,7 @@ import { type App } from 'obsidian';
 import type {
 	CurioSettings,
 	CoverCornerDirection,
+	CoverSlotClickMode,
 	CoverSlotConfig,
 	CoverSlotDisplayMode,
 	CoverSlotPosition,
@@ -16,6 +17,7 @@ import {
 	renderCoverStudioOverlays,
 	resolveStripeBrand,
 } from '../../core/CoverStudio';
+import { isWritableFrontmatterKey } from '../../core/utils';
 import {
 	closePopoverForHost,
 	createAnchoredPopover,
@@ -381,6 +383,52 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 			});
 		}
 
+		// Opt-in Interactive Cover Action (edit writable YAML properties directly from cover badges)
+		const isReadOnlySlot = !isWritableFrontmatterKey(slot.property)
+			|| desc?.kind === 'formula'
+			|| desc?.kind === 'file'
+			|| desc?.kind === 'addon';
+		if (isReadOnlySlot) {
+			box.createDiv({ text: t('cs_interactive_formula_ro'), cls: 'bc-cs-se-hint' });
+		} else {
+			const interRow = box.createDiv('bc-cs-se-row');
+			const interLblCol = interRow.createDiv('bc-cs-se-lbl-col');
+			interLblCol.createSpan({ text: t('cs_interactive_lbl'), cls: 'bc-cs-se-lbl' });
+			interLblCol.createSpan({
+				text: isBool ? t('cs_interactive_hint_bool') : t('cs_interactive_hint_val'),
+				cls: 'bc-cs-se-sub',
+			});
+			createEditorialToggle({
+				parent: interRow,
+				checked: Boolean(slot.interactive),
+				onChange: (on) => {
+					slot.interactive = on || undefined;
+					if (!on) slot.clickMode = undefined;
+					renderCorners();
+					renderSlotEditor();
+					saveSilently();
+				},
+			});
+
+			if (slot.interactive && (desc?.type === 'text' || !desc)) {
+				const clickRow = box.createDiv('bc-cs-se-row');
+				clickRow.createSpan({ text: t('cs_click_mode'), cls: 'bc-cs-se-lbl' });
+				createEditorialSegmented<CoverSlotClickMode>({
+					parent: clickRow,
+					value: slot.clickMode ?? 'popover',
+					options: [
+						{ value: 'popover', label: t('cs_click_popover') },
+						{ value: 'cycle', label: t('cs_click_cycle') },
+					],
+					onChange: (nextClickMode) => {
+						slot.clickMode = nextClickMode === 'popover' ? undefined : nextClickMode;
+						renderCorners();
+						saveSilently();
+					},
+				});
+			}
+		}
+
 		// Slot Icon + 2D Accent Color
 		const styleRow = box.createDiv('bc-cs-se-row');
 		styleRow.createSpan({ text: isBool ? t('cs_slot_icon_color_bool') : t('cs_slot_icon_color'), cls: 'bc-cs-se-lbl' });
@@ -576,6 +624,13 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 				}
 
 				chip.createSpan({ text: slot.property, cls: 'bc-cs-badge-prop bc-mono', attr: { title: slot.property } });
+				if (slot.interactive) {
+					const zapBadge = chip.createSpan({
+						cls: 'bc-cs-inter-dot',
+						attr: { title: t('cs_interactive_lbl') },
+					});
+					createIcon(zapBadge, 'zap', 10);
+				}
 				chip.createSpan({ text: modeShortLabel(slot.mode), cls: 'bc-cs-mode-tag bc-mono' });
 
 				const rmBtn = chip.createEl('button', {

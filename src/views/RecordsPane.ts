@@ -1,16 +1,18 @@
-import { Notice, TFile, type App } from 'obsidian';
+import { Notice, type App } from 'obsidian';
 import type { CurioSettings, DrilldownFilter, FilterGroup, FilterOperator, PropertyType, SavedBaseView, SpaceConfig, TableSummaryType, VaultRecord } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
 import { QueryEngine, cloneFilterGroup, getRecordSearchHaystack } from '../core/QueryEngine';
 import { uid } from '../core/utils';
 import { createDefaultBaseView } from '../settings/SettingsRenderer';
 import {
+	attachBatchLoader,
 	createIcon,
 	renderPaginationBar,
 	setButtonContent,
 	setLucideIcon,
 } from '../ui/primitives';
 import { renderPageHeroBand } from '../ui/PageHeroBand';
+import { openRandomPickerModal } from '../ui/RandomPickerModal';
 import { formatLocaleNumber, t, type I18nKey } from '../i18n';
 import {
 	isWritableField,
@@ -93,20 +95,34 @@ export class RecordsPane {
 		this.observers = [];
 	}
 
-	/** Serendipity: opens a random record from the currently filtered/searched list in the Side Inspector. */
+	/** Serendipity: opens the Filtered Random Picker modal for the currently filtered/searched Library pool. */
 	public pickRandomRecord(): void {
 		const pool = this.pickPool;
 		if (!pool || !pool.items.length) return;
 		const { space, items } = pool;
-		let candidates = items;
-		if (items.length > 1 && this.lastPickedPath) {
-			const others = items.filter(r => r.filePath !== this.lastPickedPath);
-			if (others.length) candidates = others;
-		}
-		const pick = candidates[Math.floor(Math.random() * candidates.length)];
-		if (!pick) return;
-		this.lastPickedPath = pick.filePath;
-		this.cb.onOpenInspector(space, items, pick.filePath, { onPickAnother: () => this.pickRandomRecord() });
+		const activeView = space.baseViews.find(v => v.id === space.activeBaseViewId) ?? space.baseViews[0];
+		const poolSubtitle = this.activeSelectionInfo?.spaceId === space.id
+			? this.activeSelectionInfo.label
+			: `${space.name}${activeView?.name ? ` · ${activeView.name}` : ''}`;
+
+		openRandomPickerModal({
+			studioRoot: this.cb.studioRoot,
+			space,
+			spaceIndex: this.cb.spaceIndex,
+			items,
+			poolSubtitle,
+			visibleProperties: activeView?.visibleProperties ?? [],
+			initialExcludePath: this.lastPickedPath,
+			onPicked: (filePath) => {
+				this.lastPickedPath = filePath;
+			},
+			onInspect: (rec) => {
+				this.cb.onOpenInspector(space, items, rec.filePath, { onPickAnother: () => this.pickRandomRecord() });
+			},
+			onOpenNote: (rec) => {
+				void this.cb.app.workspace.openLinkText(rec.filePath, '', false);
+			},
+		});
 	}
 
 	getDrilldownFilter(): DrilldownFilter | null {
@@ -364,9 +380,9 @@ export class RecordsPane {
 		const randomBtn = right.createEl('button', {
 			type: 'button',
 			cls: 'bc-rec-icon-btn',
-			attr: { 'aria-label': t('rec_pick_random') },
+			attr: { 'aria-label': t('rec_pick_random'), title: t('rec_pick_random') },
 		});
-		createIcon(randomBtn, 'shuffle', 14);
+		createIcon(randomBtn, 'dices', 14);
 		randomBtn.onclick = () => this.pickRandomRecord();
 
 		if (effectiveGroupBy?.property) {
@@ -411,20 +427,16 @@ export class RecordsPane {
 		const handleInlineEdit = async (item: VaultRecord, field: string, nextValue: unknown): Promise<void> => {
 			if (!isWritableField(field)) return;
 			const key = field.trim();
-			const af = this.cb.app.vault.getAbstractFileByPath(item.filePath);
-			if (!(af instanceof TFile)) return;
-			try {
-				await this.cb.app.fileManager.processFrontMatter(af, (fm: Record<string, unknown>) => {
-					if (nextValue === undefined) delete fm[key];
-					else fm[key] = Array.isArray(nextValue) ? [...(nextValue as unknown[])] : nextValue;
-				});
-				if (nextValue === undefined) delete item.fields[key];
-				else item.fields[key] = Array.isArray(nextValue) ? [...(nextValue as unknown[])] : nextValue;
-				spaceIndex.invalidate(space.id);
-				new Notice(t('inspector_saved'), 1200);
-			} catch (err) {
-				console.error('[Curio] Inline cell edit failed for', item.filePath, err);
-			}
+			const ok = await spaceIndex.updateNoteProperty(item.filePath, key, nextValue, { quiet: true });
+			if (!ok) return;
+			const shouldDelete =
+				nextValue === undefined
+				|| nextValue === null
+				|| nextValue === ''
+				|| (Array.isArray(nextValue) && nextValue.length === 0);
+			if (shouldDelete) delete item.fields[key];
+			else item.fields[key] = Array.isArray(nextValue) ? [...(nextValue as unknown[])] : nextValue;
+			new Notice(t('inspector_saved'), 1200);
 		};
 
 		const renderResults = (items: VaultRecord[], grouped: { key: string; records: VaultRecord[] }[]) => {
@@ -491,7 +503,7 @@ export class RecordsPane {
 			const listWrap = resultsHost.createDiv(isGrouped ? 'bc-group-list' : '');
 			const registerObserver = (obs: IntersectionObserver) => this.observers.push(obs);
 
-			for (const grp of displayGroups) {
+			const mountGroupSection = (grp: { key: string; records: VaultRecord[]; totalInGroup?: number }) => {
 				const sec = listWrap.createDiv('bc-group-section');
 				const groupKey = `${activeView.id}|${effectiveGroupBy?.property ?? ''}|${grp.key}`;
 				const bodyHost = createDiv();
@@ -599,6 +611,25 @@ export class RecordsPane {
 				}
 
 				sec.appendChild(bodyHost);
+			};
+
+			if (isGrouped && !isPaginated && displayGroups.length > 4) {
+				attachBatchLoader({
+					parent: listWrap,
+					total: displayGroups.length,
+					batchSize: 4,
+					rootMargin: '420px',
+					registerObserver,
+					onRenderBatch: (start, end) => {
+						for (let i = start; i < end; i++) {
+							mountGroupSection(displayGroups[i]);
+						}
+					},
+				});
+			} else {
+				for (const grp of displayGroups) {
+					mountGroupSection(grp);
+				}
 			}
 
 			if (isPaginated) {

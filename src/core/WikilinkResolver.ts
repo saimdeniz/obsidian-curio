@@ -1,4 +1,4 @@
-import type { App, TFile } from 'obsidian';
+import { type App, TFile, getAllTags } from 'obsidian';
 import type { SpaceConfig, VaultRecord, WikilinkModifierKey } from '../types';
 import type { SpaceIndex } from './SpaceIndex';
 
@@ -134,12 +134,41 @@ export function getIncomingBacklinks(
 
 	const groups: IncomingBacklinkGroup[] = [];
 	for (const space of spaces) {
-		// Fast path: skip folder-sourced Spaces that cannot possibly contain any of the source files
+		// Fast path: pre-filter candidate source files against the Space's source rule
+		// BEFORE calling findNoteByPath so unvisited Spaces are never synchronously full-indexed unnecessarily.
 		let candidateSources = sources;
 		if (space.source.mode === 'folder' && space.source.value.trim()) {
 			const cleanFolder = space.source.value.trim().replace(/^\/+|\/+$/g, '');
 			const prefix = `${cleanFolder}/`;
 			candidateSources = sources.filter(p => p.startsWith(prefix));
+			if (!candidateSources.length) continue;
+		} else if (space.source.mode === 'tag' && space.source.value.trim()) {
+			const rawTag = space.source.value.trim().replace(/^#/, '').toLowerCase();
+			candidateSources = sources.filter((p) => {
+				const af = app.vault.getAbstractFileByPath(p);
+				if (!(af instanceof TFile)) return false;
+				const fc = app.metadataCache.getFileCache(af);
+				const tags = fc ? (getAllTags(fc) ?? []) : [];
+				return tags.some(t => {
+					const norm = t.replace(/^#/, '').toLowerCase();
+					return norm === rawTag || norm.startsWith(`${rawTag}/`);
+				});
+			});
+			if (!candidateSources.length) continue;
+		} else if (space.source.mode === 'property' && space.source.propertyKey?.trim()) {
+			const propKey = space.source.propertyKey.trim();
+			const expectedVal = space.source.propertyValue?.trim().toLowerCase() ?? '';
+			candidateSources = sources.filter((p) => {
+				const af = app.vault.getAbstractFileByPath(p);
+				if (!(af instanceof TFile)) return false;
+				const fm: Record<string, unknown> | undefined = app.metadataCache.getFileCache(af)?.frontmatter;
+				if (!fm || !Object.prototype.hasOwnProperty.call(fm, propKey)) return false;
+				const rawVal: unknown = fm[propKey];
+				if (rawVal === null || rawVal === undefined || rawVal === '') return false;
+				if (!expectedVal) return true;
+				const vals = Array.isArray(rawVal) ? rawVal : [rawVal];
+				return vals.some(v => String(v ?? '').trim().toLowerCase() === expectedVal);
+			});
 			if (!candidateSources.length) continue;
 		}
 		const records: VaultRecord[] = [];

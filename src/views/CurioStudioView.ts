@@ -545,6 +545,7 @@ export class CurioStudioView extends ItemView {
 		if (this.keyHandler) { doc.removeEventListener('keydown', this.keyHandler, true); this.keyHandler = null; }
 		if (this.mouseHandler) { this.contentEl.removeEventListener('mouseup', this.mouseHandler); this.mouseHandler = null; }
 		this.boundDoc = null;
+		this.contentEl.empty();
 	}
 
 	onPaneMenu(menu: Menu, source: string): void {
@@ -1270,6 +1271,7 @@ export class CurioStudioView extends ItemView {
 			statsOverviewMode: this.statsOverviewMode,
 			editMode: this.editMode,
 			dataVersion: this.dataVersion,
+			spaceIndexVersion: this.plugin.spaceIndex.getVersion(),
 			drilldownFilter: this.recordsPane?.getDrilldownFilter() ?? null,
 			activeAddonViewId: this.activeAddonViewId,
 			addonViewParams: this.addonViewParams,
@@ -1282,6 +1284,18 @@ export class CurioStudioView extends ItemView {
 			expectedKey,
 			forceRerender: forceRerenderActive,
 			preserveScroll: this.inspector.isOpen(),
+			onEvict: (evicted) => {
+				if (evicted === 'records') this.recordsPane?.destroy();
+				else if (evicted === 'calendar') this.calendarPane?.destroy();
+				else if (evicted === 'diary') this.diaryPane?.destroy();
+				else if (evicted === 'notes') this.notesPane?.destroy();
+				else if (evicted === 'tags') this.tagsPane?.destroy();
+				else if (evicted === 'ratings') this.ratingsPane?.destroy();
+				else if (evicted === 'lists') this.listsPane?.destroy();
+				else if (evicted === 'collection') this.collectionPane?.destroy();
+				else if (evicted === 'activity') cleanupActivityObservers();
+				else if (evicted === 'addon') this.runAddonCleanup();
+			},
 			renderInto: (freshEl) => this.renderPaneInto(
 				targetView,
 				freshEl,

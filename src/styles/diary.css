@@ -24,9 +24,21 @@
 	display: none;
 }
 
-.bc-diary-hm-host.is-collapsed {
+.bc-diary-hm-host.is-collapsed,
+.bc-diary-band.is-collapsed {
 	padding-top: 10px;
 	padding-bottom: 10px;
+}
+
+.bc-diary-inprog-clickable {
+	cursor: pointer;
+}
+
+.bc-otd-poster-group.is-collapsed .bc-hist-day-head,
+.bc-otd-ledger-sec.is-collapsed .bc-otd-ledger-head {
+	border-bottom: none;
+	margin-bottom: 0;
+	padding-bottom: 0;
 }
 
 .bc-diary-subbar + .bc-diary-hm-host {

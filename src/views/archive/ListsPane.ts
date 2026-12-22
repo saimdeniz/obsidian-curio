@@ -366,7 +366,7 @@ export class ListsPane {
 					const rawImg = coverKey ? FormulaEngine.getRecordValue(rec, coverKey, space.formulas) : null;
 					const src = rawImg ? spaceIndex.resolveImageSrc(rawImg) : null;
 					if (src) {
-						media.createEl('img', { attr: { src, alt: rec.title, loading: 'lazy', decoding: 'async' } });
+						media.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: rec.title, src } });
 					} else {
 						media.createDiv({ text: rec.title.slice(0, 2).toUpperCase(), cls: 'bc-rat-ph bc-display' });
 					}
@@ -413,7 +413,7 @@ export class ListsPane {
 					const rawImg = FormulaEngine.getRecordValue(rec, coverKey, space.formulas);
 					const src = spaceIndex.resolveImageSrc(rawImg);
 					if (src) {
-						slot.createEl('img', { attr: { src, alt: '', loading: 'lazy', decoding: 'async' } });
+						slot.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: '', src } });
 						continue;
 					}
 				}

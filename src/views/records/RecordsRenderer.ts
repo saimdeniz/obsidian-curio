@@ -4,7 +4,7 @@ import type { SpaceIndex } from '../../core/SpaceIndex';
 import { FormulaEngine } from '../../core/FormulaEngine';
 import { curioExtensions } from '../../core/ExtensionRegistry';
 import { QueryEngine, isValueEmpty } from '../../core/QueryEngine';
-import { safeStr } from '../../core/utils';
+import { isWritableFrontmatterKey, safeStr } from '../../core/utils';
 import { renderCoverStudioOverlays } from '../../core/CoverStudio';
 import { formatScaledNumber, resolvePropertyFormat } from '../../core/NumberFormat';
 import { toNumber } from '../../core/DateUtils';
@@ -12,12 +12,11 @@ import { attachBatchLoader, attachEditorialSuggester, closePopoverForHost, creat
 import { t, type I18nKey } from '../../i18n';
 
 const RECORDS_BATCH_SIZE = 60;
-const BLOCKED_FIELDS = new Set(['__proto__', 'constructor', 'prototype']);
 
 export function isWritableField(field: string): boolean {
 	if (typeof field !== 'string') return false;
 	const f = field.trim();
-	return Boolean(f) && !f.startsWith('file.') && !f.startsWith('formula.') && !BLOCKED_FIELDS.has(f) && !curioExtensions.isAddonFieldKey(f);
+	return isWritableFrontmatterKey(f) && !curioExtensions.isAddonFieldKey(f);
 }
 
 function isValidIsoDate(raw: string): boolean {
@@ -195,9 +194,9 @@ export function renderCardsGrid(params: {
 						const media = createDiv();
 						media.className = 'bc-card-media';
 						const img = createEl('img');
-						img.src = src;
 						img.loading = 'lazy';
 						img.decoding = 'async';
+						img.src = src;
 						media.appendChild(img);
 						renderCoverStudioOverlays(media, rec, space, spaceIndex);
 						card.appendChild(media);

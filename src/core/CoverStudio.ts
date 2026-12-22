@@ -4,6 +4,8 @@ import type {
 	CoverSlotPosition,
 	CoverStudioConfig,
 	CoverValueStyle,
+	PropertyDescriptor,
+	PropertyType,
 	SpaceConfig,
 	VaultRecord,
 } from '../types';
@@ -13,6 +15,8 @@ import { toFiniteNumber } from './DateUtils';
 import { resolvePropertyFormat } from './NumberFormat';
 import { formatRecordCellValue } from '../views/records/RecordsRenderer';
 import { createIcon } from '../ui/primitives/Icon';
+import { handleCoverBadgeInteraction } from './CoverBadgeActions';
+import { HEX_COLOR_RE, isWritableFrontmatterKey, stripWikilinkSyntax } from './utils';
 
 export interface BuiltinLogoDef {
 	id: string;
@@ -141,7 +145,24 @@ export function resolveCoverLogo(
 	return null;
 }
 
-const HEX_RE = /^#[0-9a-fA-F]{6}$/;
+const HEX_RE = HEX_COLOR_RE;
+
+const FILLABLE_LUCIDE_ICONS = new Set([
+	'heart', 'star', 'bookmark', 'flame', 'zap', 'flag', 'pin',
+	'bell', 'trophy', 'crown', 'award', 'gem', 'thumbs-up', 'shield', 'circle',
+]);
+
+function resolveActiveBoolBg(iconName: string, validCustom: string | null): string {
+	if (validCustom) return validCustom;
+	if (iconName === 'heart') return '#e11d48';
+	if (iconName === 'star' || iconName === 'bookmark' || iconName === 'crown' || iconName === 'trophy' || iconName === 'award' || iconName === 'flame' || iconName === 'zap') {
+		return '#d97706';
+	}
+	if (iconName === 'check' || iconName === 'check-circle' || iconName === 'check-circle-2') {
+		return '#16a34a';
+	}
+	return '#6366f1';
+}
 
 /** Computes readable foreground text (#fff or #141418) for any hex background color. */
 export function contrastInkForHex(hex: string): string {
@@ -222,7 +243,7 @@ function extractSlotValues(rec: VaultRecord, space: SpaceConfig, slot: CoverSlot
 	if (Array.isArray(raw)) {
 		return {
 			vals: raw
-				.map(v => String(v ?? '').replace(/^\[\[(?:[^\]|]+\|)?([^\]]+)\]\]$/, '$1').trim())
+				.map(v => stripWikilinkSyntax(String(v ?? '')))
 				.filter(Boolean)
 				.slice(0, 3),
 			isBool: false,
@@ -233,6 +254,30 @@ function extractSlotValues(rec: VaultRecord, space: SpaceConfig, slot: CoverSlot
 	return { vals: [fmt], isBool: false };
 }
 
+function createBadgeHost(
+	host: HTMLElement,
+	cls: string,
+	tooltip: string,
+	onClick?: (anchor: HTMLElement) => void,
+	text?: string,
+): HTMLElement {
+	if (onClick) {
+		const btn = host.createEl('button', {
+			type: 'button',
+			cls: `${cls} bc-cs-interactive`,
+			text,
+			attr: { title: tooltip, 'aria-label': tooltip },
+		});
+		btn.addEventListener('click', (e) => {
+			e.stopPropagation();
+			e.preventDefault();
+			onClick(btn);
+		});
+		return btn;
+	}
+	return host.createSpan({ cls, text, attr: { title: tooltip } });
+}
+
 function renderSlotBadge(
 	host: HTMLElement,
 	val: string,
@@ -240,6 +285,8 @@ function renderSlotBadge(
 	slot: CoverSlotConfig,
 	studio: CoverStudioConfig,
 	spaceIndex: SpaceIndex,
+	onClick?: (anchor: HTMLElement) => void,
+	pulse?: boolean,
 ): void {
 	const lower = val.trim().toLowerCase();
 	const scoped = getValueStyle(studio, slot.property, val);
@@ -253,11 +300,21 @@ function renderSlotBadge(
 		? slot.property
 		: (val.length > 16 ? `${val.slice(0, 15)}…` : val);
 	const tooltip = `${slot.property}: ${val}`;
+	const pulseCls = pulse ? ' bc-cs-pop-anim' : '';
+	const isInteractive = Boolean(onClick);
+	const isBoolTrue = isBool && lower === 'true';
 
 	// Mode: Icon + Text (combines image/icon + label inside one crisp editorial pill)
 	if (slot.mode === 'icon_text') {
-		const pill = host.createSpan({ cls: 'bc-cs-text-pill bc-cs-ico-txt-pill bc-mono', attr: { title: tooltip } });
-		if (validCustom) {
+		const activeIconName = resolved?.kind === 'icon' ? resolved.icon : fallbackIcon;
+		const fillCls = isInteractive && isBoolTrue && FILLABLE_LUCIDE_ICONS.has(activeIconName) ? ' is-icon-filled' : '';
+		const activeCls = isInteractive && isBoolTrue ? ' is-bool-active' : '';
+		const pill = createBadgeHost(host, `bc-cs-text-pill bc-cs-ico-txt-pill bc-mono${activeCls}${fillCls}${pulseCls}`, tooltip, onClick);
+		if (isInteractive && isBoolTrue) {
+			const bg = resolveActiveBoolBg(activeIconName, validCustom);
+			pill.style.setProperty('--bc-inter-active-bg', bg);
+			pill.style.setProperty('--bc-inter-active-ink', contrastInkForHex(bg));
+		} else if (validCustom) {
 			pill.style.setProperty('--bc-brand-bg', validCustom);
 			pill.style.setProperty('--bc-brand-ink', contrastInkForHex(validCustom));
 			pill.classList.add('has-custom-bg');
@@ -265,12 +322,12 @@ function renderSlotBadge(
 		if (resolved?.kind === 'image') {
 			pill.createEl('img', {
 				cls: 'bc-cs-inline-logo',
-				attr: { src: resolved.src, alt: resolved.label, loading: 'lazy', decoding: 'async' },
+				attr: { loading: 'lazy', decoding: 'async', alt: resolved.label, src: resolved.src },
 			});
 		} else if (resolved?.kind === 'icon') {
-			createIcon(pill, resolved.icon, 11, 'bc-cs-inline-ico');
+			createIcon(pill, resolved.icon, isInteractive ? 13 : 11, 'bc-cs-inline-ico');
 		} else if (fallbackIcon) {
-			createIcon(pill, fallbackIcon, 11, 'bc-cs-inline-ico');
+			createIcon(pill, fallbackIcon, isInteractive ? 13 : 11, 'bc-cs-inline-ico');
 		}
 		pill.createSpan({ text: displayLabel });
 		return;
@@ -278,11 +335,11 @@ function renderSlotBadge(
 
 	// Uploaded image logo (Auto or Icon/Logo mode)
 	if (resolved?.kind === 'image') {
-		const pill = host.createSpan({ cls: 'bc-cs-logo-pill', attr: { title: tooltip } });
+		const pill = createBadgeHost(host, `bc-cs-logo-pill${pulseCls}`, tooltip, onClick);
 		if (validCustom) pill.style.setProperty('--bc-logo-bg', validCustom);
 		pill.createEl('img', {
 			cls: 'bc-cs-logo-img',
-			attr: { src: resolved.src, alt: resolved.label, loading: 'lazy', decoding: 'async' },
+			attr: { loading: 'lazy', decoding: 'async', alt: resolved.label, src: resolved.src },
 		});
 		return;
 	}
@@ -290,23 +347,25 @@ function renderSlotBadge(
 	// Lucide icon (value-scoped icon OR slot-level icon, e.g. favorite -> heart!)
 	const activeIcon = resolved?.kind === 'icon' ? resolved.icon : (slot.mode !== 'text' ? fallbackIcon : '');
 	if (activeIcon) {
-		const pill = host.createSpan({ cls: 'bc-cs-logo-pill bc-cs-icon-pill', attr: { title: tooltip } });
-		if (validCustom) {
+		const fillCls = isInteractive && isBoolTrue && FILLABLE_LUCIDE_ICONS.has(activeIcon) ? ' is-icon-filled' : '';
+		const activeCls = isInteractive && isBoolTrue ? ' is-bool-active' : '';
+		const pill = createBadgeHost(host, `bc-cs-logo-pill bc-cs-icon-pill${activeCls}${fillCls}${pulseCls}`, tooltip, onClick);
+		if (isInteractive && isBoolTrue) {
+			const bg = resolveActiveBoolBg(activeIcon, validCustom);
+			pill.style.setProperty('--bc-inter-active-bg', bg);
+			pill.style.setProperty('--bc-inter-active-ink', contrastInkForHex(bg));
+		} else if (validCustom) {
 			pill.style.setProperty('--bc-logo-bg', validCustom);
 			pill.style.setProperty('--bc-brand-ink', contrastInkForHex(validCustom));
 		}
-		createIcon(pill, activeIcon, 12);
+		createIcon(pill, activeIcon, isInteractive ? 15 : 12);
 		return;
 	}
 
 	// Legacy built-in monogram badge
 	if (resolved?.kind === 'badge') {
 		const bg = validCustom ?? resolved.def.color;
-		const pill = host.createSpan({
-			cls: 'bc-cs-brand-pill bc-mono',
-			text: resolved.def.abbr,
-			attr: { title: tooltip },
-		});
+		const pill = createBadgeHost(host, `bc-cs-brand-pill bc-mono${pulseCls}`, tooltip, onClick, resolved.def.abbr);
 		pill.style.setProperty('--bc-brand-bg', bg);
 		pill.style.setProperty('--bc-brand-ink', contrastInkForHex(bg));
 		return;
@@ -314,16 +373,45 @@ function renderSlotBadge(
 
 	if (slot.mode === 'logo') return;
 
-	const textPill = host.createSpan({
-		cls: 'bc-cs-text-pill bc-mono',
-		text: displayLabel,
-		attr: { title: tooltip },
-	});
+	const textPill = createBadgeHost(host, `bc-cs-text-pill bc-mono${pulseCls}`, tooltip, onClick, displayLabel);
 	if (validCustom) {
 		textPill.style.setProperty('--bc-brand-bg', validCustom);
 		textPill.style.setProperty('--bc-brand-ink', contrastInkForHex(validCustom));
 		textPill.classList.add('has-custom-bg');
 	}
+}
+
+function renderGhostInteractiveBadge(
+	host: HTMLElement,
+	slot: CoverSlotConfig,
+	propType: PropertyType,
+	onClick: (anchor: HTMLElement) => void,
+): void {
+	const tooltip = `${slot.property}`;
+	const iconName = slot.icon?.trim()
+		|| (propType === 'boolean' ? 'star' : propType === 'date' ? 'calendar' : propType === 'number' ? 'hash' : 'plus');
+
+	if (propType === 'boolean' || slot.mode === 'logo') {
+		const pill = createBadgeHost(host, 'bc-cs-logo-pill bc-cs-icon-pill bc-cs-ghost-pill', tooltip, onClick);
+		createIcon(pill, iconName, 15);
+		return;
+	}
+
+	const pill = createBadgeHost(host, 'bc-cs-text-pill bc-cs-ico-txt-pill bc-cs-ghost-pill bc-mono', tooltip, onClick);
+	createIcon(pill, iconName, 12, 'bc-cs-inline-ico');
+	const shortLabel = slot.property.length > 10 ? `${slot.property.slice(0, 9)}…` : slot.property;
+	pill.createSpan({ text: shortLabel });
+}
+
+function rerenderCoverOverlays(
+	mediaEl: HTMLElement,
+	rec: VaultRecord,
+	space: SpaceConfig,
+	spaceIndex: SpaceIndex,
+	pulseSlotProp?: string,
+): void {
+	mediaEl.querySelectorAll(':scope > .bc-cs-corner, :scope > .bc-cs-prog-wrap').forEach(el => el.remove());
+	renderCoverStudioOverlays(mediaEl, rec, space, spaceIndex, undefined, pulseSlotProp);
 }
 
 /** Renders configured Cover Studio multi-badge corner slots (Row or Column) and bottom progress bar onto a cover media wrapper. */
@@ -333,6 +421,7 @@ export function renderCoverStudioOverlays(
 	space: SpaceConfig,
 	spaceIndex: SpaceIndex,
 	previewOverrides?: Record<string, { vals: string[]; isBool?: boolean } | string[]>,
+	pulseSlotProp?: string,
 ): void {
 	const studio = space.coverStudio;
 	if (!studio) return;
@@ -346,6 +435,13 @@ export function renderCoverStudioOverlays(
 		else byPos.set(s.position, [s]);
 	}
 
+	let propByKey: Map<string, PropertyDescriptor> | null = null;
+	const hasAnyInteractiveSlot = Boolean(rec && slots.some(s => s.interactive));
+	if (hasAnyInteractiveSlot) {
+		propByKey = new Map(spaceIndex.getSchema(space).map(p => [p.key, p]));
+	}
+	mediaEl.classList.toggle('has-cs-interactive', hasAnyInteractiveSlot);
+
 	const prog = rec ? computeCoverProgress(rec, space) : null;
 	const hasProg = Boolean(prog || (previewOverrides && studio.progress?.enabled));
 
@@ -356,10 +452,26 @@ export function renderCoverStudioOverlays(
 		for (const slot of posSlots) {
 			let vals: string[] = [];
 			let isBool = false;
+			const desc = propByKey?.get(slot.property);
+			const rawFieldVal = rec?.fields[slot.property];
+			const inferredType: PropertyType = typeof rawFieldVal === 'boolean'
+				? 'boolean'
+				: typeof rawFieldVal === 'number'
+					? 'number'
+					: Array.isArray(rawFieldVal)
+						? 'list'
+						: 'text';
+			const propType: PropertyType = desc?.type ?? inferredType;
+			const isWritableSlot = isWritableFrontmatterKey(slot.property)
+				&& desc?.kind !== 'formula'
+				&& desc?.kind !== 'file'
+				&& desc?.kind !== 'addon';
+			const isInteractive = Boolean(rec && slot.interactive && isWritableSlot);
+
 			if (rec) {
 				const extracted = extractSlotValues(rec, space, slot);
 				vals = extracted.vals;
-				isBool = extracted.isBool;
+				isBool = extracted.isBool || propType === 'boolean';
 			} else if (previewOverrides?.[slot.property]) {
 				const ov = previewOverrides[slot.property];
 				if (Array.isArray(ov)) {
@@ -369,8 +481,29 @@ export function renderCoverStudioOverlays(
 					isBool = Boolean(ov.isBool);
 				}
 			}
-			for (const v of vals) {
-				renderSlotBadge(corner, v, isBool, slot, studio, spaceIndex);
+
+			const onClick = isInteractive && rec
+				? (anchor: HTMLElement) => {
+					handleCoverBadgeInteraction({
+						anchor,
+						mediaEl,
+						rec,
+						space,
+						spaceIndex,
+						slot,
+						propType,
+						onRefresh: (pulseProp) => rerenderCoverOverlays(mediaEl, rec, space, spaceIndex, pulseProp),
+					});
+				}
+				: undefined;
+
+			if (vals.length === 0 && onClick) {
+				renderGhostInteractiveBadge(corner, slot, propType, onClick);
+			} else {
+				const shouldPulse = Boolean(pulseSlotProp && pulseSlotProp === slot.property);
+				for (const v of vals) {
+					renderSlotBadge(corner, v, isBool, slot, studio, spaceIndex, onClick, shouldPulse);
+				}
 			}
 		}
 		if (!corner.childElementCount) corner.remove();

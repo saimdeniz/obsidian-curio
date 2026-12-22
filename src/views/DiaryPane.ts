@@ -64,6 +64,7 @@ export class DiaryPane {
 	private showAllInProgress = false;
 	private showAllOnThisDay = false;
 	private onThisDayCollapsed = false;
+	private inProgressCollapsed = false;
 	private heatmapCollapsed = false;
 	private observers: IntersectionObserver[] = [];
 	private searchRaf: number | null = null;
@@ -611,7 +612,7 @@ export class DiaryPane {
 					drawCfg();
 				};
 
-				const inProgBand = ledgerHost.createEl('section', { cls: 'bc-stats-band bc-fullbleed-band bc-diary-band' });
+				const inProgBand = ledgerHost.createEl('section', { cls: `bc-stats-band bc-fullbleed-band bc-diary-band${this.inProgressCollapsed ? ' is-collapsed' : ''}` });
 				inProgBand.dataset.tint = 'charcoal';
 				renderDiaryInProgressSection({
 					parent: inProgBand,
@@ -622,6 +623,7 @@ export class DiaryPane {
 					allOrdered,
 					coverKey,
 					ruleLabel: resolveDiaryInProgressRuleLabel(space, startKey),
+					collapsed: this.inProgressCollapsed,
 					showAllInProgress: this.showAllInProgress,
 					fmtShort,
 					today,
@@ -631,6 +633,10 @@ export class DiaryPane {
 					columns: activeColumns,
 					onOpenInspector: this.cb.onOpenInspector,
 					onConfigureRule: openInProgConfig,
+					onToggleCollapse: () => {
+						this.inProgressCollapsed = !this.inProgressCollapsed;
+						renderBody(precomputed ?? getStream());
+					},
 					onExpandAll: () => { this.showAllInProgress = true; renderBody(); },
 				});
 			}
@@ -785,9 +791,9 @@ export class DiaryPane {
 						if (src) {
 							const img = createEl('img');
 							img.className = 'bc-diary-thumb';
-							img.src = src;
 							img.loading = 'lazy';
 							img.decoding = 'async';
+							img.src = src;
 							entryCell.appendChild(img);
 						}
 					}
@@ -882,9 +888,7 @@ export class DiaryPane {
 			}
 		};
 
-		const rebuildAll = () => {
-			const stream = getStream();
-			rebuildYearDropdown(stream);
+		const renderHeatmapOnly = (stream: ReturnType<typeof getStream>) => {
 			heatmapHost.dataset.tint = this.heatmapCollapsed ? 'charcoal' : 'indigo';
 			heatmapHost.classList.toggle('is-collapsed', this.heatmapCollapsed);
 			renderDiaryHeatmapBar({
@@ -895,7 +899,7 @@ export class DiaryPane {
 				collapsed: this.heatmapCollapsed,
 				onToggleCollapsed: () => {
 					this.heatmapCollapsed = !this.heatmapCollapsed;
-					rebuildAll();
+					renderHeatmapOnly(stream);
 				},
 				onSelectYear: (yr) => {
 					this.selectedYear = yr;
@@ -914,6 +918,12 @@ export class DiaryPane {
 					rebuildAll();
 				},
 			});
+		};
+
+		const rebuildAll = () => {
+			const stream = getStream();
+			rebuildYearDropdown(stream);
+			renderHeatmapOnly(stream);
 			renderBody(stream);
 		};
 		rebuildAll();

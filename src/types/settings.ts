@@ -212,6 +212,7 @@ export type BaseLayoutType = 'cards' | 'table' | 'shelf';
 export type CoverSlotPosition = 'top_left' | 'top_right' | 'bottom_left' | 'bottom_right';
 export type CoverCornerDirection = 'row' | 'column';
 export type CoverSlotDisplayMode = 'logo_or_text' | 'logo' | 'icon_text' | 'text';
+export type CoverSlotClickMode = 'popover' | 'cycle';
 export type CoverLogoPackId = 'gaming' | 'streaming';
 export type ShelfViewMode = 'bookshelf' | 'gameshelf_spine' | 'gameshelf_box';
 
@@ -225,6 +226,10 @@ export interface CoverSlotConfig {
 	color?: string;
 	/** For boolean properties: render only when value is true (default: true). */
 	onlyWhenTrue?: boolean;
+	/** Opt-in: allow clicking this badge directly on covers to edit the property in frontmatter. */
+	interactive?: boolean;
+	/** For interactive text properties: open a picker popover (default) or 1-click cycle known values. */
+	clickMode?: CoverSlotClickMode;
 }
 
 export interface CoverValueStyle {

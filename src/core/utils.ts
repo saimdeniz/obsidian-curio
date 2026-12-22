@@ -56,3 +56,28 @@ export function safeStr(v: unknown): string {
 	}
 	return '';
 }
+
+export const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+
+/** Strips Obsidian `[[Target|Alias]]` / `[[Target]]` wikilink brackets to a clean display label. */
+export function stripWikilinkSyntax(raw: string): string {
+	return raw.replace(/^\[\[(?:[^\]|]+\|)?([^\]]+)\]\]$/, '$1').trim();
+}
+
+/** Returns today's local calendar date formatted as `YYYY-MM-DD`. */
+export function getLocalIsoToday(): string {
+	const d = new Date();
+	const y = d.getFullYear();
+	const m = String(d.getMonth() + 1).padStart(2, '0');
+	const day = String(d.getDate()).padStart(2, '0');
+	return `${y}-${m}-${day}`;
+}
+
+/** Returns true when `key` is a writable Markdown YAML frontmatter property (not `file.*`, `formula.*`, `addon.*`, or prototype keys). */
+export function isWritableFrontmatterKey(key: string): boolean {
+	const trimmed = key.trim();
+	if (!trimmed) return false;
+	if (trimmed.startsWith('file.') || trimmed.startsWith('formula.') || trimmed.startsWith('addon.')) return false;
+	if (trimmed === '__proto__' || trimmed === 'constructor' || trimmed === 'prototype') return false;
+	return true;
+}

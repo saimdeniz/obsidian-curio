@@ -1103,3 +1103,341 @@
 		order: -1;
 	}
 }
+
+/* ── Interactive Cover Badges (30px Frosted Glass Controls & Filled Active Lucide Icons) ── */
+.bc-card-media.has-cs-interactive::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	z-index: 1;
+	opacity: 0;
+	background: linear-gradient(
+		180deg,
+		rgba(8, 10, 18, 0.44) 0%,
+		transparent 30%,
+		transparent 70%,
+		rgba(8, 10, 18, 0.52) 100%
+	);
+	transition: opacity 0.16s ease;
+}
+
+.bc-card-media.has-cs-interactive:hover::after,
+.bc-card:hover .bc-card-media.has-cs-interactive::after,
+.bc-rat-card:hover .bc-card-media.has-cs-interactive::after,
+.bc-game-box:hover .bc-card-media.has-cs-interactive::after,
+.bc-poster-card:hover .bc-card-media.has-cs-interactive::after,
+.has-cs-pop .bc-card-media.has-cs-interactive::after {
+	opacity: 1;
+}
+
+.bc-card-media.has-cs-interactive > .bc-cs-corner {
+	z-index: 3;
+	gap: 5px;
+}
+
+.curio-root.curio-root button.bc-cs-interactive {
+	pointer-events: auto;
+	cursor: pointer;
+	padding: 0;
+	min-height: 0;
+	backdrop-filter: blur(8px);
+	-webkit-backdrop-filter: blur(8px);
+	box-shadow: 0 3px 10px rgba(0, 0, 0, 0.42);
+	transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease, border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.curio-root.curio-root button.bc-cs-interactive.bc-cs-logo-pill {
+	width: 30px;
+	height: 30px;
+	border-radius: 999px;
+	background: var(--bc-logo-bg, rgba(16, 18, 28, 0.78));
+	border: 1px solid rgba(255, 255, 255, 0.28);
+	color: var(--bc-brand-ink, #ffffff);
+}
+
+.curio-root.curio-root button.bc-cs-interactive.bc-cs-logo-pill svg {
+	width: 15px;
+	height: 15px;
+	stroke-width: 2.1;
+}
+
+.curio-root.curio-root button.bc-cs-interactive.bc-cs-text-pill,
+.curio-root.curio-root button.bc-cs-interactive.bc-cs-brand-pill {
+	height: 26px;
+	padding: 0 9px;
+	border-radius: 999px;
+	font-size: 10.5px;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+	background: rgba(16, 18, 28, 0.8);
+	border: 1px solid rgba(255, 255, 255, 0.24);
+}
+
+.curio-root.curio-root button.bc-cs-interactive.bc-cs-text-pill.has-custom-bg {
+	background: var(--bc-brand-bg, rgba(16, 18, 28, 0.84));
+	color: var(--bc-brand-ink, #ffffff);
+}
+
+.curio-root.curio-root button.bc-cs-interactive.is-bool-active {
+	background: var(--bc-inter-active-bg, #e11d48);
+	color: var(--bc-inter-active-ink, #ffffff);
+	border-color: rgba(255, 255, 255, 0.45);
+	box-shadow: 0 3px 14px color-mix(in srgb, var(--bc-inter-active-bg, #e11d48) 58%, rgba(0, 0, 0, 0.4));
+}
+
+.curio-root.curio-root button.bc-cs-interactive.is-icon-filled svg {
+	fill: currentColor;
+}
+
+.curio-root.curio-root button.bc-cs-interactive:hover {
+	transform: scale(1.1);
+	border-color: rgba(255, 255, 255, 0.78);
+	box-shadow: 0 5px 16px rgba(0, 0, 0, 0.56);
+}
+
+.curio-root.curio-root button.bc-cs-interactive:active {
+	transform: scale(0.93);
+}
+
+.curio-root.curio-root button.bc-cs-ghost-pill {
+	opacity: 0;
+	transform: translateY(-2px);
+	background: rgba(14, 16, 26, 0.68);
+	border: 1px solid rgba(255, 255, 255, 0.28);
+	color: rgba(255, 255, 255, 0.9);
+}
+
+.bc-card-media:hover button.bc-cs-ghost-pill,
+.bc-card:hover button.bc-cs-ghost-pill,
+.bc-rat-card:hover button.bc-cs-ghost-pill,
+.bc-game-box:hover button.bc-cs-ghost-pill,
+.bc-poster-card:hover button.bc-cs-ghost-pill,
+.has-cs-pop button.bc-cs-ghost-pill,
+.curio-root.curio-root button.bc-cs-ghost-pill:focus-visible {
+	opacity: 0.94;
+	transform: translateY(0);
+}
+
+.curio-root.curio-root button.bc-cs-ghost-pill:hover {
+	opacity: 1;
+	background: rgba(20, 24, 38, 0.9);
+	border-color: rgba(255, 255, 255, 0.85);
+	color: #ffffff;
+	transform: scale(1.1);
+}
+
+@keyframes bc-cs-pop {
+	0% { transform: scale(1); }
+	45% { transform: scale(1.24); }
+	100% { transform: scale(1); }
+}
+
+.bc-cs-pop-anim {
+	animation: bc-cs-pop 0.22s ease;
+}
+
+.bc-cs-quick-pop {
+	padding: 8px;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.bc-cs-qp-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 2px 4px 6px;
+	border-bottom: 1px solid var(--bc-border);
+	font-size: 10px;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--bc-ink-faint);
+}
+
+.bc-cs-qp-prop {
+	color: var(--bc-ink);
+	font-weight: 600;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.bc-cs-qp-list {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	max-height: 204px;
+	overflow-y: auto;
+}
+
+.curio-root.curio-root button.bc-cs-qp-item {
+	width: 100%;
+	height: auto;
+	min-height: 28px;
+	padding: 5px 8px;
+	border: 1px solid transparent;
+	border-radius: var(--bc-radius);
+	background: transparent;
+	color: var(--bc-ink);
+	font-size: 12px;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	text-align: left;
+	cursor: pointer;
+	box-shadow: none;
+}
+
+.curio-root.curio-root button.bc-cs-qp-item:hover {
+	background: var(--bc-surface-elevated);
+}
+
+.curio-root.curio-root button.bc-cs-qp-item[data-active='true'] {
+	background: var(--bc-accent-soft);
+	border-color: color-mix(in srgb, var(--bc-accent) 40%, transparent);
+	color: var(--bc-accent);
+	font-weight: 600;
+}
+
+.bc-cs-qp-l {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	min-width: 0;
+}
+
+.bc-cs-qp-val {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.bc-cs-qp-dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 2px;
+	background: var(--bc-ink-faint);
+	flex-shrink: 0;
+}
+
+.bc-cs-qp-ico {
+	display: inline-flex;
+	flex-shrink: 0;
+}
+
+.bc-cs-qp-img {
+	width: 14px;
+	height: 14px;
+	object-fit: contain;
+	flex-shrink: 0;
+}
+
+.bc-cs-qp-ck {
+	flex-shrink: 0;
+	opacity: 0.9;
+}
+
+.bc-cs-qp-in,
+.bc-cs-qp-date {
+	height: 28px;
+	min-height: 28px;
+	font-size: 11.5px;
+}
+
+.bc-cs-qp-rate-grid {
+	display: grid;
+	grid-template-columns: repeat(var(--bc-rate-cols, 5), minmax(0, 1fr));
+	gap: 4px;
+}
+
+.curio-root.curio-root button.bc-cs-qp-rate-btn {
+	height: 28px;
+	min-height: 28px;
+	padding: 0;
+	border: 1px solid var(--bc-border);
+	border-radius: var(--bc-radius);
+	background: var(--bc-bg);
+	color: var(--bc-ink-muted);
+	font-size: 11px;
+	font-weight: 700;
+	cursor: pointer;
+	box-shadow: none;
+}
+
+.curio-root.curio-root button.bc-cs-qp-rate-btn:hover {
+	border-color: var(--bc-accent);
+	color: var(--bc-ink);
+}
+
+.curio-root.curio-root button.bc-cs-qp-rate-btn[data-active='true'] {
+	background: var(--bc-accent);
+	border-color: var(--bc-accent);
+	color: var(--bc-accent-fg);
+}
+
+.bc-cs-qp-stepper {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.curio-root input.bc-input.bc-cs-qp-num {
+	flex: 1;
+	min-width: 0;
+	height: 28px;
+	min-height: 28px;
+	text-align: center;
+	font-weight: 700;
+}
+
+.bc-cs-qp-foot {
+	display: flex;
+	gap: 6px;
+	padding-top: 6px;
+	border-top: 1px solid var(--bc-border);
+}
+
+.bc-cs-qp-foot .bc-btn {
+	flex: 1;
+	height: 26px;
+	min-height: 26px;
+	font-size: 10.5px;
+}
+
+/* Settings Slot Editor: Interactive badge indicator & hint */
+.bc-cs-inter-dot {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 17px;
+	height: 17px;
+	border-radius: 3px;
+	background: var(--bc-accent-soft);
+	color: var(--bc-accent);
+	border: 1px solid color-mix(in srgb, var(--bc-accent) 36%, transparent);
+	flex-shrink: 0;
+}
+
+.bc-cs-se-lbl-col {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+
+.bc-cs-se-sub {
+	font-size: 11px;
+	color: var(--bc-ink-faint);
+	line-height: 1.3;
+}
+
+.bc-cs-se-hint {
+	font-size: 11px;
+	color: var(--bc-ink-faint);
+	font-style: italic;
+}

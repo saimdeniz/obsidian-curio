@@ -13,7 +13,7 @@ import { curioExtensions } from './ExtensionRegistry';
 import { evaluateFormula, FormulaEngine } from './FormulaEngine';
 import { QueryEngine } from './QueryEngine';
 import { lookupWikilinkProperty } from './WikilinkResolver';
-import { safeStr } from './utils';
+import { isWritableFrontmatterKey, safeStr } from './utils';
 
 const IMAGE_EXT_RE = /\.(png|jpg|jpeg|webp|gif|avif|svg)$/i;
 const MD_EXT_RE = /\.md$/i;
@@ -51,14 +51,20 @@ interface FieldStatsAccumulator {
 }
 
 interface CachedSpaceData {
+	space: SpaceConfig;
 	records: VaultRecord[];
 	byPath: Map<string, VaultRecord>;
 	schema: PropertyDescriptor[];
+	schemaKeys: Set<string>;
 	timestamp: number;
 	sourceMode: SpaceConfig['source']['mode'];
 	folderPrefix: string;
 	hasLookupFormula: boolean;
+	hasExtraFilters: boolean;
+	hasAddonFields: boolean;
 }
+
+export type FileChangeStatus = 'none' | 'quiet' | 'changed';
 
 export function hasActiveFilterGroup(group?: FilterGroup | null): group is FilterGroup {
 	if (!group) return false;
@@ -77,6 +83,8 @@ export class SpaceIndex {
 	private cache = new Map<string, CachedSpaceData>();
 	private scopedCache = new Map<string, VaultRecord[]>();
 	private imageSrcCache = new Map<string, string | null>();
+	private recentSelfWrites = new Map<string, number>();
+	private writeQueues = new Map<string, Promise<boolean>>();
 	private version = 0;
 
 	constructor(private app: App) {
@@ -91,6 +99,100 @@ export class SpaceIndex {
 			resolveLookup: (linkValue, targetProp) =>
 				lookupWikilinkProperty(this.app, linkValue, targetProp, record.filePath),
 		});
+	}
+
+	/**
+	 * Safely updates a single frontmatter property on a vault note via a per-file serialized
+	 * `fileManager.processFrontMatter` queue and optimistically syncs cached Space records & schema
+	 * so cover badges, Side Inspector, and Library inline edits reflect changes in 0ms without races.
+	 */
+	updateNoteProperty(
+		filePath: string,
+		key: string,
+		nextValue: unknown,
+		opts?: { quiet?: boolean },
+	): Promise<boolean> {
+		if (!filePath || !isWritableFrontmatterKey(key) || curioExtensions.isAddonFieldKey(key.trim())) {
+			return Promise.resolve(false);
+		}
+		const cleanKey = key.trim();
+		const quiet = opts?.quiet ?? true;
+
+		const prev = this.writeQueues.get(filePath) ?? Promise.resolve(true);
+		const next = prev.catch(() => true).then(() =>
+			this.executeNotePropertyWrite(filePath, cleanKey, nextValue, quiet),
+		);
+		this.writeQueues.set(filePath, next);
+		void next.finally(() => {
+			if (this.writeQueues.get(filePath) === next) {
+				this.writeQueues.delete(filePath);
+			}
+		});
+		return next;
+	}
+
+	private async executeNotePropertyWrite(
+		filePath: string,
+		key: string,
+		nextValue: unknown,
+		quiet: boolean,
+	): Promise<boolean> {
+		const af = this.app.vault.getAbstractFileByPath(filePath);
+		if (!(af instanceof TFile)) return false;
+
+		const shouldDelete =
+			nextValue === undefined
+			|| nextValue === null
+			|| nextValue === ''
+			|| (Array.isArray(nextValue) && nextValue.length === 0);
+		const storedValue = Array.isArray(nextValue) ? [...(nextValue as unknown[])] : nextValue;
+
+		try {
+			if (quiet) this.recentSelfWrites.set(filePath, Date.now());
+			await this.app.fileManager.processFrontMatter(af, (fm: Record<string, unknown>) => {
+				if (shouldDelete) {
+					// Preserve original YAML property order: clear existing keys in-place instead of deleting them!
+					if (Object.prototype.hasOwnProperty.call(fm, key)) fm[key] = null;
+				} else {
+					fm[key] = storedValue;
+				}
+			});
+			for (const cached of this.cache.values()) {
+				const rec = cached.byPath.get(filePath);
+				if (rec) {
+					if (shouldDelete) delete rec.fields[key];
+					else rec.fields[key] = Array.isArray(storedValue) ? [...(storedValue as unknown[])] : storedValue;
+					rec.fileFields['file.favorite'] = isRecordFavorite(cached.space, rec);
+					if (key === 'title' && typeof storedValue === 'string' && storedValue.trim()) {
+						rec.title = storedValue.trim();
+					}
+					if (!shouldDelete && !cached.schemaKeys.has(key)) {
+						cached.schemaKeys.add(key);
+						const inferredType: PropertyType = typeof storedValue === 'boolean'
+							? 'boolean'
+							: typeof storedValue === 'number'
+								? 'number'
+								: Array.isArray(storedValue)
+									? 'list'
+									: (typeof storedValue === 'string' && isStrictDateString(storedValue) ? 'date' : 'text');
+						cached.schema.push({
+							key,
+							kind: 'note',
+							type: inferredType,
+							coverage: cached.records.length > 0 ? 1 / cached.records.length : 1,
+							sampleValues: [safeStr(storedValue)].filter(Boolean),
+						});
+					}
+				}
+			}
+			this.scopedCache.clear();
+			this.version++;
+			return true;
+		} catch (err) {
+			if (quiet) this.recentSelfWrites.delete(filePath);
+			console.error('[Curio] Failed to update frontmatter:', key, err);
+			return false;
+		}
 	}
 
 	/**
@@ -140,15 +242,47 @@ export class SpaceIndex {
 	}
 
 	/**
-	 * Targeted invalidation for a single vault/metadata file event.
-	 * - Preserves `imageSrcCache` on `.md` edits; only clears it when an image file changes.
-	 * - Only evicts Space caches whose source could be affected by `file.path` or `oldPath`.
-	 * - Returns `false` without bumping `version` when no cached Space and no image was affected.
+	 * Attempts an O(1) in-place patch of a single cached markdown record when its frontmatter changes,
+	 * avoiding full Space re-indexing of thousands of notes. Returns false when full eviction is required.
 	 */
-	invalidateFile(file?: TAbstractFile, oldPath?: string): boolean {
+	private tryPatchCachedRecord(entry: CachedSpaceData, file: TFile): boolean {
+		if (entry.sourceMode !== 'folder' || entry.hasExtraFilters || entry.hasAddonFields) return false;
+		const existing = entry.byPath.get(file.path);
+		if (!existing) return false;
+
+		const fileCache = this.app.metadataCache.getFileCache(file);
+		const fm = fileCache?.frontmatter ?? {};
+		const nextFields: Record<string, unknown> = {};
+		for (const [k, v] of Object.entries(fm)) {
+			if (k === 'position') continue;
+			if (!entry.schemaKeys.has(k)) {
+				return false;
+			}
+			nextFields[k] = v;
+		}
+
+		const allTags = fileCache ? (getAllTags(fileCache) ?? []) : [];
+		existing.fields = nextFields;
+		existing.title = (typeof fm['title'] === 'string' && fm['title'].trim()) ? fm['title'].trim() : file.basename;
+		existing.fileFields['file.size'] = file.stat.size;
+		existing.fileFields['file.mtime'] = formatDateUTC(new Date(file.stat.mtime));
+		existing.fileFields['file.tags'] = Array.from(new Set(allTags));
+		existing.fileFields['file.links'] = fileCache?.links?.length ?? 0;
+		existing.fileFields['file.favorite'] = isRecordFavorite(entry.space, existing);
+		entry.timestamp = Date.now();
+		return true;
+	}
+
+	/**
+	 * Targeted file-level cache maintenance with O(1) incremental patching for in-place frontmatter edits:
+	 * - Returns `'none'` when no cached Space or image was affected.
+	 * - Returns `'quiet'` when the change is the echo of Curio's own optimistic Cover Badge edit (no full grid flash!).
+	 * - Returns `'changed'` when views should schedule a debounced external refresh.
+	 */
+	handleFileChange(file?: TAbstractFile, oldPath?: string, kind: 'changed' | 'create' | 'delete' | 'rename' = 'changed'): FileChangeStatus {
 		if (!file && !oldPath) {
 			this.invalidate();
-			return true;
+			return 'changed';
 		}
 
 		const newPath = file?.path ?? '';
@@ -159,19 +293,52 @@ export class SpaceIndex {
 			|| (prevPath !== '' && MD_EXT_RE.test(prevPath));
 
 		let changed = false;
+		let membershipMayHaveChanged = false;
 
 		if (isImage) {
-			this.imageSrcCache.clear();
-			changed = true;
+			const newBase = newPath.split('/').pop()?.toLowerCase() ?? '';
+			const prevBase = prevPath.split('/').pop()?.toLowerCase() ?? '';
+			let imageRelevant = false;
+			for (const [k, v] of this.imageSrcCache.entries()) {
+				const kLow = k.toLowerCase();
+				if (
+					(newBase && (kLow.endsWith(newBase) || kLow === newPath.toLowerCase()))
+					|| (prevBase && (kLow.endsWith(prevBase) || kLow === prevPath.toLowerCase()))
+					|| (v === null && (kind === 'create' || kind === 'rename'))
+				) {
+					this.imageSrcCache.delete(k);
+					imageRelevant = true;
+				}
+			}
+			if (imageRelevant) {
+				changed = true;
+			}
+		}
+
+		const now = Date.now();
+		if (this.recentSelfWrites.size > 0) {
+			for (const [p, ts] of this.recentSelfWrites.entries()) {
+				if (now - ts > 2200) this.recentSelfWrites.delete(p);
+			}
+		}
+		const isQuietSelfWrite = kind === 'changed' && !oldPath && newPath !== '' && this.recentSelfWrites.has(newPath);
+		if (isQuietSelfWrite) {
+			this.recentSelfWrites.delete(newPath);
 		}
 
 		if (isMd) {
 			const normNew = newPath.replace(/^\/+/, '');
 			const normPrev = prevPath.replace(/^\/+/, '');
+			const canPatchInPlace = kind === 'changed' && !oldPath && file instanceof TFile;
 			for (const [spaceId, entry] of this.cache.entries()) {
+				if (canPatchInPlace && entry.byPath.has(file.path) && this.tryPatchCachedRecord(entry, file)) {
+					changed = true;
+					continue;
+				}
 				if (entry.sourceMode !== 'folder') {
 					this.cache.delete(spaceId);
 					changed = true;
+					membershipMayHaveChanged = true;
 				} else if (
 					!entry.folderPrefix
 					|| (normNew !== '' && normNew.startsWith(entry.folderPrefix))
@@ -179,6 +346,7 @@ export class SpaceIndex {
 				) {
 					this.cache.delete(spaceId);
 					changed = true;
+					if (entry.hasExtraFilters) membershipMayHaveChanged = true;
 				} else if (entry.hasLookupFormula) {
 					changed = true;
 				}
@@ -189,7 +357,15 @@ export class SpaceIndex {
 			this.version++;
 			this.scopedCache.clear();
 		}
-		return changed;
+		if (!changed) return 'none';
+		return (isQuietSelfWrite && !membershipMayHaveChanged) ? 'quiet' : 'changed';
+	}
+
+	/**
+	 * Targeted invalidation for a single vault/metadata file event (backwards-compatible boolean wrapper).
+	 */
+	invalidateFile(file?: TAbstractFile, oldPath?: string): boolean {
+		return this.handleFileChange(file, oldPath, oldPath ? 'rename' : 'changed') !== 'none';
 	}
 
 	/**
@@ -378,7 +554,7 @@ export class SpaceIndex {
 
 	private ensureIndexed(space: SpaceConfig): CachedSpaceData {
 		const existing = this.cache.get(space.id);
-		if (existing && Date.now() - existing.timestamp < 300_000) {
+		if (existing && Date.now() - existing.timestamp < 1_800_000) {
 			return existing;
 		}
 
@@ -553,14 +729,19 @@ export class SpaceIndex {
 		const hasLookupFormula = Object.values(space.formulas ?? {}).some(
 			expr => typeof expr === 'string' && LOOKUP_FN_RE.test(expr),
 		);
+		const schema = [...noteSchema, ...addonSchema, ...fileSchema];
 		const data: CachedSpaceData = {
+			space,
 			records,
 			byPath,
-			schema: [...noteSchema, ...addonSchema, ...fileSchema],
+			schema,
+			schemaKeys: new Set(noteSchema.map(d => d.key)),
 			timestamp: Date.now(),
 			sourceMode: space.source.mode,
 			folderPrefix: folderClean ? `${folderClean}/` : '',
 			hasLookupFormula,
+			hasExtraFilters: hasActiveFilterGroup(space.source.extraFilters),
+			hasAddonFields: addonFieldProviders.length > 0,
 		};
 		this.cache.set(space.id, data);
 		const scopedPrefix = `${space.id}|`;

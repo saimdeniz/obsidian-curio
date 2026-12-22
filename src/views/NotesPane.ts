@@ -437,7 +437,7 @@ export class NotesPane {
 					if (src) {
 						thumbCol.createEl('img', {
 							cls: 'bc-poster-img',
-							attr: { src, loading: 'lazy', decoding: 'async', alt: item.rec.title },
+							attr: { loading: 'lazy', decoding: 'async', alt: item.rec.title, src },
 						});
 					} else {
 						const ph = thumbCol.createDiv('bc-poster-ph');

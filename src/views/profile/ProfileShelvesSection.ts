@@ -534,7 +534,7 @@ export function renderProfileShelvesSection(ctx: ProfileShelvesContext): void {
 				const media = cardWrap.createDiv('bc-lst-sh-media bc-card-media');
 				const src = coverKey ? spaceIndex.resolveImageSrc(r.fields[coverKey]) : null;
 				if (src) {
-					const img = media.createEl('img', { attr: { src, loading: 'lazy', decoding: 'async', alt: r.title } });
+					const img = media.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: r.title, src } });
 					img.setCssStyles({ objectFit: posterStyle.imageFit });
 				} else {
 					media.createDiv({ text: r.title.slice(0, 2).toUpperCase(), cls: 'bc-rat-ph bc-display' });

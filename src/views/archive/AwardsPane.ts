@@ -185,7 +185,7 @@ export class AwardsPane {
 			// Left: Big Main Winner Cover
 			const mainCover = card.createDiv('bc-aw-yr-main');
 			if (mainImg) {
-				mainCover.createEl('img', { attr: { src: mainImg, alt: mainRec?.title ?? yr, loading: 'lazy', decoding: 'async' } });
+				mainCover.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: mainRec?.title ?? yr, src: mainImg } });
 			} else {
 				const ph = mainCover.createDiv('bc-aw-yr-main-ph');
 				createIcon(ph, 'trophy', 22);
@@ -208,7 +208,7 @@ export class AwardsPane {
 				const imgSrc = rec && coverKey ? spaceIndex.resolveImageSrc(FormulaEngine.getRecordValue(rec, coverKey, space.formulas)) : null;
 				const poster = slot.createDiv('bc-aw-mini-poster');
 				if (imgSrc) {
-					poster.createEl('img', { attr: { src: imgSrc, alt: rec?.title ?? cat, loading: 'lazy', decoding: 'async' } });
+					poster.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: rec?.title ?? cat, src: imgSrc } });
 				} else if (rec) {
 					poster.createSpan({ text: rec.title.slice(0, 2).toUpperCase(), cls: 'bc-mono bc-aw-mini-ph' });
 				}
@@ -391,7 +391,7 @@ export class AwardsPane {
 
 			const posterBtn = col.createEl('button', { type: 'button', cls: 'bc-aw-cat-poster' });
 			if (src) {
-				posterBtn.createEl('img', { attr: { src, alt: rec?.title ?? cat, loading: 'lazy', decoding: 'async' } });
+				posterBtn.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: rec?.title ?? cat, src } });
 			} else {
 				const ph = posterBtn.createDiv('bc-aw-cat-empty-box');
 				createIcon(ph, 'plus', 18);

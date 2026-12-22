@@ -219,18 +219,30 @@ export default class CurioPlugin extends Plugin {
 
 		this.addSettingTab(new CurioSettingTab(this.app, this));
 
-		// Live cache invalidation on vault / metadata updates (targeted & debounced refresh)
-		const scheduleFileRefresh = (file?: TAbstractFile, oldPath?: string) => {
-			if (!this.spaceIndex.invalidateFile(file, oldPath)) return;
+		// Live cache invalidation on vault / metadata updates (incremental O(1) patch + adaptive burst debounce)
+		let burstCount = 0;
+		let lastBurstAt = 0;
+		const scheduleFileRefresh = (
+			file?: TAbstractFile,
+			oldPath?: string,
+			kind: 'changed' | 'create' | 'delete' | 'rename' = 'changed',
+		) => {
+			const status = this.spaceIndex.handleFileChange(file, oldPath, kind);
+			if (status !== 'changed') return;
+			const now = Date.now();
+			burstCount = (now - lastBurstAt < 1600) ? burstCount + 1 : 1;
+			lastBurstAt = now;
+			const delayMs = burstCount >= 4 ? 2500 : 1200;
 			if (this.refreshTimer) window.clearTimeout(this.refreshTimer);
 			this.refreshTimer = window.setTimeout(() => {
 				this.refreshTimer = null;
+				burstCount = 0;
 				for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_CURIO)) {
 					if (leaf.view instanceof CurioStudioView) {
 						leaf.view.requestExternalRefresh();
 					}
 				}
-			}, 1200);
+			}, delayMs);
 		};
 
 		this.registerEvent(this.app.workspace.on('css-change', () => {
@@ -238,9 +250,9 @@ export default class CurioPlugin extends Plugin {
 				this.refreshLiveTheme();
 			}
 		}));
-		this.registerEvent(this.app.metadataCache.on('changed', file => scheduleFileRefresh(file)));
-		this.registerEvent(this.app.vault.on('create', file => scheduleFileRefresh(file)));
-		this.registerEvent(this.app.vault.on('delete', file => scheduleFileRefresh(file)));
+		this.registerEvent(this.app.metadataCache.on('changed', file => scheduleFileRefresh(file, undefined, 'changed')));
+		this.registerEvent(this.app.vault.on('create', file => scheduleFileRefresh(file, undefined, 'create')));
+		this.registerEvent(this.app.vault.on('delete', file => scheduleFileRefresh(file, undefined, 'delete')));
 		this.registerEvent(this.app.vault.on('rename', (file, oldPath) => {
 			let changed = false;
 			for (const space of this.settings.spaces) {
@@ -271,7 +283,7 @@ export default class CurioPlugin extends Plugin {
 			if (changed) {
 				void this.saveSettings(false);
 			}
-			scheduleFileRefresh(file, oldPath);
+			scheduleFileRefresh(file, oldPath, 'rename');
 		}));
 
 		this.registerEvent(this.app.workspace.on('active-leaf-change', leaf => {

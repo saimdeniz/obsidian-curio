@@ -243,7 +243,7 @@ export class SideInspector {
 				onClose: () => this.close(),
 			});
 
-			// ── Shared Frontmatter Writer (Per-File Queue) ─────────────────
+			// ── Shared Frontmatter Writer (Routed via SpaceIndex Per-File Queue) ──
 			const writeProp = async (key: string, nextValue: unknown, rerenderSelf = true): Promise<void> => {
 				const targetPath = rec.filePath;
 				await this.enqueueFileWrite(targetPath, async () => {
@@ -252,20 +252,19 @@ export class SideInspector {
 						new Notice(t('err_save_prop_not_found', { key }));
 						return;
 					}
-					try {
-						await this.app.fileManager.processFrontMatter(abstract, (fm: Record<string, unknown>) => {
-							if (nextValue === '' || nextValue === undefined) delete fm[key];
-							else fm[key] = nextValue;
-						});
-					} catch (err) {
-						console.error('[Curio] Failed to update frontmatter:', err);
-						new Notice(t('err_save_prop_failed', { key, err: err instanceof Error ? err.message : String(err) }));
+					const ok = await this.spaceIndex.updateNoteProperty(targetPath, key, nextValue, { quiet: true });
+					if (!ok) {
+						new Notice(t('err_save_prop_failed', { key, err: 'write failed' }));
 						return;
 					}
-					if (nextValue === '' || nextValue === undefined) delete rec.fields[key];
-					else rec.fields[key] = nextValue;
+					const shouldDelete =
+						nextValue === ''
+						|| nextValue === undefined
+						|| nextValue === null
+						|| (Array.isArray(nextValue) && nextValue.length === 0);
+					if (shouldDelete) delete rec.fields[key];
+					else rec.fields[key] = Array.isArray(nextValue) ? [...(nextValue as unknown[])] : nextValue;
 					draftKeysByFile.get(targetPath)?.delete(key);
-					this.spaceIndex.invalidate(space.id);
 					new Notice(t('inspector_saved'), 1200);
 					onRecordMutated();
 					if (rerenderSelf && this.isOpen() && records[curIdx]?.filePath === targetPath) {

@@ -469,7 +469,7 @@ export class CollectionPane {
 					const rawImg = coverKey ? FormulaEngine.getRecordValue(entry.rec, coverKey, space.formulas) : null;
 					const src = rawImg ? spaceIndex.resolveImageSrc(rawImg) : null;
 					if (src) {
-						thumb.createEl('img', { attr: { src, alt: entry.rec.title, loading: 'lazy', decoding: 'async' } });
+						thumb.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: entry.rec.title, src } });
 					} else {
 						thumb.createSpan({ text: entry.rec.title.slice(0, 2).toUpperCase(), cls: 'bc-display' });
 					}

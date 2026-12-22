@@ -71,6 +71,7 @@ export function renderDiaryInProgressSection(params: {
 	allOrdered: VaultRecord[];
 	coverKey: string | undefined;
 	ruleLabel: string;
+	collapsed?: boolean;
 	showAllInProgress: boolean;
 	fmtShort: (d: Date) => string;
 	today: Date;
@@ -80,6 +81,7 @@ export function renderDiaryInProgressSection(params: {
 	columns: DiaryColumnMeta[];
 	onOpenInspector: (space: SpaceConfig, records: VaultRecord[], filePath: string) => void;
 	onConfigureRule?: (anchor: HTMLElement) => void;
+	onToggleCollapse?: () => void;
 	onExpandAll: () => void;
 }): void {
 	const {
@@ -91,6 +93,7 @@ export function renderDiaryInProgressSection(params: {
 		allOrdered,
 		coverKey,
 		ruleLabel,
+		collapsed = false,
 		showAllInProgress,
 		fmtShort,
 		today,
@@ -100,6 +103,7 @@ export function renderDiaryInProgressSection(params: {
 		columns,
 		onOpenInspector,
 		onConfigureRule,
+		onToggleCollapse,
 		onExpandAll,
 	} = params;
 
@@ -123,15 +127,31 @@ export function renderDiaryInProgressSection(params: {
 				onConfigureRule(cfgBtn);
 			};
 		}
+		if (onToggleCollapse) {
+			const togBtn = target.createEl('button', {
+				type: 'button',
+				cls: 'bc-otd-collapse-btn bc-mono',
+				attr: { 'aria-label': collapsed ? 'Expand' : 'Collapse' },
+			});
+			createIcon(togBtn, collapsed ? 'chevron-down' : 'chevron-up', 14);
+			togBtn.onclick = (e) => {
+				e.stopPropagation();
+				onToggleCollapse();
+			};
+		}
 	};
 
 	// 1. Poster History Layout — native Poster Cards strip (identical to On This Day & day groups!)
 	if (layout === 'posters') {
 		applyPosterDisplayVars(parent, 'hist', resolveSpacePosterStyle(space, space.features.diaryPosterStyle));
-		const sec = parent.createDiv('bc-hist-day-group bc-otd-poster-group');
+		const sec = parent.createDiv(`bc-hist-day-group bc-otd-poster-group${collapsed ? ' is-collapsed' : ''}`);
 		const head = sec.createDiv('bc-hist-day-head bc-otd-rule-head');
 
 		const left = head.createDiv('bc-hist-day-left');
+		if (onToggleCollapse) {
+			left.classList.add('bc-diary-inprog-clickable');
+			left.onclick = onToggleCollapse;
+		}
 		const ico = createIcon(left, 'circle-dot', 14, 'bc-otd-rule-ico');
 		ico.classList.add('bc-s-201');
 		left.createSpan({ text: t('diary_in_progress'), cls: 'bc-otd-poster-title bc-display' });
@@ -139,6 +159,8 @@ export function renderDiaryInProgressSection(params: {
 
 		const right = head.createDiv('bc-diary-inprog-head-right');
 		appendRuleControls(right);
+
+		if (collapsed) return;
 
 		const strip = sec.createDiv('bc-hist-poster-strip');
 		const showRating = Boolean(space.features.diaryRatingField);
@@ -168,15 +190,21 @@ export function renderDiaryInProgressSection(params: {
 	}
 
 	// 2. Broadsheet Ledger Layout — exact column alignment with `On This Day` & Ledger rows below
-	const sec = parent.createDiv('bc-diary-section bc-otd-ledger-sec');
+	const sec = parent.createDiv(`bc-diary-section bc-otd-ledger-sec${collapsed ? ' is-collapsed' : ''}`);
 	const head = sec.createDiv('bc-otd-ledger-head');
 	const headLeft = head.createSpan('bc-otd-head-left bc-mono');
+	if (onToggleCollapse) {
+		headLeft.classList.add('bc-diary-inprog-clickable');
+		headLeft.onclick = onToggleCollapse;
+	}
 	createIcon(headLeft, 'circle-dot', 13);
 	headLeft.createSpan({ text: t('diary_in_progress'), cls: 'bc-otd-title' });
 	headLeft.createSpan({ text: String(inProgress.length), cls: 'bc-otd-cnt' });
 
 	const headRight = head.createSpan('bc-otd-head-right bc-mono');
 	appendRuleControls(headRight);
+
+	if (collapsed) return;
 
 	const ledgerWrap = sec.createDiv('bc-diary-ledger-scroll bc-scroll');
 	const ledger = ledgerWrap.createDiv('bc-diary-ledger');
