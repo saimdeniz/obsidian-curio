@@ -69,6 +69,7 @@ export class RecordsPane {
 	private lastSpaceId = '';
 	private lastPageScopeKey = '';
 	private pickPool: { space: SpaceConfig; items: VaultRecord[] } | null = null;
+	private activeSelectionInfo: { spaceId: string; label: string; isFiltered: boolean } | null = null;
 	private lastPickedPath: string | null = null;
 
 	constructor(private cb: RecordsPaneCallbacks) {}
@@ -136,6 +137,15 @@ export class RecordsPane {
 		} else {
 			this.transientFilter = null;
 		}
+	}
+
+	getActiveSelection(space: SpaceConfig): { records: VaultRecord[]; label: string } | null {
+		if (!this.pickPool || this.pickPool.space.id !== space.id) return null;
+		const info = this.activeSelectionInfo?.spaceId === space.id ? this.activeSelectionInfo : null;
+		return {
+			records: this.pickPool.items,
+			label: info?.label ?? `${space.name} · ${t('nav_records')}`,
+		};
 	}
 
 	render(container: HTMLElement): void {
@@ -225,7 +235,29 @@ export class RecordsPane {
 
 		const sorted = applySearch(this.searchQuery);
 		const groups = QueryEngine.groupRecords(sorted, effectiveGroupBy, t('base_empty_group'), space.formulas);
+		const updateActiveSelectionInfo = (items: VaultRecord[]) => {
+			const parts: string[] = [];
+			if (hasTransientFilter && this.transientFilter) {
+				const tfLabel = this.transientFilter.label
+					|| this.transientFilter.rules
+						.map(r => `${r.property} ${t(`op_${r.operator}` as I18nKey)}${r.value ? ` ${r.value}` : ''}`)
+						.join(' & ');
+				if (tfLabel) parts.push(tfLabel);
+			} else if (activeView.name && (items.length < allRecords.length || activeView.name.toLowerCase() !== 'all')) {
+				parts.push(activeView.name);
+			}
+			const sq = this.searchQuery.trim();
+			if (sq) parts.push(`"${sq}"`);
+			const isFiltered = items.length < allRecords.length || parts.length > 0;
+			const suffix = parts.length > 0 ? ` (${parts.join(' · ')})` : '';
+			this.activeSelectionInfo = {
+				spaceId: space.id,
+				label: `${space.name} · ${t('nav_records')}${suffix}`,
+				isFiltered,
+			};
+		};
 		this.pickPool = { space, items: sorted };
+		updateActiveSelectionInfo(sorted);
 
 		this.clearObservers();
 		if (this.searchRaf !== null) { (this.rafWin ?? window).cancelAnimationFrame(this.searchRaf); this.searchRaf = null; }
@@ -589,6 +621,7 @@ export class RecordsPane {
 			const nextSorted = applySearch(this.searchQuery);
 			const nextGroups = QueryEngine.groupRecords(nextSorted, effectiveGroupBy, t('base_empty_group'), space.formulas);
 			this.pickPool = { space, items: nextSorted };
+			updateActiveSelectionInfo(nextSorted);
 			renderResults(nextSorted, nextGroups);
 		};
 

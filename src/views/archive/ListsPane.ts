@@ -18,6 +18,7 @@ import {
 	createIcon,
 	renderPaginationBar,
 } from '../../ui/primitives';
+import type { CurioActiveSelectionSource } from '../../core/ExtensionRegistry';
 import { formatLocaleNumber, t } from '../../i18n';
 
 export interface ListsPaneCallbacks {
@@ -80,6 +81,7 @@ function evaluateListProgress(
  */
 export class ListsPane {
 	private activeListId: string | null = null;
+	private pendingListOverride = false;
 	private kindFilter: 'all' | 'static' | 'dynamic' = 'all';
 	private viewMode: ListsViewMode = 'showcase';
 	private listSearch = '';
@@ -88,6 +90,7 @@ export class ListsPane {
 	private detailSort: ListDetailSort = 'rank';
 	private detailPage = 1;
 	private lastSpaceId = '';
+	private lastDetailSelection: { spaceId: string; listId: string; listName: string; records: VaultRecord[] } | null = null;
 	private lastHeroRightHost?: HTMLElement;
 	private observers: IntersectionObserver[] = [];
 	private searchRaf: number | null = null;
@@ -111,8 +114,21 @@ export class ListsPane {
 		return this.activeListId;
 	}
 
+	public getActiveSelection(space: SpaceConfig): { records: VaultRecord[]; label: string; source: CurioActiveSelectionSource } | null {
+		if (!this.activeListId || !this.lastDetailSelection) return null;
+		if (this.lastDetailSelection.spaceId !== space.id || this.lastDetailSelection.listId !== this.activeListId) return null;
+		const q = this.detailSearch.trim();
+		const suffix = q ? ` ("${q}")` : '';
+		return {
+			records: this.lastDetailSelection.records,
+			label: `${space.name} · ${this.lastDetailSelection.listName}${suffix}`,
+			source: 'list',
+		};
+	}
+
 	public setActiveListId(id: string | null): void {
 		this.activeListId = id;
+		this.pendingListOverride = true;
 		this.detailEditOpen = false;
 		this.detailPage = 1;
 	}
@@ -126,12 +142,15 @@ export class ListsPane {
 
 		if (this.lastSpaceId !== space.id) {
 			this.lastSpaceId = space.id;
-			this.activeListId = null;
+			if (!this.pendingListOverride) {
+				this.activeListId = null;
+			}
 			this.listSearch = '';
 			this.detailEditOpen = false;
 			this.detailSearch = '';
 			this.detailPage = 1;
 		}
+		this.pendingListOverride = false;
 
 		if (!space.lists) space.lists = [];
 		const allRecords = spaceIndex.getBaseRecords(space);
@@ -148,6 +167,7 @@ export class ListsPane {
 			this.renderDetail(wrap, container, space, activeList, allRecords, schema, recByPath, coverKey, heroRightHost);
 			return;
 		}
+		this.lastDetailSelection = null;
 
 		const rerender = () => {
 			container.empty();
@@ -723,6 +743,13 @@ export class ListsPane {
 			} else if (this.detailSort === 'rating') {
 				listPool.sort((a, b) => (b.rating?.stars ?? -1) - (a.rating?.stars ?? -1) || a.origIdx - b.origIdx);
 			}
+
+			this.lastDetailSelection = {
+				spaceId: space.id,
+				listId: list.id,
+				listName: list.name,
+				records: listPool.map(x => x.rec),
+			};
 
 			if (!listPool.length) {
 				gridHost.createDiv({ text: t('empty_records'), cls: 'bc-empty-state bc-empty-desc' });

@@ -1,3 +1,4 @@
+import { getIconIds } from 'obsidian';
 import { createIcon } from '../../ui/primitives';
 import { t } from '../../i18n';
 
@@ -120,11 +121,13 @@ export function renderLucideIconPicker(params: LucideIconPickerParams): void {
 			noneBtn.onclick = () => onSelect('');
 		}
 
-		const matches = q
+		const curatedMatches = q
 			? CURATED_ICONS.filter(ic => ic.id.includes(q) || ic.tags.includes(q))
 			: CURATED_ICONS;
 
-		for (const ic of matches) {
+		const shownIds = new Set<string>();
+		for (const ic of curatedMatches) {
+			shownIds.add(ic.id);
 			const btn = grid.createEl('button', {
 				type: 'button',
 				cls: `bc-cs-icon-cell${value === ic.id ? ' is-active' : ''}`,
@@ -134,8 +137,34 @@ export function renderLucideIconPicker(params: LucideIconPickerParams): void {
 			btn.onclick = () => onSelect(ic.id);
 		}
 
-		// Allow picking ANY valid Obsidian Lucide icon name directly when typed
-		if (q && /^[a-z0-9-]+$/.test(q) && !matches.some(m => m.id === q)) {
+		// When searching, also scan Obsidian's full built-in Lucide icon library (`getIconIds()`)
+		if (q.length >= 2) {
+			let allObsidianIcons: string[];
+			try {
+				allObsidianIcons = getIconIds();
+			} catch {
+				allObsidianIcons = [];
+			}
+			let extraCount = 0;
+			for (const rawId of allObsidianIcons) {
+				const cleanId = rawId.startsWith('lucide-') ? rawId.slice(7) : rawId;
+				if (shownIds.has(cleanId)) continue;
+				if (!cleanId.toLowerCase().includes(q)) continue;
+				shownIds.add(cleanId);
+				const btn = grid.createEl('button', {
+					type: 'button',
+					cls: `bc-cs-icon-cell${value === cleanId ? ' is-active' : ''}`,
+					attr: { title: cleanId, 'aria-label': cleanId },
+				});
+				createIcon(btn, cleanId, 14);
+				btn.onclick = () => onSelect(cleanId);
+				extraCount++;
+				if (extraCount >= 48) break;
+			}
+		}
+
+		// Allow picking ANY custom Lucide icon name directly when typed
+		if (q && /^[a-z0-9-]+$/.test(q) && !shownIds.has(q)) {
 			const customBtn = grid.createEl('button', {
 				type: 'button',
 				cls: `bc-cs-icon-cell is-custom${value === q ? ' is-active' : ''}`,

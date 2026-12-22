@@ -1,5 +1,6 @@
 import type {
 	FilterOperator,
+	ProfileHeroTimeRange,
 	ProfileShowcaseConfig,
 	PropertyDescriptor,
 	SpaceConfig,
@@ -13,7 +14,13 @@ import { formatScaledNumber, resolvePropertyFormat } from '../../core/NumberForm
 import { extractRecordRating, getSpaceRatingConfig } from '../../core/RatingUtils';
 import { getSpaceFavorites } from '../../core/FavoritesUtils';
 import { distribution } from '../../core/aggregation/CategoryAggregator';
-import { createEditorialDropdown, createEditorialToggle } from '../../ui/primitives';
+import {
+	closePopoverForHost,
+	createAnchoredPopover,
+	createEditorialDropdown,
+	createEditorialToggle,
+	createIcon,
+} from '../../ui/primitives';
 import { formatLocaleNumber, t, tList } from '../../i18n';
 import { getCategoryCandidateFields } from '../home/HomeHelpers';
 
@@ -47,9 +54,50 @@ function formatNumericFieldVal(space: SpaceConfig, field: string, value: number)
 	return fmt ? formatScaledNumber(value, fmt, { compact: false }) : formatNumberCompact(value, 1);
 }
 
+function filterRecordsByHeroRange(
+	records: VaultRecord[],
+	range: ProfileHeroTimeRange,
+	dateKey: string | undefined,
+	formulas: Record<string, string>,
+): { scoped: VaultRecord[]; activeDays: number } {
+	if (!dateKey) return { scoped: records, activeDays: 0 };
+	const now = new Date();
+	const todayUtcMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+	const curYear = now.getUTCFullYear();
+	const dayMs = 86_400_000;
+	const minMs = range === 'week'
+		? todayUtcMs - 6 * dayMs
+		: range === 'month'
+			? todayUtcMs - 29 * dayMs
+			: -Infinity;
+
+	const scoped: VaultRecord[] = [];
+	const days = new Set<string>();
+	for (const rec of records) {
+		const d = extractDate(FormulaEngine.getRecordValue(rec, dateKey, formulas));
+		if (range === 'all') {
+			scoped.push(rec);
+			if (d) days.add(formatDateUTC(d));
+			continue;
+		}
+		if (!d) continue;
+		const dMs = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+		if (range === 'year') {
+			if (d.getUTCFullYear() === curYear) {
+				scoped.push(rec);
+				days.add(formatDateUTC(d));
+			}
+		} else if (dMs >= minMs && dMs <= todayUtcMs + dayMs) {
+			scoped.push(rec);
+			days.add(formatDateUTC(d));
+		}
+	}
+	return { scoped, activeDays: days.size };
+}
+
 /**
- * 1. Full-Bleed Atmospheric All-Time Hero Strip + 2-Col Latest Highlights Ribbon (WeTrakr Image 6).
- * 100% Zero-Hardcoded: Hero metric field, aggregation & label are user-configurable in Edit Mode.
+ * 1. Full-Bleed Atmospheric All-Time Hero Strip + Time-Range Switcher + 2-Col Latest Highlights Ribbon (WeTrakr).
+ * 100% Zero-Hardcoded: Hero metric field, date field, time window, aggregation & label are user-configurable.
  */
 export function renderProfileAllTimeHero(ctx: ProfileShowcaseContext): void {
 	const { parent, space, records, schema, editMode, onSaveAndRerender, onOpenInspector } = ctx;
@@ -57,30 +105,47 @@ export function renderProfileAllTimeHero(ctx: ProfileShowcaseContext): void {
 	if (cfg.showAllTimeHero === false && !editMode) return;
 
 	const numericProps = schema.filter(p => (p.kind === 'note' || p.kind === 'formula') && p.type === 'number');
+	const dateProps = schema.filter(p => p.type === 'date');
 	const heroField = cfg.heroMetricField !== undefined ? cfg.heroMetricField : pickDefaultNumericField(space, schema);
 	const heroAgg = cfg.heroMetricAgg ?? (heroField ? 'sum' : 'count');
-	const heroLabel = cfg.heroMetricLabel?.trim() || (heroField ? `${t('scope_library')} · ${heroField}` : t('scope_library'));
+	const dateKey = cfg.heroDateField || space.features.diaryEndDate || space.roles.primaryDate || space.features.diaryStartDate || dateProps[0]?.key;
+	const activeRange: ProfileHeroTimeRange = dateKey ? (cfg.heroTimeRange ?? 'all') : 'all';
 
-	// Compute hero value
-	let heroValText = formatLocaleNumber(records.length);
-	let heroSubText = `${formatLocaleNumber(records.length)} ${t('home_total_records')}`;
+	const rangeLabelMap: Record<ProfileHeroTimeRange, string> = {
+		week: t('prof_range_week'),
+		month: t('prof_range_month'),
+		year: t('prof_range_year'),
+		all: t('prof_range_all'),
+	};
+	const heroLabel = cfg.heroMetricLabel?.trim()
+		|| (heroField ? `${rangeLabelMap[activeRange]} · ${heroField}` : rangeLabelMap[activeRange]);
+
+	const { scoped: scopedRecords, activeDays } = filterRecordsByHeroRange(records, activeRange, dateKey, space.formulas);
+
+	// Compute hero value on scoped records
+	let heroValText = formatLocaleNumber(scopedRecords.length);
+	let heroSubText = `${formatLocaleNumber(scopedRecords.length)} ${t('home_total_records')}`;
 	if (heroField && heroAgg !== 'count') {
-		const stats = Aggregator.numericStats(records, heroField, space.formulas);
+		const stats = Aggregator.numericStats(scopedRecords, heroField, space.formulas);
 		const numVal = heroAgg === 'avg' ? stats.avg : stats.sum;
 		heroValText = formatNumericFieldVal(space, heroField, numVal);
-		heroSubText = `${heroField} · ${heroAgg} · ${formatLocaleNumber(records.length)} ${t('home_total_records')}`;
+		heroSubText = `${heroField} · ${heroAgg} · ${formatLocaleNumber(scopedRecords.length)} ${t('home_total_records')}`;
 	}
 
-	// Compact secondary Space counters
-	const favCount = getSpaceFavorites(space, records).length;
+	// Compact secondary Space counters (computed on scoped window)
+	const favCount = getSpaceFavorites(space, scopedRecords).length;
 	const { field: ratingKey, scale: ratingScale } = getSpaceRatingConfig(space);
+	const loggedKey = space.features.diaryEndDate || space.roles.primaryDate;
+	let loggedCount = 0;
 	let ratedCount = 0;
 	let ratedSum = 0;
 	let topRatedRec: { rec: VaultRecord; raw: number; stars: number } | null = null;
-	const dateKey = space.features.diaryEndDate || space.roles.primaryDate;
 	let latestRec: { rec: VaultRecord; date: Date; iso: string } | null = null;
 
-	for (const rec of records) {
+	for (const rec of scopedRecords) {
+		if (loggedKey && extractDate(FormulaEngine.getRecordValue(rec, loggedKey, space.formulas))) {
+			loggedCount++;
+		}
 		const r = extractRecordRating(rec, space);
 		if (r) {
 			ratedCount++;
@@ -97,7 +162,7 @@ export function renderProfileAllTimeHero(ctx: ProfileShowcaseContext): void {
 		}
 	}
 
-	// Band 1: Full-Bleed All-Time Atmospheric Hero
+	// Band 1: Full-Bleed Atmospheric Hero
 	const band = parent.createDiv('bc-prof-hero-band bc-fullbleed-band');
 	if (editMode) {
 		const eBar = band.createDiv('bc-prof-inline-cfg');
@@ -152,8 +217,7 @@ export function renderProfileAllTimeHero(ctx: ProfileShowcaseContext): void {
 
 	band.createDiv({ text: heroLabel, cls: 'bc-prof-hero-eyebrow bc-mono' });
 	band.createDiv({ text: heroValText, cls: 'bc-prof-hero-big bc-display' });
-	const bioClean = ctx.bio?.trim();
-	band.createDiv({ text: bioClean ? `${bioClean} · ${heroSubText}` : heroSubText, cls: 'bc-prof-hero-sub bc-mono' });
+	band.createDiv({ text: heroSubText, cls: 'bc-prof-hero-sub bc-mono' });
 
 	const miniRow = band.createDiv('bc-prof-mini-row');
 	const addMini = (val: string, lbl: string) => {
@@ -161,13 +225,72 @@ export function renderProfileAllTimeHero(ctx: ProfileShowcaseContext): void {
 		m.createDiv({ text: val, cls: 'bc-prof-mini-val bc-mono' });
 		m.createDiv({ text: lbl, cls: 'bc-prof-mini-lbl' });
 	};
-	addMini(formatLocaleNumber(records.length), space.name);
+	addMini(formatLocaleNumber(scopedRecords.length), space.name);
+	if (loggedKey && loggedCount > 0 && loggedCount !== scopedRecords.length) {
+		addMini(formatLocaleNumber(loggedCount), t('prof_logged_short'));
+	}
 	if (ratingKey) {
 		addMini(formatLocaleNumber(ratedCount), t('nav_ratings'));
 		if (ratedCount > 0) addMini(`${(ratedSum / ratedCount).toFixed(2)} / ${ratingScale}`, t('home_avg_rating'));
 	}
 	addMini(formatLocaleNumber(favCount), t('prof_favorites'));
+	if (dateKey) addMini(formatLocaleNumber(activeDays), t('prof_active_days'));
 	if (space.lists?.length) addMini(formatLocaleNumber(space.lists.length), t('nav_lists'));
+
+	// Time-Range Segmented Switcher (WeTrakr: LAST WEEK | LAST MONTH | THIS YEAR | ALL TIME + date field picker)
+	if (dateKey) {
+		const rangeRow = band.createDiv('bc-prof-range-row');
+		const seg = rangeRow.createDiv('bc-prof-range-seg bc-mono');
+		const ranges: ProfileHeroTimeRange[] = ['week', 'month', 'year', 'all'];
+		for (const r of ranges) {
+			const b = seg.createEl('button', {
+				type: 'button',
+				text: rangeLabelMap[r],
+				cls: 'bc-prof-range-btn',
+			});
+			b.dataset.active = String(activeRange === r);
+			b.onclick = () => {
+				if (activeRange === r) return;
+				cfg.heroTimeRange = r;
+				void onSaveAndRerender();
+			};
+		}
+
+		if (dateProps.length > 1) {
+			const cfgBtn = rangeRow.createEl('button', {
+				type: 'button',
+				cls: 'bc-prof-range-cfg-btn',
+				attr: { 'aria-label': `${t('prof_hero_date_field')}: ${dateKey}`, title: `${t('prof_hero_date_field')}: ${dateKey}` },
+			});
+			createIcon(cfgBtn, 'sliders-horizontal', 13);
+			cfgBtn.onclick = (e) => {
+				e.stopPropagation();
+				const popKey = `prof-hero-date-${space.id}`;
+				if (closePopoverForHost(cfgBtn, popKey)) return;
+				const { el: pop, close } = createAnchoredPopover({
+					host: cfgBtn,
+					key: popKey,
+					align: 'left',
+					width: '216px',
+					maxHeight: 280,
+				});
+				pop.addClass('bc-profile-flyout');
+				pop.createDiv({ text: t('prof_hero_date_field'), cls: 'bc-flyout-sec bc-mono' });
+				for (const dp of dateProps) {
+					const row = pop.createEl('button', { type: 'button', cls: 'bc-flyout-item' });
+					row.dataset.active = String(dp.key === dateKey);
+					const l = row.createSpan('bc-flyout-item-l');
+					createIcon(l, 'calendar', 13);
+					l.createSpan({ text: dp.key, cls: 'bc-mono' });
+					row.onclick = () => {
+						cfg.heroDateField = dp.key;
+						close();
+						void onSaveAndRerender();
+					};
+				}
+			};
+		}
+	}
 
 	// Band 2: Full-Bleed 2-Col Latest Highlights Ribbon
 	if (latestRec || topRatedRec) {

@@ -1,4 +1,4 @@
-import type { InspectorViewMode, SpaceConfig, SpaceListConfig, VaultRecord } from '../../types';
+import type { InspectorViewMode, SpaceConfig, SpaceListConfig, SpaceQuickAction, VaultRecord } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { isRecordFavorite, isYamlFavorite } from '../../core/FavoritesUtils';
 import { FormulaEngine } from '../../core/FormulaEngine';
@@ -102,11 +102,17 @@ export interface InspectorHeroParams {
 	onListsChanged?: () => void;
 	/** View History button anchored cleanly in the top-right corner of the Hero card. */
 	onOpenHistory?: () => void;
+	/** Zero-hardcoded Space-configured note-level Obsidian command shortcuts. */
+	quickActions?: { action: SpaceQuickAction; label: string }[];
+	onRunQuickAction?: (action: SpaceQuickAction) => void;
 }
 
 /** Renders Layer 1: Atmospheric Mini-Hero (cover with corner favorite badge, title, top-right List + History actions, path, 5★ rating) + Pinned Quick-Link Strip. */
 export function renderInspectorHero(params: InspectorHeroParams): HTMLElement {
-	const { body, rec, space, spaceIndex, writeProp, onToggleFavorite, onLinksChanged, onListsChanged, onOpenHistory } = params;
+	const {
+		body, rec, space, spaceIndex, writeProp, onToggleFavorite,
+		onLinksChanged, onListsChanged, onOpenHistory, quickActions, onRunQuickAction,
+	} = params;
 
 	const isFav = () => isRecordFavorite(space, rec);
 	const wireFavButton = (btn: HTMLButtonElement) => {
@@ -188,25 +194,71 @@ export function renderInspectorHero(params: InspectorHeroParams): HTMLElement {
 	}
 
 	const heroMeta = hero.createDiv('bc-insp-hero-info');
-	const titleRow = heroMeta.createDiv('bc-insp-title-row');
-	const h2 = titleRow.createDiv({ text: rec.title, cls: 'bc-display' });
-	h2.classList.add('bc-s-105');
 
-	// Fallback Favorite Heart next to title when note has no cover image
-	if (!coverSrc) {
-		const favBtn = titleRow.createEl('button', {
-			type: 'button',
-			cls: 'bc-insp-ico-btn bc-fav-heart-btn',
-		});
-		favBtn.classList.add('bc-s-107');
-		createIcon(favBtn, 'heart', 14);
-		wireFavButton(favBtn);
-	}
-
-	// Top-right Hero action group: Add to List + View History
+	// Top utility bar inside heroMeta: single-line truncated path on left + compact action icons on right
 	const showListsBtn = space.features.listsEnabled !== false;
-	if (showListsBtn || onOpenHistory) {
-		const heroActions = hero.createDiv('bc-insp-hero-actions');
+	const hasQuickActions = Boolean(quickActions && quickActions.length > 0 && onRunQuickAction);
+	const topMetaBar = heroMeta.createDiv('bc-insp-hero-topbar');
+	const pathEl = topMetaBar.createDiv({
+		text: rec.filePath,
+		cls: 'bc-mono bc-insp-hero-path',
+		attr: { title: rec.filePath },
+	});
+	void pathEl;
+
+	if (showListsBtn || onOpenHistory || hasQuickActions) {
+		const heroActions = topMetaBar.createDiv('bc-insp-hero-actions');
+
+		if (hasQuickActions && quickActions && onRunQuickAction) {
+			const inlineMax = quickActions.length > 4 ? 3 : quickActions.length;
+			const inlineList = quickActions.slice(0, inlineMax);
+			const overflowList = quickActions.slice(inlineMax);
+
+			for (const item of inlineList) {
+				const qaBtn = heroActions.createEl('button', {
+					type: 'button',
+					cls: 'bc-insp-ico-btn',
+					attr: { 'aria-label': item.label, title: item.label },
+				});
+				createIcon(qaBtn, item.action.icon || 'zap', 14);
+				qaBtn.onclick = (e) => {
+					e.stopPropagation();
+					onRunQuickAction(item.action);
+				};
+			}
+
+			if (overflowList.length > 0) {
+				const moreBtn = heroActions.createEl('button', {
+					type: 'button',
+					cls: 'bc-insp-ico-btn',
+					attr: { 'aria-label': t('qa_more_actions'), title: t('qa_more_actions') },
+				});
+				createIcon(moreBtn, 'more-horizontal', 14);
+				moreBtn.onclick = (e) => {
+					e.stopPropagation();
+					const popKey = `insp-qa-more-${rec.filePath}`;
+					if (closePopoverForHost(moreBtn, popKey)) return;
+					const { el: pop, close } = createAnchoredPopover({
+						host: moreBtn,
+						key: popKey,
+						align: 'right',
+						width: '236px',
+						maxHeight: 320,
+					});
+					pop.addClass('bc-profile-flyout');
+					for (const item of overflowList) {
+						const row = pop.createEl('button', { type: 'button', cls: 'bc-flyout-item' });
+						const l = row.createSpan('bc-flyout-item-l');
+						createIcon(l, item.action.icon || 'zap', 14);
+						l.createSpan({ text: item.label });
+						row.onclick = () => {
+							close();
+							onRunQuickAction(item.action);
+						};
+					}
+				};
+			}
+		}
 
 		if (showListsBtn) {
 			const staticLists = () => (space.lists ?? []).filter(l => l.kind === 'static');
@@ -351,8 +403,24 @@ export function renderInspectorHero(params: InspectorHeroParams): HTMLElement {
 		}
 	}
 
-	const pathEl = heroMeta.createDiv({ text: rec.filePath, cls: 'bc-mono' });
-	pathEl.classList.add('bc-s-106');
+	const titleRow = heroMeta.createDiv('bc-insp-title-row');
+	const h2 = titleRow.createDiv({
+		text: rec.title,
+		cls: 'bc-display bc-insp-hero-title',
+		attr: { title: rec.title },
+	});
+	void h2;
+
+	// Fallback Favorite Heart next to title when note has no cover image
+	if (!coverSrc) {
+		const favBtn = titleRow.createEl('button', {
+			type: 'button',
+			cls: 'bc-insp-ico-btn bc-fav-heart-btn',
+		});
+		favBtn.classList.add('bc-s-107');
+		createIcon(favBtn, 'heart', 14);
+		wireFavButton(favBtn);
+	}
 
 	// Interactive Click-to-Rate 5★ Control (when Space configures diaryRatingField)
 	const { field: ratingField, scale: ratingScale } = getSpaceRatingConfig(space);

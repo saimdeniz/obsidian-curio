@@ -11,6 +11,7 @@ import {
 	createEditorialDropdown,
 	renderPaginationBar,
 } from '../../ui/primitives';
+import type { CurioActiveSelectionSource } from '../../core/ExtensionRegistry';
 import { formatLocaleNumber, t } from '../../i18n';
 
 export interface RatingsPaneCallbacks {
@@ -52,6 +53,7 @@ export class RatingsPane {
 	private searchQuery = '';
 	private currentPage = 1;
 	private lastSpaceId = '';
+	private lastSelection: { spaceId: string; records: VaultRecord[] } | null = null;
 	private observers: IntersectionObserver[] = [];
 	private searchRaf: number | null = null;
 
@@ -68,6 +70,20 @@ export class RatingsPane {
 			window.cancelAnimationFrame(this.searchRaf);
 			this.searchRaf = null;
 		}
+	}
+
+	public getActiveSelection(space: SpaceConfig): { records: VaultRecord[]; label: string; source: CurioActiveSelectionSource } | null {
+		if (!this.lastSelection || this.lastSelection.spaceId !== space.id) return null;
+		const parts: string[] = [];
+		if (this.selectedBucket !== null) parts.push(`${this.selectedBucket.toFixed(1)}★`);
+		const q = this.searchQuery.trim();
+		if (q) parts.push(`"${q}"`);
+		const suffix = parts.length > 0 ? ` (${parts.join(' · ')})` : '';
+		return {
+			records: this.lastSelection.records,
+			label: `${space.name} · ${t('nav_ratings')}${suffix}`,
+			source: 'ratings',
+		};
 	}
 
 	public render(container: HTMLElement, heroRightHost?: HTMLElement): void {
@@ -333,6 +349,8 @@ export class RatingsPane {
 				if (this.sort === 'date_desc') return b.dateMs - a.dateMs || b.stars - a.stars;
 				return a.rec.title.localeCompare(b.rec.title);
 			});
+
+			this.lastSelection = { spaceId: space.id, records: list.map(e => e.rec) };
 
 			if (!list.length) {
 				const empty = resultsHost.createDiv('bc-empty-state');

@@ -7,6 +7,8 @@
  * @see ./ADDONS.md for full lifecycle, UI kit, and best-practice documentation.
  */
 
+import type { TFile } from 'obsidian';
+
 export type CurioLocaleCode = 'en' | 'tr';
 export type CurioThemeMode = 'dark' | 'light';
 export type CurioPropertyType = 'text' | 'number' | 'date' | 'boolean' | 'list';
@@ -250,6 +252,24 @@ export interface CurioSpaceViewExtension {
 	render: (ctx: CurioSpaceViewContext) => (() => void) | void;
 }
 
+export interface CurioTopBarActionContext {
+	container: HTMLElement;
+	space: CurioSpaceConfig;
+	records: CurioVaultRecord[];
+	activeView: CurioStudioViewMode;
+	ui: CurioSharedUI;
+	onOpenAddonSettings: (addonId?: string) => void;
+	onRefreshStudio: () => void;
+}
+
+export interface CurioTopBarActionExtension {
+	id: string;
+	addonId: string;
+	addonName: string;
+	matchesSpace?: (space: CurioSpaceConfig, records: CurioVaultRecord[]) => boolean;
+	render: (ctx: CurioTopBarActionContext) => (() => void) | void;
+}
+
 export interface CurioRecordFieldsExtension {
 	id: string;
 	addonId: string;
@@ -328,11 +348,22 @@ export interface CurioWidgetExtension {
 	}) => void;
 }
 
+export type CurioActiveSelectionSource = 'library' | 'list' | 'favorites' | 'ratings' | 'notes' | 'space';
+
+export interface CurioActiveSelection {
+	label: string;
+	source: CurioActiveSelectionSource;
+	spaceId: string;
+	spaceName: string;
+	files: TFile[];
+}
+
 export interface CurioExtensionAPI {
 	readonly version: number;
 	readonly ui: CurioSharedUI;
 	registerAddon: (manifest: CurioAddonManifest) => () => void;
 	registerSpaceView: (ext: CurioSpaceViewExtension) => () => void;
+	registerTopBarAction: (ext: CurioTopBarActionExtension) => () => void;
 	registerRecordFields: (ext: CurioRecordFieldsExtension) => () => void;
 	registerIndexMetric: (ext: CurioIndexMetricExtension) => () => void;
 	registerInspectorSection: (ext: CurioInspectorExtension) => () => void;
@@ -345,6 +376,8 @@ export interface CurioExtensionAPI {
 		drilldownFilter?: CurioDrilldownFilter | null,
 	) => void;
 	openAddonSettings: (addonId?: string) => void;
+	getInspectedFile: () => TFile | null;
+	getActiveSelection: () => CurioActiveSelection | null;
 	notifyDataChanged: () => void;
 }
 

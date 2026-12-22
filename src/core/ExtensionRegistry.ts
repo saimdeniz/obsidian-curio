@@ -27,6 +27,7 @@ import {
 	renderPaginationBar,
 	setButtonContent,
 } from '../ui/primitives';
+import type { TFile } from 'obsidian';
 import type { SharedCollectionViewOptions } from '../views/records/CollectionViewHost';
 
 export interface CurioThemeSnapshot {
@@ -194,11 +195,46 @@ export interface CurioRecordFieldsExtension {
 	resolve: (record: VaultRecord, space: SpaceConfig) => Record<string, unknown> | null;
 }
 
+export interface CurioTopBarActionContext {
+	container: HTMLElement;
+	space: SpaceConfig;
+	records: VaultRecord[];
+	activeView: StudioViewMode;
+	ui: CurioSharedUI;
+	onOpenAddonSettings: (addonId?: string) => void;
+	onRefreshStudio: () => void;
+}
+
+/**
+ * Global Top Bar utility action provided by a Curio addon (mounted across all views when matched).
+ * Ideal for infrastructure/ingestion addons that operate on the active Space without needing a dedicated Addons tab.
+ */
+export interface CurioTopBarActionExtension {
+	id: string;
+	addonId: string;
+	addonName: string;
+	matchesSpace?: (space: SpaceConfig, records: VaultRecord[]) => boolean;
+	render: (ctx: CurioTopBarActionContext) => (() => void) | void;
+}
+
+export type CurioActiveSelectionSource = 'library' | 'list' | 'favorites' | 'ratings' | 'notes' | 'space';
+
+export interface CurioActiveSelection {
+	/** Human-readable description of the current view/filter, e.g. "Games · Library (Favorites)". */
+	label: string;
+	source: CurioActiveSelectionSource;
+	spaceId: string;
+	spaceName: string;
+	/** Currently visible / filtered TFiles in this Curio view. */
+	files: TFile[];
+}
+
 export interface CurioExtensionAPI {
 	readonly version: number;
 	readonly ui: CurioSharedUI;
 	registerAddon: (manifest: CurioAddonManifest) => () => void;
 	registerSpaceView: (ext: CurioSpaceViewExtension) => () => void;
+	registerTopBarAction: (ext: CurioTopBarActionExtension) => () => void;
 	registerWidgetType: (ext: CurioWidgetExtension) => () => void;
 	registerIndexMetric: (ext: CurioIndexMetricExtension) => () => void;
 	registerInspectorSection: (ext: CurioInspectorExtension) => () => void;
@@ -208,6 +244,10 @@ export interface CurioExtensionAPI {
 	openAddonView: (addonViewId: string, params?: Record<string, string>, drilldownFilter?: DrilldownFilter | null) => void;
 	openAddonSettings: (addonId?: string) => void;
 	openStatsTab?: (spaceId: string, dashboardTabId?: string) => void;
+	/** Returns the TFile currently open inside Curio's Side Inspector (or null when closed). */
+	getInspectedFile: () => TFile | null;
+	/** Returns the TFiles currently visible in Curio's active Space/Library/Collection view (or null when closed). */
+	getActiveSelection: () => CurioActiveSelection | null;
 	notifyDataChanged: () => void;
 }
 
@@ -219,6 +259,7 @@ export interface CurioExtensionAPI {
 class CurioExtensionRegistry {
 	private addons = new Map<string, CurioAddonManifest>();
 	private spaceViews = new Map<string, CurioSpaceViewExtension>();
+	private topBarActions = new Map<string, CurioTopBarActionExtension>();
 	private widgets = new Map<string, CurioWidgetExtension>();
 	private indexMetrics = new Map<string, CurioIndexMetricExtension>();
 	private inspectorSections = new Map<string, CurioInspectorExtension>();
@@ -238,6 +279,7 @@ class CurioExtensionRegistry {
 	private openStatsTabHandler: (spaceId: string, dashboardTabId?: string) => void = () => {};
 	private collectionViewRenderer: (opts: SharedCollectionViewOptions) => () => void = () => () => {};
 	private listPaginationGetter: () => { mode: 'scroll' | 'pagination'; pageSize: number } = () => ({ mode: 'scroll', pageSize: 48 });
+	private inspectedFile: TFile | null = null;
 
 	readonly sharedUI: CurioSharedUI = {
 		createDropdown: createEditorialDropdown,
@@ -291,6 +333,13 @@ class CurioExtensionRegistry {
 					if (this.spaceViews.delete(ext.id)) this.emitChange();
 				};
 			},
+			registerTopBarAction: (ext) => {
+				this.topBarActions.set(ext.id, ext);
+				this.emitChange();
+				return () => {
+					if (this.topBarActions.delete(ext.id)) this.emitChange();
+				};
+			},
 			registerWidgetType: (ext) => {
 				this.widgets.set(ext.id, ext);
 				this.emitChange();
@@ -327,6 +376,8 @@ class CurioExtensionRegistry {
 			openAddonView: (addonViewId, params, drilldownFilter) => this.openAddonHandler(addonViewId, params, drilldownFilter),
 			openAddonSettings: (addonId) => this.openAddonSettingsHandler(addonId),
 			openStatsTab: (spaceId, dashboardTabId) => this.openStatsTabHandler(spaceId, dashboardTabId),
+			getInspectedFile: () => this.inspectedFile,
+			getActiveSelection: () => this.getActiveSelection(),
 			notifyDataChanged: () => this.emitChange(),
 		};
 	}
@@ -503,6 +554,17 @@ class CurioExtensionRegistry {
 		return out;
 	}
 
+	getTopBarActionsFor(space: SpaceConfig | null, records: VaultRecord[]): CurioTopBarActionExtension[] {
+		if (!space || this.topBarActions.size === 0) return [];
+		const out: CurioTopBarActionExtension[] = [];
+		for (const ext of this.topBarActions.values()) {
+			if (this.isAddonActiveForSpace(ext.addonId, space, records, ext.matchesSpace)) {
+				out.push(ext);
+			}
+		}
+		return out;
+	}
+
 	getRecordFieldsFor(space: SpaceConfig | null, records: VaultRecord[]): CurioRecordFieldsExtension[] {
 		if (!space || this.recordFields.size === 0) return [];
 		const out: CurioRecordFieldsExtension[] = [];
@@ -529,9 +591,41 @@ class CurioExtensionRegistry {
 		this.openAddonSettingsHandler(addonId);
 	}
 
+	private activeSelectionProvider: (() => CurioActiveSelection | null) | null = null;
+
+	setInspectedFile(file: TFile | null): void {
+		this.inspectedFile = file;
+	}
+
+	getInspectedFile(): TFile | null {
+		return this.inspectedFile;
+	}
+
+	setActiveSelectionProvider(provider: (() => CurioActiveSelection | null) | null): void {
+		this.activeSelectionProvider = provider;
+	}
+
+	clearActiveSelectionProvider(provider: () => CurioActiveSelection | null): void {
+		if (this.activeSelectionProvider === provider) {
+			this.activeSelectionProvider = null;
+		}
+	}
+
+	getActiveSelection(): CurioActiveSelection | null {
+		if (!this.activeSelectionProvider) return null;
+		try {
+			return this.activeSelectionProvider();
+		} catch {
+			return null;
+		}
+	}
+
 	clearAll(): void {
+		this.inspectedFile = null;
+		this.activeSelectionProvider = null;
 		this.addons.clear();
 		this.spaceViews.clear();
+		this.topBarActions.clear();
 		this.widgets.clear();
 		this.indexMetrics.clear();
 		this.inspectorSections.clear();

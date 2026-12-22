@@ -69,6 +69,11 @@ export class PaneSlotRegistry {
 		return this.activeView ? (this.slots.get(this.activeView)?.el ?? null) : null;
 	}
 
+	/** Returns the saved scrollTop for `view` (0 if never visited). */
+	getSavedScroll(view: StudioViewMode): number {
+		return this.slots.get(view)?.scrollTop ?? 0;
+	}
+
 	/**
 	 * Saves the scroll position of the outgoing view and hides its slot.
 	 * Call BEFORE any banner layout mutation changes scroll geometry.

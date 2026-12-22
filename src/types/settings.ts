@@ -288,8 +288,26 @@ export interface DashboardTabConfig {
 	insightProperty?: string;      // Optional Hero insight pill property key (''/undefined = Auto, '__none__' = Hidden)
 }
 
+export type ProfileHeroTimeRange = 'week' | 'month' | 'year' | 'all';
+
+export type ProfileShelfSource = 'diary_in_progress' | 'favorites' | 'property' | 'list' | 'recent_logged';
+export type ProfileShelfSort = 'default' | 'date_desc' | 'rating_desc' | 'title_asc';
+
+export interface ProfileShelfConfig {
+	id: string;
+	title?: string;            // Optional custom heading (e.g. "Currently Playing", "Hall of Fame", "Up Next")
+	source: ProfileShelfSource;
+	property?: string;         // When source === 'property': any frontmatter/formula property
+	value?: string;            // When source === 'property': matching value ('' = any non-empty)
+	listId?: string;           // When source === 'list': Space list ID
+	sort?: ProfileShelfSort;   // 'default' | 'date_desc' | 'rating_desc' | 'title_asc'
+	accentHue?: 1 | 2 | 3 | 4 | 5;
+}
+
 export interface ProfileShowcaseConfig {
 	showAllTimeHero?: boolean;          // Default: true (Full-Bleed All-Time Hero + Latest Highlights ribbon)
+	heroTimeRange?: ProfileHeroTimeRange; // Active time window on Profile Hero ('week' | 'month' | 'year' | 'all')
+	heroDateField?: string;             // Optional date field for Profile Hero time window (auto-falls back to diaryEndDate / primaryDate)
 	heroMetricField?: string;           // Any numeric property (e.g. playTime, pages) or '' for total count
 	heroMetricAgg?: 'sum' | 'avg' | 'count';
 	heroMetricLabel?: string;           // Custom display label
@@ -305,6 +323,27 @@ export interface ProfileShowcaseConfig {
 export interface PinnedLinkConfig {
 	property: string;
 	label?: string;
+}
+
+export interface SpaceQuickAction {
+	id: string;
+	/** Registered Obsidian command ID (e.g. 'obsidian-media-db:open-media-db-search-modal-with-game'). */
+	commandId: string;
+	/** Optional custom label / tooltip (falls back to live Obsidian command name). */
+	label?: string;
+	/** Optional Lucide icon ID (e.g. 'plus', 'refresh-cw', 'lock', 'clock'). */
+	icon?: string;
+	/** Top Bar only: group this command inside a shared quick-actions menu button instead of pinning it as its own icon. */
+	groupInMenu?: boolean;
+	/** Side Inspector only: open the inspected note in a tab before executing (for third-party plugins requiring an active MarkdownView). */
+	openNoteFirst?: boolean;
+}
+
+export interface SpaceQuickActionsConfig {
+	/** Commands bound to Curio's Top Bar Quick Action area (rendered side-by-side by default; items with `groupInMenu` share a compact popover button). */
+	topBar?: SpaceQuickAction[];
+	/** Commands bound to Curio's Side Inspector Hero quick action icons (next to Add to List & History). */
+	inspector?: SpaceQuickAction[];
 }
 
 export interface SpaceConfig {
@@ -342,12 +381,15 @@ export interface SpaceConfig {
 	homePosterStyle?: PosterDisplayConfig; // Optional Space override for Home Dashboard shelf cards
 	profileWidgets?: WidgetConfig[]; // Full Stats Widget Engine widgets embedded on Profile!
 	profileBentoItems?: ProfileBentoItem[]; // Optional 1–6 customizable Profile Bento cards (default: 4 built-in presets)
-	profileShowBento?: boolean;      // Default: true
-	profileShowFavorites?: boolean;  // Default: true
+	profileShowBento?: boolean;      // Legacy optional bento flag (preserved for backup compatibility)
+	profileShowInProgress?: boolean; // Legacy optional flag (auto-migrated into profileShelves)
+	profileShowFavorites?: boolean;  // Legacy optional flag (auto-migrated into profileShelves)
+	profileShelves?: ProfileShelfConfig[]; // Zero-hardcoded customizable Profile poster shelves
 	profileShowcase?: ProfileShowcaseConfig; // Zero-hardcoded WeTrakr Profile Showcase settings
 	profileCategoryField?: string;   // Optional field for Profile Bento Top Category card
 	pinnedLinkProperties?: (string | PinnedLinkConfig)[]; // Up to 6 user-pinned URL properties with optional custom labels
 	inspectorPinnedReadouts?: string[]; // Up to 4 user-pinned formatted readout properties/formulas in SideInspector
+	quickActions?: SpaceQuickActionsConfig; // Zero-hardcoded Space-level Top Bar & Side Inspector Obsidian command shortcuts
 	inspectorQuickCols?: 2 | 3 | 4; // Quick Fields grid column count (default: 2)
 	inspectorQuickFields?: string[]; // Custom Spotlight / Quick Fields in SideInspector v2
 	inspectorHiddenFields?: string[]; // Custom Technical / Hidden Fields in SideInspector v2

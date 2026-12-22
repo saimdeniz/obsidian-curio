@@ -361,8 +361,13 @@
 	overflow: hidden;
 	background: var(--bc-surface);
 	border-bottom: 1px solid var(--bc-border);
-	transition: height 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+	transition: height 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 	will-change: height;
+}
+
+.bc-profile-banner.is-no-anim,
+.bc-profile-banner.is-no-anim * {
+	transition: none;
 }
 
 .bc-profile-banner.is-expanded { height: 440px; }
@@ -400,16 +405,21 @@
 	z-index: 2;
 	height: 100%;
 	width: 100%;
-	padding: 16px 24px;
+	padding: 16px 24px 20px;
 	display: flex;
 	align-items: flex-end;
 	justify-content: space-between;
 	gap: 16px;
+	transition: padding 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .bc-profile-banner.is-compact .bc-profile-banner-inner {
-	align-items: center;
-	padding: 12px 24px;
+	align-items: flex-end;
+	padding: 16px 24px 44px;
+}
+
+.bc-profile-banner.is-compact .bc-hero-bio-inline {
+	display: none;
 }
 
 .bc-profile-banner-edit {
@@ -450,7 +460,7 @@
 	justify-content: center;
 	overflow: hidden;
 	flex-shrink: 0;
-	transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1), height 0.28s cubic-bezier(0.22, 1, 0.36, 1), font-size 0.28s ease;
+	transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1), height 0.24s cubic-bezier(0.22, 1, 0.36, 1), font-size 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .bc-hero-avatar.is-lg { width: 78px; height: 78px; font-size: 30px; }
@@ -459,7 +469,7 @@
 .bc-hero-avatar img { width: 100%; height: 100%; object-fit: cover; }
 
 .bc-hero-meta-col { min-width: 0; }
-.bc-hero-name { transition: font-size 0.24s ease; color: var(--bc-ink); line-height: 1.15; }
+.bc-hero-name { transition: font-size 0.24s cubic-bezier(0.22, 1, 0.36, 1); color: var(--bc-ink); line-height: 1.15; }
 .bc-hero-name.is-lg { font-size: 26px; }
 .bc-hero-name.is-sm { font-size: 19px; }
 
@@ -599,9 +609,13 @@
 	}
 	.bc-profile-banner.is-expanded { height: 300px; }
 	.bc-profile-banner.is-compact  { height: 112px; }
-	.bc-profile-banner-inner,
+	.bc-profile-banner-inner {
+		padding: 12px 14px 16px;
+		flex-wrap: wrap;
+		gap: 10px;
+	}
 	.bc-profile-banner.is-compact .bc-profile-banner-inner {
-		padding: 12px 14px;
+		padding: 12px 14px 36px;
 		flex-wrap: wrap;
 		gap: 10px;
 	}
@@ -617,9 +631,12 @@
 @container curio (max-width: 480px) {
 	.bc-profile-banner.is-expanded { height: 240px; }
 	.bc-profile-banner.is-compact  { height: 96px; }
-	.bc-profile-banner-inner,
+	.bc-profile-banner-inner {
+		padding: 10px 12px 12px;
+		gap: 8px;
+	}
 	.bc-profile-banner.is-compact .bc-profile-banner-inner {
-		padding: 10px 12px;
+		padding: 10px 12px 30px;
 		gap: 8px;
 	}
 	.bc-hero-avatar.is-lg { width: 42px; height: 42px; font-size: 16px; }
@@ -654,7 +671,7 @@
 	z-index: 2;
 	transform: translateX(-50%) scaleX(var(--bc-sticker-flip, 1));
 	filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.35));
-	transition: opacity 0.2s ease, height 0.24s ease;
+	transition: opacity 0.2s ease, height 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .bc-banner-sticker-box {

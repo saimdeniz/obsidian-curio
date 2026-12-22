@@ -1035,3 +1035,304 @@
 	border-color: var(--bc-accent);
 	box-shadow: 0 0 0 1px var(--bc-accent);
 }
+
+/* ── Space Quick Actions Sub-Tab (Clean Single-Line Rows) ───────────────── */
+.bc-qa-section {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.bc-qa-section + .bc-qa-section {
+	margin-top: 14px;
+	padding-top: 16px;
+	border-top: 1px solid var(--bc-border);
+}
+
+.bc-qa-sec-head {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.bc-qa-sec-head-l {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+	flex: 1;
+}
+
+.bc-qa-sec-title-line {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.bc-qa-sec-title {
+	font-size: 12.5px;
+	font-weight: 700;
+	color: var(--bc-ink);
+}
+
+.bc-qa-sec-cnt {
+	font-size: 10px;
+	color: var(--bc-ink-faint);
+	padding: 1px 6px;
+	border-radius: var(--bc-radius);
+	background: var(--bc-surface-subtle);
+	border: 1px solid var(--bc-border);
+}
+
+.bc-qa-add-btn {
+	flex-shrink: 0;
+}
+
+.bc-qa-table {
+	display: flex;
+	flex-direction: column;
+	border: 1px solid var(--bc-border);
+	border-radius: var(--bc-radius);
+	background: var(--bc-surface-subtle);
+	overflow: hidden;
+}
+
+.bc-qa-empty {
+	padding: 14px;
+	font-size: 11px;
+	color: var(--bc-ink-faint);
+}
+
+.bc-qa-line {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 7px 10px;
+	border-bottom: 1px solid var(--bc-border);
+	transition: background-color 0.12s ease;
+}
+
+.bc-qa-line:last-child {
+	border-bottom: none;
+}
+
+.bc-qa-line:hover {
+	background: var(--bc-surface-elevated);
+}
+
+.curio-root.curio-root button.bc-qa-line-icon {
+	width: 28px;
+	height: 28px;
+	min-height: 28px;
+	padding: 0;
+	flex-shrink: 0;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: var(--bc-radius);
+	border: 1px solid var(--bc-border);
+	background: var(--bc-surface);
+	color: var(--bc-ink);
+	cursor: pointer;
+	box-shadow: none;
+	transition: border-color 0.12s ease, color 0.12s ease, background-color 0.12s ease;
+}
+
+.curio-root.curio-root button.bc-qa-line-icon:hover {
+	border-color: var(--bc-accent);
+	color: var(--bc-accent);
+	background: var(--bc-accent-soft);
+}
+
+.curio-root.curio-root input.bc-qa-line-input {
+	flex: 1;
+	min-width: 100px;
+	height: 28px;
+	padding: 0 7px;
+	border: 1px solid transparent;
+	border-radius: var(--bc-radius);
+	background: transparent;
+	color: var(--bc-ink);
+	font-size: 12.5px;
+	font-weight: 500;
+	box-shadow: none;
+	transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.curio-root.curio-root input.bc-qa-line-input:hover {
+	border-color: var(--bc-border);
+	background: var(--bc-surface);
+}
+
+.curio-root.curio-root input.bc-qa-line-input:focus {
+	outline: none;
+	border-color: var(--bc-accent);
+	background: var(--bc-surface);
+}
+
+.bc-qa-line-src {
+	font-size: 10px;
+	color: var(--bc-ink-faint);
+	padding: 2px 6px;
+	border-radius: var(--bc-radius);
+	background: var(--bc-surface);
+	border: 1px solid var(--bc-border);
+	white-space: nowrap;
+	flex-shrink: 0;
+}
+
+.bc-qa-line-ctrls {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	flex-shrink: 0;
+}
+
+.curio-root.curio-root button.bc-qa-pill-toggle {
+	height: 24px;
+	min-height: 24px;
+	padding: 0 7px;
+	gap: 4px;
+	display: inline-flex;
+	align-items: center;
+	border-radius: var(--bc-radius);
+	border: 1px solid var(--bc-border);
+	background: transparent;
+	color: var(--bc-ink-faint);
+	font-size: 10.5px;
+	font-weight: 500;
+	cursor: pointer;
+	box-shadow: none;
+	white-space: nowrap;
+	transition: border-color 0.12s ease, color 0.12s ease, background-color 0.12s ease;
+}
+
+.curio-root.curio-root button.bc-qa-pill-toggle:hover {
+	color: var(--bc-ink);
+	border-color: var(--bc-border-strong);
+}
+
+.curio-root.curio-root button.bc-qa-pill-toggle[data-active="true"] {
+	border-color: var(--bc-accent);
+	background: var(--bc-accent-soft);
+	color: var(--bc-accent);
+}
+
+.curio-root.curio-root button.bc-qa-mini-act {
+	width: 24px;
+	height: 24px;
+	min-height: 24px;
+	padding: 0;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: var(--bc-radius);
+	border: 1px solid transparent;
+	background: transparent;
+	color: var(--bc-ink-faint);
+	cursor: pointer;
+	box-shadow: none;
+}
+
+.curio-root.curio-root button.bc-qa-mini-act:hover:not(:disabled) {
+	color: var(--bc-ink);
+	background: var(--bc-surface);
+	border-color: var(--bc-border);
+}
+
+.curio-root.curio-root button.bc-qa-mini-act.is-danger:hover {
+	color: var(--bc-danger);
+	border-color: color-mix(in srgb, var(--bc-danger) 40%, transparent);
+}
+
+.curio-root.curio-root button.bc-qa-mini-act:disabled {
+	opacity: 0.3;
+	cursor: default;
+}
+
+.bc-qa-icon-pop {
+	padding: 8px;
+}
+
+.bc-qa-cmd-pop {
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+}
+
+.bc-qa-cmd-search {
+	padding: 8px;
+	border-bottom: 1px solid var(--bc-border);
+}
+
+.bc-qa-cmd-results {
+	display: flex;
+	flex-direction: column;
+	padding: 4px;
+	max-height: 290px;
+	overflow-y: auto;
+	gap: 2px;
+}
+
+.bc-qa-cmd-empty {
+	padding: 12px;
+	font-size: 11px;
+	color: var(--bc-ink-faint);
+	text-align: center;
+}
+
+.curio-root.curio-root button.bc-qa-cmd-opt {
+	width: 100%;
+	height: auto;
+	min-height: 30px;
+	padding: 6px 8px;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	border: 1px solid transparent;
+	border-radius: var(--bc-radius);
+	background: transparent;
+	color: var(--bc-ink);
+	font-size: 12px;
+	text-align: left;
+	cursor: pointer;
+	box-shadow: none;
+}
+
+.curio-root.curio-root button.bc-qa-cmd-opt:hover {
+	background: var(--bc-surface-elevated);
+	border-color: var(--bc-border);
+}
+
+.bc-qa-cmd-opt-title {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.bc-qa-cmd-opt-meta {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	flex-shrink: 0;
+}
+
+.bc-qa-cmd-opt-tag {
+	font-size: 9px;
+	letter-spacing: 0.06em;
+	padding: 1px 4px;
+	border-radius: 2px;
+	border: 1px solid var(--bc-border);
+	background: var(--bc-surface-subtle);
+	color: var(--bc-ink-muted);
+}
+
+.bc-qa-cmd-opt-src {
+	font-size: 10px;
+	color: var(--bc-ink-faint);
+	flex-shrink: 0;
+}

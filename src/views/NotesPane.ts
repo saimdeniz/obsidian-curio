@@ -17,6 +17,7 @@ import {
 	openPosterDisplayPopover,
 } from '../ui/primitives/PosterDisplayPopover';
 import { renderPageHeroBand } from '../ui/PageHeroBand';
+import type { CurioActiveSelectionSource } from '../core/ExtensionRegistry';
 import { formatLocaleNumber, t } from '../i18n';
 import {
 	cleanExtractedMarkdown,
@@ -71,6 +72,7 @@ export class NotesPane {
 	private currentPage = 1;
 	private lastSpaceId = '';
 	private activeHeadingTab = '';
+	private lastSelection: { spaceId: string; records: VaultRecord[]; srcLabel: string } | null = null;
 	private observers: IntersectionObserver[] = [];
 	private listComponent: Component | null = null;
 	private searchTimer: number | null = null;
@@ -90,6 +92,20 @@ export class NotesPane {
 		this.listComponent?.unload();
 		this.listComponent = null;
 		this.extractor.clearCache();
+	}
+
+	public getActiveSelection(space: SpaceConfig): { records: VaultRecord[]; label: string; source: CurioActiveSelectionSource } | null {
+		if (!this.lastSelection || this.lastSelection.spaceId !== space.id) return null;
+		const q = this.searchQuery.trim();
+		const parts: string[] = [];
+		if (this.lastSelection.srcLabel) parts.push(this.lastSelection.srcLabel);
+		if (q) parts.push(`"${q}"`);
+		const suffix = parts.length > 0 ? ` (${parts.join(' · ')})` : '';
+		return {
+			records: this.lastSelection.records,
+			label: `${space.name} · ${t('nav_notes')}${suffix}`,
+			source: 'notes',
+		};
 	}
 
 	private clearSearchTimer(): void {
@@ -392,6 +408,11 @@ export class NotesPane {
 			}
 
 			updateHeaderCount(filtered.length, allEntries.length);
+			this.lastSelection = {
+				spaceId: space.id,
+				records: filtered.map(e => e.rec),
+				srcLabel,
+			};
 
 			if (!filtered.length) {
 				listHost.createDiv('bc-empty-state').createDiv({ text: t('notes_empty'), cls: 'bc-empty-desc' });

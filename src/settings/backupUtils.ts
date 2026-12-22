@@ -548,7 +548,26 @@ export function sanitizeImportedSettings(rawJson: string): CurioSettings {
 			profileWidgets: Array.isArray(sp.profileWidgets) ? sanitizeWidgets(sp.profileWidgets) : undefined,
 			profileBentoItems,
 			profileShowBento: typeof sp.profileShowBento === 'boolean' ? sp.profileShowBento : undefined,
+			profileShowInProgress: typeof sp.profileShowInProgress === 'boolean' ? sp.profileShowInProgress : undefined,
 			profileShowFavorites: typeof sp.profileShowFavorites === 'boolean' ? sp.profileShowFavorites : undefined,
+			profileShelves: Array.isArray(sp.profileShelves)
+				? sp.profileShelves.filter(isPlainObject).map(sh => ({
+					id: typeof sh.id === 'string' && sh.id.trim() ? sh.id.trim() : `pshelf-${Math.random().toString(36).slice(2, 7)}`,
+					title: typeof sh.title === 'string' && sh.title.trim() ? sh.title.trim() : undefined,
+					source: sh.source === 'diary_in_progress' || sh.source === 'favorites' || sh.source === 'property' || sh.source === 'list' || sh.source === 'recent_logged'
+						? sh.source
+						: 'favorites',
+					property: typeof sh.property === 'string' ? sh.property : undefined,
+					value: typeof sh.value === 'string' ? sh.value : undefined,
+					listId: typeof sh.listId === 'string' ? sh.listId : undefined,
+					sort: sh.sort === 'default' || sh.sort === 'date_desc' || sh.sort === 'rating_desc' || sh.sort === 'title_asc'
+						? sh.sort
+						: undefined,
+					accentHue: sh.accentHue === 1 || sh.accentHue === 2 || sh.accentHue === 3 || sh.accentHue === 4 || sh.accentHue === 5
+						? sh.accentHue
+						: undefined,
+				}))
+				: undefined,
 			profileCategoryField: typeof sp.profileCategoryField === 'string' ? sp.profileCategoryField : undefined,
 			pinnedLinkProperties: sanitizePinnedLinkProperties(sp.pinnedLinkProperties),
 			inspectorQuickFields: sanitizeStringArray(sp.inspectorQuickFields),

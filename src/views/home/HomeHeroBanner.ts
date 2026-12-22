@@ -240,7 +240,6 @@ export function renderSpaceHeroBanner(params: SpaceHeroBannerParams): void {
 	} = params;
 
 	const subParts = [space.name.toUpperCase(), String(curYear)];
-	if (inProgCount > 0) subParts.push(`${inProgCount} ${t('home_active_count').toUpperCase()}`);
 
 	const heroMetrics = space.homeHeroMetrics?.length ? space.homeHeroMetrics : defaultHeroMetrics();
 

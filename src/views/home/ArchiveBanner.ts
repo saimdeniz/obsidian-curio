@@ -18,6 +18,8 @@ export interface PersistentBannerSyncParams {
 	onNavigateView: (view: StudioViewMode) => void;
 	onOpenAddonView?: (addonViewId: string) => void;
 	onOpenProfileSettings: () => void;
+	/** Skip CSS height transition when scroll position is changing or entering from a non-banner view. */
+	skipHeightTransition?: boolean;
 }
 
 const ARCHIVE_VIEWS = new Set<StudioViewMode>([
@@ -57,12 +59,12 @@ export class PersistentArchiveBanner {
 	private bannerEl: HTMLElement | null = null;
 	private avatarEl: HTMLElement | null = null;
 	private nameEl: HTMLElement | null = null;
-	private bioSpanEl: HTMLElement | null = null;
 	private barInnerEl: HTMLElement | null = null;
 	private addonActionsHostEl: HTMLElement | null = null;
 	private tabBtns = new Map<string, HTMLButtonElement>();
 	private structuralKey = '';
 	private subnavKey = '';
+	private noAnimRafId: number | null = null;
 	private onNavigate: (v: StudioViewMode) => void = () => {};
 	private onOpenAddon: (addonViewId: string) => void = () => {};
 	private onOpenProfile: () => void = () => {};
@@ -94,6 +96,7 @@ export class PersistentArchiveBanner {
 			return;
 		}
 
+		const wasHidden = this.hostEl.classList.contains('bc-hidden');
 		this.hostEl.classList.remove('bc-hidden');
 		const profile = { ...DEFAULT_PROFILE, ...(settings.profile ?? {}) };
 		const bannerMode = settings.archiveBannerMode ?? 'default';
@@ -154,21 +157,42 @@ export class PersistentArchiveBanner {
 			this.buildSubNav(settings, space, isAddonMode, activeAddonId, activeAddonName, addonGroupViews, allAddonGroups);
 		}
 
-		// Smoothly animate height & avatar size on the SAME DOM nodes!
+		// Smoothly animate height & avatar size on the SAME DOM nodes when both tabs are at scrollTop=0;
+		// snap synchronously when scroll position jumps or re-entering from a hidden-banner view so scrollTop never fights height!
 		if (this.bannerEl) {
+			const prevExpanded = this.bannerEl.classList.contains('is-expanded');
+			const stateChanged = prevExpanded !== isExpanded;
+			const shouldSnap = stateChanged && (wasHidden || Boolean(params.skipHeightTransition));
+			if (shouldSnap) {
+				const win = this.bannerEl.ownerDocument.defaultView ?? window;
+				if (this.noAnimRafId !== null) {
+					win.cancelAnimationFrame(this.noAnimRafId);
+					this.noAnimRafId = null;
+				}
+				this.bannerEl.classList.add('is-no-anim');
+			}
+
 			this.bannerEl.classList.toggle('is-expanded', isExpanded);
 			this.bannerEl.classList.toggle('is-compact', !isExpanded);
-		}
-		if (this.avatarEl) {
-			this.avatarEl.classList.toggle('is-lg', isExpanded);
-			this.avatarEl.classList.toggle('is-sm', !isExpanded);
-		}
-		if (this.nameEl) {
-			this.nameEl.classList.toggle('is-lg', isExpanded);
-			this.nameEl.classList.toggle('is-sm', !isExpanded);
-		}
-		if (this.bioSpanEl) {
-			this.bioSpanEl.style.display = isExpanded ? '' : 'none';
+			if (this.avatarEl) {
+				this.avatarEl.classList.toggle('is-lg', isExpanded);
+				this.avatarEl.classList.toggle('is-sm', !isExpanded);
+			}
+			if (this.nameEl) {
+				this.nameEl.classList.toggle('is-lg', isExpanded);
+				this.nameEl.classList.toggle('is-sm', !isExpanded);
+			}
+
+			if (shouldSnap) {
+				// Force synchronous layout so subsequent scrollTop restoration uses final banner height
+				void this.bannerEl.offsetHeight;
+				const bannerRef = this.bannerEl;
+				const win = bannerRef.ownerDocument.defaultView ?? window;
+				this.noAnimRafId = win.requestAnimationFrame(() => {
+					this.noAnimRafId = null;
+					bannerRef.classList.remove('is-no-anim');
+				});
+			}
 		}
 
 		const collectionSubViews = new Set<StudioViewMode>(['ratings', 'lists', 'notes', 'tags']);
@@ -198,7 +222,6 @@ export class PersistentArchiveBanner {
 		this.bannerEl = null;
 		this.avatarEl = null;
 		this.nameEl = null;
-		this.bioSpanEl = null;
 		this.barInnerEl = null;
 		this.addonActionsHostEl = null;
 		this.tabBtns.clear();
@@ -257,7 +280,6 @@ export class PersistentArchiveBanner {
 			if (profile.bio?.trim()) {
 				const bioWrap = sub.createSpan({ cls: 'bc-hero-bio-inline' });
 				bioWrap.setText(`· ${profile.bio.trim()}`);
-				this.bioSpanEl = bioWrap;
 			}
 
 			const editBtn = inner.createEl('button', {

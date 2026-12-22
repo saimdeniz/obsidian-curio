@@ -1,7 +1,9 @@
+import type { App } from 'obsidian';
 import type { CurioSettings, SpaceConfig, StudioViewMode, TimeScope } from '../types';
 import { DEFAULT_HEADER_TABS, DEFAULT_PROFILE } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
 import { curioExtensions } from '../core/ExtensionRegistry';
+import { executeSpaceQuickAction, resolveCommandName } from '../core/QuickActions';
 import { extractDate } from '../core/DateUtils';
 import { FormulaEngine } from '../core/FormulaEngine';
 import { attachListDragReorder, closePopoverForHost, createAnchoredPopover, createEditorialDropdown, createEditorialSegmented, createIcon } from '../ui/primitives';
@@ -40,6 +42,7 @@ export function jumpStatsToToday(settings: CurioSettings): boolean {
 }
 
 export interface StudioTopBarParams {
+	app: App;
 	host: HTMLElement;
 	settings: CurioSettings;
 	spaceIndex: SpaceIndex;
@@ -97,7 +100,7 @@ const NAV_OVERFLOW_HYSTERESIS_PX = 24;
  */
 export function renderStudioTopBar(params: StudioTopBarParams): void {
 	const {
-		host, settings, spaceIndex, activeSpace, editMode, statsOverviewActive,
+		app, host, settings, spaceIndex, activeSpace, editMode, statsOverviewActive,
 		activeAddonViewId, canGoBack, canGoForward, onGoBack, onGoForward, onSwitchSpace,
 		onNavigateView, onOpenAddonView, onJumpStatsScope, onToggleStatsOverview, onOpenStatsOverview, onTimeChanged,
 		onToggleEditMode, onHeaderTabsChanged, mountAddonTopBarActions,
@@ -528,6 +531,85 @@ export function renderStudioTopBar(params: StudioTopBarParams): void {
 	right.createDiv('bc-topbar-divider bc-time-divider');
 
 	const utils = right.createDiv('bc-utility-icons');
+
+	// Space-level Top Bar Quick Action (zero-hardcoded Obsidian command shortcut: 1 = instant click, 2+ = popover)
+	const topBarQuickActions = activeSpace && settings.activeView !== 'settings'
+		? (activeSpace.quickActions?.topBar ?? [])
+		: [];
+	if (topBarQuickActions.length > 0) {
+		const pinnedActions = topBarQuickActions.filter(a => !a.groupInMenu);
+		const groupedActions = topBarQuickActions.filter(a => Boolean(a.groupInMenu));
+
+		for (const act of pinnedActions) {
+			const tip = act.label || resolveCommandName(app, act.commandId);
+			const btn = utils.createEl('button', {
+				type: 'button',
+				cls: 'bc-btn bc-btn-ghost bc-btn-icon bc-qa-topbar-btn',
+				attr: { 'aria-label': tip, title: tip },
+			});
+			createIcon(btn, act.icon || 'plus', 15);
+			btn.onclick = (e) => {
+				e.stopPropagation();
+				void executeSpaceQuickAction(app, act);
+			};
+		}
+
+		if (groupedActions.length > 0) {
+			const menuTip = t('qa_topbar_tip');
+			const qaBtn = utils.createEl('button', {
+				type: 'button',
+				cls: 'bc-btn bc-btn-ghost bc-btn-icon bc-qa-topbar-btn',
+				attr: { 'aria-label': menuTip, title: menuTip },
+			});
+			createIcon(qaBtn, 'zap', 15);
+			qaBtn.onclick = (e) => {
+				e.stopPropagation();
+				if (closePopoverForHost(qaBtn, 'space-quick-actions')) return;
+				const { el: pop, close } = createAnchoredPopover({
+					host: qaBtn,
+					key: 'space-quick-actions',
+					align: 'right',
+					width: '252px',
+					maxHeight: 360,
+				});
+				pop.addClass('bc-profile-flyout');
+				pop.createDiv({
+					text: `${activeSpace?.name ?? ''} · ${t('set_subtab_actions')}`,
+					cls: 'bc-flyout-sec bc-mono',
+				});
+				for (const act of groupedActions) {
+					const lbl = act.label || resolveCommandName(app, act.commandId);
+					const row = pop.createEl('button', { type: 'button', cls: 'bc-flyout-item' });
+					const l = row.createSpan('bc-flyout-item-l');
+					createIcon(l, act.icon || 'zap', 14);
+					l.createSpan({ text: lbl });
+					row.onclick = () => {
+						close();
+						void executeSpaceQuickAction(app, act);
+					};
+				}
+			};
+		}
+	}
+
+	const globalTopBarCleanups: (() => void)[] = [];
+	if (activeSpace && settings.activeView !== 'settings') {
+		const globalActions = curioExtensions.getTopBarActionsFor(activeSpace, activeSpaceRecords);
+		for (const ext of globalActions) {
+			try {
+				const dispose = ext.render({
+					container: utils,
+					space: activeSpace,
+					records: activeSpaceRecords,
+					activeView: settings.activeView,
+					ui: curioExtensions.sharedUI,
+					onOpenAddonSettings: (addonId) => curioExtensions.openAddonSettings(addonId ?? ext.addonId),
+					onRefreshStudio: () => curioExtensions.emitChange(),
+				});
+				if (typeof dispose === 'function') globalTopBarCleanups.push(dispose);
+			} catch { /* ignore faulty addon topbar action */ }
+		}
+	}
 	let addonTopBarCleanup: (() => void) | null = null;
 	if (settings.activeView === 'addon' && mountAddonTopBarActions) {
 		const res = mountAddonTopBarActions(utils);
@@ -708,6 +790,10 @@ export function renderStudioTopBar(params: StudioTopBarParams): void {
 	scheduleSync();
 
 	topbarCleanups.set(host, () => {
+		for (const fn of globalTopBarCleanups) {
+			try { fn(); } catch { /* ignore addon global topbar teardown */ }
+		}
+		globalTopBarCleanups.length = 0;
 		if (addonTopBarCleanup) {
 			try { addonTopBarCleanup(); } catch { /* ignore addon topbar teardown */ }
 			addonTopBarCleanup = null;

@@ -162,6 +162,8 @@
 
 /* ── WeTrakr Full-Bleed Colored Sub-Pill Bar (Collection: Summary · Favorites · Ratings · Lists · Notes · Shelves) ── */
 .bc-sub-pill-bar {
+	min-height: 53px;
+	box-sizing: border-box;
 	padding-top: 10px;
 	padding-bottom: 10px;
 	background: color-mix(in srgb, var(--bc-surface) 92%, var(--bc-bg));
@@ -207,6 +209,8 @@
 
 /* Unified Layer 4 Full-Bleed Action / Toolbar Strip (Library, History, Stats, Deals) */
 .bc-action-band {
+	min-height: 53px;
+	box-sizing: border-box;
 	padding-top: 10px;
 	padding-bottom: 10px;
 	margin-top: -14px;
@@ -220,6 +224,7 @@
 }
 
 .bc-dash-tab-strip.bc-dash-tab-merged {
+	min-height: 0;
 	border-bottom: none;
 	padding-bottom: 6px;
 	background: transparent;

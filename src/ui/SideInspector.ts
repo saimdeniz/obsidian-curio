@@ -11,6 +11,7 @@ import { buildSpaceValuePool, renderInspectorFieldSections } from './inspector/I
 import { renderInspectorLayoutBuilder } from './inspector/InspectorLayoutBuilder';
 import { renderInspectorStudioView } from './inspector/InspectorStudioView';
 import { curioExtensions } from '../core/ExtensionRegistry';
+import { executeSpaceQuickAction, resolveCommandName } from '../core/QuickActions';
 import { getIncomingBacklinks } from '../core/WikilinkResolver';
 import { t } from '../i18n';
 
@@ -198,6 +199,9 @@ export class SideInspector {
 
 			const rec = records[curIdx];
 			if (!rec) return;
+			const absFile = this.app.vault.getAbstractFileByPath(rec.filePath);
+			const inspectedTFile = absFile instanceof TFile ? absFile : null;
+			curioExtensions.setInspectedFile(inspectedTFile);
 
 			const prevBody = drawer.querySelector<HTMLElement>('.bc-inspector-body');
 			const isSameRecord = lastRenderedPath === rec.filePath;
@@ -297,6 +301,10 @@ export class SideInspector {
 			}
 
 			// ── LAYER 1: Atmospheric Mini-Hero + Pinned Quick-Link Strip ───
+			const inspectorQuickActions = (space.quickActions?.inspector ?? []).map(action => ({
+				action,
+				label: action.label || resolveCommandName(this.app, action.commandId),
+			}));
 			const heroEl = renderInspectorHero({
 				body,
 				rec,
@@ -308,6 +316,16 @@ export class SideInspector {
 				onLinksChanged: () => {
 					persistSpace();
 					renderDrawer();
+				},
+				quickActions: inspectorQuickActions,
+				onRunQuickAction: (action) => {
+					void executeSpaceQuickAction(this.app, action, {
+						file: inspectedTFile,
+						onAfterRun: () => {
+							this.spaceIndex.invalidate(space.id);
+							onRecordMutated();
+						},
+					});
 				},
 				onOpenHistory: hasHistoryEntry
 					? () => {
@@ -562,6 +580,7 @@ export class SideInspector {
 	}
 
 	private teardown(): void {
+		curioExtensions.setInspectedFile(null);
 		closeAllPopovers();
 		this.runAddonCleanups();
 		this.noteLoadToken++;

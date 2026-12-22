@@ -9,8 +9,9 @@ import { renderSpaceModulesSubTab } from './spaces/SpaceModulesSubTab';
 import { renderSpaceFormulasSubTab } from './spaces/SpaceFormulasSubTab';
 import { renderSpaceAppearanceSubTab } from './spaces/SpaceAppearanceSubTab';
 import { renderSpaceAwardsSubTab } from './spaces/SpaceAwardsSubTab';
+import { renderSpaceQuickActionsSubTab } from './spaces/SpaceQuickActionsSubTab';
 
-export type SpaceSubTabId = 'general' | 'modules' | 'appearance' | 'awards' | 'formulas';
+export type SpaceSubTabId = 'general' | 'modules' | 'appearance' | 'awards' | 'actions' | 'formulas';
 
 export interface SpacesTabParams {
 	parent: HTMLElement;
@@ -228,12 +229,14 @@ function renderSpaceDetailCard(params: {
 		activeSpace.features.activityEnabled !== false,
 	].filter(Boolean).length;
 
+	const qaCount = (activeSpace.quickActions?.topBar?.length ?? 0) + (activeSpace.quickActions?.inspector?.length ?? 0);
 	const subTabsBar = cardHead.createDiv('bc-set-subtabs');
 	const subDefs: { id: SpaceSubTabId; label: string; count?: string }[] = [
 		{ id: 'general', label: t('set_subtab_general') },
 		{ id: 'modules', label: t('set_subtab_modules'), count: `${activeModCount}/8` },
 		{ id: 'appearance', label: t('set_subtab_appearance') },
 		{ id: 'awards', label: t('nav_awards'), count: String(activeSpace.features.awardsCategories?.length || 1) },
+		{ id: 'actions', label: t('set_subtab_actions'), count: qaCount > 0 ? String(qaCount) : undefined },
 		{ id: 'formulas', label: t('set_subtab_formulas'), count: String(noteProps.length) },
 	];
 	for (const st of subDefs) {
@@ -268,6 +271,10 @@ function renderSpaceDetailCard(params: {
 	} else if (activeSubTab === 'awards') {
 		renderSpaceAwardsSubTab({
 			cardBody, activeSpace, dateProps, mkSubLabel, rerender, onSave,
+		});
+	} else if (activeSubTab === 'actions') {
+		renderSpaceQuickActionsSubTab({
+			cardBody, app, activeSpace, mkSubLabel, rerender, onSave,
 		});
 	} else {
 		renderSpaceFormulasSubTab({

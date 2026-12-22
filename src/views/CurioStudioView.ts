@@ -1,10 +1,10 @@
-import { ItemView, Menu, Scope, WorkspaceLeaf, type TFile, type ViewStateResult } from 'obsidian';
+import { ItemView, Menu, Scope, TFile, WorkspaceLeaf, type ViewStateResult } from 'obsidian';
 import type CurioPlugin from '../main';
 import type { CurioSettings, DrilldownFilter, FilterOperator, SpaceConfig, StudioViewMode, TimeScope, VaultRecord } from '../types';
 import { DEFAULT_AMBIENT } from '../types';
 import { applyStudioTheme } from '../core/ColorEngine';
 import { AmbientEngine } from '../core/AmbientEngine';
-import { curioExtensions } from '../core/ExtensionRegistry';
+import { curioExtensions, type CurioActiveSelection } from '../core/ExtensionRegistry';
 import { isEditableFocused } from '../core/utils';
 import { closeAllPopovers } from '../ui/primitives';
 import { CurioQuickSwitcherModal } from '../ui/QuickSwitcherModal';
@@ -284,8 +284,102 @@ export class CurioStudioView extends ItemView {
 	getDisplayText(): string { return t('app_name'); }
 	getIcon(): string { return 'compass'; }
 
+	private readonly selectionProvider = (): CurioActiveSelection | null => this.computeActiveSelection();
+	private focusSelectionHandler: (() => void) | null = null;
+
+	private computeActiveSelection(): CurioActiveSelection | null {
+		const settings = this.viewSettings;
+		const space = settings.spaces.find(s => s.id === settings.activeSpaceId) ?? settings.spaces[0];
+		if (!space) return null;
+
+		const toFiles = (recs: VaultRecord[]): TFile[] => {
+			const seen = new Set<string>();
+			const out: TFile[] = [];
+			for (const r of recs) {
+				if (seen.has(r.filePath)) continue;
+				seen.add(r.filePath);
+				const af = this.app.vault.getAbstractFileByPath(r.filePath);
+				if (af instanceof TFile) out.push(af);
+			}
+			return out;
+		};
+
+		const view = settings.activeView;
+		if (view === 'records') {
+			const sel = this.recordsPane?.getActiveSelection(space);
+			if (sel) {
+				return {
+					label: sel.label,
+					source: 'library',
+					spaceId: space.id,
+					spaceName: space.name,
+					files: toFiles(sel.records),
+				};
+			}
+		} else if (view === 'collection') {
+			const sel = this.collectionPane?.getActiveSelection(space);
+			if (sel) {
+				return {
+					label: sel.label,
+					source: sel.source,
+					spaceId: space.id,
+					spaceName: space.name,
+					files: toFiles(sel.records),
+				};
+			}
+		} else if (view === 'ratings') {
+			const sel = this.ratingsPane?.getActiveSelection(space);
+			if (sel) {
+				return {
+					label: sel.label,
+					source: sel.source,
+					spaceId: space.id,
+					spaceName: space.name,
+					files: toFiles(sel.records),
+				};
+			}
+		} else if (view === 'lists') {
+			const sel = this.listsPane?.getActiveSelection(space);
+			if (sel) {
+				return {
+					label: sel.label,
+					source: sel.source,
+					spaceId: space.id,
+					spaceName: space.name,
+					files: toFiles(sel.records),
+				};
+			}
+		} else if (view === 'notes') {
+			const sel = this.notesPane?.getActiveSelection(space);
+			if (sel) {
+				return {
+					label: sel.label,
+					source: sel.source,
+					spaceId: space.id,
+					spaceName: space.name,
+					files: toFiles(sel.records),
+				};
+			}
+		}
+
+		const allRecords = this.plugin.spaceIndex.getBaseRecords(space);
+		return {
+			label: `${space.name} · ${t('rec_view_all')}`,
+			source: 'space',
+			spaceId: space.id,
+			spaceName: space.name,
+			files: toFiles(allRecords),
+		};
+	}
+
 	async onOpen(): Promise<void> {
 		this.ensureShell();
+		curioExtensions.setActiveSelectionProvider(this.selectionProvider);
+		this.focusSelectionHandler = () => {
+			curioExtensions.setActiveSelectionProvider(this.selectionProvider);
+		};
+		this.contentEl.addEventListener('pointerdown', this.focusSelectionHandler, true);
+		this.contentEl.addEventListener('focusin', this.focusSelectionHandler, true);
 		this.nav.pushSnapshot();
 		this.renderAll(true);
 		this.unsubExtensions?.();
@@ -407,6 +501,12 @@ export class CurioStudioView extends ItemView {
 	}
 
 	async onClose(): Promise<void> {
+		curioExtensions.clearActiveSelectionProvider(this.selectionProvider);
+		if (this.focusSelectionHandler) {
+			this.contentEl.removeEventListener('pointerdown', this.focusSelectionHandler, true);
+			this.contentEl.removeEventListener('focusin', this.focusSelectionHandler, true);
+			this.focusSelectionHandler = null;
+		}
 		closeAllPopovers();
 		this.inspector.close();
 		if (this.extRefreshTimer !== null) {
@@ -879,6 +979,7 @@ export class CurioStudioView extends ItemView {
 			}
 		}
 		this.syncDashboardTab(activeSpace);
+		curioExtensions.setActiveSelectionProvider(this.selectionProvider);
 		root.dataset.edit = String(this.editMode && viewSupportsEditMode(settings.activeView));
 		if (this.workspaceEl) this.workspaceEl.dataset.view = settings.activeView;
 
@@ -1084,6 +1185,8 @@ export class CurioStudioView extends ItemView {
 		root.dataset.edit = String(this.editMode && viewSupportsEditMode(settings.activeView));
 
 		// Save scroll position of outgoing view BEFORE archiveBanner.sync() mutates banner height
+		const outgoingScroll = workspace.scrollTop;
+		const targetScroll = this.paneSlots.getSavedScroll(settings.activeView);
 		this.paneSlots.saveOutgoingScroll(workspace, settings.activeView);
 
 		const activeSpaceForBanner = settings.spaces.find(s => s.id === settings.activeSpaceId) ?? null;
@@ -1094,6 +1197,7 @@ export class CurioStudioView extends ItemView {
 			activeView: settings.activeView,
 			activeAddonViewId: this.activeAddonViewId,
 			editMode: this.editMode,
+			skipHeightTransition: outgoingScroll > 0 || targetScroll > 0,
 			onSaveSticker: () => this.plugin.saveSettings(false),
 			onReorderProfileTabs: async (nextOrder) => {
 				this.plugin.settings.profileTabOrder = nextOrder;
@@ -1265,6 +1369,12 @@ export class CurioStudioView extends ItemView {
 					onToggleEdit: toggleEdit,
 					onSave: save,
 					onNavigateView: (v) => this.nav.navigateTo(settings.activeSpaceId, v),
+					onOpenList: (listId) => {
+						this.collectionPane?.setSubTab('lists');
+						this.listsPane?.setActiveListId(listId ?? null);
+						this.nav.navigateTo(settings.activeSpaceId, 'collection');
+						this.renderWorkspaceOnly(true);
+					},
 					onOpenProfileSettings: () => openSettingsTab('profile'),
 					onOpenInspector: openInspector,
 					onDrillToRecords: drillToRecords,
@@ -1330,6 +1440,7 @@ export class CurioStudioView extends ItemView {
 		if (!this.topbarHostEl) return;
 		const settings = this.viewSettings;
 		renderStudioTopBar({
+			app: this.app,
 			host: this.topbarHostEl,
 			settings,
 			spaceIndex: this.plugin.spaceIndex,

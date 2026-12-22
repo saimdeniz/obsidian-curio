@@ -175,7 +175,8 @@
 
 /* Side Inspector Hero Progress Bar */
 .bc-insp-prog {
-	margin-top: 8px;
+	margin-top: auto;
+	padding-top: 4px;
 	display: flex;
 	flex-direction: column;
 	gap: 4px;
@@ -187,16 +188,23 @@
 	justify-content: space-between;
 	gap: 8px;
 	font-size: 10px;
+	min-width: 0;
 }
 
 .bc-insp-prog-k {
 	color: var(--bc-ink-faint);
 	text-transform: uppercase;
 	letter-spacing: 0.06em;
+	min-width: 0;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 .bc-insp-prog-v {
 	color: var(--bc-ink-muted);
+	white-space: nowrap;
+	flex-shrink: 0;
 }
 
 .bc-insp-prog-track {

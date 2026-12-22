@@ -14,6 +14,7 @@ import { renderArchivePosterCard } from '../../ui/ArchivePosterCard';
 import { renderPageHeroBand } from '../../ui/PageHeroBand';
 import { attachBatchLoader, createIcon, renderPaginationBar } from '../../ui/primitives';
 import { formatLocaleNumber, t } from '../../i18n';
+import type { CurioActiveSelectionSource } from '../../core/ExtensionRegistry';
 import type { RatingsPane } from './RatingsPane';
 import type { ListsPane } from './ListsPane';
 import type { NotesPane } from '../NotesPane';
@@ -91,9 +92,11 @@ function findNoteCandidatesFast(app: App, space: SpaceConfig, records: VaultReco
  */
 export class CollectionPane {
 	private activeSub: CollectionSubTab = 'summary';
+	private pendingSubOverride = false;
 	private favSearch = '';
 	private favPage = 1;
 	private lastSpaceId = '';
+	private lastFavRecords: { spaceId: string; records: VaultRecord[] } | null = null;
 	private observers: IntersectionObserver[] = [];
 	private resizeObserver: ResizeObserver | null = null;
 	private searchRaf: number | null = null;
@@ -133,6 +136,29 @@ export class CollectionPane {
 
 	public setSubTab(sub: CollectionSubTab): void {
 		this.activeSub = sub;
+		this.pendingSubOverride = true;
+	}
+
+	public getActiveSelection(space: SpaceConfig): { records: VaultRecord[]; label: string; source: CurioActiveSelectionSource } | null {
+		if (this.activeSub === 'favorites') {
+			if (!this.lastFavRecords || this.lastFavRecords.spaceId !== space.id) return null;
+			const q = this.favSearch.trim();
+			return {
+				records: this.lastFavRecords.records,
+				label: q ? `${space.name} · ${t('prof_favorites')} ("${q}")` : `${space.name} · ${t('prof_favorites')}`,
+				source: 'favorites',
+			};
+		}
+		if (this.activeSub === 'ratings') {
+			return this.cb.ratingsPane.getActiveSelection(space);
+		}
+		if (this.activeSub === 'lists') {
+			return this.cb.listsPane.getActiveSelection(space);
+		}
+		if (this.activeSub === 'notes') {
+			return this.cb.notesPane.getActiveSelection(space);
+		}
+		return null;
 	}
 
 	public render(container: HTMLElement): void {
@@ -143,10 +169,13 @@ export class CollectionPane {
 
 		if (this.lastSpaceId !== space.id) {
 			this.lastSpaceId = space.id;
-			this.activeSub = 'summary';
+			if (!this.pendingSubOverride) {
+				this.activeSub = 'summary';
+			}
 			this.favSearch = '';
 			this.favPage = 1;
 		}
+		this.pendingSubOverride = false;
 
 		const records = spaceIndex.getBaseRecords(space);
 		const coverKey = space.roles.coverImage;
@@ -283,6 +312,7 @@ export class CollectionPane {
 				favHost.empty();
 				const q = this.favSearch.trim().toLowerCase();
 				const filtered = q ? favRecords.filter(r => r.title.toLowerCase().includes(q)) : favRecords;
+				this.lastFavRecords = { spaceId: space.id, records: filtered };
 				if (!filtered.length) {
 					favHost.createDiv({ text: t('fav_empty_heart'), cls: 'bc-empty-state bc-empty-desc' });
 					return;
