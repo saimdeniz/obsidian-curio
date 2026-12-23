@@ -408,7 +408,7 @@ export function renderProfileShowcaseModules(ctx: ProfileShowcaseContext): void 
 					mini.createSpan({ text: String(idx + 2), cls: 'bc-prof-spot-rnum bc-display' });
 					const thumb = mini.createDiv('bc-prof-spot-thumb');
 					const s = coverKey ? spaceIndex.resolveImageSrc(FormulaEngine.getRecordValue(item.rec, coverKey, space.formulas)) : null;
-					if (s) thumb.createEl('img', { attr: { src: s, alt: '', loading: 'lazy', decoding: 'async' } });
+					if (s) thumb.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: '', src: s } });
 					else thumb.createSpan({ text: item.rec.title.slice(0, 2).toUpperCase(), cls: 'bc-mono' });
 					const inf = mini.createDiv('bc-prof-spot-rinf');
 					inf.createDiv({ text: item.rec.title, cls: 'bc-prof-spot-rname', attr: { title: item.rec.title } });

@@ -334,7 +334,7 @@ export async function writeNoteContent(app: App, file: TFile, space: SpaceConfig
 			if (trimmed) {
 				fm[propKey] = trimmed;
 			} else {
-				delete fm[propKey];
+				fm[propKey] = null;
 			}
 		});
 		return;

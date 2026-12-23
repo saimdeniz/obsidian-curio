@@ -5,7 +5,7 @@ import { FormulaEngine } from '../../core/FormulaEngine';
 import { curioExtensions } from '../../core/ExtensionRegistry';
 import { QueryEngine, isValueEmpty } from '../../core/QueryEngine';
 import { isWritableFrontmatterKey, safeStr } from '../../core/utils';
-import { renderCoverStudioOverlays } from '../../core/CoverStudio';
+import { renderCoverStudioOverlays } from '../../ui/CoverStudioRenderer';
 import { formatScaledNumber, resolvePropertyFormat } from '../../core/NumberFormat';
 import { toNumber } from '../../core/DateUtils';
 import { attachBatchLoader, attachEditorialSuggester, closePopoverForHost, createAnchoredPopover, createIcon, openEditorialDatePicker } from '../../ui/primitives';

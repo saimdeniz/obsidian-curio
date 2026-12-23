@@ -303,7 +303,7 @@
 	background: var(--bc-panel-solid);
 	border: 1px solid var(--bc-border-strong);
 	border-radius: var(--bc-radius);
-	z-index: 9990;
+	z-index: var(--bc-z-popover, 9990);
 	box-shadow: 0 14px 36px rgba(0, 0, 0, 0.36);
 	padding: 6px;
 	display: flex;
@@ -445,7 +445,7 @@
 .curio-root .bc-modal-overlay {
 	position: absolute;
 	inset: 0;
-	z-index: 90;
+	z-index: var(--bc-z-modal, 90);
 	background: var(--bc-overlay);
 	display: flex;
 	align-items: center;

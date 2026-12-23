@@ -147,7 +147,7 @@ export function renderProfileTab(params: ProfileTabParams): void {
 		avatarEl.empty();
 		const avatarSrc = profile.avatarPath ? spaceIndex.resolveImageSrc(profile.avatarPath) : null;
 		if (avatarSrc) {
-			const img = avatarEl.createEl('img', { attr: { src: avatarSrc, alt: displayName } });
+			const img = avatarEl.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: displayName, src: avatarSrc } });
 			img.onerror = () => {
 				avatarEl.empty();
 				avatarEl.setText(displayName.charAt(0).toUpperCase() || 'B');

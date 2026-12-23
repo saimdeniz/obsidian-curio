@@ -89,6 +89,13 @@
 	--bc-font-ui: var(--font-interface, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif);
 	--bc-font-mono: var(--font-monospace, ui-monospace, "Cascadia Mono", "SFMono-Regular", Consolas, monospace);
 	--bc-radius: 2px;
+	/* Centralized Z-Index Layer Scale */
+	--bc-z-topbar: 20;
+	--bc-z-sticky: 40;
+	--bc-z-drawer: 85;
+	--bc-z-modal: 90;
+	--bc-z-popover: 9990;
+	--bc-z-tooltip: 9999;
 
 	background: var(--bc-canvas-bg, var(--bc-bg));
 	color: var(--bc-ink);

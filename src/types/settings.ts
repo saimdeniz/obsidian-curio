@@ -213,6 +213,8 @@ export type CoverSlotPosition = 'top_left' | 'top_right' | 'bottom_left' | 'bott
 export type CoverCornerDirection = 'row' | 'column';
 export type CoverSlotDisplayMode = 'logo_or_text' | 'logo' | 'icon_text' | 'text';
 export type CoverSlotClickMode = 'popover' | 'cycle';
+export type CoverBadgeSize = 'auto' | 'xs' | 'sm' | 'md' | 'lg';
+export type CoverMultiValueStyle = 'capsule' | 'grid' | 'counter';
 export type CoverLogoPackId = 'gaming' | 'streaming';
 export type ShelfViewMode = 'bookshelf' | 'gameshelf_spine' | 'gameshelf_box';
 
@@ -260,6 +262,12 @@ export interface ShelfConfig {
 export interface CoverStudioConfig {
 	slots?: CoverSlotConfig[];
 	cornerLayouts?: Partial<Record<CoverSlotPosition, CoverCornerDirection>>;
+	/** Cover badge sizing: 'auto' scales fluidly with card width via CSS container queries, or fixed 'xs'|'sm'|'md'|'lg'. */
+	badgeSize?: CoverBadgeSize;
+	/** Multi-value rendering style inside a single cover slot: 'capsule' | 'grid' | 'counter'. */
+	multiValueStyle?: CoverMultiValueStyle;
+	/** Max visible items in 'capsule' mode before '+N' overflow (1..4, or 0 for all; default 3). */
+	multiValueMax?: number;
 	enabledLogoPacks?: CoverLogoPackId[];
 	logoMappings?: Record<string, string>; // legacy lowercase value -> vault path / URL / pack:<id>
 	valueColors?: Record<string, string>;  // legacy lowercase value -> custom hex color

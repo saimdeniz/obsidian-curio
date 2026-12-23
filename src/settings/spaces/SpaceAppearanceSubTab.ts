@@ -1,5 +1,7 @@
 import { type App } from 'obsidian';
 import type {
+	CoverBadgeSize,
+	CoverMultiValueStyle,
 	CurioSettings,
 	CoverCornerDirection,
 	CoverSlotClickMode,
@@ -14,9 +16,12 @@ import type {
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import {
 	contrastInkForHex,
-	renderCoverStudioOverlays,
+	normalizeCoverBadgeSize,
+	normalizeCoverMultiValueMax,
+	normalizeCoverMultiValueStyle,
 	resolveStripeBrand,
 } from '../../core/CoverStudio';
+import { renderCoverStudioOverlays } from '../../ui/CoverStudioRenderer';
 import { isWritableFrontmatterKey } from '../../core/utils';
 import {
 	closePopoverForHost,
@@ -55,9 +60,11 @@ const POSITIONS: { pos: CoverSlotPosition; labelKey: 'cs_pos_tl' | 'cs_pos_tr' |
 const MAX_BADGES_PER_CORNER = 4;
 
 type PreviewMode = 'card' | 'box' | 'spine';
+type PreviewCardWidth = 'compact' | 'default' | 'wide';
 
 interface AppearanceUIState {
 	previewMode: PreviewMode;
+	previewWidth: PreviewCardWidth;
 	sampleCycle: number;
 	selectedSlotIdx: number | null;
 	vvProp: string;
@@ -97,6 +104,13 @@ function modeShortLabel(mode: CoverSlotDisplayMode): string {
 	return t('cs_mode_auto');
 }
 
+function modeIconName(mode: CoverSlotDisplayMode): string {
+	if (mode === 'logo') return 'image';
+	if (mode === 'icon_text') return 'tag';
+	if (mode === 'text') return 'type';
+	return 'sparkles';
+}
+
 /**
  * Cover & Shelf Studio v2 (100% Zero-Hardcoded, Property-First, Stateful 0ms Live Preview):
  * 1. Draggable Cover Corner Badges + click-to-configure inline Badge Settings (Lucide icons, Boolean rules, 4 modes)
@@ -121,6 +135,7 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 	if (!existingUi) {
 		existingUi = {
 			previewMode: 'card',
+			previewWidth: 'default',
 			sampleCycle: 0,
 			selectedSlotIdx: null,
 			vvProp: studio.shelf?.stripeProperty || studio.slots?.[0]?.property || '',
@@ -138,10 +153,7 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 	};
 
 	/** Resolves realistic non-empty sample values from the Space's notes so Live Preview always illustrates every active badge. */
-	const sampleValueForProp = (prop: string, offset = 0): { val: string; isBool: boolean } => {
-		const desc = propByKey.get(prop);
-		if (desc?.type === 'boolean') return { val: 'true', isBool: true };
-
+	const samplePoolForProp = (prop: string): string[] => {
 		const seen: string[] = [];
 		const seenSet = new Set<string>();
 		const styledHits: string[] = [];
@@ -175,7 +187,13 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 		for (const fullK of Object.keys(studio.valueStyles ?? {})) {
 			if (fullK.startsWith(propPrefix)) pushVal(fullK.slice(propPrefix.length));
 		}
-		const pool = styledHits.length ? [...styledHits, ...seen.filter(v => !styledHits.includes(v))] : seen;
+		return styledHits.length ? [...styledHits, ...seen.filter(v => !styledHits.includes(v))] : seen;
+	};
+
+	const sampleValueForProp = (prop: string, offset = 0): { val: string; isBool: boolean } => {
+		const desc = propByKey.get(prop);
+		if (desc?.type === 'boolean') return { val: 'true', isBool: true };
+		const pool = samplePoolForProp(prop);
 		if (pool.length) {
 			return { val: pool[(uiState.sampleCycle + offset) % pool.length], isBool: false };
 		}
@@ -186,8 +204,25 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 		const out: Record<string, { vals: string[]; isBool: boolean }> = {};
 		for (const s of studio.slots ?? []) {
 			if (!s.property || out[s.property]) continue;
-			const sample = sampleValueForProp(s.property);
-			out[s.property] = { vals: [sample.val], isBool: sample.isBool };
+			const desc = propByKey.get(s.property);
+			if (desc?.type === 'boolean') {
+				out[s.property] = { vals: ['true'], isBool: true };
+				continue;
+			}
+			const pool = samplePoolForProp(s.property);
+			const isMultiProp = desc?.type === 'list'
+				|| baseRecords.slice(0, 120).some(r => Array.isArray(r.fields[s.property]) && (r.fields[s.property] as unknown[]).length > 1);
+			if (isMultiProp && pool.length >= 2) {
+				const count = Math.min(4, pool.length);
+				const rotated: string[] = [];
+				for (let i = 0; i < count; i++) {
+					rotated.push(pool[(uiState.sampleCycle + i) % pool.length]);
+				}
+				out[s.property] = { vals: rotated, isBool: false };
+			} else {
+				const sample = sampleValueForProp(s.property);
+				out[s.property] = { vals: [sample.val], isBool: sample.isBool };
+			}
 		}
 		return out;
 	};
@@ -200,7 +235,26 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 	const previewCard = previewAside.createDiv('bc-cs-prev-box');
 	const prevTop = previewCard.createDiv('bc-cs-prev-head');
 	prevTop.createSpan({ text: t('cs_live_preview').toUpperCase(), cls: 'bc-cs-slot-lbl bc-mono' });
-	const cycleBtn = prevTop.createEl('button', {
+	const prevHeadActs = prevTop.createDiv('bc-cs-prev-head-acts');
+	const prevWidthBtn = prevHeadActs.createEl('button', {
+		type: 'button',
+		cls: 'bc-btn bc-btn-ghost bc-cs-dir-btn bc-mono',
+		attr: { title: t('cs_prev_size_toggle') },
+	});
+	const syncPrevWidthBtn = () => {
+		prevWidthBtn.setText(uiState.previewWidth === 'compact' ? 'S' : uiState.previewWidth === 'wide' ? 'L' : 'M');
+	};
+	syncPrevWidthBtn();
+	prevWidthBtn.onclick = () => {
+		uiState.previewWidth = uiState.previewWidth === 'default'
+			? 'compact'
+			: uiState.previewWidth === 'compact'
+				? 'wide'
+				: 'default';
+		syncPrevWidthBtn();
+		redrawPreview();
+	};
+	const cycleBtn = prevHeadActs.createEl('button', {
 		type: 'button',
 		cls: 'bc-btn bc-btn-ghost bc-btn-icon',
 		attr: { title: t('cs_cycle_sample') },
@@ -251,7 +305,7 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 				gSpine.style.setProperty('--bc-band-ink', sBrand.ink);
 				const topBand = gSpine.createDiv('bc-game-spine-band bc-mono');
 				if (sBrand.logo?.kind === 'image') {
-					topBand.createEl('img', { cls: 'bc-shelf-spine-logo', attr: { src: sBrand.logo.src, alt: sBrand.logo.label } });
+					topBand.createEl('img', { cls: 'bc-shelf-spine-logo', attr: { loading: 'lazy', decoding: 'async', alt: sBrand.logo.label, src: sBrand.logo.src } });
 				} else if (sBrand.logo?.kind === 'icon') {
 					createIcon(topBand, sBrand.logo.icon, 13);
 				} else {
@@ -264,15 +318,21 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 			return;
 		}
 
+		const widthCls = uiState.previewWidth === 'compact'
+			? ' is-prev-compact'
+			: uiState.previewWidth === 'wide'
+				? ' is-prev-wide'
+				: '';
+
 		if (uiState.previewMode === 'box') {
 			const brand = stripeSample ? resolveStripeBrand(stripeSample, studio, spaceIndex, stripeProp) : null;
-			const box = prevStage.createDiv('bc-game-box bc-cs-prev-card-el');
+			const box = prevStage.createDiv(`bc-game-box bc-cs-prev-card-el${widthCls}`);
 			if (stripeSample && brand) {
 				const hdr = box.createDiv('bc-game-box-hdr bc-mono');
 				hdr.style.setProperty('--bc-band-bg', brand.color);
 				hdr.style.setProperty('--bc-band-ink', brand.ink);
 				if (brand.logo?.kind === 'image') {
-					hdr.createEl('img', { cls: 'bc-shelf-box-logo', attr: { src: brand.logo.src, alt: brand.logo.label } });
+					hdr.createEl('img', { cls: 'bc-shelf-box-logo', attr: { loading: 'lazy', decoding: 'async', alt: brand.logo.label, src: brand.logo.src } });
 				} else if (brand.logo?.kind === 'icon') {
 					createIcon(hdr, brand.logo.icon, 12);
 				}
@@ -280,17 +340,17 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 			}
 			const cover = box.createDiv('bc-game-box-cover');
 			renderSyntheticArt(cover, mainTitle, uiState.sampleCycle);
-			renderCoverStudioOverlays(cover, null, activeSpace, spaceIndex, overrides);
+			renderCoverStudioOverlays(cover, null, activeSpace, spaceIndex, overrides, undefined, true);
 			renderSyntheticProgress(cover);
 			box.createDiv({ text: mainTitle, cls: 'bc-game-box-title' });
 			return;
 		}
 
 		// Standard Card Preview
-		const card = prevStage.createDiv('bc-rat-card bc-cs-prev-card-el');
+		const card = prevStage.createDiv(`bc-rat-card bc-cs-prev-card-el${widthCls}`);
 		const media = card.createDiv('bc-rat-media bc-card-media');
 		renderSyntheticArt(media, mainTitle, uiState.sampleCycle);
-		renderCoverStudioOverlays(media, null, activeSpace, spaceIndex, overrides);
+		renderCoverStudioOverlays(media, null, activeSpace, spaceIndex, overrides, undefined, true);
 		renderSyntheticProgress(media);
 		const body = card.createDiv('bc-rat-card-body');
 		body.createDiv({ text: mainTitle, cls: 'bc-rat-card-title' });
@@ -317,6 +377,71 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 	const slotsBox = controlsCol.createDiv('bc-set-block');
 	mkSubLabel(slotsBox, t('cs_slots_heading'));
 	slotsBox.createDiv({ text: t('cs_slots_desc'), cls: 'bc-set-row-desc' });
+
+	// Global Badge Size (Auto / XS / S / M / L) & Multi-Value Display Style (Capsule / 2x2 Grid / Counter +N)
+	const globalBar = slotsBox.createDiv('bc-cs-global-bar');
+	const sizeRow = globalBar.createDiv('bc-cs-global-row');
+	sizeRow.createSpan({ text: t('cs_badge_size'), cls: 'bc-cs-global-lbl' });
+	createEditorialSegmented<CoverBadgeSize>({
+		parent: sizeRow,
+		value: normalizeCoverBadgeSize(studio.badgeSize),
+		options: [
+			{ value: 'auto', label: t('cs_size_auto') },
+			{ value: 'xs', label: 'XS' },
+			{ value: 'sm', label: 'S' },
+			{ value: 'md', label: 'M' },
+			{ value: 'lg', label: 'L' },
+		],
+		onChange: (nextSize) => {
+			studio.badgeSize = nextSize === 'auto' ? undefined : nextSize;
+			redrawPreview();
+			saveSilently();
+		},
+	});
+
+	const mvRow = globalBar.createDiv('bc-cs-global-row');
+	mvRow.createSpan({ text: t('cs_mv_style'), cls: 'bc-cs-global-lbl' });
+	const mvMaxHost = globalBar.createDiv();
+	const renderMvMaxRow = () => {
+		mvMaxHost.empty();
+		if (normalizeCoverMultiValueStyle(studio.multiValueStyle) !== 'capsule') return;
+		const maxRow = mvMaxHost.createDiv('bc-cs-global-row');
+		maxRow.createSpan({ text: t('cs_mv_max'), cls: 'bc-cs-global-lbl' });
+		const curMax = String(normalizeCoverMultiValueMax(studio.multiValueMax));
+		createEditorialSegmented<string>({
+			parent: maxRow,
+			value: curMax,
+			options: [
+				{ value: '1', label: '1' },
+				{ value: '2', label: '2' },
+				{ value: '3', label: '3' },
+				{ value: '4', label: '4' },
+				{ value: '0', label: t('cs_mv_max_all') },
+			],
+			onChange: (nextMax) => {
+				const num = Number(nextMax);
+				studio.multiValueMax = num === 3 ? undefined : num;
+				redrawPreview();
+				saveSilently();
+			},
+		});
+	};
+	createEditorialSegmented<CoverMultiValueStyle>({
+		parent: mvRow,
+		value: normalizeCoverMultiValueStyle(studio.multiValueStyle),
+		options: [
+			{ value: 'capsule', label: t('cs_mv_capsule') },
+			{ value: 'grid', label: t('cs_mv_grid') },
+			{ value: 'counter', label: t('cs_mv_counter') },
+		],
+		onChange: (nextStyle) => {
+			studio.multiValueStyle = nextStyle === 'capsule' ? undefined : nextStyle;
+			renderMvMaxRow();
+			redrawPreview();
+			saveSilently();
+		},
+	});
+	renderMvMaxRow();
 
 	let draggedSlotIdx: number | null = null;
 	const slotGrid = slotsBox.createDiv('bc-cs-slot-grid');
@@ -631,7 +756,11 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 					});
 					createIcon(zapBadge, 'zap', 10);
 				}
-				chip.createSpan({ text: modeShortLabel(slot.mode), cls: 'bc-cs-mode-tag bc-mono' });
+				const modeTag = chip.createSpan({
+					cls: 'bc-cs-mode-tag',
+					attr: { title: modeShortLabel(slot.mode), 'aria-label': modeShortLabel(slot.mode) },
+				});
+				createIcon(modeTag, modeIconName(slot.mode), 11);
 
 				const rmBtn = chip.createEl('button', {
 					type: 'button',

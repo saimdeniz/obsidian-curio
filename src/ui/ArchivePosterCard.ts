@@ -2,7 +2,7 @@ import type { SpaceConfig, VaultRecord } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
 import { FormulaEngine } from '../core/FormulaEngine';
 import { appendStarRating } from '../core/RatingUtils';
-import { renderCoverStudioOverlays } from '../core/CoverStudio';
+import { renderCoverStudioOverlays } from './CoverStudioRenderer';
 import { createIcon } from './primitives';
 
 export interface ArchivePosterCardParams {

@@ -232,7 +232,7 @@ export function renderCalendarAgendaListView(params: CalendarAgendaListParams): 
 					const src = space.roles.coverImage ? spaceIndex.resolveImageSrc(r.fields[space.roles.coverImage]) : null;
 					if (src) {
 						const img = thumbWrap.createEl('img', {
-							attr: { src, loading: 'lazy', decoding: 'async', alt: r.title },
+							attr: { loading: 'lazy', decoding: 'async', alt: r.title, src },
 						});
 						img.draggable = false;
 					} else {

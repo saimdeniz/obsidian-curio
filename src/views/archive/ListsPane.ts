@@ -5,7 +5,7 @@ import { QueryEngine } from '../../core/QueryEngine';
 import { extractRecordRating, getSpaceRatingConfig } from '../../core/RatingUtils';
 import { isRecordFavorite } from '../../core/FavoritesUtils';
 import { uid } from '../../core/utils';
-import { renderCoverStudioOverlays } from '../../core/CoverStudio';
+import { renderCoverStudioOverlays } from '../../ui/CoverStudioRenderer';
 import { renderArchivePosterCard } from '../../ui/ArchivePosterCard';
 import { renderFilterGroupEditor } from '../../ui/FilterGroupEditor';
 import { renderPageHeroBand } from '../../ui/PageHeroBand';

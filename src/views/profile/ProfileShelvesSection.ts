@@ -15,7 +15,7 @@ import type { SpaceIndex } from '../../core/SpaceIndex';
 import { FormulaEngine } from '../../core/FormulaEngine';
 import { QueryEngine } from '../../core/QueryEngine';
 import { getSpaceFavorites } from '../../core/FavoritesUtils';
-import { renderCoverStudioOverlays } from '../../core/CoverStudio';
+import { renderCoverStudioOverlays } from '../../ui/CoverStudioRenderer';
 import { extractDate, formatDateUTC } from '../../core/DateUtils';
 import { appendStarRating, extractRecordRating } from '../../core/RatingUtils';
 import { uid } from '../../core/utils';

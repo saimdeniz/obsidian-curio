@@ -1,22 +1,17 @@
 import type {
+	CoverBadgeSize,
 	CoverLogoPackId,
+	CoverMultiValueStyle,
 	CoverSlotConfig,
-	CoverSlotPosition,
 	CoverStudioConfig,
 	CoverValueStyle,
-	PropertyDescriptor,
-	PropertyType,
 	SpaceConfig,
 	VaultRecord,
 } from '../types';
 import type { SpaceIndex } from './SpaceIndex';
 import { FormulaEngine } from './FormulaEngine';
 import { toFiniteNumber } from './DateUtils';
-import { resolvePropertyFormat } from './NumberFormat';
-import { formatRecordCellValue } from '../views/records/RecordsRenderer';
-import { createIcon } from '../ui/primitives/Icon';
-import { handleCoverBadgeInteraction } from './CoverBadgeActions';
-import { HEX_COLOR_RE, isWritableFrontmatterKey, stripWikilinkSyntax } from './utils';
+import { HEX_COLOR_RE, safeStr, stripWikilinkSyntax } from './utils';
 
 export interface BuiltinLogoDef {
 	id: string;
@@ -29,7 +24,7 @@ export interface BuiltinLogoDef {
 
 /**
  * Opt-in built-in logo badge packs (zero domain hardcoding: only active when the user
- * enables a pack or maps a value in Settings → Spaces → Cover & Shelf).
+ * enables a pack or maps a value in Settings -> Spaces -> Cover & Shelf).
  * Rendered via crisp SVG/monogram vector badges (zero external network fetches, zero innerHTML).
  */
 export const BUILTIN_LOGO_PACKS: BuiltinLogoDef[] = [
@@ -70,6 +65,25 @@ export type ResolvedCoverLogo =
 	| { kind: 'image'; src: string; label: string }
 	| { kind: 'icon'; icon: string; label: string }
 	| { kind: 'badge'; def: BuiltinLogoDef; label: string };
+
+export function normalizeCoverBadgeSize(size?: string): CoverBadgeSize {
+	if (size === 'xs' || size === 'sm' || size === 'md' || size === 'lg') return size;
+	return 'auto';
+}
+
+export function normalizeCoverMultiValueStyle(style?: string): CoverMultiValueStyle {
+	if (style === 'grid' || style === 'counter') return style;
+	return 'capsule';
+}
+
+export function normalizeCoverMultiValueMax(max?: number): number {
+	if (max === 0) return 0;
+	if (typeof max === 'number' && Number.isFinite(max)) {
+		const rounded = Math.round(max);
+		if (rounded >= 1 && rounded <= 4) return rounded;
+	}
+	return 3;
+}
 
 export function makeValueStyleKey(property: string, value: string): string {
 	return `${property.trim().toLowerCase()}::${value.trim().toLowerCase()}`;
@@ -147,12 +161,12 @@ export function resolveCoverLogo(
 
 const HEX_RE = HEX_COLOR_RE;
 
-const FILLABLE_LUCIDE_ICONS = new Set([
+export const FILLABLE_LUCIDE_ICONS = new Set([
 	'heart', 'star', 'bookmark', 'flame', 'zap', 'flag', 'pin',
 	'bell', 'trophy', 'crown', 'award', 'gem', 'thumbs-up', 'shield', 'circle',
 ]);
 
-function resolveActiveBoolBg(iconName: string, validCustom: string | null): string {
+export function resolveActiveBoolBg(iconName: string, validCustom: string | null): string {
 	if (validCustom) return validCustom;
 	if (iconName === 'heart') return '#e11d48';
 	if (iconName === 'star' || iconName === 'bookmark' || iconName === 'crown' || iconName === 'trophy' || iconName === 'award' || iconName === 'flame' || iconName === 'zap') {
@@ -216,7 +230,7 @@ export interface ComputedCoverProgress {
 	label: string;
 }
 
-/** Computes a zero-hardcoding 0–100% progress bar from two configured numeric properties. */
+/** Computes a zero-hardcoding 0-100% progress bar from two configured numeric properties. */
 export function computeCoverProgress(rec: VaultRecord, space: SpaceConfig): ComputedCoverProgress | null {
 	const cfg = space.coverStudio?.progress;
 	if (!cfg?.enabled || !cfg.currentProperty || !cfg.totalProperty) return null;
@@ -233,306 +247,100 @@ export function computeCoverProgress(rec: VaultRecord, space: SpaceConfig): Comp
 	return { current: cur, total: tot, pct, label: `${curStr} / ${totStr}` };
 }
 
-function extractSlotValues(rec: VaultRecord, space: SpaceConfig, slot: CoverSlotConfig): { vals: string[]; isBool: boolean } {
-	const raw = FormulaEngine.getRecordValue(rec, slot.property, space.formulas);
-	if (raw === null || raw === undefined) return { vals: [], isBool: false };
-	if (typeof raw === 'boolean') {
-		if (slot.onlyWhenTrue !== false) return { vals: raw ? ['true'] : [], isBool: true };
-		return { vals: [raw ? 'true' : 'false'], isBool: true };
+export interface ResolvedCoverSlotValues {
+	all: string[];
+	visible: string[];
+	overflowCount: number;
+	isBool: boolean;
+}
+
+/**
+ * Pure multi-value slot value resolver for Cover Badges:
+ * - Filters hidden values (`valueStyles[prop::val].hidden`) before slicing
+ * - Deduplicates array values case-insensitively while preserving note order
+ * - Computes `visible` and `overflowCount` according to `multiValueStyle` and `multiValueMax`
+ */
+export function resolveCoverSlotValues(
+	raw: unknown,
+	slot: CoverSlotConfig,
+	studio: CoverStudioConfig | undefined,
+	formatScalar: (val: unknown) => string,
+): ResolvedCoverSlotValues {
+	if (raw === null || raw === undefined) {
+		return { all: [], visible: [], overflowCount: 0, isBool: false };
 	}
+
+	if (typeof raw === 'boolean') {
+		const rawVals = slot.onlyWhenTrue !== false
+			? (raw ? ['true'] : [])
+			: [raw ? 'true' : 'false'];
+		const unhidden = rawVals.filter(v => !getValueStyle(studio, slot.property, v)?.hidden);
+		return { all: unhidden, visible: unhidden, overflowCount: 0, isBool: true };
+	}
+
+	let all: string[] = [];
 	if (Array.isArray(raw)) {
+		const seen = new Set<string>();
+		for (const item of raw) {
+			const clean = stripWikilinkSyntax(safeStr(item)).trim();
+			if (!clean) continue;
+			const low = clean.toLowerCase();
+			if (seen.has(low)) continue;
+			if (getValueStyle(studio, slot.property, clean)?.hidden) continue;
+			seen.add(low);
+			all.push(clean);
+		}
+	} else {
+		const fmt = formatScalar(raw).trim();
+		if (fmt && fmt !== '—' && !getValueStyle(studio, slot.property, fmt)?.hidden) {
+			all = [fmt];
+		}
+	}
+
+	if (all.length <= 1) {
+		return { all, visible: all, overflowCount: 0, isBool: false };
+	}
+
+	const style = normalizeCoverMultiValueStyle(studio?.multiValueStyle);
+	if (style === 'counter') {
 		return {
-			vals: raw
-				.map(v => stripWikilinkSyntax(String(v ?? '')))
-				.filter(Boolean)
-				.slice(0, 3),
+			all,
+			visible: all.slice(0, 1),
+			overflowCount: all.length - 1,
 			isBool: false,
 		};
 	}
-	const fmt = formatRecordCellValue(raw, resolvePropertyFormat(space, slot.property));
-	if (!fmt || fmt === '—') return { vals: [], isBool: false };
-	return { vals: [fmt], isBool: false };
-}
 
-function createBadgeHost(
-	host: HTMLElement,
-	cls: string,
-	tooltip: string,
-	onClick?: (anchor: HTMLElement) => void,
-	text?: string,
-): HTMLElement {
-	if (onClick) {
-		const btn = host.createEl('button', {
-			type: 'button',
-			cls: `${cls} bc-cs-interactive`,
-			text,
-			attr: { title: tooltip, 'aria-label': tooltip },
-		});
-		btn.addEventListener('click', (e) => {
-			e.stopPropagation();
-			e.preventDefault();
-			onClick(btn);
-		});
-		return btn;
+	if (style === 'grid') {
+		if (all.length <= 4) {
+			return { all, visible: all, overflowCount: 0, isBool: false };
+		}
+		return {
+			all,
+			visible: all.slice(0, 3),
+			overflowCount: all.length - 3,
+			isBool: false,
+		};
 	}
-	return host.createSpan({ cls, text, attr: { title: tooltip } });
+
+	// 'capsule' mode: respects multiValueMax (0 = show all)
+	const max = normalizeCoverMultiValueMax(studio?.multiValueMax);
+	if (max === 0 || all.length <= max) {
+		return { all, visible: all, overflowCount: 0, isBool: false };
+	}
+	return {
+		all,
+		visible: all.slice(0, max),
+		overflowCount: all.length - max,
+		isBool: false,
+	};
 }
 
-function renderSlotBadge(
-	host: HTMLElement,
-	val: string,
-	isBool: boolean,
+/** Pure helper: resolves multi-value list slicing for preview overrides (array of strings). */
+export function sliceMultiValuesForStudio(
+	vals: string[],
 	slot: CoverSlotConfig,
-	studio: CoverStudioConfig,
-	spaceIndex: SpaceIndex,
-	onClick?: (anchor: HTMLElement) => void,
-	pulse?: boolean,
-): void {
-	const lower = val.trim().toLowerCase();
-	const scoped = getValueStyle(studio, slot.property, val);
-	if (scoped?.hidden) return;
-
-	const rawColor = scoped?.color ?? studio.valueColors?.[lower] ?? slot.color;
-	const validCustom = rawColor && HEX_RE.test(rawColor) ? rawColor : null;
-	const resolved = slot.mode !== 'text' ? resolveCoverLogo(val, studio, spaceIndex, slot.property) : null;
-	const fallbackIcon = slot.icon?.trim() || (isBool && lower === 'true' ? 'check' : '');
-	const displayLabel = isBool && lower === 'true'
-		? slot.property
-		: (val.length > 16 ? `${val.slice(0, 15)}…` : val);
-	const tooltip = `${slot.property}: ${val}`;
-	const pulseCls = pulse ? ' bc-cs-pop-anim' : '';
-	const isInteractive = Boolean(onClick);
-	const isBoolTrue = isBool && lower === 'true';
-
-	// Mode: Icon + Text (combines image/icon + label inside one crisp editorial pill)
-	if (slot.mode === 'icon_text') {
-		const activeIconName = resolved?.kind === 'icon' ? resolved.icon : fallbackIcon;
-		const fillCls = isInteractive && isBoolTrue && FILLABLE_LUCIDE_ICONS.has(activeIconName) ? ' is-icon-filled' : '';
-		const activeCls = isInteractive && isBoolTrue ? ' is-bool-active' : '';
-		const pill = createBadgeHost(host, `bc-cs-text-pill bc-cs-ico-txt-pill bc-mono${activeCls}${fillCls}${pulseCls}`, tooltip, onClick);
-		if (isInteractive && isBoolTrue) {
-			const bg = resolveActiveBoolBg(activeIconName, validCustom);
-			pill.style.setProperty('--bc-inter-active-bg', bg);
-			pill.style.setProperty('--bc-inter-active-ink', contrastInkForHex(bg));
-		} else if (validCustom) {
-			pill.style.setProperty('--bc-brand-bg', validCustom);
-			pill.style.setProperty('--bc-brand-ink', contrastInkForHex(validCustom));
-			pill.classList.add('has-custom-bg');
-		}
-		if (resolved?.kind === 'image') {
-			pill.createEl('img', {
-				cls: 'bc-cs-inline-logo',
-				attr: { loading: 'lazy', decoding: 'async', alt: resolved.label, src: resolved.src },
-			});
-		} else if (resolved?.kind === 'icon') {
-			createIcon(pill, resolved.icon, isInteractive ? 13 : 11, 'bc-cs-inline-ico');
-		} else if (fallbackIcon) {
-			createIcon(pill, fallbackIcon, isInteractive ? 13 : 11, 'bc-cs-inline-ico');
-		}
-		pill.createSpan({ text: displayLabel });
-		return;
-	}
-
-	// Uploaded image logo (Auto or Icon/Logo mode)
-	if (resolved?.kind === 'image') {
-		const pill = createBadgeHost(host, `bc-cs-logo-pill${pulseCls}`, tooltip, onClick);
-		if (validCustom) pill.style.setProperty('--bc-logo-bg', validCustom);
-		pill.createEl('img', {
-			cls: 'bc-cs-logo-img',
-			attr: { loading: 'lazy', decoding: 'async', alt: resolved.label, src: resolved.src },
-		});
-		return;
-	}
-
-	// Lucide icon (value-scoped icon OR slot-level icon, e.g. favorite -> heart!)
-	const activeIcon = resolved?.kind === 'icon' ? resolved.icon : (slot.mode !== 'text' ? fallbackIcon : '');
-	if (activeIcon) {
-		const fillCls = isInteractive && isBoolTrue && FILLABLE_LUCIDE_ICONS.has(activeIcon) ? ' is-icon-filled' : '';
-		const activeCls = isInteractive && isBoolTrue ? ' is-bool-active' : '';
-		const pill = createBadgeHost(host, `bc-cs-logo-pill bc-cs-icon-pill${activeCls}${fillCls}${pulseCls}`, tooltip, onClick);
-		if (isInteractive && isBoolTrue) {
-			const bg = resolveActiveBoolBg(activeIcon, validCustom);
-			pill.style.setProperty('--bc-inter-active-bg', bg);
-			pill.style.setProperty('--bc-inter-active-ink', contrastInkForHex(bg));
-		} else if (validCustom) {
-			pill.style.setProperty('--bc-logo-bg', validCustom);
-			pill.style.setProperty('--bc-brand-ink', contrastInkForHex(validCustom));
-		}
-		createIcon(pill, activeIcon, isInteractive ? 15 : 12);
-		return;
-	}
-
-	// Legacy built-in monogram badge
-	if (resolved?.kind === 'badge') {
-		const bg = validCustom ?? resolved.def.color;
-		const pill = createBadgeHost(host, `bc-cs-brand-pill bc-mono${pulseCls}`, tooltip, onClick, resolved.def.abbr);
-		pill.style.setProperty('--bc-brand-bg', bg);
-		pill.style.setProperty('--bc-brand-ink', contrastInkForHex(bg));
-		return;
-	}
-
-	if (slot.mode === 'logo') return;
-
-	const textPill = createBadgeHost(host, `bc-cs-text-pill bc-mono${pulseCls}`, tooltip, onClick, displayLabel);
-	if (validCustom) {
-		textPill.style.setProperty('--bc-brand-bg', validCustom);
-		textPill.style.setProperty('--bc-brand-ink', contrastInkForHex(validCustom));
-		textPill.classList.add('has-custom-bg');
-	}
-}
-
-function renderGhostInteractiveBadge(
-	host: HTMLElement,
-	slot: CoverSlotConfig,
-	propType: PropertyType,
-	onClick: (anchor: HTMLElement) => void,
-): void {
-	const tooltip = `${slot.property}`;
-	const iconName = slot.icon?.trim()
-		|| (propType === 'boolean' ? 'star' : propType === 'date' ? 'calendar' : propType === 'number' ? 'hash' : 'plus');
-
-	if (propType === 'boolean' || slot.mode === 'logo') {
-		const pill = createBadgeHost(host, 'bc-cs-logo-pill bc-cs-icon-pill bc-cs-ghost-pill', tooltip, onClick);
-		createIcon(pill, iconName, 15);
-		return;
-	}
-
-	const pill = createBadgeHost(host, 'bc-cs-text-pill bc-cs-ico-txt-pill bc-cs-ghost-pill bc-mono', tooltip, onClick);
-	createIcon(pill, iconName, 12, 'bc-cs-inline-ico');
-	const shortLabel = slot.property.length > 10 ? `${slot.property.slice(0, 9)}…` : slot.property;
-	pill.createSpan({ text: shortLabel });
-}
-
-function rerenderCoverOverlays(
-	mediaEl: HTMLElement,
-	rec: VaultRecord,
-	space: SpaceConfig,
-	spaceIndex: SpaceIndex,
-	pulseSlotProp?: string,
-): void {
-	mediaEl.querySelectorAll(':scope > .bc-cs-corner, :scope > .bc-cs-prog-wrap').forEach(el => el.remove());
-	renderCoverStudioOverlays(mediaEl, rec, space, spaceIndex, undefined, pulseSlotProp);
-}
-
-/** Renders configured Cover Studio multi-badge corner slots (Row or Column) and bottom progress bar onto a cover media wrapper. */
-export function renderCoverStudioOverlays(
-	mediaEl: HTMLElement,
-	rec: VaultRecord | null,
-	space: SpaceConfig,
-	spaceIndex: SpaceIndex,
-	previewOverrides?: Record<string, { vals: string[]; isBool?: boolean } | string[]>,
-	pulseSlotProp?: string,
-): void {
-	const studio = space.coverStudio;
-	if (!studio) return;
-
-	const slots = studio.slots ?? [];
-	const byPos = new Map<CoverSlotPosition, CoverSlotConfig[]>();
-	for (const s of slots) {
-		if (!s.property?.trim()) continue;
-		const list = byPos.get(s.position);
-		if (list) list.push(s);
-		else byPos.set(s.position, [s]);
-	}
-
-	let propByKey: Map<string, PropertyDescriptor> | null = null;
-	const hasAnyInteractiveSlot = Boolean(rec && slots.some(s => s.interactive));
-	if (hasAnyInteractiveSlot) {
-		propByKey = new Map(spaceIndex.getSchema(space).map(p => [p.key, p]));
-	}
-	mediaEl.classList.toggle('has-cs-interactive', hasAnyInteractiveSlot);
-
-	const prog = rec ? computeCoverProgress(rec, space) : null;
-	const hasProg = Boolean(prog || (previewOverrides && studio.progress?.enabled));
-
-	for (const [pos, posSlots] of byPos.entries()) {
-		const dir = studio.cornerLayouts?.[pos] ?? 'column';
-		const corner = mediaEl.createDiv(`bc-cs-corner bc-cs-pos-${pos}${hasProg && pos.startsWith('bottom') ? ' has-prog' : ''}`);
-		corner.dataset.dir = dir;
-		for (const slot of posSlots) {
-			let vals: string[] = [];
-			let isBool = false;
-			const desc = propByKey?.get(slot.property);
-			const rawFieldVal = rec?.fields[slot.property];
-			const inferredType: PropertyType = typeof rawFieldVal === 'boolean'
-				? 'boolean'
-				: typeof rawFieldVal === 'number'
-					? 'number'
-					: Array.isArray(rawFieldVal)
-						? 'list'
-						: 'text';
-			const propType: PropertyType = desc?.type ?? inferredType;
-			const isWritableSlot = isWritableFrontmatterKey(slot.property)
-				&& desc?.kind !== 'formula'
-				&& desc?.kind !== 'file'
-				&& desc?.kind !== 'addon';
-			const isInteractive = Boolean(rec && slot.interactive && isWritableSlot);
-
-			if (rec) {
-				const extracted = extractSlotValues(rec, space, slot);
-				vals = extracted.vals;
-				isBool = extracted.isBool || propType === 'boolean';
-			} else if (previewOverrides?.[slot.property]) {
-				const ov = previewOverrides[slot.property];
-				if (Array.isArray(ov)) {
-					vals = ov;
-				} else {
-					vals = ov.vals;
-					isBool = Boolean(ov.isBool);
-				}
-			}
-
-			const onClick = isInteractive && rec
-				? (anchor: HTMLElement) => {
-					handleCoverBadgeInteraction({
-						anchor,
-						mediaEl,
-						rec,
-						space,
-						spaceIndex,
-						slot,
-						propType,
-						onRefresh: (pulseProp) => rerenderCoverOverlays(mediaEl, rec, space, spaceIndex, pulseProp),
-					});
-				}
-				: undefined;
-
-			if (vals.length === 0 && onClick) {
-				renderGhostInteractiveBadge(corner, slot, propType, onClick);
-			} else {
-				const shouldPulse = Boolean(pulseSlotProp && pulseSlotProp === slot.property);
-				for (const v of vals) {
-					renderSlotBadge(corner, v, isBool, slot, studio, spaceIndex, onClick, shouldPulse);
-				}
-			}
-		}
-		if (!corner.childElementCount) corner.remove();
-	}
-
-	if (prog) {
-		const barWrap = mediaEl.createDiv({
-			cls: 'bc-cs-prog-wrap',
-			attr: { title: `${prog.label} (${prog.pct}%)` },
-		});
-		const track = barWrap.createDiv('bc-cs-prog-track');
-		const fill = track.createDiv('bc-cs-prog-fill');
-		fill.style.setProperty('--bc-prog-pct', `${prog.pct}%`);
-		if (studio.progress?.showLabel) {
-			barWrap.createSpan({ text: `${prog.pct}%`, cls: 'bc-cs-prog-lbl bc-mono' });
-		}
-	}
-}
-
-/** Renders a clean horizontal progress readout strip inside the Side Inspector Hero. */
-export function renderInspectorCoverProgress(parent: HTMLElement, rec: VaultRecord, space: SpaceConfig): void {
-	const prog = computeCoverProgress(rec, space);
-	if (!prog) return;
-	const cfg = space.coverStudio?.progress;
-	const row = parent.createDiv('bc-insp-prog');
-	const head = row.createDiv('bc-insp-prog-head bc-mono');
-	head.createSpan({ text: `${cfg?.currentProperty ?? ''} / ${cfg?.totalProperty ?? ''}`, cls: 'bc-insp-prog-k' });
-	head.createSpan({ text: `${prog.label} · ${prog.pct}%`, cls: 'bc-insp-prog-v' });
-	const track = row.createDiv('bc-insp-prog-track');
-	const fill = track.createDiv('bc-insp-prog-fill');
-	fill.style.setProperty('--bc-prog-pct', `${prog.pct}%`);
+	studio: CoverStudioConfig | undefined,
+): ResolvedCoverSlotValues {
+	return resolveCoverSlotValues(vals, slot, studio, (v) => safeStr(v));
 }

@@ -5,7 +5,7 @@ import { FormulaEngine } from '../../core/FormulaEngine';
 import { toFiniteNumber } from '../../core/DateUtils';
 import { safeStr, uid } from '../../core/utils';
 import { appendStarRating, getSpaceRatingConfig, normalizeToFiveStars } from '../../core/RatingUtils';
-import { renderInspectorCoverProgress } from '../../core/CoverStudio';
+import { renderInspectorCoverProgress } from '../CoverStudioRenderer';
 import { closePopoverForHost, createAnchoredPopover, createIcon } from '../primitives';
 import { renderInspectorLinksBar } from '../InspectorLinksBar';
 import { t } from '../../i18n';

@@ -321,7 +321,7 @@ export function renderCoverValueVisualsPanel(params: CoverValueVisualsParams): {
 			prev.style.setProperty('--bc-brand-bg', resolvedBrand.color);
 			prev.style.setProperty('--bc-brand-ink', resolvedBrand.ink);
 			if (resolvedLogo?.kind === 'image') {
-				prev.createEl('img', { attr: { src: resolvedLogo.src, alt: item.value } });
+				prev.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: item.value, src: resolvedLogo.src } });
 			} else if (resolvedLogo?.kind === 'icon') {
 				createIcon(prev, resolvedLogo.icon, 13);
 			} else {

@@ -4,13 +4,13 @@ import type {
 	SpaceConfig,
 	VaultRecord,
 } from '../types';
-import type { SpaceIndex } from './SpaceIndex';
-import { getSpaceRatingConfig } from './RatingUtils';
-import { getValueStyle, resolveCoverLogo } from './CoverStudio';
-import { toFiniteNumber } from './DateUtils';
-import { getLocalIsoToday, HEX_COLOR_RE, isWritableFrontmatterKey, stripWikilinkSyntax } from './utils';
-import { closePopoverForHost, createAnchoredPopover } from '../ui/primitives/Popover';
-import { createIcon } from '../ui/primitives/Icon';
+import type { SpaceIndex } from '../core/SpaceIndex';
+import { getSpaceRatingConfig } from '../core/RatingUtils';
+import { getValueStyle, resolveCoverLogo } from '../core/CoverStudio';
+import { toFiniteNumber } from '../core/DateUtils';
+import { getLocalIsoToday, HEX_COLOR_RE, isWritableFrontmatterKey, stripWikilinkSyntax } from '../core/utils';
+import { closePopoverForHost, createAnchoredPopover } from './primitives/Popover';
+import { createIcon } from './primitives/Icon';
 import { t } from '../i18n';
 
 function cleanValStr(raw: unknown): string {
@@ -86,7 +86,7 @@ function appendValueVisualLead(
 	if (resolved?.kind === 'image') {
 		parent.createEl('img', {
 			cls: 'bc-cs-qp-img',
-			attr: { src: resolved.src, alt: value },
+			attr: { loading: 'lazy', decoding: 'async', alt: value, src: resolved.src },
 		});
 		return;
 	}

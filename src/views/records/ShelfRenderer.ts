@@ -2,7 +2,8 @@ import type { SavedBaseView, ShelfViewMode, SpaceConfig, VaultRecord } from '../
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { FormulaEngine } from '../../core/FormulaEngine';
 import { toFiniteNumber } from '../../core/DateUtils';
-import { renderCoverStudioOverlays, resolveStripeBrand } from '../../core/CoverStudio';
+import { resolveStripeBrand } from '../../core/CoverStudio';
+import { renderCoverStudioOverlays } from '../../ui/CoverStudioRenderer';
 import { attachBatchLoader, createIcon } from '../../ui/primitives';
 
 export interface ShelfRenderParams {

@@ -775,7 +775,7 @@ export class CalendarPane {
 			try {
 				await app.fileManager.processFrontMatter(abstract, (fm: Record<string, unknown>) => {
 					if (capturedPrevValue === undefined) {
-						delete fm[payload.dateField];
+						fm[payload.dateField] = null;
 					} else {
 						fm[payload.dateField] = capturedPrevValue;
 					}

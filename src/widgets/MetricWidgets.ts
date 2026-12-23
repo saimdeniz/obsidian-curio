@@ -772,15 +772,13 @@ export function renderRankingWidget(ctx: WidgetRenderContext): number {
 		const hero = spotWrap.createDiv('bc-spot-hero');
 		const coverSrc = top1.filePath && ctx.resolveCover ? ctx.resolveCover(top1.filePath) : null;
 		if (coverSrc) {
-			const bg = hero.createEl('img', { cls: 'bc-spot-bg', attr: { src: coverSrc, alt: '' } });
-			bg.decoding = 'async';
+			hero.createEl('img', { cls: 'bc-spot-bg', attr: { loading: 'lazy', decoding: 'async', alt: '', src: coverSrc } });
 		}
 		hero.createDiv('bc-spot-scrim');
 		const topRow = hero.createDiv('bc-spot-top');
 		const poster = topRow.createDiv('bc-spot-poster');
 		if (coverSrc) {
-			const img = poster.createEl('img', { attr: { src: coverSrc, alt: top1.label, loading: 'lazy' } });
-			img.decoding = 'async';
+			poster.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: top1.label, src: coverSrc } });
 		} else {
 			poster.createSpan({ text: top1.label.slice(0, 2).toUpperCase(), cls: 'bc-display' });
 		}
