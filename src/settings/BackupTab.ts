@@ -29,7 +29,7 @@ export function renderBackupTab(params: BackupTabParams): void {
 	const head = sec.createDiv('bc-settings-head');
 	const headLeft = head.createDiv('bc-settings-head-left');
 	const h2 = headLeft.createDiv({ text: t('set_backup'), cls: 'bc-display' });
-	h2.classList.add('bc-s-1');
+	h2.classList.add('bc-u-page-title');
 	headLeft.createDiv({ text: t('set_backup_sub'), cls: 'bc-settings-sub' });
 
 	const badge = head.createSpan({ cls: 'bc-set-pill bc-set-pill-green' });
@@ -167,5 +167,5 @@ export function renderBackupTab(params: BackupTabParams): void {
 	createIcon(safetyLeft, 'shield', 14);
 	safetyLeft.createSpan({ text: t('set_backup_safety') });
 	const metaRight = safety.createSpan({ text: t('bak_local_state_meta'), cls: 'bc-mono' });
-	metaRight.classList.add('bc-s-19');
+	metaRight.classList.add('bc-u-faint-xxs');
 }

@@ -138,7 +138,7 @@ export class CurioQuickSwitcherModal extends FuzzySuggestModal<QuickJumpTarget> 
 		const item = match.item;
 		el.classList.add('bc-s-48');
 		const titleSpan = el.createSpan({ text: item.label });
-		titleSpan.classList.add('bc-s-98');
+		titleSpan.classList.add('bc-u-ellipsis');
 		if (item.badgeText && item.badgeCls) {
 			el.createSpan({ text: item.badgeText, cls: item.badgeCls });
 		}

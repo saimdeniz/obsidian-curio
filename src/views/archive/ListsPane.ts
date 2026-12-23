@@ -218,7 +218,7 @@ export class ListsPane {
 
 			const sIn = r.createEl('input', {
 				type: 'text',
-				cls: 'bc-input bc-s-202',
+				cls: 'bc-input bc-u-toolbar-search',
 				placeholder: t('base_search'),
 				value: this.listSearch,
 			});
@@ -590,7 +590,7 @@ export class ListsPane {
 
 			searchIn = target.createEl('input', {
 				type: 'text',
-				cls: 'bc-input bc-s-202',
+				cls: 'bc-input bc-u-toolbar-search',
 				placeholder: t('base_search'),
 				value: this.detailSearch,
 			});

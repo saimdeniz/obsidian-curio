@@ -5,7 +5,7 @@ import { FormulaEngine } from '../../core/FormulaEngine';
 import { toFiniteNumber } from '../../core/DateUtils';
 import { safeStr, uid } from '../../core/utils';
 import { appendStarRating, getSpaceRatingConfig, normalizeToFiveStars } from '../../core/RatingUtils';
-import { renderInspectorCoverProgress } from '../CoverStudioRenderer';
+import { renderCoverStudioOverlays, renderInspectorCoverProgress } from '../CoverStudioRenderer';
 import { closePopoverForHost, createAnchoredPopover, createIcon } from '../primitives';
 import { renderInspectorLinksBar } from '../InspectorLinksBar';
 import { t } from '../../i18n';
@@ -177,26 +177,26 @@ export function renderInspectorHero(params: InspectorHeroParams): HTMLElement {
 	const coverKey = space.roles.coverImage;
 	const coverSrc = coverKey ? spaceIndex.resolveImageSrc(rec.fields[coverKey]) : null;
 	const glow = hero.createDiv('bc-insp-hero-glow');
+	const favPropKey = space.features.favoriteProperty?.trim().toLowerCase();
+	const hasFavCoverBadge = Boolean(
+		favPropKey && space.coverStudio?.slots?.some(s => s.property?.trim().toLowerCase() === favPropKey),
+	);
 	if (coverSrc) {
 		const safeBgUrl = coverSrc.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 		glow.style.backgroundImage = `url("${safeBgUrl}")`;
-		const coverWrap = hero.createDiv('bc-insp-cover-wrap');
+		const coverWrap = hero.createDiv('bc-insp-cover-wrap bc-card-media');
 		coverWrap.createEl('img', {
 			cls: 'bc-inspector-cover',
-			attr: { src: coverSrc, alt: rec.title },
+			attr: { loading: 'lazy', decoding: 'async', alt: rec.title, src: coverSrc },
 		});
-		const favBtn = coverWrap.createEl('button', {
-			type: 'button',
-			cls: 'bc-cover-fav-btn',
-		});
-		createIcon(favBtn, 'heart', 12);
-		wireFavButton(favBtn);
+		renderCoverStudioOverlays(coverWrap, rec, space, spaceIndex);
 	}
 
 	const heroMeta = hero.createDiv('bc-insp-hero-info');
 
 	// Top utility bar inside heroMeta: single-line truncated path on left + compact action icons on right
 	const showListsBtn = space.features.listsEnabled !== false;
+	const showHeroFavBtn = !hasFavCoverBadge;
 	const hasQuickActions = Boolean(quickActions && quickActions.length > 0 && onRunQuickAction);
 	const topMetaBar = heroMeta.createDiv('bc-insp-hero-topbar');
 	const pathEl = topMetaBar.createDiv({
@@ -206,8 +206,17 @@ export function renderInspectorHero(params: InspectorHeroParams): HTMLElement {
 	});
 	void pathEl;
 
-	if (showListsBtn || onOpenHistory || hasQuickActions) {
+	if (showListsBtn || showHeroFavBtn || onOpenHistory || hasQuickActions) {
 		const heroActions = topMetaBar.createDiv('bc-insp-hero-actions');
+
+		if (showHeroFavBtn) {
+			const favBtn = heroActions.createEl('button', {
+				type: 'button',
+				cls: 'bc-insp-ico-btn bc-insp-hero-fav-btn',
+			});
+			createIcon(favBtn, 'heart', 14);
+			wireFavButton(favBtn);
+		}
 
 		if (hasQuickActions && quickActions && onRunQuickAction) {
 			const inlineMax = quickActions.length > 4 ? 3 : quickActions.length;
@@ -422,7 +431,7 @@ export function renderInspectorHero(params: InspectorHeroParams): HTMLElement {
 		wireFavButton(favBtn);
 	}
 
-	// Interactive Click-to-Rate 5★ Control (when Space configures diaryRatingField)
+	// Interactive Click-to-Rate 5★ Control (kept cleanly inside Hero)
 	const { field: ratingField, scale: ratingScale } = getSpaceRatingConfig(space);
 	if (ratingField) {
 		renderHeroRatingControl({
@@ -437,12 +446,13 @@ export function renderInspectorHero(params: InspectorHeroParams): HTMLElement {
 
 	renderInspectorCoverProgress(heroMeta, rec, space);
 
-	// Fixed-alignment full-width Pinned Quick-Link Strip directly below Hero
+	// Slim full-width Quick-Link Rail directly below Hero (scales cleanly up to 6 pinned links without distorting cover layout)
 	renderInspectorLinksBar({
 		parent: body,
 		space,
 		record: rec,
 		onChanged: onLinksChanged,
+		inline: true,
 	});
 
 	return hero;
@@ -538,7 +548,7 @@ export function renderHeroRatingControl(params: HeroRatingControlParams): void {
 			},
 		});
 		if (!isWritable) {
-			btn.classList.add('bc-s-109');
+			btn.classList.add('bc-u-cursor-default');
 		} else {
 			const previewAt = (e: MouseEvent) => {
 				const hoveredStars = getStarValue(btn, star, e);

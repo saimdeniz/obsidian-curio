@@ -188,7 +188,7 @@ export function renderSharedCollectionView(
 		opts.searchHost.empty();
 		const heroSearch = opts.searchHost.createEl('input', {
 			type: 'text',
-			cls: 'bc-input bc-s-202',
+			cls: 'bc-input bc-u-toolbar-search',
 			placeholder: t('base_search'),
 			value: searchQuery,
 		});
@@ -460,7 +460,7 @@ export function renderSharedCollectionView(
 					const grpCountLabel = grp.totalInGroup && grp.totalInGroup > grp.records.length
 						? `${grp.records.length} / ${grp.totalInGroup}`
 						: String(grp.records.length);
-					gh.createSpan({ text: grpCountLabel, cls: 'bc-mono' }).classList.add('bc-s-74');
+					gh.createSpan({ text: grpCountLabel, cls: 'bc-mono' }).classList.add('bc-u-faint-xs');
 					gh.onclick = () => {
 						collapsed = !collapsed;
 						if (collapsed) collapsedGroups.add(grpKey);

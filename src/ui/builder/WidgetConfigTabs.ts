@@ -258,7 +258,7 @@ export function renderWidgetDataTab(ctx: WidgetConfigTabsContext): void {
 						attr: { title: t('remove_widget') },
 					});
 					pill.dataset.active = 'true';
-					pill.classList.add('bc-s-45');
+					pill.classList.add('bc-u-inline-row');
 					pill.createSpan({ text: key });
 					createIcon(pill, 'x', 11);
 					pill.onclick = () => {
@@ -741,7 +741,7 @@ export function renderWidgetDisplayTab(ctx: WidgetConfigTabsContext): void {
 	if (rule) {
 		const spanSec = formCol.createDiv();
 		const sHead = spanSec.createDiv('bc-wb-span-head');
-		sHead.createSpan({ text: t('wb_span'), cls: 'bc-mono bc-wb-field-lbl' }).classList.add('bc-s-68');
+		sHead.createSpan({ text: t('wb_span'), cls: 'bc-mono bc-wb-field-lbl' }).classList.add('bc-u-mb-0');
 		const sRule = sHead.createSpan({
 			text: t('allowed_spans', { spans: rule.allowedSpans.join(' · ') }),
 			cls: 'bc-mono',
@@ -827,9 +827,9 @@ export function renderWidgetDisplayTab(ctx: WidgetConfigTabsContext): void {
 	if (supportsSummaryStrip(draft.type)) {
 		const sumRow = formCol.createDiv('bc-wb-toggle-row');
 		const sumLbl = sumRow.createDiv();
-		sumLbl.createDiv({ text: t('wb_show_summary') }).classList.add('bc-s-70');
+		sumLbl.createDiv({ text: t('wb_show_summary') }).classList.add('bc-u-text-sm');
 		const sumSub = sumLbl.createDiv({ text: t('wb_show_summary_desc'), cls: 'bc-mono' });
-		sumSub.classList.add('bc-s-19');
+		sumSub.classList.add('bc-u-faint-xxs');
 		createEditorialToggle({
 			parent: sumRow,
 			checked: shouldShowSummary(draft),
@@ -940,8 +940,8 @@ export function renderWidgetDisplayTab(ctx: WidgetConfigTabsContext): void {
 		if (draft.type === 'metric') {
 			const cmpRow = formCol.createDiv('bc-wb-toggle-row');
 			const cmpLbl = cmpRow.createDiv();
-			cmpLbl.createDiv({ text: t('wb_compare_prev') }).classList.add('bc-s-70');
-			cmpLbl.createDiv({ text: t('wb_compare_prev_desc'), cls: 'bc-mono' }).classList.add('bc-s-19');
+			cmpLbl.createDiv({ text: t('wb_compare_prev') }).classList.add('bc-u-text-sm');
+			cmpLbl.createDiv({ text: t('wb_compare_prev_desc'), cls: 'bc-mono' }).classList.add('bc-u-faint-xxs');
 			createEditorialToggle({
 				parent: cmpRow,
 				checked: Boolean(draft.showComparison),
@@ -972,9 +972,9 @@ export function renderWidgetDisplayTab(ctx: WidgetConfigTabsContext): void {
 
 		const trimRow = formCol.createDiv('bc-wb-toggle-row');
 		const trimLbl = trimRow.createDiv();
-		trimLbl.createDiv({ text: t('wb_trim_outliers') }).classList.add('bc-s-70');
+		trimLbl.createDiv({ text: t('wb_trim_outliers') }).classList.add('bc-u-text-sm');
 		const trimSub = trimLbl.createDiv({ text: t('wb_trim_outliers_desc'), cls: 'bc-mono' });
-		trimSub.classList.add('bc-s-19');
+		trimSub.classList.add('bc-u-faint-xxs');
 		createEditorialToggle({
 			parent: trimRow,
 			checked: Boolean(draft.trimOutliers),

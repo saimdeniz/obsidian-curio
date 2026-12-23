@@ -287,7 +287,7 @@ export function openSpaceWizardModal(params: SpaceWizardModalParams): void {
 			headLeft.createDiv({ text: t('set_wizard_title'), cls: 'bc-display' }).classList.add('bc-s-44');
 
 			const stepsBar = headLeft.createDiv();
-			stepsBar.classList.add('bc-s-45');
+			stepsBar.classList.add('bc-u-inline-row');
 			step1Chip = stepsBar.createSpan({ text: t('set_wizard_step1'), cls: 'bc-span-chip' });
 			step1Chip.dataset.active = 'true';
 			step2Chip = stepsBar.createSpan({ text: t('set_wizard_step2'), cls: 'bc-span-chip' });
@@ -391,7 +391,7 @@ export function openSpaceWizardModal(params: SpaceWizardModalParams): void {
 			previewLeft.classList.add('bc-s-49');
 			createIcon(previewLeft, 'layers', 14);
 			const matchText = previewLeft.createSpan({ cls: 'bc-mono' });
-			matchText.classList.add('bc-s-50');
+			matchText.classList.add('bc-u-accent');
 
 			const computeLiveCount = () => {
 				if (!matchText.isConnected) return;
@@ -513,7 +513,7 @@ export function openSpaceWizardModal(params: SpaceWizardModalParams): void {
 				text: t('set_live_count', { notes: records.length, props: noteProps.length }),
 				cls: 'bc-mono',
 			});
-			cntSpan.classList.add('bc-s-50');
+			cntSpan.classList.add('bc-u-accent');
 
 			const grid1 = body.createDiv('bc-field-grid-2');
 

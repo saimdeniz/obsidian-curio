@@ -79,7 +79,7 @@ export function renderWidgetActionsMenuButton(params: {
 				cl.classList.add('bc-s-196');
 				createIcon(cl, 'copy-plus', 13);
 				const nm = cl.createSpan({ text: target.name });
-				nm.classList.add('bc-s-98');
+				nm.classList.add('bc-u-ellipsis');
 				cpBtn.onclick = async () => {
 					target.widgets.push(cloneWidgetConfig(config, false));
 					pop.close();
@@ -99,7 +99,7 @@ export function renderWidgetActionsMenuButton(params: {
 				ml.classList.add('bc-s-196');
 				createIcon(ml, 'arrow-right', 13);
 				const nm = ml.createSpan({ text: target.name });
-				nm.classList.add('bc-s-98');
+				nm.classList.add('bc-u-ellipsis');
 				mvBtn.onclick = async () => {
 					ownerTab.widgets = ownerTab.widgets.filter(w => w.id !== config.id);
 					target.widgets.push(config);

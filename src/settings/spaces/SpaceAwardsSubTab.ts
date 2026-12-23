@@ -115,7 +115,7 @@ export function renderSpaceAwardsSubTab(params: SpaceAwardsSubTabParams): void {
 
 		const inp = row.createEl('input', {
 			type: 'text',
-			cls: 'bc-input bc-s-35',
+			cls: 'bc-input bc-u-flex-grow',
 			value: catName,
 		});
 		inp.addEventListener('change', () => {
@@ -159,7 +159,7 @@ export function renderSpaceAwardsSubTab(params: SpaceAwardsSubTabParams): void {
 		const addRow = subBlock.createDiv('bc-cs-map-add');
 		const addIn = addRow.createEl('input', {
 			type: 'text',
-			cls: 'bc-input bc-s-35',
+			cls: 'bc-input bc-u-flex-grow',
 			placeholder: t('aw_cat_name_ph'),
 		});
 		const addBtn = addRow.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-accent bc-mono' });

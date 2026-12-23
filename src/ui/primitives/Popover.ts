@@ -21,6 +21,25 @@ interface DocListenerRecord {
 
 const popoverStack: PopoverEntry[] = [];
 const docListeners = new Map<Document, DocListenerRecord>();
+const drainedListeners = new Set<() => void>();
+
+export function hasOpenPopovers(root?: HTMLElement | null): boolean {
+	if (popoverStack.length === 0) return false;
+	if (!root) return true;
+	return popoverStack.some(entry => root.contains(entry.el) || root.contains(entry.host));
+}
+
+export function onPopoversDrained(cb: () => void): () => void {
+	drainedListeners.add(cb);
+	return () => { drainedListeners.delete(cb); };
+}
+
+function notifyPopoversDrained(): void {
+	if (popoverStack.length !== 0 || drainedListeners.size === 0) return;
+	for (const cb of [...drainedListeners]) {
+		try { cb(); } catch { /* isolate drained listener failure */ }
+	}
+}
 
 function detachDocListeners(doc: Document, rec: DocListenerRecord): void {
 	doc.removeEventListener('click', rec.onClick);
@@ -69,7 +88,7 @@ function retainDocListeners(doc: Document): void {
 		for (let i = popoverStack.length - 1; i >= 0; i--) {
 			const entry = popoverStack[i];
 			if (!entry || entry.doc !== doc) continue;
-			if (target && (entry.el === target || entry.el.contains(target))) {
+			if (target && (entry.el === target || entry.el.contains(target) || entry.host === target || entry.host.contains(target))) {
 				return;
 			}
 			entry.close();
@@ -269,6 +288,7 @@ export function createAnchoredPopover(params: {
 		el.remove();
 		releaseDocListeners(doc);
 		onClose?.();
+		notifyPopoversDrained();
 	};
 
 	retainDocListeners(doc);

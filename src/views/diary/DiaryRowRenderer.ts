@@ -23,16 +23,16 @@ export function appendDiaryTypedCell(parent: HTMLElement, col: DiaryColumnMeta, 
 		const isTrue = raw === true || safeStr(raw).toLowerCase() === 'true';
 		if (isTrue) {
 			createIcon(cell, 'check', 13);
-			cell.classList.add('bc-s-50');
+			cell.classList.add('bc-u-accent');
 		} else {
 			cell.textContent = '—';
-			cell.classList.add('bc-s-31');
+			cell.classList.add('bc-text-faint');
 		}
 	} else if (col.type === 'list' && Array.isArray(raw)) {
 		const items = raw.map(v => String(v ?? '').trim()).filter(Boolean);
 		if (!items.length) {
 			cell.textContent = '—';
-			cell.classList.add('bc-s-31');
+			cell.classList.add('bc-text-faint');
 		} else {
 			const chip = createSpan();
 			chip.className = 'bc-diary-micro-tag';
@@ -48,7 +48,7 @@ export function appendDiaryTypedCell(parent: HTMLElement, col: DiaryColumnMeta, 
 		}
 	} else if (isValueEmpty(raw)) {
 		cell.textContent = '—';
-		cell.classList.add('bc-s-31');
+		cell.classList.add('bc-text-faint');
 	} else {
 		const str = Array.isArray(raw) ? raw.join(', ') : String(raw);
 		cell.textContent = str;
@@ -299,7 +299,7 @@ export function renderDiaryInProgressSection(params: {
 			if (rating) appendStarRating(rCell, rating.raw, rating.scale, 11);
 			else {
 				const dash = createSpan();
-				dash.className = 'bc-mono bc-s-31';
+				dash.className = 'bc-mono bc-text-faint';
 				dash.textContent = '—';
 				rCell.appendChild(dash);
 			}
@@ -536,7 +536,7 @@ export function renderDiaryOnThisDaySection(params: {
 			else {
 				const dash = createSpan();
 				dash.className = 'bc-mono';
-				dash.classList.add('bc-s-31');
+				dash.classList.add('bc-text-faint');
 				dash.textContent = '—';
 				rCell.appendChild(dash);
 			}

@@ -19,8 +19,8 @@
 	min-width: 0;
 }
 
-.curio-root.curio-root .bc-s-1.bc-s-1,
-.bc-s-1.bc-s-1 {
+.curio-root.curio-root .bc-u-page-title.bc-u-page-title,
+.bc-u-page-title.bc-u-page-title {
 	font-size: 21px;
 	line-height: 1.2;
 	margin: 0;
@@ -138,8 +138,8 @@
 	gap: 8px;
 }
 
-.curio-root.curio-root .bc-s-19.bc-s-19,
-.bc-s-19.bc-s-19 {
+.curio-root.curio-root .bc-u-faint-xxs.bc-u-faint-xxs,
+.bc-u-faint-xxs.bc-u-faint-xxs {
 	color: var(--bc-ink-faint);
 	font-size: 10.5px;
 }
@@ -229,10 +229,6 @@
 	gap: 4px;
 }
 
-.curio-root.curio-root .bc-s-31.bc-s-31,
-.bc-s-31.bc-s-31 {
-	color: var(--bc-ink-faint);
-}
 
 .curio-root.curio-root .bc-s-32.bc-s-32,
 .bc-s-32.bc-s-32 {
@@ -254,8 +250,8 @@
 	padding: 0 4px;
 }
 
-.curio-root.curio-root .bc-s-35.bc-s-35,
-.bc-s-35.bc-s-35 {
+.curio-root.curio-root .bc-u-flex-grow.bc-u-flex-grow,
+.bc-u-flex-grow.bc-u-flex-grow {
 	flex: 1;
 	min-width: 110px;
 }
@@ -322,8 +318,8 @@
 	font-size: 16px;
 }
 
-.curio-root.curio-root .bc-s-45.bc-s-45,
-.bc-s-45.bc-s-45 {
+.curio-root.curio-root .bc-u-inline-row.bc-u-inline-row,
+.bc-u-inline-row.bc-u-inline-row {
 	align-items: center;
 	display: inline-flex;
 	gap: 4px;
@@ -359,8 +355,8 @@
 	gap: 6px;
 }
 
-.curio-root.curio-root .bc-s-50.bc-s-50,
-.bc-s-50.bc-s-50 {
+.curio-root.curio-root .bc-u-accent.bc-u-accent,
+.bc-u-accent.bc-u-accent {
 	color: var(--bc-accent);
 }
 
@@ -488,8 +484,8 @@
 	margin-top: 6px;
 }
 
-.curio-root.curio-root .bc-s-68.bc-s-68,
-.bc-s-68.bc-s-68 {
+.curio-root.curio-root .bc-u-mb-0.bc-u-mb-0,
+.bc-u-mb-0.bc-u-mb-0 {
 	margin-bottom: 0;
 }
 
@@ -499,8 +495,8 @@
 	font-size: 10.5px;
 }
 
-.curio-root.curio-root .bc-s-70.bc-s-70,
-.bc-s-70.bc-s-70 {
+.curio-root.curio-root .bc-u-text-sm.bc-u-text-sm,
+.bc-u-text-sm.bc-u-text-sm {
 	font-size: 12px;
 }
 
@@ -524,8 +520,8 @@
 	width: fit-content;
 }
 
-.curio-root.curio-root .bc-s-74.bc-s-74,
-.bc-s-74.bc-s-74 {
+.curio-root.curio-root .bc-u-faint-xs.bc-u-faint-xs,
+.bc-u-faint-xs.bc-u-faint-xs {
 	color: var(--bc-ink-faint);
 	font-size: 11px;
 }
@@ -691,8 +687,8 @@
 	cursor: pointer;
 }
 
-.curio-root.curio-root .bc-s-98.bc-s-98,
-.bc-s-98.bc-s-98 {
+.curio-root.curio-root .bc-u-ellipsis.bc-u-ellipsis,
+.bc-u-ellipsis.bc-u-ellipsis {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -752,8 +748,8 @@
 	gap: 1px;
 }
 
-.curio-root.curio-root .bc-s-109.bc-s-109,
-.bc-s-109.bc-s-109 {
+.curio-root.curio-root .bc-u-cursor-default.bc-u-cursor-default,
+.bc-u-cursor-default.bc-u-cursor-default {
 	cursor: default;
 }
 
@@ -812,8 +808,8 @@
 	gap: 6px;
 }
 
-.curio-root.curio-root .bc-s-116.bc-s-116,
-.bc-s-116.bc-s-116 {
+.curio-root.curio-root .bc-u-h-26.bc-u-h-26,
+.bc-u-h-26.bc-u-h-26 {
 	height: 26px;
 	min-height: 26px;
 }
@@ -1225,8 +1221,8 @@
 	white-space: nowrap;
 }
 
-.curio-root.curio-root .bc-s-177.bc-s-177,
-.bc-s-177.bc-s-177 {
+.curio-root.curio-root .bc-u-label-xs.bc-u-label-xs,
+.bc-u-label-xs.bc-u-label-xs {
 	color: var(--bc-ink-faint);
 	font-size: 11px;
 	text-transform: uppercase;
@@ -1268,8 +1264,8 @@
 	gap: 6px;
 }
 
-.curio-root.curio-root .bc-s-183.bc-s-183,
-.bc-s-183.bc-s-183 {
+.curio-root.curio-root .bc-u-flex-row-tight.bc-u-flex-row-tight,
+.bc-u-flex-row-tight.bc-u-flex-row-tight {
 	align-items: center;
 	display: flex;
 	flex-shrink: 0;
@@ -1379,8 +1375,8 @@
 	align-self: center;
 }
 
-.curio-root.curio-root .bc-s-202.bc-s-202,
-.bc-s-202.bc-s-202 {
+.curio-root.curio-root .bc-u-toolbar-search.bc-u-toolbar-search,
+.bc-u-toolbar-search.bc-u-toolbar-search {
 	flex: 1 1 130px;
 	max-width: 180px;
 	min-width: 96px;

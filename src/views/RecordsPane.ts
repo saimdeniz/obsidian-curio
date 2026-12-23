@@ -300,7 +300,7 @@ export class RecordsPane {
 
 				heroSearchIn = r.createEl('input', {
 					type: 'text',
-					cls: 'bc-input bc-s-202',
+					cls: 'bc-input bc-u-toolbar-search',
 					placeholder: t('base_search'),
 					value: this.searchQuery,
 				});
@@ -575,7 +575,7 @@ export class RecordsPane {
 					gh.dataset.collapsed = String(isCollapsed);
 					const tw = gh.createDiv('bc-group-title-wrap');
 					const chev = createIcon(tw, isCollapsed ? 'chevron-right' : 'chevron-down', 14, 'bc-group-chev');
-					tw.createSpan({ text: effectiveGroupBy!.property, cls: 'bc-mono' }).classList.add('bc-s-177');
+					tw.createSpan({ text: effectiveGroupBy!.property, cls: 'bc-mono' }).classList.add('bc-u-label-xs');
 					tw.createSpan({ text: grp.key, cls: 'bc-display' }).classList.add('bc-s-226');
 					const grpCountLabel = grp.totalInGroup && grp.totalInGroup > grp.records.length
 						? `${grp.records.length} / ${grp.totalInGroup}`

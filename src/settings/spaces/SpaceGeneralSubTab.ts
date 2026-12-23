@@ -72,7 +72,7 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 			placeholder: t('set_source_prop_key_ph'),
 			value: activeSpace.source.propertyKey ?? '',
 		});
-		pkInput.classList.add('bc-s-35');
+		pkInput.classList.add('bc-u-flex-grow');
 		const commitKey = async (val: string) => {
 			activeSpace.source.propertyKey = val.trim();
 			spaceIndex.invalidate(activeSpace.id);
@@ -93,7 +93,7 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 			placeholder: t('set_source_prop_val_ph'),
 			value: activeSpace.source.propertyValue ?? '',
 		});
-		pvInput.classList.add('bc-s-35');
+		pvInput.classList.add('bc-u-flex-grow');
 		const commitVal = async (val: string) => {
 			activeSpace.source.propertyValue = val.trim();
 			spaceIndex.invalidate(activeSpace.id);
@@ -324,7 +324,7 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 	} else {
 		const favValInput = favRow.createEl('input', {
 			type: 'text',
-			cls: 'bc-input bc-mono bc-s-35',
+			cls: 'bc-input bc-mono bc-u-flex-grow',
 			placeholder: curFavProp ? t('base_val_placeholder') : 'true',
 			value: activeSpace.features.favoriteValue ?? '',
 		});
@@ -380,7 +380,7 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 		placeholder: t('base_val_placeholder'),
 		value: curRule.value,
 	});
-	pfValInput.classList.add('bc-s-35');
+	pfValInput.classList.add('bc-u-flex-grow');
 	pfValInput.disabled = !curRule.property;
 	if (!curRule.property) pfValInput.classList.add('bc-dim-50');
 	const commitPfVal = (val: string) => {

@@ -604,7 +604,7 @@ export class ActivityPane {
 		const matCard = row2.createDiv('bc-act-panel');
 		const matHead = matCard.createDiv('bc-act-card-head');
 		matHead.createSpan({ text: String(this.year), cls: 'bc-act-feed-heading' });
-		const legend = matHead.createDiv('bc-s-183 bc-mono');
+		const legend = matHead.createDiv('bc-u-flex-row-tight bc-mono');
 		legend.createSpan({ text: t('heat_less') });
 		for (let lvl = 0; lvl <= 4; lvl++) {
 			const sw = legend.createSpan('bc-diary-hm-leg-sq bc-act-leg-sq');

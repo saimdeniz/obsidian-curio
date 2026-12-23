@@ -1,5 +1,7 @@
 import type { NumberFormatConfig, SpaceConfig } from '../types';
-import { formatLocaleNumber } from '../i18n';
+import { formatLocaleNumber, t } from '../i18n';
+import { toNumber } from './DateUtils';
+import { safeStr } from './utils';
 
 /**
  * Resolves the effective display formatter for a numeric field:
@@ -162,4 +164,16 @@ export function numberFormatFromPreset(
 				? { mode: 'raw', unit: custom.unit }
 				: { mode: 'raw' };
 	}
+}
+
+/** Pure cell/badge scalar formatter honoring Space property number formats and locale booleans. */
+export function formatRecordCellValue(raw: unknown, fmt?: NumberFormatConfig): string {
+	if (raw === null || raw === undefined || raw === '' || (Array.isArray(raw) && raw.length === 0)) return '—';
+	if (Array.isArray(raw)) return raw.map(v => safeStr(v)).join(', ');
+	if (typeof raw === 'boolean') return raw ? t('inspector_yes') : t('inspector_no');
+	if (fmt && (fmt.mode !== 'raw' || fmt.unit)) {
+		const n = toNumber(raw, NaN);
+		if (!isNaN(n)) return formatScaledNumber(n, fmt);
+	}
+	return safeStr(raw);
 }

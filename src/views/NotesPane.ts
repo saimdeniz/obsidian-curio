@@ -356,7 +356,7 @@ export class NotesPane {
 			placeholder: t('notes_search_ph'),
 			value: this.searchQuery,
 		});
-		searchInput.classList.add('bc-s-202');
+		searchInput.classList.add('bc-u-toolbar-search');
 		searchInput.addEventListener('input', () => {
 			this.searchQuery = searchInput.value;
 			this.clearSearchTimer();

@@ -27,7 +27,7 @@ export function renderWeekdayWidget(ctx: WidgetRenderContext): number {
 			text: config.stackByField ? `${t('stat_peak')}: ${data.peakLabel}` : `${t('stat_total')}: ${data.total}`,
 			cls: 'bc-mono',
 		});
-		hint.classList.add('bc-s-74');
+		hint.classList.add('bc-u-faint-xs');
 
 		const stackBtn = tools.createEl('button', {
 			type: 'button',
@@ -159,7 +159,7 @@ export function renderWeekdayWidget(ctx: WidgetRenderContext): number {
 			}
 
 			const textEl = col.createSpan({ text: lbl.slice(0, 2), cls: 'bc-mono' });
-			textEl.classList.add('bc-s-74');
+			textEl.classList.add('bc-u-faint-xs');
 		});
 	}
 

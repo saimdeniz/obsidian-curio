@@ -6,28 +6,21 @@ import { applyStudioTheme } from '../core/ColorEngine';
 import { AmbientEngine } from '../core/AmbientEngine';
 import { curioExtensions, type CurioActiveSelection } from '../core/ExtensionRegistry';
 import { isEditableFocused } from '../core/utils';
-import { closeAllPopovers } from '../ui/primitives';
+import { closeAllPopovers, hasOpenPopovers, onPopoversDrained } from '../ui/primitives';
 import { CurioQuickSwitcherModal } from '../ui/QuickSwitcherModal';
 import { SideInspector } from '../ui/SideInspector';
-import { SettingsRenderer, type SettingsTabId } from '../settings/SettingsRenderer';
+import type { SettingsTabId } from '../settings/SettingsRenderer';
 import { cleanupStudioTopBar, jumpStatsToToday, renderStudioTopBar, stepStatsPeriod } from './StudioTopBar';
 import { cleanupActivityObservers } from '../widgets/ActivityWidget';
 import { HomeDashboardPane } from './HomeDashboardPane';
 import { DashboardPane } from './DashboardPane';
 import { STATS_OVERVIEW_TAB_ID } from './dashboard/CrossSpaceOverview';
-import { RecordsPane } from './RecordsPane';
-import { CalendarPane } from './CalendarPane';
-import { DiaryPane } from './DiaryPane';
-import { NotesPane } from './NotesPane';
-import { TagsPane } from './TagsPane';
 import { ProfilePane } from './ProfilePane';
-import { RatingsPane } from './archive/RatingsPane';
-import { AwardsPane } from './archive/AwardsPane';
-import { ListsPane } from './archive/ListsPane';
-import { ActivityPane } from './archive/ActivityPane';
-import { CollectionPane } from './archive/CollectionPane';
 import { PersistentArchiveBanner } from './home/ArchiveBanner';
 import { computePaneCacheKey, PaneSlotRegistry } from './studio/PaneSlotRegistry';
+import { computeStudioActiveSelection } from './studio/StudioActiveSelection';
+import { StudioAddonHost } from './studio/StudioAddonHost';
+import { ensureStudioPersistentPanes, type StudioPersistentPanes } from './studio/StudioPaneFactory';
 import {
 	resolveValidStudioState,
 	StudioNavigationController,
@@ -60,6 +53,26 @@ const LEAF_SETTINGS_KEYS: Record<string, keyof LeafNavState> = {
 	activeMonth: 'month',
 };
 
+function assignLeafNavKey(state: LeafNavState, key: keyof LeafNavState, value: unknown): void {
+	switch (key) {
+		case 'spaceId':
+			if (typeof value === 'string') state.spaceId = value;
+			break;
+		case 'view':
+			if (typeof value === 'string') state.view = value as StudioViewMode;
+			break;
+		case 'timeScope':
+			if (typeof value === 'string') state.timeScope = value as TimeScope;
+			break;
+		case 'year':
+			if (typeof value === 'number') state.year = value;
+			break;
+		case 'month':
+			if (typeof value === 'number') state.month = value;
+			break;
+	}
+}
+
 export interface StudioOpenTarget {
 	spaceId?: string;
 	view?: StudioViewMode;
@@ -81,28 +94,16 @@ export class CurioStudioView extends ItemView {
 	private nav: StudioNavigationController;
 	private dataVersion = 0;
 	private pendingExternalRefresh = false;
+	private preserveNextScroll = false;
 	private statsOverviewMode = false;
-	private activeAddonViewId: string | null = null;
-	private addonViewParams: Record<string, string> | undefined;
-	private addonDrilldownFilter: DrilldownFilter | null = null;
-	private addonCleanup: (() => void) | null = null;
-	private addonHeaderCleanup: (() => void) | null = null;
+	private addonHost: StudioAddonHost;
 	private unsubExtensions: (() => void) | null = null;
+	private unsubPopoversDrained: (() => void) | null = null;
 	private extRefreshTimer: number | null = null;
 
 	private inspector: SideInspector;
 	private ambientEngine: AmbientEngine | null = null;
-	private recordsPane!: RecordsPane;
-	private calendarPane!: CalendarPane;
-	private diaryPane!: DiaryPane;
-	private notesPane!: NotesPane;
-	private tagsPane!: TagsPane;
-	private ratingsPane!: RatingsPane;
-	private awardsPane!: AwardsPane;
-	private listsPane!: ListsPane;
-	private activityPane!: ActivityPane;
-	private collectionPane!: CollectionPane;
-	private settingsRenderer!: SettingsRenderer;
+	private panes: StudioPersistentPanes = {};
 	private keyHandler: ((e: KeyboardEvent) => void) | null = null;
 	private mouseHandler: ((e: MouseEvent) => void) | null = null;
 	private boundDoc: Document | null = null;
@@ -110,32 +111,47 @@ export class CurioStudioView extends ItemView {
 	constructor(leaf: WorkspaceLeaf, private plugin: CurioPlugin) {
 		super(leaf);
 		this.inspector = new SideInspector(this.app, plugin.spaceIndex);
+		this.addonHost = new StudioAddonHost({
+			getSettings: () => this.viewSettings,
+			getStudioRoot: () => this.studioRootEl,
+			getSpaceIndex: () => this.plugin.spaceIndex,
+			getAddonHeaderActionsHost: () => this.archiveBanner?.getAddonActionsHost() ?? null,
+			onSave: (full?: boolean) => this.plugin.saveSettings(full),
+			onNavigateTo: (spaceId, view) => this.nav.navigateTo(spaceId, view),
+			onDrillToRecords: (spaceId, field, value, isEmptyCheck, operator) =>
+				this.nav.drillToRecords(spaceId, field, value, isEmptyCheck, operator),
+			onDrillRulesToRecords: (spaceId, filter) => this.nav.drillRulesToRecords(spaceId, filter),
+			onOpenAddonView: (addonViewId, params, filter) => this.openAddonView(addonViewId, params, filter),
+			onOpenAddonSettings: (addonId?: string) => this.openAddonSettings(addonId),
+			onOpenInspector: (sp, rList, fp) => this.openInspectorForRecord(sp, rList, fp),
+			onRefreshStudio: () => this.refresh(),
+		});
 		this.nav = new StudioNavigationController({
 			getSettings: () => this.viewSettings,
-			getDrilldownFilter: () => this.recordsPane?.getDrilldownFilter() ?? null,
+			getDrilldownFilter: () => this.panes.recordsPane?.getDrilldownFilter() ?? null,
 			getSubState: () => {
 				const v = this.viewSettings.activeView;
 				if (v === 'collection') {
 					return {
-						collectionSub: this.collectionPane?.getSubTab() ?? 'summary',
-						listId: this.listsPane?.getActiveListId() ?? null,
+						collectionSub: this.panes.collectionPane?.getSubTab() ?? 'summary',
+						listId: this.panes.listsPane?.getActiveListId() ?? null,
 					};
 				}
-				if (v === 'awards') return { awardsYear: this.awardsPane?.getActiveYear() ?? null };
+				if (v === 'awards') return { awardsYear: this.panes.awardsPane?.getActiveYear() ?? null };
 				if (v === 'dashboard') {
 					return {
 						dashboardTabId: this.dashboardTabId,
 						statsOverviewMode: this.statsOverviewMode,
 					};
 				}
-				if (v === 'addon') return { addonViewId: this.activeAddonViewId };
+				if (v === 'addon') return { addonViewId: this.addonHost.activeAddonViewId };
 				return undefined;
 			},
 			applyDrilldownTarget: (target) => {
 				if ('rules' in target) {
-					this.recordsPane?.setDrilldownRules(target);
+					this.panes.recordsPane?.setDrilldownRules(target);
 				} else {
-					this.recordsPane?.setDrilldownFilter(
+					this.panes.recordsPane?.setDrilldownFilter(
 						target.field,
 						target.value,
 						target.isEmptyCheck ?? false,
@@ -144,18 +160,18 @@ export class CurioStudioView extends ItemView {
 				}
 			},
 			restoreDrilldownFilter: (filter) => {
-				this.recordsPane?.restoreDrilldownFilter(filter);
+				this.panes.recordsPane?.restoreDrilldownFilter(filter);
 			},
 			restoreSubState: (sub) => {
 				if (!sub) return;
-				if (sub.collectionSub && this.collectionPane) {
-					this.collectionPane.setSubTab(sub.collectionSub as import('./archive/CollectionPane').CollectionSubTab);
+				if (sub.collectionSub && this.panes.collectionPane) {
+					this.panes.collectionPane.setSubTab(sub.collectionSub as import('./archive/CollectionPane').CollectionSubTab);
 				}
-				if (sub.listId !== undefined && this.listsPane) {
-					this.listsPane.setActiveListId(sub.listId);
+				if (sub.listId !== undefined && this.panes.listsPane) {
+					this.panes.listsPane.setActiveListId(sub.listId);
 				}
-				if (sub.awardsYear !== undefined && this.awardsPane) {
-					this.awardsPane.setActiveYear(sub.awardsYear);
+				if (sub.awardsYear !== undefined && this.panes.awardsPane) {
+					this.panes.awardsPane.setActiveYear(sub.awardsYear);
 				}
 				if (sub.dashboardTabId !== undefined) {
 					this.dashboardTabId = sub.dashboardTabId;
@@ -164,7 +180,7 @@ export class CurioStudioView extends ItemView {
 					this.statsOverviewMode = sub.statsOverviewMode;
 				}
 				if (sub.addonViewId !== undefined) {
-					this.activeAddonViewId = sub.addonViewId;
+					this.addonHost.activeAddonViewId = sub.addonViewId;
 				}
 				this.dataVersion++;
 			},
@@ -196,7 +212,7 @@ export class CurioStudioView extends ItemView {
 				},
 				set: (target, prop, value) => {
 					const key = typeof prop === 'string' ? LEAF_SETTINGS_KEYS[prop] : undefined;
-					if (key) (this.leafNavState() as unknown as Record<string, unknown>)[key] = value;
+					if (key) assignLeafNavKey(this.leafNavState(), key, value);
 					return Reflect.set(target, prop, value);
 				},
 			};
@@ -232,7 +248,7 @@ export class CurioStudioView extends ItemView {
 			view: ls.view,
 			dashboardTabId: this.dashboardTabId,
 			statsOverviewMode: this.statsOverviewMode,
-			activeAddonViewId: this.activeAddonViewId,
+			activeAddonViewId: this.addonHost.activeAddonViewId,
 			timeScope: ls.timeScope,
 			year: ls.year,
 			month: ls.month,
@@ -260,7 +276,7 @@ export class CurioStudioView extends ItemView {
 			}
 			if (typeof st.statsOverviewMode === 'boolean') { this.statsOverviewMode = st.statsOverviewMode; applied = true; }
 			if (typeof st.dashboardTabId === 'string' && st.dashboardTabId) { this.dashboardTabId = st.dashboardTabId; applied = true; }
-			if (typeof st.activeAddonViewId === 'string' && st.activeAddonViewId) { this.activeAddonViewId = st.activeAddonViewId; applied = true; }
+			if (typeof st.activeAddonViewId === 'string' && st.activeAddonViewId) { this.addonHost.activeAddonViewId = st.activeAddonViewId; applied = true; }
 			if (applied && this.studioRootEl) {
 				this.renderAll(false);
 				this.nav.pushSnapshot();
@@ -288,99 +304,7 @@ export class CurioStudioView extends ItemView {
 	private focusSelectionHandler: (() => void) | null = null;
 
 	private computeActiveSelection(): CurioActiveSelection | null {
-		const settings = this.viewSettings;
-		const space = settings.spaces.find(s => s.id === settings.activeSpaceId) ?? settings.spaces[0];
-		if (!space) return null;
-
-		const toFiles = (recs: VaultRecord[]): TFile[] => {
-			const seen = new Set<string>();
-			const out: TFile[] = [];
-			for (const r of recs) {
-				if (seen.has(r.filePath)) continue;
-				seen.add(r.filePath);
-				const af = this.app.vault.getAbstractFileByPath(r.filePath);
-				if (af instanceof TFile) out.push(af);
-			}
-			return out;
-		};
-
-		const view = settings.activeView;
-		if (view === 'records') {
-			const sel = this.recordsPane?.getActiveSelection(space);
-			if (sel) {
-				return {
-					label: sel.label,
-					source: 'library',
-					spaceId: space.id,
-					spaceName: space.name,
-					files: toFiles(sel.records),
-				};
-			}
-		} else if (view === 'calendar') {
-			const sel = this.calendarPane?.getActiveSelection(space);
-			if (sel) {
-				return {
-					label: sel.label,
-					source: sel.source,
-					spaceId: space.id,
-					spaceName: space.name,
-					files: toFiles(sel.records),
-				};
-			}
-		} else if (view === 'collection') {
-			const sel = this.collectionPane?.getActiveSelection(space);
-			if (sel) {
-				return {
-					label: sel.label,
-					source: sel.source,
-					spaceId: space.id,
-					spaceName: space.name,
-					files: toFiles(sel.records),
-				};
-			}
-		} else if (view === 'ratings') {
-			const sel = this.ratingsPane?.getActiveSelection(space);
-			if (sel) {
-				return {
-					label: sel.label,
-					source: sel.source,
-					spaceId: space.id,
-					spaceName: space.name,
-					files: toFiles(sel.records),
-				};
-			}
-		} else if (view === 'lists') {
-			const sel = this.listsPane?.getActiveSelection(space);
-			if (sel) {
-				return {
-					label: sel.label,
-					source: sel.source,
-					spaceId: space.id,
-					spaceName: space.name,
-					files: toFiles(sel.records),
-				};
-			}
-		} else if (view === 'notes') {
-			const sel = this.notesPane?.getActiveSelection(space);
-			if (sel) {
-				return {
-					label: sel.label,
-					source: sel.source,
-					spaceId: space.id,
-					spaceName: space.name,
-					files: toFiles(sel.records),
-				};
-			}
-		}
-
-		const allRecords = this.plugin.spaceIndex.getBaseRecords(space);
-		return {
-			label: `${space.name} · ${t('rec_view_all')}`,
-			source: 'space',
-			spaceId: space.id,
-			spaceName: space.name,
-			files: toFiles(allRecords),
-		};
+		return computeStudioActiveSelection(this.app, this.viewSettings, this.plugin.spaceIndex, this.panes);
 	}
 
 	async onOpen(): Promise<void> {
@@ -399,12 +323,21 @@ export class CurioStudioView extends ItemView {
 			this.extRefreshTimer = window.setTimeout(() => {
 				this.extRefreshTimer = null;
 				if (!this.contentEl.isConnected) return;
+				if (hasOpenPopovers(this.studioRootEl)) {
+					this.pendingExternalRefresh = true;
+					return;
+				}
 				this.dataVersion++;
-				if (this.inspector.isOpen()) {
-					this.renderTopBar(resolveValidStudioState(this.viewSettings));
-					this.renderWorkspaceOnly(false);
-				} else {
-					this.renderAll(false);
+				this.preserveNextScroll = true;
+				try {
+					if (this.inspector.isOpen()) {
+						this.renderTopBar(resolveValidStudioState(this.viewSettings));
+						this.renderWorkspaceOnly(false);
+					} else {
+						this.renderAll(false);
+					}
+				} finally {
+					this.preserveNextScroll = false;
 				}
 			}, 50);
 		});
@@ -509,6 +442,10 @@ export class CurioStudioView extends ItemView {
 		};
 		doc.addEventListener('keydown', this.keyHandler, true);
 		this.contentEl.addEventListener('mouseup', this.mouseHandler);
+		this.unsubPopoversDrained?.();
+		this.unsubPopoversDrained = onPopoversDrained(() => {
+			if (this.pendingExternalRefresh) this.flushPendingRefresh();
+		});
 	}
 
 	async onClose(): Promise<void> {
@@ -518,6 +455,8 @@ export class CurioStudioView extends ItemView {
 			this.contentEl.removeEventListener('focusin', this.focusSelectionHandler, true);
 			this.focusSelectionHandler = null;
 		}
+		this.unsubPopoversDrained?.();
+		this.unsubPopoversDrained = null;
 		closeAllPopovers();
 		this.inspector.close();
 		if (this.extRefreshTimer !== null) {
@@ -526,19 +465,19 @@ export class CurioStudioView extends ItemView {
 		}
 		this.unsubExtensions?.();
 		this.unsubExtensions = null;
-		this.runAddonCleanup();
+		this.addonHost.cleanupAll();
 		cleanupStudioTopBar(this.topbarHostEl);
 		cleanupActivityObservers();
 		this.ambientEngine?.destroy();
 		this.ambientEngine = null;
-		this.recordsPane?.destroy();
-		this.calendarPane?.destroy();
-		this.diaryPane?.destroy();
-		this.notesPane?.destroy();
-		this.tagsPane?.destroy();
-		this.ratingsPane?.destroy();
-		this.listsPane?.destroy();
-		this.collectionPane?.destroy();
+		this.panes.recordsPane?.destroy();
+		this.panes.calendarPane?.destroy();
+		this.panes.diaryPane?.destroy();
+		this.panes.notesPane?.destroy();
+		this.panes.tagsPane?.destroy();
+		this.panes.ratingsPane?.destroy();
+		this.panes.listsPane?.destroy();
+		this.panes.collectionPane?.destroy();
 		this.paneSlots.destroy();
 		this.pendingExternalRefresh = false;
 		const doc = this.boundDoc ?? (typeof activeDocument !== 'undefined' ? activeDocument : document);
@@ -581,29 +520,43 @@ export class CurioStudioView extends ItemView {
 		}
 	}
 
-	refresh(): void {
+	refresh(preserveScroll = false): void {
 		this.pendingExternalRefresh = false;
 		this.dataVersion++;
 		this.ensureShell();
-		if (this.inspector.isOpen()) {
-			this.renderWorkspaceOnly(true);
-			return;
+		this.preserveNextScroll = preserveScroll;
+		try {
+			if (this.inspector.isOpen()) {
+				this.renderWorkspaceOnly(true);
+				return;
+			}
+			this.renderAll(true);
+		} finally {
+			this.preserveNextScroll = false;
 		}
-		this.renderAll(true);
 	}
 
 	public requestExternalRefresh(): void {
-		if (!this.contentEl.isConnected || this.contentEl.clientWidth === 0) {
+		if (
+			!this.contentEl.isConnected
+			|| this.contentEl.clientWidth === 0
+			|| hasOpenPopovers(this.studioRootEl)
+		) {
 			this.pendingExternalRefresh = true;
 			return;
 		}
-		this.refresh();
+		this.refresh(true);
 	}
 
 	public flushPendingRefresh(): void {
-		if (this.pendingExternalRefresh && this.contentEl.isConnected && this.contentEl.clientWidth > 0) {
+		if (
+			this.pendingExternalRefresh
+			&& this.contentEl.isConnected
+			&& this.contentEl.clientWidth > 0
+			&& !hasOpenPopovers(this.studioRootEl)
+		) {
 			this.pendingExternalRefresh = false;
-			this.refresh();
+			this.refresh(true);
 		}
 	}
 
@@ -622,114 +575,17 @@ export class CurioStudioView extends ItemView {
 		this.persistLeafState();
 	}
 
-	private runAddonHeaderCleanup(): void {
-		if (this.addonHeaderCleanup) {
-			try { this.addonHeaderCleanup(); } catch { /* ignore addon header teardown error */ }
-			this.addonHeaderCleanup = null;
-		}
-		this.archiveBanner?.getAddonActionsHost()?.empty();
-	}
-
-	private runAddonCleanup(): void {
-		if (this.addonCleanup) {
-			try { this.addonCleanup(); } catch { /* ignore addon teardown error */ }
-			this.addonCleanup = null;
-		}
-		this.runAddonHeaderCleanup();
-	}
-
-	private resolveActiveAddonView(activeSpace: SpaceConfig | null, container: HTMLElement) {
-		if (!activeSpace || !this.studioRootEl) return null;
-		const ext = curioExtensions.getSpaceViewById(this.activeAddonViewId);
-		if (!ext) return null;
-		const recs = this.plugin.spaceIndex.getBaseRecords(activeSpace);
-		if (!curioExtensions.isAddonActiveForSpace(ext.addonId, activeSpace, recs, ext.matchesSpace)) {
-			return null;
-		}
-		const schema = this.plugin.spaceIndex.getSchema(activeSpace);
-		return {
-			ext,
-			ctx: {
-				container,
-				studioRoot: this.studioRootEl,
-				space: activeSpace,
-				records: recs,
-				schema,
-				ui: curioExtensions.sharedUI,
-				params: this.addonViewParams,
-				drilldownFilter: this.addonDrilldownFilter,
-				onClearDrilldown: () => {
-					this.addonDrilldownFilter = null;
-				},
-				onOpenInspector: (filePath: string, poolPaths?: string[]) => {
-					let pool = recs;
-					if (poolPaths?.length) {
-						const recMap = new Map<string, VaultRecord>(recs.map(r => [r.filePath, r]));
-						pool = poolPaths
-							.map(p => recMap.get(p))
-							.filter((r): r is VaultRecord => Boolean(r));
-					}
-					this.openInspectorForRecord(activeSpace, pool.length ? pool : recs, filePath);
-				},
-				onNavigateView: (v: StudioViewMode) => this.nav.navigateTo(activeSpace.id, v),
-				onOpenAddonSettings: (addonId?: string) => this.openAddonSettings(addonId ?? ext.addonId),
-				onRefreshStudio: () => this.refresh(),
-				renderStatsTab: (targetContainer: HTMLElement, dashboardTabId: string) => {
-					const s = this.viewSettings;
-					const pane = new DashboardPane({
-						studioRoot: this.studioRootEl ?? targetContainer,
-						settings: s,
-						spaceIndex: this.plugin.spaceIndex,
-						editMode: false,
-						statsOverviewActive: false,
-						onToggleEdit: () => undefined,
-						onSave: (full?: boolean) => this.plugin.saveSettings(full),
-						onSwitchSpace: (spaceId) => this.nav.navigateTo(spaceId, 'addon'),
-						onOpenSettings: () => this.openAddonSettings(ext.addonId),
-						onDrillToRecords: (spaceId, field, value, isEmptyCheck, operator) =>
-							this.nav.drillToRecords(spaceId, field, value, isEmptyCheck, operator),
-						onDrillRulesToRecords: (spaceId, filter) => this.nav.drillRulesToRecords(spaceId, filter),
-						onDrillToAddonView: (addonViewId, filter) => this.openAddonView(addonViewId, undefined, filter),
-						onOpenInspector: (sp, rList, fp) => this.openInspectorForRecord(sp, rList, fp),
-					});
-					return pane.renderEmbeddedTab(targetContainer, activeSpace.id, dashboardTabId);
-				},
-			},
-		};
-	}
-
 	/** Opens a registered Addon Space View by ID, switching to a matching Space if needed. */
 	public openAddonView(
 		addonViewId: string,
 		params?: Record<string, string>,
 		drilldownFilter?: DrilldownFilter | null,
 	): void {
-		const ext = curioExtensions.getSpaceViewById(addonViewId);
-		if (!ext || !curioExtensions.isAddonEnabled(ext.addonId)) return;
-		const s = this.viewSettings;
-		let targetSpace = s.spaces.find(sp => sp.id === s.activeSpaceId) ?? null;
-		if (
-			!targetSpace ||
-			!curioExtensions.isAddonActiveForSpace(
-				ext.addonId,
-				targetSpace,
-				this.plugin.spaceIndex.getBaseRecords(targetSpace),
-				ext.matchesSpace,
-			)
-		) {
-			targetSpace = s.spaces.find(sp =>
-				curioExtensions.isAddonActiveForSpace(
-					ext.addonId,
-					sp,
-					this.plugin.spaceIndex.getBaseRecords(sp),
-					ext.matchesSpace,
-				),
-			) ?? targetSpace;
-		}
+		const targetSpace = this.addonHost.resolveTargetSpace(addonViewId);
 		if (!targetSpace) return;
-		this.activeAddonViewId = addonViewId;
-		this.addonViewParams = params;
-		this.addonDrilldownFilter = drilldownFilter ?? null;
+		this.addonHost.activeAddonViewId = addonViewId;
+		this.addonHost.addonViewParams = params;
+		this.addonHost.addonDrilldownFilter = drilldownFilter ?? null;
 		this.statsOverviewMode = false;
 		this.nav.navigateTo(targetSpace.id, 'addon');
 	}
@@ -737,14 +593,14 @@ export class CurioStudioView extends ItemView {
 	/** Opens Curio Settings directly on the Addons tab (optionally pre-selecting an addon). */
 	public openAddonSettings(addonId?: string): void {
 		this.ensureShell();
-		const hadRenderer = Boolean(this.settingsRenderer);
-		if (this.settingsRenderer) {
-			this.settingsRenderer.setActiveTab('addons', addonId);
+		const hadRenderer = Boolean(this.panes.settingsRenderer);
+		if (this.panes.settingsRenderer) {
+			this.panes.settingsRenderer.setActiveTab('addons', addonId);
 		}
 		this.nav.navigateTo(this.viewSettings.activeSpaceId, 'settings');
 		// If settingsRenderer wasn't created until renderWorkspaceOnly ran, sync active tab now
-		if (!hadRenderer && this.settingsRenderer) {
-			this.settingsRenderer.setActiveTab('addons', addonId);
+		if (!hadRenderer && this.panes.settingsRenderer) {
+			this.panes.settingsRenderer.setActiveTab('addons', addonId);
 			this.renderWorkspaceOnly(true);
 		}
 	}
@@ -774,7 +630,7 @@ export class CurioStudioView extends ItemView {
 		if (s.activeView !== 'records') {
 			this.nav.navigateTo(s.activeSpaceId, 'records');
 		}
-		this.recordsPane?.pickRandomRecord();
+		this.panes.recordsPane?.pickRandomRecord();
 	}
 
 	public stepActivePeriod(delta: -1 | 1): boolean {
@@ -784,8 +640,8 @@ export class CurioStudioView extends ItemView {
 	private stepPeriod(delta: -1 | 1): boolean {
 		const s = this.viewSettings;
 		if (s.activeView === 'calendar') {
-			this.calendarPane?.stepPeriod(delta);
-			return Boolean(this.calendarPane);
+			this.panes.calendarPane?.stepPeriod(delta);
+			return Boolean(this.panes.calendarPane);
 		}
 		if (s.activeView === 'dashboard' && s.activeTimeScope !== 'library') {
 			stepStatsPeriod(s, delta);
@@ -800,8 +656,8 @@ export class CurioStudioView extends ItemView {
 	public jumpToToday(): boolean {
 		const s = this.viewSettings;
 		if (s.activeView === 'calendar') {
-			this.calendarPane?.jumpToToday();
-			return Boolean(this.calendarPane);
+			this.panes.calendarPane?.jumpToToday();
+			return Boolean(this.panes.calendarPane);
 		}
 		if (s.activeView === 'dashboard' && s.activeTimeScope !== 'library') {
 			jumpStatsToToday(s);
@@ -869,7 +725,7 @@ export class CurioStudioView extends ItemView {
 				void this.plugin.saveSettings(false);
 			},
 			onOpenHistory: (targetSpace, targetRec) => {
-				this.diaryPane?.focusRecord(targetRec.title);
+				this.panes.diaryPane?.focusRecord(targetRec.title);
 				const wasSame = settings.activeSpaceId === targetSpace.id && settings.activeView === 'diary';
 				this.nav.navigateTo(targetSpace.id, 'diary');
 				if (wasSame) this.renderWorkspaceOnly(true);
@@ -974,7 +830,7 @@ export class CurioStudioView extends ItemView {
 
 		const activeSpace = resolveValidStudioState(settings);
 		if (settings.activeView === 'addon') {
-			const ext = curioExtensions.getSpaceViewById(this.activeAddonViewId);
+			const ext = curioExtensions.getSpaceViewById(this.addonHost.activeAddonViewId);
 			const recs = activeSpace ? this.plugin.spaceIndex.getBaseRecords(activeSpace) : [];
 			const stillActive = Boolean(
 				activeSpace &&
@@ -984,10 +840,10 @@ export class CurioStudioView extends ItemView {
 			if (!stillActive) {
 				const fallbackExt = activeSpace ? curioExtensions.getSpaceViewsFor(activeSpace, recs)[0] : undefined;
 				if (fallbackExt) {
-					this.activeAddonViewId = fallbackExt.id;
+					this.addonHost.activeAddonViewId = fallbackExt.id;
 				} else {
 					settings.activeView = 'home';
-					this.activeAddonViewId = null;
+					this.addonHost.activeAddonViewId = null;
 				}
 			}
 		}
@@ -1006,186 +862,26 @@ export class CurioStudioView extends ItemView {
 		drillToRecords: (spaceId: string, field: string, value: string | null, isEmptyCheck?: boolean, operator?: FilterOperator) => void,
 		openSettingsTab: (tab?: SettingsTabId) => void,
 	): void {
-		const settings = this.viewSettings;
-		const save = (full?: boolean) => this.plugin.saveSettings(full);
-		const openFile = (filePath: string) => { void this.app.workspace.openLinkText(filePath, '', true); };
-		const saveSettingsAndBump = async (full?: boolean) => {
-			this.dataVersion++;
-			await this.plugin.saveSettings(full);
-		};
-		const closeSettings = () => this.nav.navigateTo(settings.activeSpaceId, 'home');
-
-		if (!this.recordsPane) {
-			this.recordsPane = new RecordsPane({
-				app: this.app,
-				studioRoot: root,
-				settings,
-				spaceIndex: this.plugin.spaceIndex,
-				onSave: save,
-				onOpenSettings: () => this.nav.navigateTo(settings.activeSpaceId, 'settings'),
-				onOpenInspector: openInspector,
-			});
-		} else {
-			this.recordsPane.updateCallbacks({ studioRoot: root, settings, onOpenInspector: openInspector });
-		}
-
-		if (!this.calendarPane) {
-			this.calendarPane = new CalendarPane({
-				app: this.app,
-				settings,
-				spaceIndex: this.plugin.spaceIndex,
-				onSave: save,
-				onOpenSettings: () => this.nav.navigateTo(settings.activeSpaceId, 'settings'),
-				onOpenInspector: openInspector,
-				onDrillToRecords: (spaceId, field, value) => drillToRecords(spaceId, field, value, false),
-			});
-		} else {
-			this.calendarPane.updateCallbacks({
-				app: this.app,
-				settings,
-				onOpenInspector: openInspector,
-				onDrillToRecords: (spaceId, field, value) => drillToRecords(spaceId, field, value, false),
-			});
-		}
-
-		if (!this.diaryPane) {
-			this.diaryPane = new DiaryPane({
-				settings,
-				spaceIndex: this.plugin.spaceIndex,
-				onSave: save,
-				onOpenSettings: () => this.nav.navigateTo(settings.activeSpaceId, 'settings'),
-				onOpenFile: openFile,
-				onOpenInspector: openInspector,
-			});
-		} else {
-			this.diaryPane.updateCallbacks({ settings, onSave: save, onOpenFile: openFile, onOpenInspector: openInspector });
-		}
-
-		if (!this.notesPane) {
-			this.notesPane = new NotesPane({
-				app: this.app,
-				settings,
-				spaceIndex: this.plugin.spaceIndex,
-				onSave: save,
-				onOpenSettings: () => openSettingsTab('spaces'),
-				onOpenFile: (filePath, heading) => {
-					const target = heading ? `${filePath}#${heading}` : filePath;
-					void this.app.workspace.openLinkText(target, '', true);
-				},
-				onOpenInspector: openInspector,
-			});
-		} else {
-			this.notesPane.updateCallbacks({ settings, onSave: save, onOpenInspector: openInspector });
-		}
-
-		if (!this.tagsPane) {
-			this.tagsPane = new TagsPane({
-				settings,
-				spaceIndex: this.plugin.spaceIndex,
-				onSave: save,
-				onOpenSettings: () => openSettingsTab('spaces'),
-				onDrillToRecords: drillToRecords,
-			});
-		} else {
-			this.tagsPane.updateCallbacks({ settings, onSave: save, onDrillToRecords: drillToRecords });
-		}
-
-		if (!this.ratingsPane) {
-			this.ratingsPane = new RatingsPane({
-				settings,
-				spaceIndex: this.plugin.spaceIndex,
-				onOpenInspector: openInspector,
-				onOpenSettings: () => openSettingsTab('spaces'),
-			});
-		} else {
-			this.ratingsPane.updateCallbacks({ settings, onOpenInspector: openInspector });
-		}
-
-		const recordSubNav = () => {
-			this.nav.pushSnapshot();
-			this.renderTopBar(resolveValidStudioState(this.viewSettings));
-		};
-
-		if (!this.awardsPane) {
-			this.awardsPane = new AwardsPane({
-				studioRoot: root,
-				settings,
-				spaceIndex: this.plugin.spaceIndex,
-				onSave: save,
-				onOpenInspector: openInspector,
-				onSubNavChanged: recordSubNav,
-			});
-		} else {
-			this.awardsPane.updateCallbacks({ studioRoot: root, settings, onSave: save, onOpenInspector: openInspector, onSubNavChanged: recordSubNav });
-		}
-
-		if (!this.listsPane) {
-			this.listsPane = new ListsPane({
-				studioRoot: root,
-				settings,
-				spaceIndex: this.plugin.spaceIndex,
-				onSave: save,
-				onOpenInspector: openInspector,
-				onSubNavChanged: recordSubNav,
-			});
-		} else {
-			this.listsPane.updateCallbacks({ studioRoot: root, settings, onSave: save, onOpenInspector: openInspector, onSubNavChanged: recordSubNav });
-		}
-
-		if (!this.activityPane) {
-			this.activityPane = new ActivityPane({
-				app: this.app,
-				settings,
-				spaceIndex: this.plugin.spaceIndex,
-				onOpenInspector: openInspector,
-			});
-		} else {
-			this.activityPane.updateCallbacks({ app: this.app, settings, onOpenInspector: openInspector });
-		}
-
-		if (!this.collectionPane) {
-			this.collectionPane = new CollectionPane({
-				app: this.app,
-				settings,
-				spaceIndex: this.plugin.spaceIndex,
-				ratingsPane: this.ratingsPane,
-				listsPane: this.listsPane,
-				notesPane: this.notesPane,
-				tagsPane: this.tagsPane,
-				onOpenInspector: openInspector,
-				onSubNavChanged: recordSubNav,
-			});
-		} else {
-			this.collectionPane.updateCallbacks({
-				app: this.app,
-				settings,
-				ratingsPane: this.ratingsPane,
-				listsPane: this.listsPane,
-				notesPane: this.notesPane,
-				tagsPane: this.tagsPane,
-				onOpenInspector: openInspector,
-				onSubNavChanged: recordSubNav,
-			});
-		}
-
-		if (!this.settingsRenderer) {
-			this.settingsRenderer = new SettingsRenderer({
-				app: this.app,
-				settings,
-				spaceIndex: this.plugin.spaceIndex,
-				isEmbeddedInStudio: true,
-				onSave: saveSettingsAndBump,
-				onLiveThemeChange: () => this.plugin.refreshLiveTheme(),
-				onCloseSettings: closeSettings,
-			});
-		} else {
-			this.settingsRenderer.updateCallbacks({
-				settings,
-				onSave: saveSettingsAndBump,
-				onLiveThemeChange: () => this.plugin.refreshLiveTheme(),
-				onCloseSettings: closeSettings,
-			});
-		}
+		ensureStudioPersistentPanes(this.panes, {
+			app: this.app,
+			root,
+			settings: this.viewSettings,
+			spaceIndex: this.plugin.spaceIndex,
+			onSave: (full?: boolean) => this.plugin.saveSettings(full),
+			onSaveSettingsAndBump: async (full?: boolean) => {
+				this.dataVersion++;
+				await this.plugin.saveSettings(full);
+			},
+			onLiveThemeChange: () => this.plugin.refreshLiveTheme(),
+			onNavigateTo: (spaceId, view) => this.nav.navigateTo(spaceId, view),
+			onOpenInspector: openInspector,
+			onDrillToRecords: drillToRecords,
+			onOpenSettingsTab: openSettingsTab,
+			onSubNavChanged: () => {
+				this.nav.pushSnapshot();
+				this.renderTopBar(resolveValidStudioState(this.viewSettings));
+			},
+		});
 	}
 
 	private renderWorkspaceOnly(forceRerenderActive = false): void {
@@ -1208,7 +904,7 @@ export class CurioStudioView extends ItemView {
 			space: activeSpaceForBanner,
 			spaceIndex: this.plugin.spaceIndex,
 			activeView: settings.activeView,
-			activeAddonViewId: this.activeAddonViewId,
+			activeAddonViewId: this.addonHost.activeAddonViewId,
 			editMode: this.editMode,
 			skipHeightTransition: outgoingScroll > 0 || targetScroll > 0,
 			onSaveSticker: () => this.plugin.saveSettings(false),
@@ -1220,21 +916,21 @@ export class CurioStudioView extends ItemView {
 			onNavigateView: (v) => this.nav.navigateTo(settings.activeSpaceId, v),
 			onOpenAddonView: (addonViewId) => this.openAddonView(addonViewId),
 			onOpenProfileSettings: () => {
-				if (this.settingsRenderer) this.settingsRenderer.setActiveTab('profile');
+				if (this.panes.settingsRenderer) this.panes.settingsRenderer.setActiveTab('profile');
 				this.nav.navigateTo(settings.activeSpaceId, 'settings');
 			},
 		});
 
 		if (settings.activeView !== 'addon') {
-			this.runAddonCleanup();
+			this.addonHost.cleanupAll();
 		} else {
-			this.runAddonHeaderCleanup();
+			this.addonHost.cleanupHeader();
 			const actionsHost = this.archiveBanner?.getAddonActionsHost();
 			if (actionsHost) {
-				const resolved = this.resolveActiveAddonView(activeSpaceForBanner, actionsHost);
+				const resolved = this.addonHost.resolveActiveAddonView(activeSpaceForBanner, actionsHost);
 				if (resolved?.ext.renderHeaderActions) {
 					const headerCleanup = resolved.ext.renderHeaderActions(actionsHost, resolved.ctx);
-					if (typeof headerCleanup === 'function') this.addonHeaderCleanup = headerCleanup;
+					if (typeof headerCleanup === 'function') this.addonHost.setAddonHeaderCleanup(headerCleanup);
 				}
 			}
 		}
@@ -1258,7 +954,7 @@ export class CurioStudioView extends ItemView {
 			this.nav.drillRulesToRecords(spaceId, filter);
 		};
 		const openSettingsTab = (tab?: SettingsTabId) => {
-			if (tab && this.settingsRenderer) this.settingsRenderer.setActiveTab(tab);
+			if (tab && this.panes.settingsRenderer) this.panes.settingsRenderer.setActiveTab(tab);
 			this.nav.navigateTo(settings.activeSpaceId, 'settings');
 		};
 
@@ -1272,10 +968,10 @@ export class CurioStudioView extends ItemView {
 			editMode: this.editMode,
 			dataVersion: this.dataVersion,
 			spaceIndexVersion: this.plugin.spaceIndex.getVersion(),
-			drilldownFilter: this.recordsPane?.getDrilldownFilter() ?? null,
-			activeAddonViewId: this.activeAddonViewId,
-			addonViewParams: this.addonViewParams,
-			addonDrilldownFilter: this.addonDrilldownFilter,
+			drilldownFilter: this.panes.recordsPane?.getDrilldownFilter() ?? null,
+			activeAddonViewId: this.addonHost.activeAddonViewId,
+			addonViewParams: this.addonHost.addonViewParams,
+			addonDrilldownFilter: this.addonHost.addonDrilldownFilter,
 		});
 
 		this.paneSlots.activateAndRender({
@@ -1283,18 +979,18 @@ export class CurioStudioView extends ItemView {
 			targetView,
 			expectedKey,
 			forceRerender: forceRerenderActive,
-			preserveScroll: this.inspector.isOpen(),
+			preserveScroll: this.inspector.isOpen() || this.preserveNextScroll,
 			onEvict: (evicted) => {
-				if (evicted === 'records') this.recordsPane?.destroy();
-				else if (evicted === 'calendar') this.calendarPane?.destroy();
-				else if (evicted === 'diary') this.diaryPane?.destroy();
-				else if (evicted === 'notes') this.notesPane?.destroy();
-				else if (evicted === 'tags') this.tagsPane?.destroy();
-				else if (evicted === 'ratings') this.ratingsPane?.destroy();
-				else if (evicted === 'lists') this.listsPane?.destroy();
-				else if (evicted === 'collection') this.collectionPane?.destroy();
+				if (evicted === 'records') this.panes.recordsPane?.destroy();
+				else if (evicted === 'calendar') this.panes.calendarPane?.destroy();
+				else if (evicted === 'diary') this.panes.diaryPane?.destroy();
+				else if (evicted === 'notes') this.panes.notesPane?.destroy();
+				else if (evicted === 'tags') this.panes.tagsPane?.destroy();
+				else if (evicted === 'ratings') this.panes.ratingsPane?.destroy();
+				else if (evicted === 'lists') this.panes.listsPane?.destroy();
+				else if (evicted === 'collection') this.panes.collectionPane?.destroy();
 				else if (evicted === 'activity') cleanupActivityObservers();
-				else if (evicted === 'addon') this.runAddonCleanup();
+				else if (evicted === 'addon') this.addonHost.cleanupAll();
 			},
 			renderInto: (freshEl) => this.renderPaneInto(
 				targetView,
@@ -1397,8 +1093,8 @@ export class CurioStudioView extends ItemView {
 					onSave: save,
 					onNavigateView: (v) => this.nav.navigateTo(settings.activeSpaceId, v),
 					onOpenList: (listId) => {
-						this.collectionPane?.setSubTab('lists');
-						this.listsPane?.setActiveListId(listId ?? null);
+						this.panes.collectionPane?.setSubTab('lists');
+						this.panes.listsPane?.setActiveListId(listId ?? null);
 						this.nav.navigateTo(settings.activeSpaceId, 'collection');
 						this.renderWorkspaceOnly(true);
 					},
@@ -1409,55 +1105,52 @@ export class CurioStudioView extends ItemView {
 				}).render(freshEl);
 				break;
 			case 'records':
-				this.recordsPane.render(freshEl);
+				this.panes.recordsPane?.render(freshEl);
 				break;
 			case 'calendar':
-				this.calendarPane.render(freshEl);
+				this.panes.calendarPane?.render(freshEl);
 				break;
 			case 'diary':
-				this.diaryPane.render(freshEl);
+				this.panes.diaryPane?.render(freshEl);
 				break;
 			case 'notes':
-				this.collectionPane.setSubTab('notes');
-				this.collectionPane.render(freshEl);
+				this.panes.collectionPane?.setSubTab('notes');
+				this.panes.collectionPane?.render(freshEl);
 				break;
 			case 'collection':
-				this.collectionPane.render(freshEl);
+				this.panes.collectionPane?.render(freshEl);
 				break;
 			case 'tags':
-				this.collectionPane.setSubTab('shelves');
-				this.collectionPane.render(freshEl);
+				this.panes.collectionPane?.setSubTab('shelves');
+				this.panes.collectionPane?.render(freshEl);
 				break;
 			case 'ratings':
-				this.collectionPane.setSubTab('ratings');
-				this.collectionPane.render(freshEl);
+				this.panes.collectionPane?.setSubTab('ratings');
+				this.panes.collectionPane?.render(freshEl);
 				break;
 			case 'awards':
-				this.awardsPane.render(freshEl);
+				this.panes.awardsPane?.render(freshEl);
 				break;
 			case 'lists':
-				this.collectionPane.setSubTab('lists');
-				this.collectionPane.render(freshEl);
+				this.panes.collectionPane?.setSubTab('lists');
+				this.panes.collectionPane?.render(freshEl);
 				break;
 			case 'activity':
-				this.activityPane.render(freshEl);
+				this.panes.activityPane?.render(freshEl);
 				break;
 			case 'settings':
-				this.settingsRenderer.render(freshEl);
+				this.panes.settingsRenderer?.render(freshEl);
 				break;
 			case 'addon': {
-				if (this.addonCleanup) {
-					try { this.addonCleanup(); } catch { /* ignore addon teardown error */ }
-					this.addonCleanup = null;
-				}
+				this.addonHost.cleanupAll();
 				const activeSpace = settings.spaces.find(s => s.id === settings.activeSpaceId) ?? null;
-				const resolved = this.resolveActiveAddonView(activeSpace, freshEl);
+				const resolved = this.addonHost.resolveActiveAddonView(activeSpace, freshEl);
 				if (!resolved) {
 					freshEl.createDiv({ text: t('addon_unavailable'), cls: 'bc-empty-state' });
 					break;
 				}
 				const cleanup = resolved.ext.render(resolved.ctx);
-				if (typeof cleanup === 'function') this.addonCleanup = cleanup;
+				if (typeof cleanup === 'function') this.addonHost.setAddonCleanup(cleanup);
 				break;
 			}
 		}
@@ -1474,18 +1167,18 @@ export class CurioStudioView extends ItemView {
 			activeSpace,
 			editMode: this.editMode,
 			statsOverviewActive: this.statsOverviewMode,
-			activeAddonViewId: this.activeAddonViewId,
+			activeAddonViewId: this.addonHost.activeAddonViewId,
 			canGoBack: this.nav.canGoBack(),
 			canGoForward: this.nav.canGoForward(),
 			onGoBack: () => { this.nav.goBack(); },
 			onGoForward: () => { this.nav.goForward(); },
 			onSwitchSpace: (spaceId) => {
 				this.statsOverviewMode = false;
-				this.recordsPane?.setDrilldownFilter('', null);
+				this.panes.recordsPane?.setDrilldownFilter('', null);
 				let nextView = settings.activeView;
 				if (nextView === 'addon') {
 					const nextSpace = settings.spaces.find(s => s.id === spaceId) ?? null;
-					const ext = curioExtensions.getSpaceViewById(this.activeAddonViewId);
+					const ext = curioExtensions.getSpaceViewById(this.addonHost.activeAddonViewId);
 					const nextRecs = nextSpace ? this.plugin.spaceIndex.getBaseRecords(nextSpace) : [];
 					if (
 						!nextSpace ||
@@ -1534,7 +1227,7 @@ export class CurioStudioView extends ItemView {
 				this.renderTopBar(activeSpace);
 			},
 			mountAddonTopBarActions: (utilsContainer) => {
-				const resolved = this.resolveActiveAddonView(activeSpace, utilsContainer);
+				const resolved = this.addonHost.resolveActiveAddonView(activeSpace, utilsContainer);
 				if (!resolved?.ext.renderTopBarActions) return;
 				return resolved.ext.renderTopBarActions(utilsContainer, resolved.ctx);
 			},

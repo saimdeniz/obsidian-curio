@@ -260,7 +260,7 @@ export function renderCategoryToolsSection(params: {
 	const pickLbl = pickBtn.createSpan({
 		text: t('wb_val_select_btn', { count: activeList.length, total: fullDist.allEntries.length }),
 	});
-	pickLbl.classList.add('bc-s-98');
+	pickLbl.classList.add('bc-u-ellipsis');
 	createIcon(pickBtn, 'chevron-down', 13).classList.add('bc-s-156');
 
 	pickBtn.onclick = (ev) => {
@@ -292,7 +292,7 @@ export function renderCategoryToolsSection(params: {
 				left.classList.add('bc-s-157');
 				createEditorialCheckbox({ parent: left, checked });
 				const txt = left.createSpan({ text: entry.label });
-				txt.classList.add('bc-s-98');
+				txt.classList.add('bc-u-ellipsis');
 				const cnt = item.createSpan({ text: formatNumberCompact(entry.value, 0) });
 				cnt.classList.add('bc-s-141');
 

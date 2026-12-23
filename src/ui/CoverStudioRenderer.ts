@@ -22,9 +22,8 @@ import {
 	type ResolvedCoverSlotValues,
 } from '../core/CoverStudio';
 import { FormulaEngine } from '../core/FormulaEngine';
-import { resolvePropertyFormat } from '../core/NumberFormat';
+import { formatRecordCellValue, resolvePropertyFormat } from '../core/NumberFormat';
 import { HEX_COLOR_RE, isWritableFrontmatterKey } from '../core/utils';
-import { formatRecordCellValue } from '../views/records/RecordsRenderer';
 import { createIcon } from './primitives/Icon';
 import { handleCoverBadgeInteraction } from './CoverBadgeActions';
 
@@ -372,7 +371,9 @@ export function renderCoverStudioOverlays(
 					: Array.isArray(rawFieldVal)
 						? 'list'
 						: 'text';
-			const propType: PropertyType = desc?.type ?? inferredType;
+			const propType: PropertyType = Array.isArray(rawFieldVal)
+				? 'list'
+				: (desc?.type ?? inferredType);
 			const isWritableSlot = isWritableFrontmatterKey(slot.property)
 				&& desc?.kind !== 'formula'
 				&& desc?.kind !== 'file'

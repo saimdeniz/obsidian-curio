@@ -89,7 +89,7 @@ export function renderCrosstabWidget(ctx: WidgetRenderContext): number {
 			td.addEventListener('mouseenter', () => setHl(row, col, true));
 			td.addEventListener('mouseleave', () => setHl(row, col, false));
 			if (count <= 0) {
-				td.classList.add('bc-s-109');
+				td.classList.add('bc-u-cursor-default');
 				continue;
 			}
 

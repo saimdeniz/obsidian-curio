@@ -125,7 +125,7 @@ export function openWidgetBuilderModal(params: {
 
 	const foot = box.createDiv('bc-modal-foot');
 	const footMeta = foot.createSpan({ cls: 'bc-mono' });
-	footMeta.classList.add('bc-s-74');
+	footMeta.classList.add('bc-u-faint-xs');
 
 	const footActions = foot.createDiv();
 	footActions.classList.add('bc-s-86');
@@ -301,7 +301,7 @@ export function openWidgetBuilderModal(params: {
 
 		const previewTop = host.createDiv('bc-wb-preview-head');
 		const lbl = previewTop.createSpan({ text: t('wb_preview'), cls: 'bc-mono bc-wb-field-lbl' });
-		lbl.classList.add('bc-s-68');
+		lbl.classList.add('bc-u-mb-0');
 		previewTop.createSpan({
 			text: t('cols_unit', { n: draft.span }),
 			cls: 'bc-wb-span-badge bc-mono',

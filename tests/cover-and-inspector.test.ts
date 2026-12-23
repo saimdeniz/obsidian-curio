@@ -7,10 +7,11 @@ import {
 } from '../src/core/CoverStudio';
 import {
 	addMultiSelectValue,
+	formatInspectorFieldLabel,
 	normalizeMultiSelectValues,
 	toggleMultiSelectValue,
 } from '../src/ui/inspector/InspectorStudioView';
-import { writeNoteContent } from '../src/views/notes/NotesExtractor';
+import { getSpaceNoteHeadings, writeNoteContent } from '../src/views/notes/NotesExtractor';
 import type { CoverSlotConfig, CoverStudioConfig, SpaceConfig } from '../src/types';
 import type { App, TFile } from 'obsidian';
 
@@ -113,6 +114,15 @@ describe('InspectorStudioView multi-select list helpers', () => {
 		expect(addMultiSelectValue(['Steam'], 'steam')).toEqual(['Steam']);
 		expect(addMultiSelectValue(['Steam'], '   ')).toEqual(['Steam']);
 	});
+
+	it('formats camelCase, snake_case, and acronym keys into readable Editorial labels', () => {
+		expect(formatInspectorFieldLabel('releaseDate')).toBe('Release Date');
+		expect(formatInspectorFieldLabel('englishTitle')).toBe('English Title');
+		expect(formatInspectorFieldLabel('mainExtraTime')).toBe('Main Extra Time');
+		expect(formatInspectorFieldLabel('sourceUrl')).toBe('Source URL');
+		expect(formatInspectorFieldLabel('external_id')).toBe('External ID');
+		expect(formatInspectorFieldLabel('formula.avgScore')).toBe('ƒ Avg Score');
+	});
 });
 
 describe('NotesExtractor YAML order preservation', () => {
@@ -132,5 +142,34 @@ describe('NotesExtractor YAML order preservation', () => {
 		await writeNoteContent(mockApp, {} as TFile, space, '   ');
 		expect(Object.keys(fm)).toEqual(['title', 'notes', 'rating']);
 		expect(fm.notes).toBeNull();
+	});
+
+	it('deduplicates configured heading tabs while preserving primary heading first', () => {
+		const space = {
+			features: {
+				notesHeading: 'Notes',
+				notesHeadings: ['## Summary', 'notes', 'Review', '  summary  '],
+			},
+		} as unknown as SpaceConfig;
+		expect(getSpaceNoteHeadings(space)).toEqual(['Notes', 'Summary', 'Review']);
+	});
+
+	it('writes to a specific extra heading tab without touching other sections', async () => {
+		let docText = '---\ntitle: Game\n---\n## Summary\nOld summary.\n\n## Notes\nKeep me.\n';
+		const mockApp = {
+			vault: {
+				process: async (_file: TFile, fn: (raw: string) => string) => {
+					docText = fn(docText);
+					return docText;
+				},
+			},
+		} as unknown as App;
+		const space = {
+			features: { notesSourceMode: 'heading', notesHeading: 'Notes', notesHeadings: ['Summary'] },
+		} as unknown as SpaceConfig;
+
+		await writeNoteContent(mockApp, {} as TFile, space, 'Updated summary.', 'Summary');
+		expect(docText).toContain('Updated summary.');
+		expect(docText).toContain('Keep me.');
 	});
 });

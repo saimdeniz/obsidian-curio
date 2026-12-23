@@ -146,8 +146,14 @@
 		gap: 8px;
 	}
 
-	.bc-s-202 {
+	.bc-u-toolbar-search {
 		width: 112px;
+	}
+
+	.bc-cs-global-row {
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 6px;
 	}
 }
 

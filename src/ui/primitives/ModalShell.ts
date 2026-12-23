@@ -178,7 +178,7 @@ export function createEditorialModal(opts: EditorialModalOptions): EditorialModa
 			titleEl = headLeft.createSpan({ text: title, cls: 'bc-display' });
 			titleEl.style.fontSize = titleFontSize;
 			const subEl = headLeft.createSpan({ text: subtitle, cls: 'bc-mono' });
-			subEl.classList.add('bc-s-74');
+			subEl.classList.add('bc-u-faint-xs');
 		} else if (title) {
 			titleEl = head.createDiv({ text: title, cls: 'bc-display' });
 			titleEl.style.fontSize = titleFontSize;

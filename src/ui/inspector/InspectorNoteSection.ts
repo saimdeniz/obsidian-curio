@@ -2,7 +2,12 @@ import { Component, MarkdownRenderer, Notice, TFile, type App } from 'obsidian';
 import type { SpaceConfig, VaultRecord } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { createIcon } from '../primitives';
-import { readSingleNoteContent, writeNoteContent } from '../../views/notes/NotesExtractor';
+import {
+	getSpaceNoteHeadings,
+	readNoteHeadingsMap,
+	readSingleNoteContent,
+	writeNoteContent,
+} from '../../views/notes/NotesExtractor';
 import { t } from '../../i18n';
 
 export interface InspectorNoteSectionParams {
@@ -11,6 +16,11 @@ export interface InspectorNoteSectionParams {
 	parent: HTMLElement;
 	rec: VaultRecord;
 	space: SpaceConfig;
+	/** When true (dedicated Notes tab), renders a full-height editorial note workspace. */
+	fullHeight?: boolean;
+	/** Selected Markdown heading when `notesSourceMode === 'heading'` has multiple configured heading tabs. */
+	activeHeading?: string;
+	onSelectHeading?: (heading: string) => void;
 	getLoadToken: () => number;
 	setNoteComponent: (comp: Component) => void;
 	unloadNoteComponent: () => void;
@@ -21,7 +31,7 @@ export interface InspectorNoteSectionParams {
 	onRecordMutated: () => void;
 }
 
-/** Renders Layer 4: Bottom Note Section (Async Read via MarkdownRenderer + Inline Edit via writeNoteContent). */
+/** Renders Note Section (Async Read via MarkdownRenderer + Multi-Heading Tabs + Inline Edit via writeNoteContent). */
 export function renderInspectorNoteSection(params: InspectorNoteSectionParams): void {
 	const {
 		app,
@@ -29,6 +39,9 @@ export function renderInspectorNoteSection(params: InspectorNoteSectionParams): 
 		parent,
 		rec,
 		space,
+		fullHeight = false,
+		activeHeading,
+		onSelectHeading,
 		getLoadToken,
 		setNoteComponent,
 		unloadNoteComponent,
@@ -39,7 +52,14 @@ export function renderInspectorNoteSection(params: InspectorNoteSectionParams): 
 		onRecordMutated,
 	} = params;
 
-	const section = parent.createDiv('bc-insp-note-section');
+	const section = parent.createDiv(fullHeight ? 'bc-insp-note-section is-full-tab' : 'bc-insp-note-section');
+	const notesMode = space.features.notesSourceMode ?? 'heading';
+	const headingTabs = notesMode === 'heading' ? getSpaceNoteHeadings(space) : [];
+	const hasMultiHeadings = notesMode === 'heading' && headingTabs.length > 1;
+	let currentHeading = hasMultiHeadings
+		? (headingTabs.find(h => h.toLowerCase() === (activeHeading ?? '').toLowerCase()) ?? headingTabs[0])
+		: (headingTabs[0] ?? (space.features.notesHeading || 'Notes').trim());
+
 	const noteHead = section.createDiv('bc-insp-note-head');
 
 	const headLeft = noteHead.createDiv();
@@ -48,21 +68,37 @@ export function renderInspectorNoteSection(params: InspectorNoteSectionParams): 
 	const headingLbl = headLeft.createSpan({ text: t('insp_note_heading'), cls: 'bc-mono' });
 	headingLbl.classList.add('bc-s-92');
 
-	const notesMode = space.features.notesSourceMode ?? 'heading';
-	const sourceBadgeText = notesMode === 'heading'
-		? `## ${(space.features.notesHeading || 'Notes').trim()}`
-		: notesMode === 'property'
-		? ((space.features.notesProperty || '').trim() || t('set_notes_src_property'))
-		: t('set_notes_src_body');
+	if (!hasMultiHeadings) {
+		const sourceBadgeText = notesMode === 'heading'
+			? `## ${currentHeading}`
+			: notesMode === 'property'
+				? ((space.features.notesProperty || '').trim() || t('set_notes_src_property'))
+				: t('set_notes_src_body');
 
-	const sourceBadge = headLeft.createSpan({ text: sourceBadgeText, cls: 'bc-mono bc-insp-note-source' });
-	sourceBadge.classList.add('bc-s-111');
+		const sourceBadge = headLeft.createSpan({ text: sourceBadgeText, cls: 'bc-mono bc-insp-note-source' });
+		sourceBadge.classList.add('bc-s-111');
+	}
 
 	const actionBtn = noteHead.createEl('button', {
 		type: 'button',
 		cls: 'bc-btn bc-btn-ghost bc-mono',
 	});
 	actionBtn.classList.add('bc-s-112');
+
+	// Multi-heading sub-tabs pill strip (e.g. ## Notes · ## Summary) synced with Space Notes settings
+	const headingTabBtns = new Map<string, HTMLButtonElement>();
+	if (hasMultiHeadings) {
+		const tabStrip = section.createDiv('bc-insp-note-tabs');
+		for (const h of headingTabs) {
+			const btn = tabStrip.createEl('button', {
+				type: 'button',
+				cls: 'bc-insp-note-tab bc-mono',
+				text: `## ${h}`,
+			});
+			btn.dataset.active = String(h === currentHeading);
+			headingTabBtns.set(h, btn);
+		}
+	}
 
 	const noteBox = section.createDiv('bc-insp-note-box');
 	const abstract = app.vault.getAbstractFileByPath(rec.filePath);
@@ -76,11 +112,24 @@ export function renderInspectorNoteSection(params: InspectorNoteSectionParams): 
 
 	const file = abstract;
 	const loadToken = getLoadToken();
+	const contentsByHeading = new Map<string, string>();
 	let loadedText = '';
+
+	const syncTabDotsAndActive = () => {
+		for (const [h, btn] of headingTabBtns.entries()) {
+			btn.dataset.active = String(h === currentHeading);
+			const content = contentsByHeading.get(h) ?? '';
+			btn.classList.toggle('has-content', content.trim().length > 0);
+		}
+	};
 
 	const paintNoteBox = (markdown: string) => {
 		if (loadToken !== getLoadToken() || !noteBox.isConnected) return;
 		loadedText = markdown;
+		if (hasMultiHeadings) {
+			contentsByHeading.set(currentHeading, markdown);
+			syncTabDotsAndActive();
+		}
 		unloadNoteComponent();
 		noteBox.empty();
 		registerCancelEdit(null);
@@ -90,17 +139,17 @@ export function renderInspectorNoteSection(params: InspectorNoteSectionParams): 
 			noteBox.classList.remove('is-empty');
 
 			const textarea = noteBox.createEl('textarea', {
-				cls: 'bc-input bc-mono bc-insp-note-textarea',
+				cls: fullHeight ? 'bc-input bc-mono bc-insp-note-textarea is-full-tab' : 'bc-input bc-mono bc-insp-note-textarea',
 			});
 			textarea.value = loadedText;
-			textarea.rows = 6;
+			textarea.rows = fullHeight ? 14 : 6;
 			textarea.classList.add('bc-s-113');
 
 			const editFoot = noteBox.createDiv();
 			editFoot.classList.add('bc-s-114');
 
 			const hintEl = editFoot.createSpan({ text: t('notes_save_hint'), cls: 'bc-mono' });
-			hintEl.classList.add('bc-s-19');
+			hintEl.classList.add('bc-u-faint-xxs');
 
 			const btnRow = editFoot.createDiv();
 			btnRow.classList.add('bc-s-115');
@@ -110,14 +159,14 @@ export function renderInspectorNoteSection(params: InspectorNoteSectionParams): 
 				text: t('cancel'),
 				cls: 'bc-btn bc-mono',
 			});
-			cancelBtn.classList.add('bc-s-116');
+			cancelBtn.classList.add('bc-u-h-26');
 
 			const saveBtn = btnRow.createEl('button', {
 				type: 'button',
 				text: t('save'),
 				cls: 'bc-btn bc-btn-accent bc-mono',
 			});
-			saveBtn.classList.add('bc-s-116');
+			saveBtn.classList.add('bc-u-h-26');
 
 			const doCancel = () => {
 				setEditing(false);
@@ -126,6 +175,7 @@ export function renderInspectorNoteSection(params: InspectorNoteSectionParams): 
 			registerCancelEdit(doCancel);
 
 			let saving = false;
+			const targetHeadingAtEdit = hasMultiHeadings ? currentHeading : undefined;
 			const doSave = async () => {
 				if (saving) return;
 				saving = true;
@@ -134,7 +184,7 @@ export function renderInspectorNoteSection(params: InspectorNoteSectionParams): 
 				const trimmed = nextMd.trim();
 				try {
 					await enqueueFileWrite(rec.filePath, async () => {
-						await writeNoteContent(app, file, space, nextMd);
+						await writeNoteContent(app, file, space, nextMd, targetHeadingAtEdit);
 					});
 					if (notesMode === 'property' && space.features.notesProperty?.trim()) {
 						const propKey = space.features.notesProperty.trim();
@@ -206,8 +256,35 @@ export function renderInspectorNoteSection(params: InspectorNoteSectionParams): 
 		}
 	};
 
-	// Async load with stale-render token guard
+	if (hasMultiHeadings) {
+		for (const [h, btn] of headingTabBtns.entries()) {
+			btn.onclick = (e) => {
+				e.stopPropagation();
+				if (h === currentHeading) return;
+				currentHeading = h;
+				setEditing(false);
+				onSelectHeading?.(h);
+				paintNoteBox(contentsByHeading.get(h) ?? '');
+			};
+		}
+	}
+
+	// Async load with stale-render token guard (single cachedRead for all configured heading tabs)
 	actionBtn.classList.add('bc-hidden');
+	if (hasMultiHeadings) {
+		void readNoteHeadingsMap(app, file, headingTabs).then((map) => {
+			if (loadToken !== getLoadToken() || !noteBox.isConnected) return;
+			for (const [k, v] of map.entries()) contentsByHeading.set(k, v);
+			syncTabDotsAndActive();
+			paintNoteBox(contentsByHeading.get(currentHeading) ?? '');
+		}).catch((err) => {
+			console.error('[Curio] Failed to read note headings:', err);
+			if (loadToken !== getLoadToken() || !noteBox.isConnected) return;
+			paintNoteBox('');
+		});
+		return;
+	}
+
 	void readSingleNoteContent(app, file, space).then((text) => {
 		if (loadToken !== getLoadToken() || !noteBox.isConnected) return;
 		paintNoteBox(text ?? '');

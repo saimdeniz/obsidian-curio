@@ -312,6 +312,10 @@
 	overflow-x: hidden;
 }
 
+.curio-root[data-mode="light"] .bc-popover {
+	box-shadow: 0 10px 28px rgba(20, 19, 16, 0.16);
+}
+
 .curio-root .bc-dropdown-list {
 	max-height: 240px;
 	overflow-y: auto;

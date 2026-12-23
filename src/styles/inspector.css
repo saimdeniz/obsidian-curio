@@ -55,11 +55,10 @@
 }
 
 .bc-inspector-cover {
-	width: 92px;
-	aspect-ratio: 2 / 3;
+	width: 100%;
+	height: 100%;
 	object-fit: cover;
-	border: 1px solid var(--bc-border);
-	flex-shrink: 0;
+	display: block;
 }
 
 /* Fixed-alignment Pinned Quick-Link Strip directly below Hero */
@@ -961,9 +960,22 @@
 
 .bc-insp-cover-wrap {
 	position: relative;
+	width: 92px;
+	aspect-ratio: 2 / 3;
+	border: 1px solid var(--bc-border);
+	border-radius: var(--bc-radius);
+	overflow: hidden;
 	flex-shrink: 0;
 	z-index: 1;
 	line-height: 0;
+}
+
+.curio-root.curio-root button.bc-insp-hero-fav-btn.is-fav {
+	color: #e11d48;
+}
+
+.curio-root.curio-root button.bc-insp-hero-fav-btn.is-fav svg {
+	fill: currentColor;
 }
 .curio-root.curio-root button.bc-cover-fav-btn {
 	position: absolute;
@@ -1212,17 +1224,36 @@
 
 .bc-insp-quick-grid[data-cols="3"] {
 	grid-template-columns: repeat(3, minmax(0, 1fr));
+	grid-auto-flow: dense;
 	gap: 6px;
 }
 
 .bc-insp-quick-grid[data-cols="4"] {
 	grid-template-columns: repeat(4, minmax(0, 1fr));
+	grid-auto-flow: dense;
 	gap: 6px;
 }
 
 .bc-insp-quick-grid[data-cols="3"] .bc-insp-quick-card,
 .bc-insp-quick-grid[data-cols="4"] .bc-insp-quick-card {
 	padding: 7px 8px;
+}
+
+.bc-insp-quick-grid[data-cols="4"] .bc-insp-quick-card {
+	padding: 6px 6px;
+}
+
+/* Reclaim ~28px in tight 4-col cards so field names stay readable */
+.bc-insp-quick-grid[data-cols="4"] .bc-insp-type-icon {
+	display: none;
+}
+
+.bc-insp-quick-grid[data-cols="4"] .bc-insp-quick-grip {
+	display: none;
+}
+
+.bc-insp-quick-grid[data-cols="4"] .bc-insp-quick-card:hover .bc-insp-quick-grip {
+	display: inline-flex;
 }
 
 /* Keep date inputs spacious so YYYY-MM-DD never clips in 3- or 4-col mode */
@@ -2088,4 +2119,494 @@
 
 .curio-root.curio-root button.bc-dur-calc-trigger:hover {
 	color: var(--bc-accent);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Side Inspector v4 — Editorial Dossier (3-Tab Studio Architecture)
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Slim Full-Width Quick-Link Rail below Hero (handles 1-6 pinned links without crowding Hero cover) */
+.bc-inspector-links-inline {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px;
+	margin: -18px -20px 0 -20px;
+	padding: 6px 20px;
+	background: var(--bc-surface);
+	border-bottom: 1px solid var(--bc-border);
+	min-width: 0;
+}
+
+.bc-inspector-links-inline .bc-inspector-links-group {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	flex-wrap: wrap;
+	min-width: 0;
+	flex: 1;
+}
+
+.curio-root.curio-root button.bc-insp-link-btn.is-compact {
+	height: 22px;
+	min-height: 22px;
+	padding: 0 7px;
+	font-size: 10.5px;
+	gap: 4px;
+	border-radius: var(--bc-radius);
+	background: var(--bc-surface-subtle);
+	border: 1px solid var(--bc-border);
+	color: var(--bc-ink-muted);
+}
+
+.curio-root.curio-root button.bc-insp-link-btn.is-compact:hover {
+	border-color: var(--bc-accent);
+	color: var(--bc-ink);
+	background: var(--bc-accent-soft);
+}
+
+.curio-root.curio-root button.bc-insp-link-edit-inline {
+	width: 22px;
+	height: 22px;
+	min-height: 22px;
+	padding: 0;
+	color: var(--bc-ink-faint);
+	opacity: 0.72;
+}
+
+.curio-root.curio-root button.bc-insp-link-edit-inline:hover {
+	opacity: 1;
+	color: var(--bc-accent);
+}
+
+/* Sticky 3-Tab Dossier Subbar (Overview · Properties · Notes) */
+.bc-insp-dossier-tabs {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin: -18px -20px 0 -20px;
+	padding: 0 20px;
+	border-bottom: 1px solid var(--bc-border);
+	background: var(--bc-panel-solid);
+	position: sticky;
+	top: -20px;
+	z-index: 12;
+}
+
+.bc-insp-dossier-tab-list {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	min-width: 0;
+}
+
+.curio-root.curio-root button.bc-insp-dossier-tab {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	height: 36px;
+	min-height: 36px;
+	padding: 0 10px;
+	font-size: 12px;
+	color: var(--bc-ink-muted);
+	border-bottom: 2px solid transparent;
+	cursor: pointer;
+	transition: color 0.12s ease, border-color 0.12s ease;
+}
+
+.curio-root.curio-root button.bc-insp-dossier-tab:hover {
+	color: var(--bc-ink);
+}
+
+.curio-root.curio-root button.bc-insp-dossier-tab[data-active='true'] {
+	color: var(--bc-ink);
+	border-bottom-color: var(--bc-accent);
+	font-weight: 600;
+}
+
+.bc-insp-dossier-badge {
+	font-size: 10px;
+	padding: 1px 5px;
+	border-radius: var(--bc-radius);
+	background: var(--bc-surface-subtle);
+	color: var(--bc-ink-faint);
+	border: 1px solid var(--bc-border);
+	line-height: 1.2;
+}
+
+.curio-root.curio-root button.bc-insp-dossier-tab.has-note-dot::after {
+	content: '';
+	width: 5px;
+	height: 5px;
+	border-radius: 999px;
+	background: var(--bc-accent);
+	display: inline-block;
+}
+
+.bc-insp-dossier-acts {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	flex-shrink: 0;
+}
+
+.curio-root.curio-root button.bc-insp-st-quiet-btn.is-showing {
+	color: var(--bc-accent);
+	border-color: color-mix(in srgb, var(--bc-accent) 45%, var(--bc-border));
+	background: var(--bc-accent-soft);
+}
+
+/* Spacious 2-Column Editorial Stats Strip */
+.bc-insp-stats-strip.is-dossier {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 6px;
+	border: none;
+	background: transparent;
+}
+
+.bc-insp-stats-strip.is-dossier[data-cols='1'] {
+	grid-template-columns: 1fr;
+}
+
+.curio-root.curio-root button.bc-insp-stat-cell.is-editorial {
+	display: flex;
+	flex-direction: row;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 9px 11px;
+	border: 1px solid var(--bc-border);
+	border-top: 1px solid var(--bc-border);
+	border-radius: var(--bc-radius);
+	background: var(--bc-surface-elevated);
+	text-align: left;
+}
+
+.curio-root.curio-root button.bc-insp-stat-cell.is-editorial:hover {
+	border-color: var(--bc-accent);
+	background: var(--bc-surface-subtle);
+}
+
+.bc-insp-stat-main {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+
+.bc-insp-stat-cell.is-editorial .bc-insp-stat-k {
+	text-transform: none;
+	letter-spacing: 0.02em;
+	font-size: 10.5px;
+}
+
+.bc-insp-stat-cell.is-editorial .bc-insp-stat-v {
+	font-size: 20px;
+	line-height: 1.15;
+}
+
+.bc-insp-stat-cell.is-editorial .bc-insp-stat-sub {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	font-size: 10px;
+	color: var(--bc-ink-faint);
+	flex-shrink: 0;
+}
+
+.bc-insp-stat-calc-ico {
+	opacity: 0.72;
+}
+
+/* Collapsible Addon / Lootar Card Container */
+.bc-insp-addon-card {
+	border: 1px solid var(--bc-border);
+	border-radius: var(--bc-radius);
+	background: var(--bc-surface);
+	overflow: hidden;
+}
+
+.curio-root.curio-root button.bc-insp-addon-head {
+	width: 100%;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 8px 11px;
+	background: var(--bc-surface-subtle);
+	color: var(--bc-ink-muted);
+	font-size: 10.5px;
+	letter-spacing: 0.05em;
+	text-transform: uppercase;
+	cursor: pointer;
+}
+
+.curio-root.curio-root button.bc-insp-addon-head:hover {
+	color: var(--bc-ink);
+	background: var(--bc-surface-hover);
+}
+
+.bc-insp-addon-head-l {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+}
+
+.bc-insp-addon-pill {
+	font-size: 9.5px;
+	padding: 1px 6px;
+	border-radius: var(--bc-radius);
+	border: 1px solid var(--bc-border);
+	background: var(--bc-surface);
+	color: var(--bc-ink-faint);
+}
+
+.bc-insp-addon-card > .bc-insp-addon-host {
+	border-top: 1px solid var(--bc-border);
+	padding: 10px 12px;
+	margin: 0;
+}
+
+/* Quick Note Preview Card in Overview Tab */
+.bc-insp-note-preview {
+	padding: 10px 12px;
+	border: 1px solid var(--bc-border);
+	border-radius: var(--bc-radius);
+	background: var(--bc-surface-elevated);
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.bc-insp-note-preview-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.bc-insp-note-preview-k {
+	font-size: 10px;
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+	color: var(--bc-ink-faint);
+}
+
+.curio-root.curio-root button.bc-insp-note-preview-jump {
+	font-size: 10.5px;
+	color: var(--bc-accent);
+	cursor: pointer;
+	padding: 2px 4px;
+}
+
+.curio-root.curio-root button.bc-insp-note-preview-jump:hover {
+	text-decoration: underline;
+}
+
+.bc-insp-note-preview-body {
+	font-size: 12px;
+	line-height: 1.5;
+	color: var(--bc-ink-muted);
+	display: -webkit-box;
+	-webkit-line-clamp: 3;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+}
+
+.bc-insp-note-preview-body.is-empty {
+	font-style: italic;
+	color: var(--bc-ink-faint);
+}
+
+/* Properties Tab Search Bar & Clean Technical Rows */
+.bc-insp-studio-sections {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+
+.bc-insp-prop-search-bar {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.bc-insp-prop-search-wrap {
+	position: relative;
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	align-items: center;
+}
+
+.bc-insp-prop-search-ico {
+	position: absolute;
+	left: 9px;
+	color: var(--bc-ink-faint);
+	pointer-events: none;
+}
+
+.curio-root input.bc-input.bc-insp-prop-search-in {
+	width: 100%;
+	height: 28px;
+	min-height: 28px;
+	padding: 0 10px 0 28px;
+	font-size: 11.5px;
+}
+
+.bc-insp-tech-body.is-clean {
+	display: flex;
+	flex-direction: column;
+	gap: 0;
+	padding: 0;
+	border-top: 1px solid var(--bc-border);
+}
+
+.bc-insp-tech-row-clean {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 10px;
+	border-bottom: 1px solid var(--bc-border);
+	min-width: 0;
+}
+
+.bc-insp-tech-row-clean:last-child {
+	border-bottom: none;
+}
+
+.bc-insp-tech-row-clean:hover {
+	background: var(--bc-surface-hover);
+}
+
+.bc-insp-tech-k {
+	width: 96px;
+	flex-shrink: 0;
+	font-size: 10.5px;
+	color: var(--bc-ink-faint);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.curio-root.curio-root button.bc-insp-tech-v {
+	flex: 1;
+	min-width: 0;
+	text-align: left;
+	font-size: 11px;
+	color: var(--bc-ink);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	padding: 2px 4px;
+	border-radius: var(--bc-radius);
+	cursor: text;
+}
+
+.curio-root.curio-root button.bc-insp-tech-v:hover {
+	background: var(--bc-surface-subtle);
+}
+
+.curio-root input.bc-input.bc-insp-tech-in {
+	flex: 1;
+	min-width: 0;
+	height: 24px;
+	min-height: 24px;
+	font-size: 11px;
+	padding: 0 6px;
+}
+
+.bc-insp-tech-acts {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+	flex-shrink: 0;
+}
+
+.curio-root.curio-root button.bc-insp-tech-ico {
+	width: 22px;
+	height: 22px;
+	min-height: 22px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: var(--bc-radius);
+	color: var(--bc-ink-faint);
+	cursor: pointer;
+}
+
+.curio-root.curio-root button.bc-insp-tech-ico:hover,
+.curio-root.curio-root button.bc-insp-tech-ico.is-active {
+	color: var(--bc-accent);
+	background: var(--bc-accent-soft);
+}
+
+/* Full-Height Dedicated Notes Tab + Multi-Heading Sub-Tabs */
+.bc-insp-note-section.is-full-tab {
+	margin: 0;
+	padding: 0;
+	border-top: none;
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.bc-insp-note-section.is-full-tab .bc-insp-note-md {
+	max-height: none;
+	overflow-y: visible;
+}
+
+.bc-insp-note-tabs {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	flex-wrap: wrap;
+}
+
+.curio-root.curio-root button.bc-insp-note-tab {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	height: 24px;
+	min-height: 24px;
+	padding: 0 8px;
+	font-size: 10.5px;
+	border-radius: var(--bc-radius);
+	border: 1px solid var(--bc-border);
+	background: var(--bc-surface-subtle);
+	color: var(--bc-ink-muted);
+	cursor: pointer;
+	transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+}
+
+.curio-root.curio-root button.bc-insp-note-tab:hover {
+	border-color: var(--bc-border-strong);
+	color: var(--bc-ink);
+}
+
+.curio-root.curio-root button.bc-insp-note-tab[data-active='true'] {
+	border-color: var(--bc-accent);
+	background: var(--bc-accent-soft);
+	color: var(--bc-accent);
+	font-weight: 600;
+}
+
+.curio-root.curio-root button.bc-insp-note-tab.has-content::after {
+	content: '';
+	width: 5px;
+	height: 5px;
+	border-radius: 999px;
+	background: var(--bc-accent);
+	flex-shrink: 0;
+}
+
+.bc-insp-note-textarea.is-full-tab {
+	min-height: 300px;
+	resize: vertical;
+	line-height: 1.55;
 }

@@ -228,7 +228,7 @@ export function renderActivityWidget(ctx: WidgetRenderContext): number {
 					onDrillFilter(config.stackByField!, st.key);
 				};
 			} else {
-				pill.classList.add('bc-s-109');
+				pill.classList.add('bc-u-cursor-default');
 			}
 		});
 	}
@@ -436,7 +436,7 @@ export function renderActivityWidget(ctx: WidgetRenderContext): number {
 				if (canDrill) {
 					colBtn.onclick = () => triggerBucketDrill(i);
 				} else {
-					colBtn.classList.add('bc-s-109');
+					colBtn.classList.add('bc-u-cursor-default');
 				}
 				const bucketCnt = data.counts?.[i] ?? 0;
 				bindChartTooltip(colBtn, {

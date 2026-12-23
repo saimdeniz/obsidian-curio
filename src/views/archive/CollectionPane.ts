@@ -291,7 +291,7 @@ export class CollectionPane {
 		if (this.activeSub === 'favorites') {
 			const sIn = heroRightEl.createEl('input', {
 				type: 'text',
-				cls: 'bc-input bc-s-202',
+				cls: 'bc-input bc-u-toolbar-search',
 				placeholder: t('base_search'),
 				value: this.favSearch,
 			});

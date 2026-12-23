@@ -50,7 +50,7 @@ export function renderHorizontalBars(parent: HTMLElement, items: ChartDatum[]): 
 		}
 
 		const lbl = left.createSpan({ text: it.label });
-		lbl.classList.add('bc-s-98');
+		lbl.classList.add('bc-u-ellipsis');
 
 		const val = top.createSpan({ text: it.valueText, cls: 'bc-mono' });
 		val.classList.add('bc-s-229');

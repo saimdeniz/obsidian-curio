@@ -337,12 +337,12 @@ export function renderCalendarSidebar(params: CalendarSidebarParams): CalendarSi
 			const legend = secBlock.createDiv('bc-cal-sec-legend');
 			legend.classList.add('bc-s-164');
 			const primaryItem = legend.createSpan();
-			primaryItem.classList.add('bc-s-45');
+			primaryItem.classList.add('bc-u-inline-row');
 			const pDot = primaryItem.createSpan();
 			pDot.classList.add('bc-s-165');
 			primaryItem.createSpan({ text: activeDateField });
 			const secItem = legend.createSpan();
-			secItem.classList.add('bc-s-45');
+			secItem.classList.add('bc-u-inline-row');
 			secItem.createSpan({ cls: 'bc-cal-sec-dot' });
 			secItem.createSpan({ text: activeSecondary });
 		}

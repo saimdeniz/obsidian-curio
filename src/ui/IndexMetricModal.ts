@@ -74,7 +74,7 @@ export function openIndexMetricModal<T extends string = string>(params: {
 
 	const foot = box.createDiv('bc-modal-foot');
 	const footHint = foot.createSpan({ cls: 'bc-mono' });
-	footHint.classList.add('bc-s-74');
+	footHint.classList.add('bc-u-faint-xs');
 
 	const footBtns = foot.createDiv();
 	footBtns.classList.add('bc-s-86');
@@ -154,7 +154,7 @@ export function openIndexMetricModal<T extends string = string>(params: {
 
 		const previewTop = host.createDiv('bc-wb-preview-head');
 		const lbl = previewTop.createSpan({ text: t('wb_preview'), cls: 'bc-mono bc-wb-field-lbl' });
-		lbl.classList.add('bc-s-68');
+		lbl.classList.add('bc-u-mb-0');
 
 		if (smartCards && selectedKind !== 'custom') {
 			const p = smartCards.presets.find(x => x.id === selectedKind);
@@ -270,7 +270,7 @@ export function openIndexMetricModal<T extends string = string>(params: {
 
 		const headRow = formCol.createDiv('bc-wb-picker-head');
 		const heading = headRow.createSpan({ text: modalTitle, cls: 'bc-mono bc-wb-field-lbl' });
-		heading.classList.add('bc-s-68');
+		heading.classList.add('bc-u-mb-0');
 
 		if (hasPickedOnce) {
 			const backBtn = headRow.createEl('button', { type: 'button', cls: 'bc-btn bc-wb-back-btn' });
@@ -638,8 +638,8 @@ export function openIndexMetricModal<T extends string = string>(params: {
 		if (!smartCards) {
 			const cmpRow = formCol.createDiv('bc-wb-toggle-row');
 			const cmpLbl = cmpRow.createDiv();
-			cmpLbl.createDiv({ text: t('wb_compare_prev') }).classList.add('bc-s-70');
-			cmpLbl.createDiv({ text: t('wb_compare_prev_desc'), cls: 'bc-mono' }).classList.add('bc-s-19');
+			cmpLbl.createDiv({ text: t('wb_compare_prev') }).classList.add('bc-u-text-sm');
+			cmpLbl.createDiv({ text: t('wb_compare_prev_desc'), cls: 'bc-mono' }).classList.add('bc-u-faint-xxs');
 			createEditorialToggle({
 				parent: cmpRow,
 				checked: showComparison,

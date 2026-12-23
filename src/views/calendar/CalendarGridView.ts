@@ -367,7 +367,7 @@ function renderDayEntries(
 				tag.classList.add('bc-s-163');
 			}
 			const ttl = chip.createSpan({ text: r.title });
-			ttl.classList.add('bc-s-98');
+			ttl.classList.add('bc-u-ellipsis');
 			if (isSecondary && isWeek) {
 				const micro = chip.createSpan('bc-cal-sec-micro');
 				micro.createSpan({ text: secondaryName });

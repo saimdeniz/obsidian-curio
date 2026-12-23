@@ -46,7 +46,7 @@ export function renderAppearanceTab(params: AppearanceTabParams): void {
 	const head = sec.createDiv('bc-settings-head');
 	const headLeft = head.createDiv('bc-settings-head-left');
 	const h2 = headLeft.createDiv({ text: t('set_appearance'), cls: 'bc-display' });
-	h2.classList.add('bc-s-1');
+	h2.classList.add('bc-u-page-title');
 	headLeft.createDiv({ text: t('set_appearance_sub'), cls: 'bc-settings-sub' });
 
 	// ── Card 1: Interface & Navigation ──────────────────────────────────────

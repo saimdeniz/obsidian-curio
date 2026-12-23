@@ -874,17 +874,17 @@
 	transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.curio-root.curio-root .bc-cal-shell button.bc-poster-card {
+.curio-root.curio-root .bc-cal-shell .bc-poster-card {
 	transition: border-color 160ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, opacity 140ms ease;
 }
 
-.curio-root.curio-root .bc-cal-shell button.bc-poster-card:hover {
+.curio-root.curio-root .bc-cal-shell .bc-poster-card:hover {
 	border-color: var(--bc-accent);
 	transform: translateY(-2px);
 	box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
 }
 
-.bc-cal-shell button.bc-poster-card:hover .bc-poster-img {
+.bc-cal-shell .bc-poster-card:hover .bc-poster-img {
 	transform: scale(1.045);
 }
 
@@ -1232,7 +1232,7 @@
 	.curio-root.curio-root .bc-mini-focus-box,
 	.curio-root.curio-root .bc-cal-shell .bc-poster-img,
 	.curio-root.curio-root .bc-cal-agenda-thumb img,
-	.curio-root.curio-root .bc-cal-shell button.bc-poster-card,
+	.curio-root.curio-root .bc-cal-shell .bc-poster-card,
 	.curio-root.curio-root .bc-rail-week-fill {
 		transition: none;
 	}

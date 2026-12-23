@@ -292,10 +292,45 @@ export function replaceNoteBody(raw: string, nextMarkdown: string): string {
 	return normalizedBody;
 }
 
+/** Returns the deduplicated ordered list of configured Markdown heading tabs for a Space. */
+export function getSpaceNoteHeadings(space: SpaceConfig): string[] {
+	const primary = (space.features.notesHeading ?? 'Notes').trim() || 'Notes';
+	const seen = new Set<string>([primary.toLowerCase()]);
+	const out: string[] = [primary];
+	for (const raw of space.features.notesHeadings ?? []) {
+		const clean = raw.replace(/^#+\s*/, '').trim();
+		if (!clean) continue;
+		const low = clean.toLowerCase();
+		if (seen.has(low)) continue;
+		seen.add(low);
+		out.push(clean);
+	}
+	return out;
+}
+
+/** Reads multiple Markdown heading sections from a single note in one cachedRead pass. */
+export async function readNoteHeadingsMap(
+	app: App,
+	file: TFile,
+	headings: string[],
+): Promise<Map<string, string>> {
+	const out = new Map<string, string>();
+	const rawContent = await app.vault.cachedRead(file);
+	for (const h of headings) {
+		out.set(h, extractHeadingSection(rawContent, h));
+	}
+	return out;
+}
+
 /**
  * Reads the current extracted note string (or `''`) for a single Vault file according to the Space's Notes source config.
  */
-export async function readSingleNoteContent(app: App, file: TFile, space: SpaceConfig): Promise<string> {
+export async function readSingleNoteContent(
+	app: App,
+	file: TFile,
+	space: SpaceConfig,
+	headingOverride?: string,
+): Promise<string> {
 	const mode: NotesSourceMode = space.features.notesSourceMode ?? 'heading';
 
 	if (mode === 'property') {
@@ -309,7 +344,7 @@ export async function readSingleNoteContent(app: App, file: TFile, space: SpaceC
 	}
 
 	if (mode === 'heading') {
-		const headingName = (space.features.notesHeading ?? 'Notes').trim();
+		const headingName = (headingOverride ?? space.features.notesHeading ?? 'Notes').trim();
 		if (!headingName) return '';
 		const rawContent = await app.vault.cachedRead(file);
 		return extractHeadingSection(rawContent, headingName);
@@ -323,7 +358,13 @@ export async function readSingleNoteContent(app: App, file: TFile, space: SpaceC
  * Safely writes updated note Markdown back to the Vault file according to the Space's Notes source config,
  * never corrupting YAML frontmatter or unrelated sections.
  */
-export async function writeNoteContent(app: App, file: TFile, space: SpaceConfig, nextMarkdown: string): Promise<void> {
+export async function writeNoteContent(
+	app: App,
+	file: TFile,
+	space: SpaceConfig,
+	nextMarkdown: string,
+	headingOverride?: string,
+): Promise<void> {
 	const mode: NotesSourceMode = space.features.notesSourceMode ?? 'heading';
 
 	if (mode === 'property') {
@@ -341,7 +382,7 @@ export async function writeNoteContent(app: App, file: TFile, space: SpaceConfig
 	}
 
 	if (mode === 'heading') {
-		const headingName = (space.features.notesHeading ?? 'Notes').trim();
+		const headingName = (headingOverride ?? space.features.notesHeading ?? 'Notes').trim();
 		if (!headingName) return;
 		await app.vault.process(file, (raw) => replaceHeadingSection(raw, headingName, nextMarkdown));
 		return;

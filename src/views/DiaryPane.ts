@@ -227,7 +227,7 @@ export class DiaryPane {
 		const yearHost = subRight.createDiv();
 		const searchInput = heroRightEl.createEl('input', {
 			type: 'text',
-			cls: 'bc-input bc-s-202',
+			cls: 'bc-input bc-u-toolbar-search',
 			placeholder: t('base_search'),
 			value: this.searchQuery,
 		});

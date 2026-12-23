@@ -164,7 +164,7 @@ export function renderSpaceFormulasSubTab(ctx: SpaceFormulasSubTabContext): void
 			const chip = chipsWrap.createSpan('bc-schema-chip');
 			chip.createSpan({ text: p.key });
 			const tp = chip.createSpan({ text: ` · ${p.type}` });
-			tp.classList.add('bc-s-31');
+			tp.classList.add('bc-text-faint');
 		}
 	};
 	drawSchemaChips('');

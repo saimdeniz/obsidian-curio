@@ -8,6 +8,7 @@
 	--bc-surface-elevated: #FBF9F4;
 	--bc-panel-solid: #FBF9F4;
 	--bc-surface-subtle: #ECE7DC;
+	--bc-surface-hover: rgba(20, 19, 16, 0.055);
 	--bc-border: #D9D2C4;
 	--bc-border-strong: #1C1B18;
 	--bc-ink: #1A1916;
@@ -49,6 +50,7 @@
 	--bc-surface-elevated: #1C1A17;
 	--bc-panel-solid: #1C1A17;
 	--bc-surface-subtle: #22201C;
+	--bc-surface-hover: rgba(255, 255, 255, 0.06);
 	--bc-border: #2E2B25;
 	--bc-border-strong: #EAE4D8;
 	--bc-ink: #EDE8DC;

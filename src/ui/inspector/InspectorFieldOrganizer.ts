@@ -605,7 +605,7 @@ export function renderInspectorFieldSections(params: InspectorFieldSectionsParam
 		const typeIco = createIcon(keyWrap, TYPE_ICONS[propType], 13, 'bc-insp-type-icon');
 		typeIco.title = propType;
 		const kText = keyWrap.createSpan({ text: key, attr: { title: key } });
-		kText.classList.add('bc-s-98');
+		kText.classList.add('bc-u-ellipsis');
 
 		const valCol = row.createDiv('bc-insp-val-col');
 		const isLinkPinned = normalizedPins.some(p => p.property === key);

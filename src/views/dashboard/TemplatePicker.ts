@@ -121,7 +121,7 @@ export function openTemplatePickerModal(params: {
 			const saveBar = body.createDiv('bc-tpl-save-bar');
 			const saveLeft = saveBar.createDiv();
 			saveLeft.classList.add('bc-s-191');
-			saveLeft.createSpan({ text: t('tpl_save_current'), cls: 'bc-mono' }).classList.add('bc-s-177');
+			saveLeft.createSpan({ text: t('tpl_save_current'), cls: 'bc-mono' }).classList.add('bc-u-label-xs');
 
 			const formRow = saveBar.createDiv();
 			formRow.classList.add('bc-s-192');
@@ -173,7 +173,7 @@ export function openTemplatePickerModal(params: {
 		autoHead.createSpan({
 			text: currentWidgets.length > 0 ? t('tpl_replace_warn') : t('tpl_starter_sub'),
 			cls: 'bc-mono',
-		}).classList.add('bc-s-19');
+		}).classList.add('bc-u-faint-xxs');
 
 		const grid = autoSec.createDiv('bc-tpl-grid');
 		for (const tpl of templates) {
@@ -219,7 +219,7 @@ function renderCustomTemplateCard(
 	foot.createSpan({
 		text: t('tpl_widget_count', { count: tpl.widgets.filter(x => !x.isSection).length }),
 		cls: 'bc-mono',
-	}).classList.add('bc-s-74');
+	}).classList.add('bc-u-faint-xs');
 
 	const applyBtn = foot.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-accent bc-mono' });
 	setButtonContent(applyBtn, 'check', t('tpl_apply'), 13);
@@ -261,7 +261,7 @@ function renderAutoTemplateCard(
 	foot.createSpan({
 		text: t('tpl_widget_count', { count: tpl.widgets.length }),
 		cls: 'bc-mono',
-	}).classList.add('bc-s-74');
+	}).classList.add('bc-u-faint-xs');
 
 	const applyBtn = foot.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-accent bc-mono' });
 	setButtonContent(applyBtn, 'check', t('tpl_apply'), 13);

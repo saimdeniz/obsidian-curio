@@ -455,7 +455,7 @@ export function renderPropertiesPopoverButton(params: {
 		const addFLeft = addF.createSpan('bc-prop-item-main');
 		createIcon(addFLeft, 'sigma', 13);
 		addFLeft.createSpan({ text: t('base_add_formula') });
-		addF.classList.add('bc-s-50');
+		addF.classList.add('bc-u-accent');
 		addF.onclick = () => {
 			pop.close();
 			openFormulaModal({

@@ -136,7 +136,7 @@ export function renderDashboardTabBar(params: {
 		const pop = createAnchoredPopover({ host: addWrap, key: 'dtab-add', width: '240px' });
 		const sec = pop.el.createDiv('bc-pop-section');
 		const lbl = sec.createDiv({ text: t('dtab_new_label'), cls: 'bc-mono' });
-		lbl.classList.add('bc-s-177');
+		lbl.classList.add('bc-u-label-xs');
 
 		const row = sec.createDiv();
 		row.classList.add('bc-s-95');
@@ -245,7 +245,7 @@ export function renderDashboardTabBar(params: {
 		});
 		const sec = pop.el.createDiv('bc-pop-section');
 		const lbl = sec.createDiv({ text: t('dtab_name_label'), cls: 'bc-mono' });
-		lbl.classList.add('bc-s-177');
+		lbl.classList.add('bc-u-label-xs');
 
 		const row = sec.createDiv();
 		row.classList.add('bc-s-95');
@@ -272,7 +272,7 @@ export function renderDashboardTabBar(params: {
 		const insightWrap = sec.createDiv('bc-pop-divider');
 		insightWrap.classList.add('bc-s-178');
 		const insightLbl = insightWrap.createDiv({ text: t('stats_hero_insight_lbl'), cls: 'bc-mono' });
-		insightLbl.classList.add('bc-s-177');
+		insightLbl.classList.add('bc-u-label-xs');
 		createEditorialDropdown({
 			parent: insightWrap,
 			fullWidth: true,
@@ -291,7 +291,7 @@ export function renderDashboardTabBar(params: {
 			const drillWrap = sec.createDiv('bc-pop-divider');
 			drillWrap.classList.add('bc-s-178');
 			const drillLbl = drillWrap.createDiv({ text: t('wb_click_opens'), cls: 'bc-mono' });
-			drillLbl.classList.add('bc-s-177');
+			drillLbl.classList.add('bc-u-label-xs');
 			const validTabTarget = activeTab.drillTarget && addonViews.some(v => v.id === activeTab.drillTarget)
 				? activeTab.drillTarget
 				: 'records';
@@ -318,7 +318,7 @@ export function renderDashboardTabBar(params: {
 			const curIdx = tabs.findIndex(x => x.id === activeTab.id);
 			const orderRow = sec.createDiv('bc-pop-divider');
 			orderRow.classList.add('bc-s-179');
-			orderRow.createSpan({ text: t('dtab_reorder'), cls: 'bc-mono' }).classList.add('bc-s-74');
+			orderRow.createSpan({ text: t('dtab_reorder'), cls: 'bc-mono' }).classList.add('bc-u-faint-xs');
 			const mvBtns = orderRow.createDiv();
 			mvBtns.classList.add('bc-s-180');
 

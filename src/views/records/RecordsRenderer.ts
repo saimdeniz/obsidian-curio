@@ -1,13 +1,13 @@
 import { Notice } from 'obsidian';
-import type { NumberFormatConfig, PropertyDescriptor, PropertyType, SavedBaseView, SpaceConfig, TableSummaryType, VaultRecord } from '../../types';
+import type { PropertyDescriptor, PropertyType, SavedBaseView, SpaceConfig, TableSummaryType, VaultRecord } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { FormulaEngine } from '../../core/FormulaEngine';
 import { curioExtensions } from '../../core/ExtensionRegistry';
 import { QueryEngine, isValueEmpty } from '../../core/QueryEngine';
 import { isWritableFrontmatterKey, safeStr } from '../../core/utils';
 import { renderCoverStudioOverlays } from '../../ui/CoverStudioRenderer';
-import { formatScaledNumber, resolvePropertyFormat } from '../../core/NumberFormat';
-import { toNumber } from '../../core/DateUtils';
+import { formatRecordCellValue, resolvePropertyFormat } from '../../core/NumberFormat';
+export { formatRecordCellValue };
 import { attachBatchLoader, attachEditorialSuggester, closePopoverForHost, createAnchoredPopover, createIcon, openEditorialDatePicker } from '../../ui/primitives';
 import { t, type I18nKey } from '../../i18n';
 
@@ -135,17 +135,6 @@ function areCellValuesEqual(prev: unknown, next: unknown, propType: PropertyType
 	const nextEmpty = next === undefined || next === null || next === '';
 	if (prevEmpty && nextEmpty) return true;
 	return prev === next;
-}
-
-export function formatRecordCellValue(raw: unknown, fmt?: NumberFormatConfig): string {
-	if (isValueEmpty(raw)) return '—';
-	if (Array.isArray(raw)) return raw.map(v => String(v ?? '')).join(', ');
-	if (typeof raw === 'boolean') return raw ? t('inspector_yes') : t('inspector_no');
-	if (fmt && (fmt.mode !== 'raw' || fmt.unit)) {
-		const n = toNumber(raw, NaN);
-		if (!isNaN(n)) return formatScaledNumber(n, fmt);
-	}
-	return String(raw);
 }
 
 /** Progressive-batched Editorial Cards Grid renderer (uses shared BatchLoader). */
@@ -334,7 +323,7 @@ export function renderRuledTable(params: RecordsRenderParams): void {
 			});
 			sumBtn.classList.add('bc-s-213');
 			if (summaryType === 'none') {
-				sumBtn.classList.add('bc-s-31');
+				sumBtn.classList.add('bc-text-faint');
 				sumBtn.createSpan({ text: '—' });
 			} else {
 				sumBtn.classList.add('bc-s-150');

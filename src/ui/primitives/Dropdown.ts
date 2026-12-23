@@ -76,7 +76,7 @@ export function createEditorialDropdown<T extends string = string>(params: {
 	const labelSpan = triggerInner.createSpan({
 		text: selected?.label ?? (currentVal || placeholder),
 	});
-	labelSpan.classList.add('bc-s-98');
+	labelSpan.classList.add('bc-u-ellipsis');
 	const chev = createIcon(button, 'chevron-down', 13);
 	chev.classList.add('bc-s-135');
 
@@ -221,7 +221,7 @@ export function createEditorialDropdown<T extends string = string>(params: {
 					ico.classList.add('bc-s-140');
 				}
 				const lbl = leftWrap.createSpan({ text: opt.label });
-				lbl.classList.add('bc-s-98');
+				lbl.classList.add('bc-u-ellipsis');
 				if (opt.meta) {
 					const metaEl = item.createSpan({ text: opt.meta, cls: 'bc-mono' });
 					metaEl.classList.add('bc-s-141');

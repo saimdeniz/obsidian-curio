@@ -242,7 +242,7 @@ export class TagsPane {
 			placeholder: t('tags_filter_ph'),
 			value: this.searchQuery,
 		});
-		searchInput.classList.add('bc-s-202');
+		searchInput.classList.add('bc-u-toolbar-search');
 
 		// ── Secondary Row: Property Chips (+ Property Picker Popover) ──
 		const chipsRow = wrap.createDiv('bc-tax-chips');

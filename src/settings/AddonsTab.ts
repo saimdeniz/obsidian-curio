@@ -28,7 +28,7 @@ export function renderAddonsTab(params: AddonsTabParams): (() => void) | null {
 	const head = sec.createDiv('bc-settings-head');
 	const headLeft = head.createDiv('bc-settings-head-left');
 	const h2 = headLeft.createDiv({ text: t('set_addons_heading'), cls: 'bc-display' });
-	h2.classList.add('bc-s-1');
+	h2.classList.add('bc-u-page-title');
 	headLeft.createDiv({ text: t('set_addons_sub'), cls: 'bc-settings-sub' });
 
 	const addons = curioExtensions.getAddons();

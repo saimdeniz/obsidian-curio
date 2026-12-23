@@ -3,6 +3,7 @@ import type { SpaceIndex } from '../../core/SpaceIndex';
 import { FormulaEngine } from '../../core/FormulaEngine';
 import { appendStarRating } from '../../core/RatingUtils';
 import { safeStr } from '../../core/utils';
+import { renderCoverStudioOverlays } from '../../ui/CoverStudioRenderer';
 import { createIcon } from '../../ui/primitives';
 
 /** Resolves effective poster card dimensions & fit, inheriting Space's primary Library view by default. */
@@ -85,16 +86,23 @@ export function renderPosterCard(params: {
 		showRating, faded, compact, imageFit, aspectRatio, onClick,
 	} = params;
 
-	const card = parent.createEl('button', {
-		type: 'button',
+	const card = parent.createEl('article', {
 		cls: `bc-poster-card ${faded ? 'is-faded' : ''} ${compact ? 'is-compact' : ''}`,
+		attr: { role: 'button', tabindex: '0' },
 	});
 	card.onclick = (e) => {
 		e.stopPropagation();
 		onClick();
 	};
+	card.addEventListener('keydown', (e) => {
+		if (e.key === 'Enter' || e.key === ' ') {
+			e.preventDefault();
+			e.stopPropagation();
+			onClick();
+		}
+	});
 
-	const frame = card.createDiv('bc-poster-frame');
+	const frame = card.createDiv('bc-poster-frame bc-card-media');
 	if (aspectRatio && Number.isFinite(aspectRatio)) {
 		frame.style.aspectRatio = `${(1 / aspectRatio).toFixed(4)}`;
 	}
@@ -103,7 +111,7 @@ export function renderPosterCard(params: {
 	if (src) {
 		const img = frame.createEl('img', {
 			cls: 'bc-poster-img',
-			attr: { src, loading: 'lazy', decoding: 'async', alt: record.title },
+			attr: { loading: 'lazy', decoding: 'async', alt: record.title, src },
 		});
 		if (imageFit) img.style.objectFit = imageFit;
 	} else {
@@ -112,7 +120,13 @@ export function renderPosterCard(params: {
 		ph.createSpan({ text: record.title.slice(0, 2).toUpperCase(), cls: 'bc-mono' });
 	}
 
-	if (badge) {
+	const hasCoverStudio = Boolean(space.coverStudio?.slots?.some(s => s.property?.trim()) || space.coverStudio?.progress?.enabled);
+	if (hasCoverStudio) {
+		renderCoverStudioOverlays(frame, record, space, spaceIndex);
+	}
+
+	const hasTopLeftSlot = Boolean(space.coverStudio?.slots?.some(s => s.position === 'top_left' && s.property?.trim()));
+	if (badge && !hasTopLeftSlot) {
 		frame.createSpan({ text: badge, cls: 'bc-poster-badge bc-mono' });
 	}
 
@@ -133,14 +147,18 @@ export function renderPosterCard(params: {
 		!(typeof rawRating === 'number' && !Number.isFinite(rawRating)),
 	);
 
-	if (metaText || hasRating || (showRating && ratingField)) {
+	const effectiveMeta = badge && hasTopLeftSlot && !(metaText && metaText.includes(badge))
+		? (metaText ? `${badge} · ${metaText}` : '')
+		: metaText;
+
+	if (effectiveMeta || hasRating || (showRating && ratingField)) {
 		const sub = body.createDiv('bc-poster-sub bc-mono');
 		if (hasRating && ratingField) {
 			appendStarRating(sub, rawRating, ratingScale, compact ? 9 : 11);
 		}
-		if (metaText) {
-			const m = sub.createSpan({ text: metaText });
-			m.classList.add('bc-s-98');
+		if (effectiveMeta) {
+			const m = sub.createSpan({ text: effectiveMeta });
+			m.classList.add('bc-u-ellipsis');
 		}
 	}
 

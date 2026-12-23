@@ -166,7 +166,7 @@ export function renderStreakWidget(ctx: WidgetRenderContext): number {
 				drillRange(day.iso, day.iso, `${day.iso} · ${field}`);
 			});
 		} else {
-			cell.classList.add('bc-s-109');
+			cell.classList.add('bc-u-cursor-default');
 		}
 		bindChartTooltip(cell, {
 			title: day.iso,

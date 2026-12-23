@@ -159,7 +159,7 @@ export class RatingsPane {
 
 			searchIn = r.createEl('input', {
 				type: 'text',
-				cls: 'bc-input bc-s-202',
+				cls: 'bc-input bc-u-toolbar-search',
 				placeholder: t('base_search'),
 				value: this.searchQuery,
 			});

@@ -150,7 +150,7 @@ export function renderViewSwitcherButton(params: {
 			const foot = pop.el.createDiv('bc-pop-divider');
 			foot.classList.add('bc-s-218');
 			const addBtn = foot.createEl('button', { type: 'button', text: t('base_add_view'), cls: 'bc-dropdown-item bc-mono' });
-			addBtn.classList.add('bc-s-50');
+			addBtn.classList.add('bc-u-accent');
 			addBtn.onclick = async () => {
 				const nv = createDefaultBaseView(`${t('rec_view_default')} ${space.baseViews.length + 1}`, space.roles.coverImage ?? '');
 				space.baseViews.push(nv);
@@ -174,7 +174,7 @@ export function renderViewSwitcherButton(params: {
 			backBtn.onclick = () => showList();
 
 			const headActions = head.createDiv();
-			headActions.classList.add('bc-s-45');
+			headActions.classList.add('bc-u-inline-row');
 
 			const dupHeadBtn = headActions.createEl('button', {
 				type: 'button',

@@ -110,7 +110,7 @@ function appendToggleRow(parent: HTMLElement, cfg: PosterToggleOption): void {
 	const row = parent.createDiv();
 	row.classList.add('bc-s-148');
 	const lbl = row.createSpan({ text: cfg.label, cls: 'bc-cal-side-lbl bc-mono' });
-	lbl.classList.add('bc-s-68');
+	lbl.classList.add('bc-u-mb-0');
 	createEditorialToggle({
 		parent: row,
 		checked: cfg.checked,
@@ -169,7 +169,7 @@ export function openPosterDisplayPopover<L extends string = string>(
 			text: layoutMode.label ?? t('base_layout'),
 			cls: 'bc-cal-side-lbl bc-mono',
 		});
-		layLbl.classList.add('bc-s-68');
+		layLbl.classList.add('bc-u-mb-0');
 		createEditorialSegmented<L>({
 			parent: pad,
 			fullWidth: true,
@@ -212,7 +212,7 @@ export function openPosterDisplayPopover<L extends string = string>(
 				text: imageFit?.label ?? t('base_image_fit'),
 				cls: 'bc-cal-side-lbl bc-mono',
 			});
-			fitLbl.classList.add('bc-s-68');
+			fitLbl.classList.add('bc-u-mb-0');
 			createEditorialSegmented<'cover' | 'contain'>({
 				parent: pad,
 				fullWidth: true,

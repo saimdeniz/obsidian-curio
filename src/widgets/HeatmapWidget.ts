@@ -43,7 +43,7 @@ export function renderHeatmapWidget(ctx: WidgetRenderContext): number {
 		const foot = container.createDiv('bc-heat-footer');
 		foot.createSpan({ text: leftText });
 		const legend = foot.createDiv();
-		legend.classList.add('bc-s-183');
+		legend.classList.add('bc-u-flex-row-tight');
 		legend.createSpan({ text: t('heat_less') });
 		for (let lvl = 0; lvl <= 4; lvl++) {
 			const sw = legend.createSpan();

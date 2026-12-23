@@ -9,7 +9,12 @@ import { renderInspectorReadoutsSection } from './inspector/InspectorReadoutsSec
 import { renderInspectorNoteSection } from './inspector/InspectorNoteSection';
 import { buildSpaceValuePool, renderInspectorFieldSections } from './inspector/InspectorFieldOrganizer';
 import { renderInspectorLayoutBuilder } from './inspector/InspectorLayoutBuilder';
-import { renderInspectorStudioView } from './inspector/InspectorStudioView';
+import {
+	countStudioPropertiesTabFields,
+	renderInspectorStudioView,
+	type InspectorDossierTab,
+} from './inspector/InspectorStudioView';
+import { readSingleNoteContent } from '../views/notes/NotesExtractor';
 import { curioExtensions } from '../core/ExtensionRegistry';
 import { executeSpaceQuickAction, resolveCommandName } from '../core/QuickActions';
 import { getIncomingBacklinks } from '../core/WikilinkResolver';
@@ -156,6 +161,10 @@ export class SideInspector {
 		let curIdx = clamp(params.index, 0, records.length - 1);
 		let curSortMode: InspectorSortMode = params.sortMode || 'note';
 		let curViewMode: InspectorViewMode = params.viewMode ?? 'studio';
+		let curDossierTab: InspectorDossierTab = 'overview';
+		let curNoteHeading: string | undefined;
+		let propertySearch = '';
+		const collapsedAddonIds = new Set<string>();
 		let customizeOpen = false;
 		let organizeOpen = false;
 		let organizeSearch = '';
@@ -210,6 +219,7 @@ export class SideInspector {
 				editingNoteForPath = null;
 				organizeSearch = '';
 				organizeScrollTop = 0;
+				propertySearch = '';
 			}
 			lastRenderedPath = rec.filePath;
 
@@ -334,43 +344,15 @@ export class SideInspector {
 					: undefined,
 			});
 
-			// ── LAYER 1.5: Pinned Formatted Readouts Strip (YAML mode; Studio uses customizable stats_strip!) ─
-			if (curViewMode === 'yaml') {
-				renderInspectorReadoutsSection({
-					body,
-					rec,
-					space,
-					schema,
-					persistSpace,
-					renderDrawer,
-				});
-			}
-
-			// ── Inline Studio Layout Builder (when Customize is toggled) ───
-			if (curViewMode === 'studio' && customizeOpen) {
-				renderInspectorLayoutBuilder({
-					parent: body,
-					space,
-					schema,
-					valuePool,
-					rec,
-					onPersist: () => {
-						persistSpace();
-					},
-					onDone: () => {
-						customizeOpen = false;
-						renderDrawer();
-					},
-				});
-			}
-
-			// ── LAYER 1.75: Opt-in Addon Inspector Sections & Hero Badges (0 addons = 0 DOM) ─
+			// ── LAYER 1.5: Editorial Dossier 3-Tab Subbar (Studio Mode) OR Readouts Strip (YAML Mode) ─
 			const addonSections = curioExtensions.getInspectorSectionsFor(
 				rec,
 				space,
 				this.spaceIndex.getBaseRecords(space),
 			);
 			const heroAddonSections = addonSections.filter(ext => ext.slot === 'hero');
+			const bodyAddonSections = addonSections.filter(ext => ext.slot !== 'hero');
+
 			if (heroAddonSections.length > 0) {
 				const badgesHost = heroEl.createDiv('bc-insp-hero-badges');
 				for (const ext of heroAddonSections) {
@@ -396,53 +378,252 @@ export class SideInspector {
 				if (!badgesHost.childElementCount) badgesHost.remove();
 			}
 
-			for (const ext of addonSections) {
-				if (ext.slot === 'hero') continue;
-				const addonHost = body.createDiv('bc-insp-addon-host');
-				addonHost.dataset.addonId = ext.addonId;
-				try {
-					const cleanup = ext.render({
-						container: addonHost,
-						studioRoot,
-						space,
-						record: rec,
-						schema,
-						ui: curioExtensions.sharedUI,
-						onRecordMutated,
-					});
-					if (typeof cleanup === 'function') this.addonCleanups.push(cleanup);
-				} catch (err) {
-					console.error(`[Curio] Addon inspector section "${ext.id}" failed:`, err);
-					addonHost.remove();
-				}
-			}
+			const mountBodyAddonCards = (targetHost: HTMLElement) => {
+				for (const ext of bodyAddonSections) {
+					const isCollapsed = collapsedAddonIds.has(ext.id);
+					const card = targetHost.createDiv('bc-insp-addon-card');
+					card.dataset.addonId = ext.addonId;
 
-			// ── LAYERS 2 & 3: Studio View OR Classic YAML Properties ───────
+					const headBtn = card.createEl('button', {
+						type: 'button',
+						cls: 'bc-insp-addon-head bc-mono',
+						attr: { 'aria-expanded': String(!isCollapsed) },
+					});
+					const headL = headBtn.createSpan('bc-insp-addon-head-l');
+					const chev = createIcon(headL, isCollapsed ? 'chevron-right' : 'chevron-down', 12);
+					headL.createSpan({ text: ext.addonName });
+					headBtn.createSpan({ text: t('insp_addon_badge'), cls: 'bc-insp-addon-pill' });
+
+					const addonBody = card.createDiv('bc-insp-addon-host');
+					addonBody.dataset.addonId = ext.addonId;
+					addonBody.classList.toggle('bc-hidden', isCollapsed);
+
+					headBtn.onclick = () => {
+						const nextCollapsed = !addonBody.classList.contains('bc-hidden');
+						if (nextCollapsed) collapsedAddonIds.add(ext.id);
+						else collapsedAddonIds.delete(ext.id);
+						addonBody.classList.toggle('bc-hidden', nextCollapsed);
+						headBtn.setAttribute('aria-expanded', String(!nextCollapsed));
+						chev.empty();
+						createIcon(chev, nextCollapsed ? 'chevron-right' : 'chevron-down', 12);
+					};
+
+					try {
+						const cleanup = ext.render({
+							container: addonBody,
+							studioRoot,
+							space,
+							record: rec,
+							schema,
+							ui: curioExtensions.sharedUI,
+							onRecordMutated,
+						});
+						if (typeof cleanup === 'function') this.addonCleanups.push(cleanup);
+						if (!addonBody.childElementCount) card.remove();
+					} catch (err) {
+						console.error(`[Curio] Addon inspector section "${ext.id}" failed:`, err);
+						card.remove();
+					}
+				}
+			};
+
+			const backlinkGroups = getIncomingBacklinks(this.app, rec.filePath, params.spaces ?? [space], this.spaceIndex);
+			const mountBacklinks = (targetHost: HTMLElement) => {
+				if (!backlinkGroups.length) return;
+				const section = targetHost.createDiv('bc-insp-backlinks');
+				section.createDiv({ cls: 'bc-insp-backlinks-head', text: t('insp_referenced_by') });
+				for (const group of backlinkGroups) {
+					const groupEl = section.createDiv('bc-insp-backlinks-group');
+					groupEl.createDiv({ cls: 'bc-insp-backlinks-space', text: group.space.name });
+					const groupRecords = this.spaceIndex.getBaseRecords(group.space);
+					for (const src of group.records) {
+						const item = groupEl.createEl('button', { type: 'button', cls: 'bc-insp-backlinks-item', text: src.title });
+						item.title = src.filePath;
+						item.onclick = () => {
+							const list = groupRecords.some(r => r.filePath === src.filePath) ? groupRecords : [src];
+							const idx = Math.max(0, list.findIndex(r => r.filePath === src.filePath));
+							jumpWith(() => this.open({
+								...params,
+								space: group.space,
+								records: list,
+								index: idx,
+								schema: this.spaceIndex.getSchema(group.space),
+							}));
+						};
+					}
+				}
+			};
+
 			let orgListEl: HTMLElement | null = null;
 			if (curViewMode === 'studio') {
-				renderInspectorStudioView({
+				const propCount = countStudioPropertiesTabFields(space, schema, valuePool, rec);
+				const hideEmpty = space.inspectorHideEmpty !== false;
+				const tabBar = body.createDiv('bc-insp-dossier-tabs');
+				const tabList = tabBar.createDiv('bc-insp-dossier-tab-list');
+
+				const mkTab = (id: InspectorDossierTab, label: string, badge?: string) => {
+					const btn = tabList.createEl('button', {
+						type: 'button',
+						cls: 'bc-insp-dossier-tab',
+					});
+					btn.dataset.active = String(curDossierTab === id);
+					btn.createSpan({ text: label });
+					if (badge) btn.createSpan({ text: badge, cls: 'bc-insp-dossier-badge bc-mono' });
+					btn.onclick = () => {
+						if (curDossierTab === id) return;
+						curDossierTab = id;
+						if (id !== 'notes') editingNoteForPath = null;
+						renderDrawer();
+					};
+					return btn;
+				};
+
+				mkTab('overview', t('insp_tab_overview'));
+				mkTab('properties', t('insp_tab_properties'), propCount > 0 ? String(propCount) : undefined);
+				const notesTabBtn = mkTab('notes', t('insp_tab_notes'));
+
+				const tabActs = tabBar.createDiv('bc-insp-dossier-acts');
+				if (curDossierTab !== 'notes') {
+					const emptyBtn = tabActs.createEl('button', {
+						type: 'button',
+						cls: `bc-insp-st-quiet-btn bc-mono${hideEmpty ? '' : ' is-showing'}`,
+						text: hideEmpty ? t('insp_hide_empty') : t('insp_show_all_short'),
+						attr: { title: hideEmpty ? t('insp_hide_empty') : t('insp_show_all_short') },
+					});
+					emptyBtn.onclick = (e) => {
+						e.stopPropagation();
+						space.inspectorHideEmpty = !hideEmpty;
+						persistSpace();
+						renderDrawer();
+					};
+
+					const custBtn = tabActs.createEl('button', {
+						type: 'button',
+						cls: `bc-insp-st-cust-btn${customizeOpen ? ' is-active' : ''}`,
+						attr: { 'aria-label': t('insp_layout_builder'), title: t('insp_layout_builder') },
+					});
+					createIcon(custBtn, 'sliders-horizontal', 12);
+					custBtn.onclick = (e) => {
+						e.stopPropagation();
+						customizeOpen = !customizeOpen;
+						renderDrawer();
+					};
+				}
+
+				if (customizeOpen) {
+					renderInspectorLayoutBuilder({
+						parent: body,
+						space,
+						schema,
+						valuePool,
+						rec,
+						onPersist: () => {
+							persistSpace();
+						},
+						onDone: () => {
+							customizeOpen = false;
+							renderDrawer();
+						},
+					});
+				}
+
+				if (curDossierTab === 'notes') {
+					renderInspectorNoteSection({
+						app: this.app,
+						spaceIndex: this.spaceIndex,
+						parent: body,
+						rec,
+						space,
+						fullHeight: true,
+						activeHeading: curNoteHeading,
+						onSelectHeading: (h) => { curNoteHeading = h; },
+						getLoadToken: () => this.noteLoadToken,
+						setNoteComponent: (comp) => { this.noteComponent = comp; },
+						unloadNoteComponent: () => this.unloadNoteComponent(),
+						enqueueFileWrite: (fp, task) => this.enqueueFileWrite(fp, task),
+						isEditing: () => editingNoteForPath === rec.filePath,
+						setEditing: (next) => { editingNoteForPath = next ? rec.filePath : null; },
+						registerCancelEdit: (fn) => { cancelActiveNoteEdit = fn; },
+						onRecordMutated,
+					});
+				} else {
+					const loadTok = this.noteLoadToken;
+					renderInspectorStudioView({
+						body,
+						app: this.app,
+						rec,
+						space,
+						schema,
+						valuePool,
+						activeTab: curDossierTab,
+						propertySearch,
+						onPropertySearchChange: (q) => { propertySearch = q; },
+						technicalExpanded,
+						onSetTechnicalExpanded: (expanded) => { technicalExpanded = expanded; },
+						writeProp,
+						persistSpace,
+						renderDrawer,
+						closeInspector: () => this.close(),
+						onDrillToRecords,
+						onOpenWikilink,
+						resolveWikilinkSpaceName,
+						renderOverviewExtras: (stream) => {
+							mountBodyAddonCards(stream);
+
+							// Compact Quick-Note Preview Card -> 1-click jumps to Notes tab
+							if (inspectedTFile) {
+								const previewCard = stream.createDiv('bc-insp-note-preview');
+								const pHead = previewCard.createDiv('bc-insp-note-preview-head');
+								const notesMode = space.features.notesSourceMode ?? 'heading';
+								const srcLbl = notesMode === 'heading'
+									? `## ${(space.features.notesHeading || 'Notes').trim()}`
+									: notesMode === 'property'
+										? ((space.features.notesProperty || '').trim() || t('set_notes_src_property'))
+										: t('set_notes_src_body');
+								pHead.createSpan({ text: `${t('insp_note_heading')} · ${srcLbl}`, cls: 'bc-mono bc-insp-note-preview-k' });
+
+								const jumpBtn = pHead.createEl('button', {
+									type: 'button',
+									cls: 'bc-insp-note-preview-jump bc-mono',
+									text: t('insp_note_edit_jump'),
+								});
+								jumpBtn.onclick = () => {
+									curNoteHeading = undefined;
+									curDossierTab = 'notes';
+									editingNoteForPath = rec.filePath;
+									renderDrawer();
+								};
+
+								const snippetEl = previewCard.createDiv('bc-insp-note-preview-body');
+								snippetEl.setText(t('notes_empty_insp'));
+								snippetEl.classList.add('is-empty');
+
+								void readSingleNoteContent(this.app, inspectedTFile, space).then((txt) => {
+									if (loadTok !== this.noteLoadToken || !previewCard.isConnected) return;
+									const clean = (txt ?? '').replace(/\s+/g, ' ').trim();
+									if (clean) {
+										notesTabBtn.classList.add('has-note-dot');
+										snippetEl.classList.remove('is-empty');
+										snippetEl.setText(clean.length > 220 ? `${clean.slice(0, 219)}…` : clean);
+									}
+								}).catch(() => undefined);
+							}
+
+							mountBacklinks(stream);
+						},
+					});
+				}
+			} else {
+				// Classic YAML Properties Mode (Power-user fallback)
+				renderInspectorReadoutsSection({
 					body,
-					app: this.app,
 					rec,
 					space,
 					schema,
-					valuePool,
-					technicalExpanded,
-					customizeOpen,
-					onToggleCustomize: () => {
-						customizeOpen = !customizeOpen;
-						renderDrawer();
-					},
-					onSetTechnicalExpanded: (expanded) => { technicalExpanded = expanded; },
-					writeProp,
 					persistSpace,
 					renderDrawer,
-					closeInspector: () => this.close(),
-					onDrillToRecords,
-					onOpenWikilink,
-					resolveWikilinkSpaceName,
 				});
-			} else {
+				mountBodyAddonCards(body);
 				orgListEl = renderInspectorFieldSections({
 					body,
 					app: this.app,
@@ -479,51 +660,25 @@ export class SideInspector {
 					onOpenWikilink,
 					resolveWikilinkSpaceName,
 				});
+				mountBacklinks(body);
+				renderInspectorNoteSection({
+					app: this.app,
+					spaceIndex: this.spaceIndex,
+					parent: body,
+					rec,
+					space,
+					activeHeading: curNoteHeading,
+					onSelectHeading: (h) => { curNoteHeading = h; },
+					getLoadToken: () => this.noteLoadToken,
+					setNoteComponent: (comp) => { this.noteComponent = comp; },
+					unloadNoteComponent: () => this.unloadNoteComponent(),
+					enqueueFileWrite: (fp, task) => this.enqueueFileWrite(fp, task),
+					isEditing: () => editingNoteForPath === rec.filePath,
+					setEditing: (next) => { editingNoteForPath = next ? rec.filePath : null; },
+					registerCancelEdit: (fn) => { cancelActiveNoteEdit = fn; },
+					onRecordMutated,
+				});
 			}
-
-			// ── Bidirectional Graph: "Referenced by" (incoming backlinks grouped by Space) ──
-			const backlinkGroups = getIncomingBacklinks(this.app, rec.filePath, params.spaces ?? [space], this.spaceIndex);
-			if (backlinkGroups.length) {
-				const section = body.createDiv('bc-insp-backlinks');
-				section.createDiv({ cls: 'bc-insp-backlinks-head', text: t('insp_referenced_by') });
-				for (const group of backlinkGroups) {
-					const groupEl = section.createDiv('bc-insp-backlinks-group');
-					groupEl.createDiv({ cls: 'bc-insp-backlinks-space', text: group.space.name });
-					const groupRecords = this.spaceIndex.getBaseRecords(group.space);
-					for (const src of group.records) {
-						const item = groupEl.createEl('button', { type: 'button', cls: 'bc-insp-backlinks-item', text: src.title });
-						item.title = src.filePath;
-						item.onclick = () => {
-							const list = groupRecords.some(r => r.filePath === src.filePath) ? groupRecords : [src];
-							const idx = Math.max(0, list.findIndex(r => r.filePath === src.filePath));
-							jumpWith(() => this.open({
-								...params,
-								space: group.space,
-								records: list,
-								index: idx,
-								schema: this.spaceIndex.getSchema(group.space),
-							}));
-						};
-					}
-				}
-			}
-
-			// ── LAYER 4: Bottom Note Section ───────────────────────────────
-			renderInspectorNoteSection({
-				app: this.app,
-				spaceIndex: this.spaceIndex,
-				parent: body,
-				rec,
-				space,
-				getLoadToken: () => this.noteLoadToken,
-				setNoteComponent: (comp) => { this.noteComponent = comp; },
-				unloadNoteComponent: () => this.unloadNoteComponent(),
-				enqueueFileWrite: (fp, task) => this.enqueueFileWrite(fp, task),
-				isEditing: () => editingNoteForPath === rec.filePath,
-				setEditing: (next) => { editingNoteForPath = next ? rec.filePath : null; },
-				registerCancelEdit: (fn) => { cancelActiveNoteEdit = fn; },
-				onRecordMutated,
-			});
 
 			// ── Fixed Footer (Prev / Next Navigation) ──────────────────────
 			const foot = drawer.createDiv('bc-inspector-foot');
@@ -534,13 +689,13 @@ export class SideInspector {
 			const prevBtn = navBtns.createEl('button', { type: 'button', cls: 'bc-btn bc-mono' });
 			createIcon(prevBtn, 'chevron-left', 13);
 			prevBtn.createSpan({ text: t('inspector_prev') });
-			prevBtn.classList.add('bc-s-116');
+			prevBtn.classList.add('bc-u-h-26');
 			prevBtn.onclick = () => stepRecord(-1);
 
 			const nextBtn = navBtns.createEl('button', { type: 'button', cls: 'bc-btn bc-mono' });
 			nextBtn.createSpan({ text: t('inspector_next') });
 			createIcon(nextBtn, 'chevron-right', 13);
-			nextBtn.classList.add('bc-s-116');
+			nextBtn.classList.add('bc-u-h-26');
 			nextBtn.onclick = () => stepRecord(1);
 
 			if (prevScroll > 0) body.scrollTop = prevScroll;

@@ -259,6 +259,7 @@ export function handleCoverBadgeInteraction(params: CoverBadgeInteractParams): v
 
 		const listEl = pop.createDiv('bc-cs-qp-list');
 		const redrawList = () => {
+			const prevScrollTop = listEl.scrollTop;
 			listEl.empty();
 			const activeVals = normalizeListValues(rec.fields[prop]);
 			const activeLow = new Set(activeVals.map(v => v.toLowerCase()));
@@ -270,7 +271,8 @@ export function handleCoverBadgeInteraction(params: CoverBadgeInteractParams): v
 				appendValueVisualLead(l, val, prop, space, spaceIndex);
 				l.createSpan({ text: val, cls: 'bc-cs-qp-val' });
 				createIcon(btn, checked ? 'check-square' : 'square', 13, 'bc-cs-qp-ck');
-				btn.onclick = () => {
+				btn.onclick = (e) => {
+					e.stopPropagation();
 					const curList = normalizeListValues(rec.fields[prop]);
 					const nextList = checked
 						? curList.filter(x => x.toLowerCase() !== val.toLowerCase())
@@ -279,6 +281,7 @@ export function handleCoverBadgeInteraction(params: CoverBadgeInteractParams): v
 					redrawList();
 				};
 			}
+			listEl.scrollTop = prevScrollTop;
 		};
 		redrawList();
 
@@ -309,6 +312,8 @@ export function handleCoverBadgeInteraction(params: CoverBadgeInteractParams): v
 			close();
 			commitValue(undefined, false);
 		};
+		const doneBtn = foot.createEl('button', { type: 'button', text: t('done'), cls: 'bc-btn bc-btn-accent bc-mono' });
+		doneBtn.onclick = () => close();
 		return;
 	}
 
@@ -385,6 +390,8 @@ export function handleCoverBadgeInteraction(params: CoverBadgeInteractParams): v
 			close();
 			commitValue(undefined, false);
 		};
+		const doneBtn = foot.createEl('button', { type: 'button', text: t('done'), cls: 'bc-btn bc-btn-accent bc-mono' });
+		doneBtn.onclick = () => close();
 		return;
 	}
 

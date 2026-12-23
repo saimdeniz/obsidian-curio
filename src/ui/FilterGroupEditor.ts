@@ -151,7 +151,7 @@ export function renderFilterGroupEditor(params: {
 
 	const hasAny = group.rules.length > 0 || (group.groups?.length ?? 0) > 0;
 	if (!hasAny) {
-		sec.createDiv({ text: t('base_no_filters'), cls: 'bc-mono' }).classList.add('bc-s-74');
+		sec.createDiv({ text: t('base_no_filters'), cls: 'bc-mono' }).classList.add('bc-u-faint-xs');
 	}
 
 	group.rules.forEach((rule, idx) => {

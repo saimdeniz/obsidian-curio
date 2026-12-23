@@ -101,7 +101,7 @@ export function renderUnifiedHeatmapPanel(params: UnifiedHeatmapPanelParams): vo
 			} else {
 				const val = dailyTotals[iso] ?? 0;
 				hCell.style.background = `var(--bc-heat-${heatmapLevelFor(val, maxDaily)})`;
-				hCell.classList.add('bc-s-109');
+				hCell.classList.add('bc-u-cursor-default');
 				if (timeScope === 'month' && cur.getUTCMonth() + 1 !== targetMonth) {
 					hCell.classList.add('bc-s-186');
 				}
@@ -126,7 +126,7 @@ export function renderUnifiedHeatmapPanel(params: UnifiedHeatmapPanelParams): vo
 	const foot = heatBody.createDiv('bc-heat-footer');
 	foot.createSpan({ text: t('heat_active_days', { days: activeDays, streak: longestStreak }) });
 	const heatLegend = foot.createDiv();
-	heatLegend.classList.add('bc-s-183');
+	heatLegend.classList.add('bc-u-flex-row-tight');
 	heatLegend.createSpan({ text: t('heat_less') });
 	for (let lvl = 0; lvl <= 4; lvl++) {
 		const sw = heatLegend.createSpan();

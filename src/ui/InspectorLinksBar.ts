@@ -62,8 +62,10 @@ export function renderInspectorLinksBar(params: {
 	space: SpaceConfig;
 	record: VaultRecord;
 	onChanged: () => void;
+	/** Compact inline mode mounted directly inside the Hero metadata column. */
+	inline?: boolean;
 }): void {
-	const { parent, space, record, onChanged } = params;
+	const { parent, space, record, onChanged, inline = false } = params;
 	const normalized = normalizePinnedLinks(space.pinnedLinkProperties);
 	if (!normalized.length) return;
 
@@ -74,19 +76,20 @@ export function renderInspectorLinksBar(params: {
 	}
 	if (!active.length) return;
 
-	const strip = parent.createDiv('bc-inspector-links-strip');
+	const strip = parent.createDiv(inline ? 'bc-inspector-links-inline' : 'bc-inspector-links-strip');
 	const btnGroup = strip.createDiv('bc-inspector-links-group');
 
 	for (const { cfg, url } of active) {
 		const btn = btnGroup.createEl('button', {
 			type: 'button',
-			cls: 'bc-btn bc-mono bc-insp-link-btn',
+			cls: inline ? 'bc-btn bc-mono bc-insp-link-btn is-compact' : 'bc-btn bc-mono bc-insp-link-btn',
 			attr: { title: `${cfg.label || cfg.property} · ${url}` },
 		});
-		createIcon(btn, 'external-link', 13);
+		createIcon(btn, 'external-link', inline ? 11 : 13);
 		const span = btn.createSpan({ text: cfg.label || cfg.property });
-		span.classList.add('bc-s-98');
-		btn.onclick = () => {
+		span.classList.add('bc-u-ellipsis');
+		btn.onclick = (e) => {
+			e.stopPropagation();
 			const safeUrl = isExternalLinkValue(url);
 			if (safeUrl) window.open(safeUrl, '_blank', 'noopener,noreferrer');
 		};
@@ -97,11 +100,11 @@ export function renderInspectorLinksBar(params: {
 	editWrap.classList.add('bc-s-107');
 	const editBtn = editWrap.createEl('button', {
 		type: 'button',
-		cls: 'bc-btn bc-btn-ghost bc-btn-icon',
+		cls: inline ? 'bc-btn bc-btn-ghost bc-btn-icon bc-insp-link-edit-inline' : 'bc-btn bc-btn-ghost bc-btn-icon',
 		attr: { 'aria-label': t('insp_edit_links') },
 	});
-	editBtn.classList.add('bc-s-121');
-	createIcon(editBtn, 'pencil', 13);
+	if (!inline) editBtn.classList.add('bc-s-121');
+	createIcon(editBtn, 'pencil', inline ? 11 : 13);
 
 	editBtn.onclick = (e) => {
 		e.stopPropagation();

@@ -207,7 +207,7 @@ export function renderDiaryHeatmapBar(params: DiaryHeatmapBarParams): void {
 	// ── Shared Curio Stats Legend Footer ──
 	const foot = box.createDiv('bc-heat-footer');
 	foot.createSpan({ text: t('diary_hm_hint') });
-	const legend = foot.createDiv('bc-s-183');
+	const legend = foot.createDiv('bc-u-flex-row-tight');
 	legend.createSpan({ text: t('heat_less') });
 	for (let lvl = 0; lvl <= 4; lvl++) {
 		const sw = legend.createSpan('bc-diary-hm-leg-sq');
