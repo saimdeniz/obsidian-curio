@@ -122,7 +122,7 @@ export function renderSpaceQuickActionsSubTab(params: SpaceQuickActionsSubTabPar
 
 		searchIn.addEventListener('input', paint);
 		paint();
-		window.requestAnimationFrame(() => searchIn.focus());
+		window.requestAnimationFrame(() => { if (searchIn.isConnected) searchIn.focus(); });
 	};
 
 	const renderSlotSection = (opts: {
@@ -198,7 +198,7 @@ export function renderSpaceQuickActionsSubTab(params: SpaceQuickActionsSubTabPar
 					},
 				});
 				const inp = pop.querySelector<HTMLInputElement>('input');
-				if (inp) window.requestAnimationFrame(() => inp.focus());
+				if (inp) window.requestAnimationFrame(() => { if (inp.isConnected) inp.focus(); });
 			};
 
 			// 2. Inline editable label (clean ghost input, no chunky box unless hovered/focused)

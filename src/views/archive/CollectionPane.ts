@@ -9,7 +9,7 @@ import {
 	hasBodyContentInCache,
 	hasHeadingContentInCache,
 	readSingleNoteContent,
-} from '../notes/NotesExtractor';
+} from '../../core/NotesExtractor';
 import { renderArchivePosterCard } from '../../ui/ArchivePosterCard';
 import { renderPageHeroBand } from '../../ui/PageHeroBand';
 import { attachBatchLoader, createIcon, renderPaginationBar } from '../../ui/primitives';

@@ -391,8 +391,7 @@ export function renderProfileShowcaseModules(ctx: ProfileShowcaseContext): void 
 				hero.onclick = () => onOpenInspector(space, pool, top1.rec.filePath);
 				const topSrc = coverKey ? spaceIndex.resolveImageSrc(FormulaEngine.getRecordValue(top1.rec, coverKey, space.formulas)) : null;
 				if (topSrc) {
-					const bg = hero.createEl('img', { cls: 'bc-spot-bg', attr: { src: topSrc, alt: '' } });
-					bg.decoding = 'async';
+					hero.createEl('img', { cls: 'bc-spot-bg', attr: { loading: 'lazy', decoding: 'async', alt: '', src: topSrc } });
 				}
 				hero.createDiv('bc-spot-scrim');
 				hero.createDiv({ text: '1', cls: 'bc-prof-spot-big1 bc-display' });

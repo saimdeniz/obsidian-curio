@@ -1,7 +1,7 @@
 import type { App, CachedMetadata, TFile } from 'obsidian';
-import type { NotesSourceMode, SpaceConfig, VaultRecord } from '../../types';
-import { FormulaEngine } from '../../core/FormulaEngine';
-import { extractDate, toNumber } from '../../core/DateUtils';
+import type { NotesSourceMode, SpaceConfig, VaultRecord } from '../types';
+import { FormulaEngine } from './FormulaEngine';
+import { extractDate, toNumber } from './DateUtils';
 
 export function isVaultFile(f: unknown): f is TFile {
 	return Boolean(f && typeof f === 'object' && 'stat' in f && 'extension' in f);

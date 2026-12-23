@@ -274,7 +274,7 @@ export class AwardsPane {
 		// ── Dramatic Full-Bleed Hero Stage with Blurred Winner Backdrop ──
 		const hero = stage.createDiv('bc-aw-hero-stage bc-fullbleed-band');
 		if (mainSrc) {
-			const bg = hero.createEl('img', { cls: 'bc-aw-hero-bg', attr: { src: mainSrc, alt: '' } });
+			const bg = hero.createEl('img', { cls: 'bc-aw-hero-bg', attr: { loading: 'lazy', decoding: 'async', alt: '', src: mainSrc } });
 			bg.setAttribute('aria-hidden', 'true');
 		}
 		hero.createDiv('bc-aw-hero-scrim');
@@ -334,7 +334,7 @@ export class AwardsPane {
 		const avatarSrc = profile.avatarPath ? spaceIndex.resolveImageSrc(profile.avatarPath) : null;
 		const userRow = heroContent.createDiv('bc-aw-user-row');
 		const av = userRow.createDiv('bc-aw-user-av');
-		if (avatarSrc) av.createEl('img', { attr: { src: avatarSrc, alt: '' } });
+		if (avatarSrc) av.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: '', src: avatarSrc } });
 		else av.setText(profile.displayName.slice(0, 1).toUpperCase());
 		userRow.createSpan({ text: `${profile.displayName}'s` });
 
@@ -344,7 +344,7 @@ export class AwardsPane {
 		// Large Centered Main Winner Poster
 		const mainPosterBtn = heroContent.createEl('button', { type: 'button', cls: 'bc-aw-main-poster' });
 		if (mainSrc) {
-			mainPosterBtn.createEl('img', { attr: { src: mainSrc, alt: mainRec?.title ?? '' } });
+			mainPosterBtn.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: mainRec?.title ?? '', src: mainSrc } });
 		} else {
 			const ph = mainPosterBtn.createDiv('bc-aw-main-empty');
 			createIcon(ph, 'plus', 24);

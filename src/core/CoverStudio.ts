@@ -344,3 +344,49 @@ export function sliceMultiValuesForStudio(
 ): ResolvedCoverSlotValues {
 	return resolveCoverSlotValues(vals, slot, studio, (v) => safeStr(v));
 }
+
+export interface CollectedPropertyValue {
+	value: string;
+	lower: string;
+	count: number;
+}
+
+/**
+ * Collects unique vault values + record counts for a chosen property (zero hardcoding),
+ * stripping wikilink syntax and merging any property-scoped `valueStyles` keys.
+ */
+export function collectCoverPropertyValues(
+	records: VaultRecord[],
+	propKey: string,
+	valueStyles?: Record<string, CoverValueStyle>,
+): CollectedPropertyValue[] {
+	const counts = new Map<string, { value: string; count: number }>();
+	for (const rec of records) {
+		const raw = rec.fields[propKey];
+		if (raw === null || raw === undefined) continue;
+		const items = Array.isArray(raw) ? raw : [raw];
+		for (const item of items) {
+			let s = '';
+			if (typeof item === 'string') s = stripWikilinkSyntax(item);
+			else if (typeof item === 'number' || typeof item === 'boolean') s = String(item);
+			if (!s) continue;
+			const low = s.toLowerCase();
+			const hit = counts.get(low);
+			if (hit) hit.count++;
+			else counts.set(low, { value: s, count: 1 });
+		}
+	}
+
+	const prefix = `${propKey.trim().toLowerCase()}::`;
+	for (const fullKey of Object.keys(valueStyles ?? {})) {
+		if (!fullKey.startsWith(prefix)) continue;
+		const low = fullKey.slice(prefix.length).trim();
+		if (low && !counts.has(low)) {
+			counts.set(low, { value: low, count: 0 });
+		}
+	}
+
+	return Array.from(counts.entries())
+		.map(([lower, info]) => ({ value: info.value, lower, count: info.count }))
+		.sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
+}

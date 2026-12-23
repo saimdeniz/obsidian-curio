@@ -1,18 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
+	collectCoverPropertyValues,
 	normalizeCoverBadgeSize,
 	normalizeCoverMultiValueMax,
 	normalizeCoverMultiValueStyle,
 	resolveCoverSlotValues,
 } from '../src/core/CoverStudio';
+import { SpaceIndex } from '../src/core/SpaceIndex';
 import {
 	addMultiSelectValue,
 	formatInspectorFieldLabel,
 	normalizeMultiSelectValues,
 	toggleMultiSelectValue,
 } from '../src/ui/inspector/InspectorStudioView';
-import { getSpaceNoteHeadings, writeNoteContent } from '../src/views/notes/NotesExtractor';
-import type { CoverSlotConfig, CoverStudioConfig, SpaceConfig } from '../src/types';
+import { getSpaceNoteHeadings, writeNoteContent } from '../src/core/NotesExtractor';
+import type { CoverSlotConfig, CoverStudioConfig, SpaceConfig, VaultRecord } from '../src/types';
 import type { App, TFile } from 'obsidian';
 
 const slotStorefront: CoverSlotConfig = {
@@ -171,5 +173,44 @@ describe('NotesExtractor YAML order preservation', () => {
 		await writeNoteContent(mockApp, {} as TFile, space, 'Updated summary.', 'Summary');
 		expect(docText).toContain('Updated summary.');
 		expect(docText).toContain('Keep me.');
+	});
+});
+
+describe('collectCoverPropertyValues & SpaceIndex image cache', () => {
+	it('deduplicates list values case-insensitively, strips wikilinks, and merges styled values', () => {
+		const mkRec = (storefront: unknown): VaultRecord => ({
+			filePath: 'a.md',
+			basename: 'a',
+			title: 'A',
+			fields: { storefront },
+			fileFields: {},
+		});
+		const records = [
+			mkRec(['[[Steam]]', 'GOG']),
+			mkRec(['steam', '[[Stores/Epic|Epic]]']),
+		];
+		const out = collectCoverPropertyValues(records, 'storefront', {
+			'storefront::itch': { color: '#fa5c5c' },
+			'other::ignore': { color: '#000000' },
+		});
+		expect(out).toEqual([
+			{ value: 'Steam', lower: 'steam', count: 2 },
+			{ value: 'Epic', lower: 'epic', count: 1 },
+			{ value: 'GOG', lower: 'gog', count: 1 },
+			{ value: 'itch', lower: 'itch', count: 0 },
+		]);
+	});
+
+	it('caches resolved remote image URLs and skips oversized data URIs safely', () => {
+		const mockApp = {
+			metadataCache: { getFirstLinkpathDest: () => null },
+			vault: { getAbstractFileByPath: () => null, getResourcePath: () => '' },
+		} as unknown as App;
+		const index = new SpaceIndex(mockApp);
+		expect(index.resolveImageSrc('https://example.com/cover.jpg')).toBe('https://example.com/cover.jpg');
+		expect(index.resolveImageSrc('https://example.com/cover.jpg')).toBe('https://example.com/cover.jpg');
+		expect(index.resolveImageSrc('   ')).toBeNull();
+		const bigDataUri = `data:image/png;base64,${'A'.repeat(600)}`;
+		expect(index.resolveImageSrc(bigDataUri)).toBe(bigDataUri);
 	});
 });

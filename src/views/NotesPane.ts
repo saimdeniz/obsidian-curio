@@ -25,7 +25,7 @@ import {
 	NotesExtractor,
 	writeNoteContent,
 	type ExtractedNoteEntry,
-} from './notes/NotesExtractor';
+} from '../core/NotesExtractor';
 
 export type NotesSortMode = 'mtime' | 'date' | 'rating' | 'title';
 

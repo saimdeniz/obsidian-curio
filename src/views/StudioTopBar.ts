@@ -424,7 +424,7 @@ export function renderStudioTopBar(params: StudioTopBarParams): void {
 		cls: 'bc-avatar-btn',
 	});
 	if (avatarSrc) {
-		avatarBtn.createEl('img', { attr: { src: avatarSrc, alt: displayName } });
+		avatarBtn.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: displayName, src: avatarSrc } });
 	} else {
 		avatarBtn.createSpan({ text: displayName.slice(0, 1).toUpperCase(), cls: 'bc-mono' });
 	}
@@ -436,7 +436,7 @@ export function renderStudioTopBar(params: StudioTopBarParams): void {
 		pop.addClass('bc-profile-flyout');
 		const head = pop.createDiv('bc-flyout-head');
 		const avMini = head.createDiv('bc-avatar-btn bc-avatar-static');
-		if (avatarSrc) avMini.createEl('img', { attr: { src: avatarSrc, alt: displayName } });
+		if (avatarSrc) avMini.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: displayName, src: avatarSrc } });
 		else avMini.createSpan({ text: displayName.slice(0, 1).toUpperCase(), cls: 'bc-mono' });
 
 		const idInfo = head.createDiv('bc-flyout-id');

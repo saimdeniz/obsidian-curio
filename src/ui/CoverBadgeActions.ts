@@ -6,7 +6,7 @@ import type {
 } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
 import { getSpaceRatingConfig } from '../core/RatingUtils';
-import { getValueStyle, resolveCoverLogo } from '../core/CoverStudio';
+import { collectCoverPropertyValues, getValueStyle, resolveCoverLogo } from '../core/CoverStudio';
 import { toFiniteNumber } from '../core/DateUtils';
 import { getLocalIsoToday, HEX_COLOR_RE, isWritableFrontmatterKey, stripWikilinkSyntax } from '../core/utils';
 import { closePopoverForHost, createAnchoredPopover } from './primitives/Popover';
@@ -36,38 +36,17 @@ function normalizeListValues(raw: unknown): string[] {
 }
 
 /** Collects known unique values for a property across a Space (sorted by frequency) plus any styled values. */
-export function collectSpacePropertyValues(
+function collectSpacePropertyValues(
 	space: SpaceConfig,
 	spaceIndex: SpaceIndex,
 	property: string,
 ): string[] {
-	const counts = new Map<string, { label: string; count: number }>();
-	const baseRecords = spaceIndex.getBaseRecords(space);
-	for (const rec of baseRecords) {
-		const raw = rec.fields[property];
-		if (raw === null || raw === undefined) continue;
-		const items = Array.isArray(raw) ? raw : [raw];
-		for (const item of items) {
-			const clean = cleanValStr(item);
-			if (!clean) continue;
-			const low = clean.toLowerCase();
-			const hit = counts.get(low);
-			if (hit) hit.count++;
-			else counts.set(low, { label: clean, count: 1 });
-		}
-	}
-
-	const prefix = `${property.trim().toLowerCase()}::`;
-	for (const k of Object.keys(space.coverStudio?.valueStyles ?? {})) {
-		if (!k.startsWith(prefix)) continue;
-		const valLow = k.slice(prefix.length).trim();
-		if (!valLow || counts.has(valLow)) continue;
-		counts.set(valLow, { label: valLow, count: 0 });
-	}
-
-	return [...counts.values()]
-		.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
-		.map(x => x.label)
+	return collectCoverPropertyValues(
+		spaceIndex.getBaseRecords(space),
+		property,
+		space.coverStudio?.valueStyles,
+	)
+		.map(x => x.value)
 		.slice(0, 40);
 }
 

@@ -181,7 +181,7 @@ export function createEditorialDropdown<T extends string = string>(params: {
 				query = searchInput.value.trim().toLowerCase();
 				renderItems();
 			});
-			win.requestAnimationFrame(() => searchInput.focus());
+			win.requestAnimationFrame(() => { if (searchInput.isConnected) searchInput.focus(); });
 		}
 
 		const listEl = openPop.el.createDiv('bc-dropdown-list bc-scroll');

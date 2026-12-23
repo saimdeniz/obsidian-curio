@@ -11,7 +11,7 @@ import {
 	extractHeadingSection,
 	replaceHeadingSection,
 	replaceNoteBody,
-} from '../src/views/notes/NotesExtractor';
+} from '../src/core/NotesExtractor';
 import {
 	isWritableField,
 	parseCellInput,

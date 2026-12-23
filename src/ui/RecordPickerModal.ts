@@ -127,7 +127,7 @@ export function openRecordPickerModal(opts: RecordPickerModalOptions): void {
 			const rawImg = coverKey ? FormulaEngine.getRecordValue(rec, coverKey, space.formulas) : null;
 			const src = rawImg ? spaceIndex.resolveImageSrc(rawImg) : null;
 			if (src) {
-				media.createEl('img', { attr: { src, alt: rec.title, loading: 'lazy', decoding: 'async' } });
+				media.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: rec.title, src } });
 			} else {
 				media.createDiv({ text: rec.title.slice(0, 2).toUpperCase(), cls: 'bc-rec-picker-ph bc-display' });
 			}

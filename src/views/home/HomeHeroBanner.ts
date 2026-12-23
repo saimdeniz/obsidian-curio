@@ -77,7 +77,7 @@ export function renderHeroBanner(container: HTMLElement, opts: HeroBannerOptions
 	const hasPhoto = Boolean(bannerSrc && profile.showBanner !== false);
 	const hero = container.createEl('section', { cls: hasPhoto ? 'bc-home-hero-bleed has-photo' : 'bc-home-hero-bleed' });
 	if (hasPhoto && bannerSrc) {
-		const img = hero.createEl('img', { cls: 'bc-profile-banner-img', attr: { src: bannerSrc, alt: '' } });
+		const img = hero.createEl('img', { cls: 'bc-profile-banner-img', attr: { loading: 'lazy', decoding: 'async', alt: '', src: bannerSrc } });
 		img.style.objectPosition = `center ${focusY}%`;
 		hero.createDiv('bc-profile-banner-scrim');
 	} else {
@@ -97,7 +97,7 @@ export function renderHeroBanner(container: HTMLElement, opts: HeroBannerOptions
 
 	const topRow = inner.createDiv('bc-hero-id');
 	const av = topRow.createDiv('bc-hero-avatar is-lg');
-	if (avatarSrc) av.createEl('img', { attr: { src: avatarSrc, alt: displayName } });
+	if (avatarSrc) av.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: displayName, src: avatarSrc } });
 	else av.createSpan({ text: displayName.slice(0, 1).toUpperCase(), cls: 'bc-display' });
 
 	const greetCol = topRow.createDiv('bc-hero-meta-col');

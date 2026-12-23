@@ -563,6 +563,7 @@ export function renderWidgetDataTab(ctx: WidgetConfigTabsContext): void {
 			onRenderForm();
 			if (next) {
 				window.requestAnimationFrame(() => {
+					if (!formCol.isConnected) return;
 					formCol.querySelector('.bc-wb-filter-box')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 				});
 			}
@@ -783,6 +784,7 @@ export function renderWidgetDisplayTab(ctx: WidgetConfigTabsContext): void {
 		onRenderForm();
 		if (next) {
 			window.requestAnimationFrame(() => {
+				if (!formCol.isConnected) return;
 				formCol.querySelector('.bc-wb-color-box')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 			});
 		}

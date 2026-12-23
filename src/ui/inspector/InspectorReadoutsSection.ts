@@ -214,7 +214,7 @@ export function renderInspectorReadoutsSection(params: InspectorReadoutsParams):
 
 		searchInp.addEventListener('input', redrawList);
 		redrawList();
-		window.requestAnimationFrame(() => searchInp.focus({ preventScroll: true }));
+		window.requestAnimationFrame(() => { if (searchInp.isConnected) searchInp.focus({ preventScroll: true }); });
 	};
 
 	if (pinned.length === 0) return;

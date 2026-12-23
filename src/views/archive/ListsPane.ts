@@ -484,8 +484,7 @@ export class ListsPane {
 		const firstCoverRaw = items[0] && coverKey ? FormulaEngine.getRecordValue(items[0], coverKey, space.formulas) : null;
 		const firstCoverSrc = firstCoverRaw ? spaceIndex.resolveImageSrc(firstCoverRaw) : null;
 		if (firstCoverSrc) {
-			const bg = hero.createEl('img', { cls: 'bc-lst-detail-bg', attr: { src: firstCoverSrc, alt: '' } });
-			bg.decoding = 'async';
+			hero.createEl('img', { cls: 'bc-lst-detail-bg', attr: { loading: 'lazy', decoding: 'async', alt: '', src: firstCoverSrc } });
 		}
 		hero.createDiv('bc-lst-detail-scrim');
 

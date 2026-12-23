@@ -14,7 +14,7 @@ import {
 	renderInspectorStudioView,
 	type InspectorDossierTab,
 } from './inspector/InspectorStudioView';
-import { readSingleNoteContent } from '../views/notes/NotesExtractor';
+import { readSingleNoteContent } from '../core/NotesExtractor';
 import { curioExtensions } from '../core/ExtensionRegistry';
 import { executeSpaceQuickAction, resolveCommandName } from '../core/QuickActions';
 import { getIncomingBacklinks } from '../core/WikilinkResolver';

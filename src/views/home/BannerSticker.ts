@@ -60,7 +60,7 @@ export function appendBannerSticker(
 	if (!editable) {
 		const img = parent.createEl('img', {
 			cls: 'bc-banner-sticker',
-			attr: { src, alt: '', loading: 'lazy', decoding: 'async' },
+			attr: { loading: 'lazy', decoding: 'async', alt: '', src },
 		});
 		applyBannerStickerVars(img, sticker, 1);
 		return img;
@@ -69,7 +69,7 @@ export function appendBannerSticker(
 	const box = parent.createDiv('bc-banner-sticker-box');
 	const img = box.createEl('img', {
 		cls: 'bc-banner-sticker-img',
-		attr: { src, alt: '', draggable: 'false' },
+		attr: { decoding: 'async', alt: '', draggable: 'false', src },
 	});
 	img.draggable = false;
 	applyBannerStickerVars(box, sticker, scale);

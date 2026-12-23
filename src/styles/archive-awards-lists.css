@@ -422,7 +422,7 @@
 .bc-rec-picker-backdrop {
 	position: fixed;
 	inset: 0;
-	z-index: 95;
+	z-index: calc(var(--bc-z-modal, 90) + 5);
 	background: rgba(8, 8, 12, 0.76);
 	display: flex;
 	align-items: center;

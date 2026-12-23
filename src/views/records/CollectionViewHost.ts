@@ -526,7 +526,7 @@ export function renderSharedCollectionView(
 						const rawImg = imgProp ? FormulaEngine.getRecordValue(rec, imgProp, space.formulas) : null;
 						const src = rawImg ? spaceIndex.resolveImageSrc(rawImg) : null;
 						if (src) {
-							media.createEl('img', { attr: { src, alt: rec.title, loading: 'lazy', decoding: 'async' } });
+							media.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: rec.title, src } });
 						} else {
 							const ph = media.createDiv('bc-card-placeholder');
 							createIcon(ph, 'image', 20);

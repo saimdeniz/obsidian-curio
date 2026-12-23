@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeToFiveStars } from '../src/core/RatingUtils';
 import { aggregateDiscreteScores } from '../src/core/aggregation/ScoreAggregator';
-import { cleanExtractedMarkdown, extractHeadingSection, extractMeaningfulBody } from '../src/views/notes/NotesExtractor';
+import { cleanExtractedMarkdown, extractHeadingSection, extractMeaningfulBody } from '../src/core/NotesExtractor';
 import { buildDiaryEventStream, parseDiaryRecords } from '../src/views/diary/DiaryIndex';
 import type { PropertyDescriptor, SpaceConfig, VaultRecord } from '../src/types';
 

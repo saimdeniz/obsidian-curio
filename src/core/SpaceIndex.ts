@@ -19,6 +19,7 @@ const IMAGE_EXT_RE = /\.(png|jpg|jpeg|webp|gif|avif|svg)$/i;
 const MD_EXT_RE = /\.md$/i;
 const LOOKUP_FN_RE = /\blookup\s*\(/;
 const MAX_SCOPED_CACHE = 64;
+const MAX_IMAGE_SRC_CACHE = 4096;
 
 /**
  * Single O(Links) pass over `metadataCache.resolvedLinks` producing distinct incoming/outgoing
@@ -529,7 +530,10 @@ export class SpaceIndex {
 		const isDataUri = /^data:/i.test(s);
 		const shouldCache = !(isDataUri && s.length > 512);
 		if (shouldCache && this.imageSrcCache.has(s)) {
-			return this.imageSrcCache.get(s) ?? null;
+			const hit = this.imageSrcCache.get(s) ?? null;
+			this.imageSrcCache.delete(s);
+			this.imageSrcCache.set(s, hit);
+			return hit;
 		}
 
 		let resolved: string | null = null;
@@ -547,6 +551,10 @@ export class SpaceIndex {
 			}
 		}
 		if (shouldCache) {
+			if (this.imageSrcCache.size >= MAX_IMAGE_SRC_CACHE && !this.imageSrcCache.has(s)) {
+				const oldest = this.imageSrcCache.keys().next().value;
+				if (oldest !== undefined) this.imageSrcCache.delete(oldest);
+			}
 			this.imageSrcCache.set(s, resolved);
 		}
 		return resolved;

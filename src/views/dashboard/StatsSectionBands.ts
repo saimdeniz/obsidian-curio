@@ -28,15 +28,6 @@ import { formatLocaleNumber, t, tList } from '../../i18n';
 const TECHNICAL_KEY_RE = /^(datasource|source|url|uri|link|slug|id|uuid|imdb|igdb|steam|hltb|isbn|goodreads|cover|image|poster|banner|icon|thumb|englishtitle|originaltitle|title|aliases|cssclasses|tags|ownership|playstate|status)$/i;
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
-export const STATS_SECTION_TINTS: readonly StatsSectionTint[] = [
-	'charcoal',
-	'indigo',
-	'teal',
-	'violet',
-	'amber',
-	'rose',
-];
-
 const TINT_DEFAULT_HEX: Record<StatsSectionTint, string> = {
 	charcoal: '#475569',
 	indigo: '#5b62f4',
@@ -882,5 +873,5 @@ export function openCreateSectionPopover(params: {
 		if (e.key === 'Enter') { e.preventDefault(); void submit(); }
 	});
 
-	window.requestAnimationFrame(() => titleIn.focus());
+	window.requestAnimationFrame(() => { if (titleIn.isConnected) titleIn.focus(); });
 }

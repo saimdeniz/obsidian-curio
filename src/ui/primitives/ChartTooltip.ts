@@ -32,7 +32,6 @@ function createTooltipInstance(doc: Document): TooltipInstance {
 	el.className = 'curio-root bc-chart-tooltip';
 	el.setAttribute('role', 'tooltip');
 	el.setAttribute('aria-hidden', 'true');
-	el.classList.add('bc-s-129');
 
 	const titleEl = createDiv();
 	titleEl.className = 'bc-ct-title';

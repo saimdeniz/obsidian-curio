@@ -5,7 +5,7 @@ import { FormulaEngine } from '../../core/FormulaEngine';
 import { extractDate, formatDateUTC } from '../../core/DateUtils';
 import { extractRecordRating, getSpaceRatingConfig } from '../../core/RatingUtils';
 import { isRecordFavorite } from '../../core/FavoritesUtils';
-import { hasHeadingContentInCache } from '../notes/NotesExtractor';
+import { hasHeadingContentInCache } from '../../core/NotesExtractor';
 import { renderPageHeroBand } from '../../ui/PageHeroBand';
 import { bindChartTooltip, createEditorialDropdown, createIcon } from '../../ui/primitives';
 import { formatLocaleNumber, t, tList } from '../../i18n';

@@ -254,7 +254,7 @@ export class PersistentArchiveBanner {
 			if (bannerSrc) {
 				const img = banner.createEl('img', {
 					cls: 'bc-profile-banner-img',
-					attr: { src: bannerSrc, alt: '' },
+					attr: { loading: 'lazy', decoding: 'async', alt: '', src: bannerSrc },
 				});
 				img.style.objectPosition = `center ${focusY}%`;
 				banner.createDiv('bc-profile-banner-scrim');
@@ -292,7 +292,7 @@ export class PersistentArchiveBanner {
 			const av = avWrap.createDiv(`bc-hero-avatar ${isExpanded ? 'is-lg' : 'is-sm'}`);
 			this.avatarEl = av;
 			if (avatarSrc) {
-				av.createEl('img', { attr: { src: avatarSrc, alt: displayName } });
+				av.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: displayName, src: avatarSrc } });
 			} else {
 				av.createSpan({ text: displayName.slice(0, 1).toUpperCase(), cls: 'bc-display' });
 			}

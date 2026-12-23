@@ -7,7 +7,7 @@ import {
 	readNoteHeadingsMap,
 	readSingleNoteContent,
 	writeNoteContent,
-} from '../../views/notes/NotesExtractor';
+} from '../../core/NotesExtractor';
 import { t } from '../../i18n';
 
 export interface InspectorNoteSectionParams {

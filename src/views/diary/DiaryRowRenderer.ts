@@ -262,9 +262,9 @@ export function renderDiaryInProgressSection(params: {
 			if (src) {
 				const img = createEl('img');
 				img.className = 'bc-diary-thumb';
-				img.src = src;
 				img.loading = 'lazy';
 				img.decoding = 'async';
+				img.src = src;
 				entryCell.appendChild(img);
 			}
 		}
@@ -496,9 +496,9 @@ export function renderDiaryOnThisDaySection(params: {
 			if (src) {
 				const img = createEl('img');
 				img.className = 'bc-diary-thumb';
-				img.src = src;
 				img.loading = 'lazy';
 				img.decoding = 'async';
+				img.src = src;
 				entryCell.appendChild(img);
 			}
 		}

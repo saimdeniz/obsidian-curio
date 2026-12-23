@@ -9,6 +9,7 @@ import type {
 } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import {
+	collectCoverPropertyValues,
 	contrastInkForHex,
 	makeValueStyleKey,
 	resolveCoverLogo,
@@ -39,49 +40,6 @@ export interface CoverValueVisualsParams {
 	selectedProperty: string;
 	onSelectProperty: (propKey: string) => void;
 	onChanged: () => void;
-}
-
-function firstStr(raw: unknown): string {
-	if (raw === null || raw === undefined) return '';
-	if (typeof raw === 'string') return raw.replace(/^\[\[(?:[^\]|]+\|)?([^\]]+)\]\]$/, '$1').trim();
-	if (typeof raw === 'number' || typeof raw === 'boolean') return String(raw);
-	return '';
-}
-
-/** Collects unique vault values + record counts for a chosen property (zero hardcoding). */
-function collectPropertyValues(
-	records: VaultRecord[],
-	propKey: string,
-	studio: CoverStudioConfig,
-): { value: string; lower: string; count: number }[] {
-	const counts = new Map<string, { value: string; count: number }>();
-	for (const rec of records) {
-		const raw = rec.fields[propKey];
-		if (raw === null || raw === undefined) continue;
-		const items = Array.isArray(raw) ? raw : [raw];
-		for (const it of items) {
-			const s = firstStr(it);
-			if (!s) continue;
-			const low = s.toLowerCase();
-			const hit = counts.get(low);
-			if (hit) hit.count++;
-			else counts.set(low, { value: s, count: 1 });
-		}
-	}
-
-	// Include any custom property-scoped values that might not yet exist on notes
-	const prefix = `${propKey.trim().toLowerCase()}::`;
-	for (const fullKey of Object.keys(studio.valueStyles ?? {})) {
-		if (!fullKey.startsWith(prefix)) continue;
-		const low = fullKey.slice(prefix.length);
-		if (low && !counts.has(low)) {
-			counts.set(low, { value: low, count: 0 });
-		}
-	}
-
-	return Array.from(counts.entries())
-		.map(([lower, info]) => ({ value: info.value, lower, count: info.count }))
-		.sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
 }
 
 /**
@@ -297,7 +255,7 @@ export function renderCoverValueVisualsPanel(params: CoverValueVisualsParams): {
 			drawerHost.empty();
 			return;
 		}
-		const allVals = collectPropertyValues(baseRecords, activeProp, studio);
+		const allVals = collectCoverPropertyValues(baseRecords, activeProp, studio.valueStyles);
 		const q = searchQuery.trim().toLowerCase();
 		const filtered = q ? allVals.filter(v => v.lower.includes(q)) : allVals;
 		countEl.setText(`${filtered.length}/${allVals.length}`);

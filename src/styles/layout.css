@@ -29,7 +29,7 @@
 	background: var(--bc-surface);
 	flex-shrink: 0;
 	position: relative;
-	z-index: 20;
+	z-index: var(--bc-z-topbar, 20);
 }
 
 .bc-topbar-left {
@@ -395,7 +395,7 @@
 /* ── Date Role Switcher Popover ───────────────────────────────────────────── */
 .bc-date-role-pop {
 	position: absolute;
-	z-index: 40;
+	z-index: var(--bc-z-sticky, 40);
 	display: flex;
 	flex-direction: column;
 	min-width: 170px;
