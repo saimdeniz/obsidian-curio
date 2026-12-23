@@ -101,6 +101,8 @@ export class CollectionPane {
 	private resizeObserver: ResizeObserver | null = null;
 	private searchRaf: number | null = null;
 	private summaryNoteToken = 0;
+	private noteCandCacheKey = '';
+	private noteCandCache: { rec: VaultRecord; file: TFile; sortMs: number }[] = [];
 
 	constructor(private cb: CollectionPaneCallbacks) {}
 
@@ -374,7 +376,28 @@ export class CollectionPane {
 		const schema = spaceIndex.getSchema(space);
 		const shelfPropCount = schema.filter(p => p.kind === 'note' && (p.type === 'list' || p.type === 'text')).length;
 		const avgTxt = ratedRecords.length > 0 ? `${t('home_avg_rating')} ${(rawSum / ratedRecords.length).toFixed(2)}` : '—';
-		const noteCandidates = showNotes ? findNoteCandidatesFast(this.cb.app, space, records) : [];
+		const getCachedNoteCandidates = () => {
+			if (!showNotes) return [];
+			const idxVer = (spaceIndex as { getVersion?: () => number }).getVersion?.() ?? 0;
+			const mode = space.features.notesSourceMode ?? 'heading';
+			const key = [
+				space.id,
+				idxVer,
+				records.length,
+				mode,
+				space.features.notesHeading ?? 'Notes',
+				(space.features.notesHeadings ?? []).join(','),
+				space.features.notesProperty ?? '',
+				space.features.diaryEndDate ?? '',
+				space.roles.primaryDate ?? '',
+			].join('|');
+			if (this.noteCandCacheKey !== key) {
+				this.noteCandCacheKey = key;
+				this.noteCandCache = findNoteCandidatesFast(this.cb.app, space, records);
+			}
+			return this.noteCandCache;
+		};
+		const noteCandidates = getCachedNoteCandidates();
 
 		const tiles = bodyHost.createDiv('bc-wt-tile-grid');
 		const addTile = (label: string, icon: string, big: string, unit: string, color: string, target: CollectionSubTab) => {

@@ -1,8 +1,16 @@
-import type { MetricAggregation, NumberFormatConfig, VaultRecord } from '../../types';
+import type { MetricAggregation, NumberFormatConfig, SpaceConfig, VaultRecord } from '../../types';
 import { extractDate, toNumber } from '../DateUtils';
 import { FormulaEngine } from '../FormulaEngine';
-import { formatScaledNumber } from '../NumberFormat';
+import { formatScaledNumber, resolvePropertyFormat } from '../NumberFormat';
 import { isValueEmpty } from '../QueryEngine';
+
+export interface SpaceMetricSpec {
+	field: string;
+	aggregation: MetricAggregation;
+	formulaExpr?: string;
+	unit?: string;
+	numberFormat?: NumberFormatConfig;
+}
 
 export interface NumericStats {
 	sum: number;
@@ -217,6 +225,25 @@ export function computeMetric(
 		: aggregation === 'min' ? stats.min
 		: stats.max;
 	return { display: formatScaledNumber(val, effFormat), numericValue: val, missingCount: stats.missingCount };
+}
+
+/** Resolves Space property format & computes a single display + numeric KPI metric in one canonical call. */
+export function computeSpaceMetric(
+	space: SpaceConfig,
+	records: VaultRecord[],
+	spec: SpaceMetricSpec,
+): { display: string; numericValue: number; missingCount: number } {
+	const unit = spec.unit?.trim() || undefined;
+	const fmt = resolvePropertyFormat(space, spec.field, spec.numberFormat, unit);
+	return computeMetric(
+		records,
+		spec.field,
+		spec.aggregation,
+		spec.formulaExpr,
+		space.formulas,
+		unit,
+		fmt,
+	);
 }
 
 /** Computes a quiet period-over-period delta string (e.g. "+14% vs 2025", "-8% vs Nov"). */

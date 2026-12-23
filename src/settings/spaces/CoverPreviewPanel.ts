@@ -1,0 +1,264 @@
+import type {
+	CoverStudioConfig,
+	PropertyDescriptor,
+	SpaceConfig,
+	VaultRecord,
+} from '../../types';
+import type { SpaceIndex } from '../../core/SpaceIndex';
+import { resolveStripeBrand } from '../../core/CoverStudio';
+import { renderCoverStudioOverlays } from '../../ui/CoverStudioRenderer';
+import { createEditorialSegmented, createIcon } from '../../ui/primitives';
+import { t } from '../../i18n';
+
+export type CoverPreviewMode = 'card' | 'box' | 'spine';
+export type CoverPreviewWidth = 'compact' | 'default' | 'wide';
+
+export interface CoverPreviewState {
+	previewMode: CoverPreviewMode;
+	previewWidth: CoverPreviewWidth;
+	sampleCycle: number;
+}
+
+export interface CoverPreviewPanelParams {
+	parent: HTMLElement;
+	activeSpace: SpaceConfig;
+	studio: CoverStudioConfig;
+	spaceIndex: SpaceIndex;
+	baseRecords: VaultRecord[];
+	propByKey: Map<string, PropertyDescriptor>;
+	state: CoverPreviewState;
+}
+
+function firstValStr(raw: unknown): string {
+	if (raw === null || raw === undefined) return '';
+	const v: unknown = Array.isArray(raw) ? raw[0] : raw;
+	if (typeof v === 'string') return v.replace(/^\[\[(?:[^\]|]+\|)?([^\]]+)\]\]$/, '$1').trim();
+	if (typeof v === 'number' || typeof v === 'boolean') return String(v);
+	return '';
+}
+
+/**
+ * Sticky 0ms WYSIWYG Live Preview panel for Cover & Shelf settings
+ * (Card | Box | Spine modes, S/M/L card width toggle, real Space sample cycling).
+ */
+export function renderCoverPreviewPanel(params: CoverPreviewPanelParams): { redraw: () => void } {
+	const { parent, activeSpace, studio, spaceIndex, baseRecords, propByKey, state } = params;
+
+	const samplePoolForProp = (prop: string): string[] => {
+		const seen: string[] = [];
+		const seenSet = new Set<string>();
+		const styledHits: string[] = [];
+		const propPrefix = `${prop.trim().toLowerCase()}::`;
+
+		const pushVal = (s: string) => {
+			const clean = s.trim();
+			const low = clean.toLowerCase();
+			if (!clean || seenSet.has(low)) return;
+			seenSet.add(low);
+			seen.push(clean);
+		};
+
+		for (const rec of baseRecords.slice(0, 180)) {
+			const raw = rec.fields[prop];
+			const items = Array.isArray(raw) ? raw : [raw];
+			for (const it of items) {
+				const s = firstValStr(it);
+				if (!s) continue;
+				const low = s.toLowerCase();
+				const hasStyle = Boolean(
+					studio.valueStyles?.[`${propPrefix}${low}`]
+					|| studio.logoMappings?.[low]
+					|| studio.valueColors?.[low],
+				);
+				if (hasStyle && !styledHits.includes(s)) styledHits.push(s);
+				pushVal(s);
+			}
+			if (seen.length >= 16) break;
+		}
+		for (const fullK of Object.keys(studio.valueStyles ?? {})) {
+			if (fullK.startsWith(propPrefix)) pushVal(fullK.slice(propPrefix.length));
+		}
+		return styledHits.length ? [...styledHits, ...seen.filter(v => !styledHits.includes(v))] : seen;
+	};
+
+	const sampleValueForProp = (prop: string, offset = 0): { val: string; isBool: boolean } => {
+		const desc = propByKey.get(prop);
+		if (desc?.type === 'boolean') return { val: 'true', isBool: true };
+		const pool = samplePoolForProp(prop);
+		if (pool.length) {
+			return { val: pool[(state.sampleCycle + offset) % pool.length], isBool: false };
+		}
+		return { val: desc?.type === 'number' ? '9.5' : prop, isBool: false };
+	};
+
+	const buildPreviewOverrides = (): Record<string, { vals: string[]; isBool: boolean }> => {
+		const out: Record<string, { vals: string[]; isBool: boolean }> = {};
+		for (const s of studio.slots ?? []) {
+			if (!s.property || out[s.property]) continue;
+			const desc = propByKey.get(s.property);
+			if (desc?.type === 'boolean') {
+				out[s.property] = { vals: ['true'], isBool: true };
+				continue;
+			}
+			const pool = samplePoolForProp(s.property);
+			const isMultiProp = desc?.type === 'list'
+				|| baseRecords.slice(0, 120).some(r => Array.isArray(r.fields[s.property]) && (r.fields[s.property] as unknown[]).length > 1);
+			if (isMultiProp && pool.length >= 2) {
+				const count = Math.min(4, pool.length);
+				const rotated: string[] = [];
+				for (let i = 0; i < count; i++) {
+					rotated.push(pool[(state.sampleCycle + i) % pool.length]);
+				}
+				out[s.property] = { vals: rotated, isBool: false };
+			} else {
+				const sample = sampleValueForProp(s.property);
+				out[s.property] = { vals: [sample.val], isBool: sample.isBool };
+			}
+		}
+		return out;
+	};
+
+	const previewCard = parent.createDiv('bc-cs-prev-box');
+	const prevTop = previewCard.createDiv('bc-cs-prev-head');
+	prevTop.createSpan({ text: t('cs_live_preview').toUpperCase(), cls: 'bc-cs-slot-lbl bc-mono' });
+	const prevHeadActs = prevTop.createDiv('bc-cs-prev-head-acts');
+
+	const prevWidthBtn = prevHeadActs.createEl('button', {
+		type: 'button',
+		cls: 'bc-btn bc-btn-ghost bc-cs-dir-btn bc-mono',
+		attr: { title: t('cs_prev_size_toggle') },
+	});
+	const syncPrevWidthBtn = () => {
+		prevWidthBtn.setText(state.previewWidth === 'compact' ? 'S' : state.previewWidth === 'wide' ? 'L' : 'M');
+	};
+	syncPrevWidthBtn();
+
+	const cycleBtn = prevHeadActs.createEl('button', {
+		type: 'button',
+		cls: 'bc-btn bc-btn-ghost bc-btn-icon',
+		attr: { title: t('cs_cycle_sample') },
+	});
+	createIcon(cycleBtn, 'refresh-cw', 12);
+
+	const prevModeHost = previewCard.createDiv();
+	const prevStage = previewCard.createDiv('bc-cs-prev-stage');
+	const prevCaption = previewCard.createDiv('bc-cs-prev-caption bc-mono');
+
+	const renderSyntheticArt = (host: HTMLElement, title: string, hueIdx: number) => {
+		const art = host.createDiv('bc-cs-synth-art');
+		art.dataset.tone = String(hueIdx % 4);
+		art.createDiv({ text: title.slice(0, 2).toUpperCase(), cls: 'bc-cs-synth-mono bc-display' });
+		art.createDiv({ text: activeSpace.name.toUpperCase(), cls: 'bc-cs-synth-sub bc-mono' });
+	};
+
+	const renderSyntheticProgress = (host: HTMLElement) => {
+		if (!studio.progress?.enabled) return;
+		const barWrap = host.createDiv('bc-cs-prog-wrap');
+		const track = barWrap.createDiv('bc-cs-prog-track');
+		track.createDiv('bc-cs-prog-fill is-demo');
+		if (studio.progress.showLabel !== false) {
+			barWrap.createSpan({ text: '68%', cls: 'bc-cs-prog-lbl bc-mono' });
+		}
+	};
+
+	const redraw = () => {
+		prevStage.empty();
+		const stripeProp = studio.shelf?.stripeProperty?.trim() || '';
+		const overrides = buildPreviewOverrides();
+		const demoTitles = ['Chronicle I', 'Odyssey', 'Vanguard', 'Solstice'];
+		const mainTitle = demoTitles[state.sampleCycle % demoTitles.length];
+		const stripeSample = stripeProp ? sampleValueForProp(stripeProp).val : '';
+		prevCaption.setText(stripeSample ? `${mainTitle} · ${stripeSample}` : mainTitle);
+
+		if (state.previewMode === 'spine') {
+			const shelfWrap = prevStage.createDiv('bc-cs-prev-spines');
+			for (let i = 0; i < 4; i++) {
+				const sVal = stripeProp ? sampleValueForProp(stripeProp, i).val : demoTitles[i];
+				const sBrand = resolveStripeBrand(sVal, studio, spaceIndex, stripeProp || undefined);
+				const gSpine = shelfWrap.createDiv('bc-game-spine bc-cs-prev-spine-el');
+				gSpine.style.setProperty('--bc-band-bg', sBrand.color);
+				gSpine.style.setProperty('--bc-band-ink', sBrand.ink);
+				const topBand = gSpine.createDiv('bc-game-spine-band bc-mono');
+				if (sBrand.logo?.kind === 'image') {
+					topBand.createEl('img', { cls: 'bc-shelf-spine-logo', attr: { loading: 'lazy', decoding: 'async', alt: sBrand.logo.label, src: sBrand.logo.src } });
+				} else if (sBrand.logo?.kind === 'icon') {
+					createIcon(topBand, sBrand.logo.icon, 13);
+				} else {
+					topBand.setText(sBrand.short || '•');
+				}
+				const mid = gSpine.createDiv('bc-game-spine-body');
+				mid.createSpan({ text: demoTitles[i], cls: 'bc-spine-title' });
+				gSpine.createDiv('bc-game-spine-foot');
+			}
+			return;
+		}
+
+		const widthCls = state.previewWidth === 'compact'
+			? ' is-prev-compact'
+			: state.previewWidth === 'wide'
+				? ' is-prev-wide'
+				: '';
+
+		if (state.previewMode === 'box') {
+			const brand = stripeSample ? resolveStripeBrand(stripeSample, studio, spaceIndex, stripeProp) : null;
+			const box = prevStage.createDiv(`bc-game-box bc-cs-prev-card-el${widthCls}`);
+			if (stripeSample && brand) {
+				const hdr = box.createDiv('bc-game-box-hdr bc-mono');
+				hdr.style.setProperty('--bc-band-bg', brand.color);
+				hdr.style.setProperty('--bc-band-ink', brand.ink);
+				if (brand.logo?.kind === 'image') {
+					hdr.createEl('img', { cls: 'bc-shelf-box-logo', attr: { loading: 'lazy', decoding: 'async', alt: brand.logo.label, src: brand.logo.src } });
+				} else if (brand.logo?.kind === 'icon') {
+					createIcon(hdr, brand.logo.icon, 12);
+				}
+				hdr.createSpan({ text: stripeSample });
+			}
+			const cover = box.createDiv('bc-game-box-cover');
+			renderSyntheticArt(cover, mainTitle, state.sampleCycle);
+			renderCoverStudioOverlays(cover, null, activeSpace, spaceIndex, overrides, undefined, true);
+			renderSyntheticProgress(cover);
+			box.createDiv({ text: mainTitle, cls: 'bc-game-box-title' });
+			return;
+		}
+
+		// Standard Card Preview
+		const card = prevStage.createDiv(`bc-rat-card bc-cs-prev-card-el${widthCls}`);
+		const media = card.createDiv('bc-rat-media bc-card-media');
+		renderSyntheticArt(media, mainTitle, state.sampleCycle);
+		renderCoverStudioOverlays(media, null, activeSpace, spaceIndex, overrides, undefined, true);
+		renderSyntheticProgress(media);
+		const body = card.createDiv('bc-rat-card-body');
+		body.createDiv({ text: mainTitle, cls: 'bc-rat-card-title' });
+	};
+
+	prevWidthBtn.onclick = () => {
+		state.previewWidth = state.previewWidth === 'default'
+			? 'compact'
+			: state.previewWidth === 'compact'
+				? 'wide'
+				: 'default';
+		syncPrevWidthBtn();
+		redraw();
+	};
+	cycleBtn.onclick = () => {
+		state.sampleCycle++;
+		redraw();
+	};
+
+	createEditorialSegmented<CoverPreviewMode>({
+		parent: prevModeHost,
+		fullWidth: true,
+		value: state.previewMode,
+		options: [
+			{ value: 'card', label: t('cs_prev_card') },
+			{ value: 'box', label: t('cs_shelf_box_short') },
+			{ value: 'spine', label: t('cs_shelf_spine_short') },
+		],
+		onChange: (next) => {
+			state.previewMode = next;
+			redraw();
+		},
+	});
+
+	return { redraw };
+}

@@ -1,11 +1,13 @@
 import {
 	computeMetric,
 	computePeriodDelta,
+	computeSpaceMetric,
 	countMissing,
 	formulaStats,
 	numericStats,
 	type NumericStats,
 	type PeriodDeltaResult,
+	type SpaceMetricSpec,
 } from './aggregation/MetricAggregator';
 import {
 	coverage,
@@ -63,12 +65,14 @@ export type {
 	HistogramResult,
 	NumericStats,
 	PeriodDeltaResult,
+	SpaceMetricSpec,
 };
 
 export const Aggregator = {
 	countMissing,
 	numericStats,
 	computeMetric,
+	computeSpaceMetric,
 	formulaStats,
 	computePeriodDelta,
 	distribution,

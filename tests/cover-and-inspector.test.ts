@@ -6,6 +6,7 @@ import {
 	normalizeCoverMultiValueStyle,
 	resolveCoverSlotValues,
 } from '../src/core/CoverStudio';
+import { Aggregator } from '../src/core/Aggregator';
 import { SpaceIndex } from '../src/core/SpaceIndex';
 import {
 	addMultiSelectValue,
@@ -212,5 +213,24 @@ describe('collectCoverPropertyValues & SpaceIndex image cache', () => {
 		expect(index.resolveImageSrc('   ')).toBeNull();
 		const bigDataUri = `data:image/png;base64,${'A'.repeat(600)}`;
 		expect(index.resolveImageSrc(bigDataUri)).toBe(bigDataUri);
+	});
+
+	it('Aggregator.computeSpaceMetric resolves Space property format & computes totals cleanly', () => {
+		const space = {
+			formulas: {},
+			propertyFormats: {
+				playTime: { mode: 'duration_min' },
+			},
+		} as unknown as SpaceConfig;
+		const records: VaultRecord[] = [
+			{ filePath: '1.md', basename: '1', title: '1', fields: { playTime: 90 }, fileFields: {} },
+			{ filePath: '2.md', basename: '2', title: '2', fields: { playTime: 30 }, fileFields: {} },
+		];
+		const res = Aggregator.computeSpaceMetric(space, records, {
+			field: 'playTime',
+			aggregation: 'sum',
+		});
+		expect(res.numericValue).toBe(120);
+		expect(res.display).toBe('2h');
 	});
 });

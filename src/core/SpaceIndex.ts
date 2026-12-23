@@ -242,12 +242,20 @@ export class SpaceIndex {
 		}
 	}
 
+	/** Invalidates cached Space records & scoped queries while preserving resolved cover `imageSrcCache`. */
+	invalidateRecordsOnly(spaceId?: string): void {
+		this.version++;
+		this.scopedCache.clear();
+		if (spaceId) this.cache.delete(spaceId);
+		else this.cache.clear();
+	}
+
 	/**
 	 * Attempts an O(1) in-place patch of a single cached markdown record when its frontmatter changes,
 	 * avoiding full Space re-indexing of thousands of notes. Returns false when full eviction is required.
 	 */
 	private tryPatchCachedRecord(entry: CachedSpaceData, file: TFile): boolean {
-		if (entry.sourceMode !== 'folder' || entry.hasExtraFilters || entry.hasAddonFields) return false;
+		if (entry.sourceMode !== 'folder' || entry.hasExtraFilters) return false;
 		const existing = entry.byPath.get(file.path);
 		if (!existing) return false;
 
@@ -270,6 +278,22 @@ export class SpaceIndex {
 		existing.fileFields['file.tags'] = Array.from(new Set(allTags));
 		existing.fileFields['file.links'] = fileCache?.links?.length ?? 0;
 		existing.fileFields['file.favorite'] = isRecordFavorite(entry.space, existing);
+
+		if (entry.hasAddonFields) {
+			const providers = curioExtensions.getRecordFieldsFor(entry.space, entry.records);
+			const nextAddon: Record<string, unknown> = {};
+			for (const provider of providers) {
+				try {
+					const resolved = provider.resolve(existing, entry.space);
+					if (!resolved) continue;
+					for (const [k, v] of Object.entries(resolved)) {
+						if (v !== undefined && v !== null && v !== '') nextAddon[k] = v;
+					}
+				} catch { /* isolate faulty addon field provider */ }
+			}
+			existing.addonFields = Object.keys(nextAddon).length > 0 ? nextAddon : undefined;
+		}
+
 		entry.timestamp = Date.now();
 		return true;
 	}

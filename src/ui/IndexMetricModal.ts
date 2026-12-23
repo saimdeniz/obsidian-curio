@@ -8,7 +8,6 @@ import type {
 import { Aggregator } from '../core/Aggregator';
 import { curioExtensions } from '../core/ExtensionRegistry';
 import { FormulaEngine } from '../core/FormulaEngine';
-import { resolvePropertyFormat } from '../core/NumberFormat';
 import { getCompatibleAggregations } from '../widgets/WidgetRegistry';
 import {
 	createEditorialDropdown,
@@ -218,16 +217,12 @@ export function openIndexMetricModal<T extends string = string>(params: {
 			return;
 		}
 
-		const fmt = resolvePropertyFormat(space, field, undefined, unit.trim() || undefined);
-		const res = Aggregator.computeMetric(
-			records,
+		const res = Aggregator.computeSpaceMetric(space, records, {
 			field,
-			agg,
+			aggregation: agg,
 			formulaExpr,
-			space.formulas,
-			unit.trim() || undefined,
-			fmt,
-		);
+			unit,
+		});
 
 		const aggLabel = t(`agg_${agg}` as I18nKey);
 		previewTop.createSpan({

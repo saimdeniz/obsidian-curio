@@ -8,7 +8,6 @@ import type {
 import { Aggregator } from '../core/Aggregator';
 import { curioExtensions } from '../core/ExtensionRegistry';
 import { FormulaEngine } from '../core/FormulaEngine';
-import { resolvePropertyFormat } from '../core/NumberFormat';
 import { safeStr } from '../core/utils';
 import { attachListDragReorder, createIcon } from '../ui/primitives';
 import { openIndexMetricModal, type SmartCardOption } from '../ui/IndexMetricModal';
@@ -90,16 +89,7 @@ export function renderIndexStrip(params: {
 				addonSub = t('addon_unavailable');
 			}
 		} else {
-			const fmt = resolvePropertyFormat(space, ix.field, undefined, ix.unit);
-			const res = Aggregator.computeMetric(
-				records,
-				ix.field,
-				ix.aggregation,
-				ix.formulaExpr,
-				space.formulas,
-				ix.unit,
-				fmt,
-			);
+			const res = Aggregator.computeSpaceMetric(space, records, ix);
 			displayVal = res.display;
 			numericVal = res.numericValue;
 		}
@@ -203,16 +193,7 @@ export function renderIndexStrip(params: {
 		});
 
 		if (!isAddonMetric && ix.showComparison && previousRecords && previousPeriodLabel && ix.aggregation !== 'range') {
-			const fmt = resolvePropertyFormat(space, ix.field, undefined, ix.unit);
-			const prevRes = Aggregator.computeMetric(
-				previousRecords,
-				ix.field,
-				ix.aggregation,
-				ix.formulaExpr,
-				space.formulas,
-				ix.unit,
-				fmt,
-			);
+			const prevRes = Aggregator.computeSpaceMetric(space, previousRecords, ix);
 			const delta = Aggregator.computePeriodDelta(
 				numericVal,
 				prevRes.numericValue,

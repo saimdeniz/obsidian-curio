@@ -100,6 +100,10 @@ export class CurioStudioView extends ItemView {
 	private unsubExtensions: (() => void) | null = null;
 	private unsubPopoversDrained: (() => void) | null = null;
 	private extRefreshTimer: number | null = null;
+	private initialRenderRaf: number | null = null;
+	private ambientReadyTimer: number | null = null;
+	private ambientStartupReady = false;
+	private hasRenderedOnce = false;
 
 	private inspector: SideInspector;
 	private ambientEngine: AmbientEngine | null = null;
@@ -278,7 +282,13 @@ export class CurioStudioView extends ItemView {
 			if (typeof st.dashboardTabId === 'string' && st.dashboardTabId) { this.dashboardTabId = st.dashboardTabId; applied = true; }
 			if (typeof st.activeAddonViewId === 'string' && st.activeAddonViewId) { this.addonHost.activeAddonViewId = st.activeAddonViewId; applied = true; }
 			if (applied && this.studioRootEl) {
-				this.renderAll(false);
+				const wasFirst = !this.hasRenderedOnce;
+				if (this.initialRenderRaf !== null) {
+					window.cancelAnimationFrame(this.initialRenderRaf);
+					this.initialRenderRaf = null;
+				}
+				this.hasRenderedOnce = true;
+				this.renderAll(wasFirst);
 				this.nav.pushSnapshot();
 			}
 		}
@@ -316,30 +326,70 @@ export class CurioStudioView extends ItemView {
 		this.contentEl.addEventListener('pointerdown', this.focusSelectionHandler, true);
 		this.contentEl.addEventListener('focusin', this.focusSelectionHandler, true);
 		this.nav.pushSnapshot();
-		this.renderAll(true);
+
+		// Defer ambient canvas animation during cold Obsidian startup until layout & plugins finish loading
+		this.ambientStartupReady = Boolean(this.app.workspace.layoutReady);
+		if (!this.ambientStartupReady) {
+			this.app.workspace.onLayoutReady(() => {
+				if (!this.contentEl.isConnected) return;
+				this.ambientReadyTimer = window.setTimeout(() => {
+					this.ambientReadyTimer = null;
+					this.ambientStartupReady = true;
+					if (!this.contentEl.isConnected) return;
+					const amb = this.viewSettings.ambient ?? DEFAULT_AMBIENT;
+					this.ambientEngine?.update(amb.season, amb.animated !== false, amb.decor ?? 'editorial');
+				}, 350);
+			});
+		}
+
+		// Coalesce onOpen() + immediate setState() during cold workspace restore into a single initial paint
+		this.hasRenderedOnce = false;
+		if (this.app.workspace.layoutReady) {
+			this.hasRenderedOnce = true;
+			this.renderAll(true);
+		} else {
+			this.initialRenderRaf = window.requestAnimationFrame(() => {
+				this.initialRenderRaf = null;
+				if (!this.contentEl.isConnected || this.hasRenderedOnce) return;
+				this.hasRenderedOnce = true;
+				this.renderAll(true);
+			});
+		}
+
 		this.unsubExtensions?.();
 		this.unsubExtensions = curioExtensions.onChange(() => {
-			if (this.extRefreshTimer !== null) window.clearTimeout(this.extRefreshTimer);
-			this.extRefreshTimer = window.setTimeout(() => {
-				this.extRefreshTimer = null;
-				if (!this.contentEl.isConnected) return;
-				if (hasOpenPopovers(this.studioRootEl)) {
-					this.pendingExternalRefresh = true;
-					return;
-				}
-				this.dataVersion++;
-				this.preserveNextScroll = true;
-				try {
-					if (this.inspector.isOpen()) {
-						this.renderTopBar(resolveValidStudioState(this.viewSettings));
-						this.renderWorkspaceOnly(false);
-					} else {
-						this.renderAll(false);
+			const runExtRefresh = () => {
+				if (this.extRefreshTimer !== null) window.clearTimeout(this.extRefreshTimer);
+				this.extRefreshTimer = window.setTimeout(() => {
+					this.extRefreshTimer = null;
+					if (!this.contentEl.isConnected) return;
+					if (hasOpenPopovers(this.studioRootEl)) {
+						this.pendingExternalRefresh = true;
+						return;
 					}
-				} finally {
-					this.preserveNextScroll = false;
-				}
-			}, 50);
+					this.dataVersion++;
+					this.preserveNextScroll = true;
+					try {
+						if (this.inspector.isOpen()) {
+							this.renderTopBar(resolveValidStudioState(this.viewSettings));
+							this.renderWorkspaceOnly(false);
+						} else {
+							this.renderAll(false);
+						}
+					} finally {
+						this.preserveNextScroll = false;
+					}
+				}, 80);
+			};
+
+			// During cold plugin loading, defer addon-triggered re-render until layoutReady so we never thrash the DOM mid-boot
+			if (!this.app.workspace.layoutReady) {
+				this.app.workspace.onLayoutReady(() => {
+					if (this.contentEl.isConnected) runExtRefresh();
+				});
+				return;
+			}
+			runExtRefresh();
 		});
 
 		const doc = this.contentEl.ownerDocument ?? (typeof activeDocument !== 'undefined' ? activeDocument : document);
@@ -462,6 +512,14 @@ export class CurioStudioView extends ItemView {
 		if (this.extRefreshTimer !== null) {
 			window.clearTimeout(this.extRefreshTimer);
 			this.extRefreshTimer = null;
+		}
+		if (this.initialRenderRaf !== null) {
+			window.cancelAnimationFrame(this.initialRenderRaf);
+			this.initialRenderRaf = null;
+		}
+		if (this.ambientReadyTimer !== null) {
+			window.clearTimeout(this.ambientReadyTimer);
+			this.ambientReadyTimer = null;
 		}
 		this.unsubExtensions?.();
 		this.unsubExtensions = null;
@@ -807,7 +865,7 @@ export class CurioStudioView extends ItemView {
 		this.ambientEngine?.destroy();
 		this.ambientEngine = new AmbientEngine(root);
 		const amb = settings.ambient ?? DEFAULT_AMBIENT;
-		this.ambientEngine.update(amb.season, amb.animated !== false, amb.decor ?? 'editorial');
+		this.ambientEngine.update(amb.season, this.ambientStartupReady && amb.animated !== false, amb.decor ?? 'editorial');
 
 		this.topbarHostEl = root.createDiv('bc-topbar-host');
 		this.topbarHostEl.classList.add('bc-s-107');
@@ -825,7 +883,7 @@ export class CurioStudioView extends ItemView {
 		root.dataset.pageWidth = settings.pageWidth ?? 'full';
 		applyStudioTheme(root, settings.themeMode, settings.accentHex, settings.background);
 		const amb = settings.ambient ?? DEFAULT_AMBIENT;
-		this.ambientEngine?.update(amb.season, amb.animated !== false, amb.decor ?? 'editorial');
+		this.ambientEngine?.update(amb.season, this.ambientStartupReady && amb.animated !== false, amb.decor ?? 'editorial');
 		this.containerEl.toggleClass('bc-hide-view-header', settings.hideViewHeader ?? true);
 
 		const activeSpace = resolveValidStudioState(settings);

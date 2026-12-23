@@ -13,7 +13,6 @@ import type {
 import { DEFAULT_PROFILE } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { Aggregator } from '../../core/Aggregator';
-import { resolvePropertyFormat } from '../../core/NumberFormat';
 import { openIndexMetricModal, type SmartCardOption } from '../../widgets/IndexStrip';
 import { attachListDragReorder, bindChartTooltip, createIcon } from '../../ui/primitives';
 import { appendBannerSticker } from './BannerSticker';
@@ -291,16 +290,7 @@ export function renderSpaceHeroBanner(params: SpaceHeroBannerParams): void {
 
 		if (item.metric) {
 			const ix = item.metric;
-			const fmt = resolvePropertyFormat(space, ix.field, undefined, ix.unit);
-			const res = Aggregator.computeMetric(
-				records,
-				ix.field,
-				ix.aggregation,
-				ix.formulaExpr,
-				space.formulas,
-				ix.unit,
-				fmt,
-			);
+			const res = Aggregator.computeSpaceMetric(space, records, ix);
 			label = ix.aggregation === 'formula' ? `${ix.label} · ƒ` : ix.label;
 			value = res.display;
 			sub = ix.field || t(`agg_${ix.aggregation}` as Parameters<typeof t>[0]);

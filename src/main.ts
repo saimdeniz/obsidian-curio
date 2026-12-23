@@ -51,9 +51,11 @@ export default class CurioPlugin extends Plugin {
 			}),
 		});
 
-		// Invalidate SpaceIndex whenever addons register/update virtual fields or data changes
-		curioExtensions.onChange(() => {
-			this.spaceIndex.invalidate();
+		// Invalidate SpaceIndex records (preserving hot cover imageSrcCache) only when addon virtual fields or data change
+		curioExtensions.onChange((affectsRecordFields) => {
+			if (affectsRecordFields) {
+				this.spaceIndex.invalidateRecordsOnly();
+			}
 		});
 
 		this.registerView(VIEW_TYPE_CURIO, leaf => new CurioStudioView(leaf, this));

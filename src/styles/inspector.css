@@ -2281,7 +2281,7 @@
 	opacity: 0.72;
 }
 
-/* Collapsible Addon / Lootar Card Container */
+/* Collapsible Addon Card Container */
 .bc-insp-addon-card {
 	border: 1px solid var(--bc-border);
 	border-radius: var(--bc-radius);
@@ -2289,14 +2289,25 @@
 	overflow: hidden;
 }
 
-.curio-root.curio-root button.bc-insp-addon-head {
-	width: 100%;
+.bc-insp-addon-header {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	gap: 8px;
-	padding: 8px 11px;
+	padding: 0 9px 0 0;
 	background: var(--bc-surface-subtle);
+	min-height: 32px;
+}
+
+.curio-root.curio-root button.bc-insp-addon-head {
+	flex: 1 1 auto;
+	min-width: 0;
+	display: flex;
+	align-items: center;
+	justify-content: flex-start;
+	gap: 6px;
+	padding: 7px 6px 7px 11px;
+	background: transparent;
 	color: var(--bc-ink-muted);
 	font-size: 10.5px;
 	letter-spacing: 0.05em;
@@ -2306,7 +2317,6 @@
 
 .curio-root.curio-root button.bc-insp-addon-head:hover {
 	color: var(--bc-ink);
-	background: var(--bc-surface-hover);
 }
 
 .bc-insp-addon-head-l {
@@ -2314,6 +2324,25 @@
 	align-items: center;
 	gap: 6px;
 	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.bc-insp-addon-sub {
+	color: var(--bc-ink-faint);
+	font-size: 9.5px;
+	letter-spacing: 0.04em;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.bc-insp-addon-head-r {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	flex-shrink: 0;
 }
 
 .bc-insp-addon-pill {

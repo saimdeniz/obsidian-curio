@@ -13,7 +13,6 @@ import type { SpaceIndex } from '../../core/SpaceIndex';
 import { Aggregator } from '../../core/Aggregator';
 import { extractDate } from '../../core/DateUtils';
 import { FormulaEngine } from '../../core/FormulaEngine';
-import { resolvePropertyFormat } from '../../core/NumberFormat';
 import { extractRecordRating, getSpaceRatingConfig } from '../../core/RatingUtils';
 import {
 	closePopoverForHost,
@@ -523,16 +522,7 @@ export function renderStatsHeroBand(params: {
 	const headlineItems = tab.indexStrip.filter(ix => !ix.addonMetricId).slice(0, 3);
 	if (headlineItems.length > 0) {
 		for (const ix of headlineItems) {
-			const fmt = resolvePropertyFormat(space, ix.field, undefined, ix.unit);
-			const res = Aggregator.computeMetric(
-				records,
-				ix.field,
-				ix.aggregation,
-				ix.formulaExpr,
-				space.formulas,
-				ix.unit,
-				fmt,
-			);
+			const res = Aggregator.computeSpaceMetric(space, records, ix);
 			const item = figs.createDiv('bc-stats-hero-fig');
 			item.createSpan({ text: res.display, cls: 'bc-stats-hero-num bc-display' });
 			item.createSpan({ text: ix.label, cls: 'bc-stats-hero-lbl bc-mono' });

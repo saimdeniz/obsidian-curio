@@ -384,7 +384,8 @@ export class SideInspector {
 					const card = targetHost.createDiv('bc-insp-addon-card');
 					card.dataset.addonId = ext.addonId;
 
-					const headBtn = card.createEl('button', {
+					const headerBar = card.createDiv('bc-insp-addon-header');
+					const headBtn = headerBar.createEl('button', {
 						type: 'button',
 						cls: 'bc-insp-addon-head bc-mono',
 						attr: { 'aria-expanded': String(!isCollapsed) },
@@ -392,8 +393,11 @@ export class SideInspector {
 					const headL = headBtn.createSpan('bc-insp-addon-head-l');
 					const chev = createIcon(headL, isCollapsed ? 'chevron-right' : 'chevron-down', 12);
 					headL.createSpan({ text: ext.addonName });
-					headBtn.createSpan({ text: t('insp_addon_badge'), cls: 'bc-insp-addon-pill' });
+					if (ext.subtitle?.trim()) {
+						headL.createSpan({ text: `· ${ext.subtitle.trim()}`, cls: 'bc-insp-addon-sub' });
+					}
 
+					const headRight = headerBar.createDiv('bc-insp-addon-head-r');
 					const addonBody = card.createDiv('bc-insp-addon-host');
 					addonBody.dataset.addonId = ext.addonId;
 					addonBody.classList.toggle('bc-hidden', isCollapsed);
@@ -408,16 +412,30 @@ export class SideInspector {
 						createIcon(chev, nextCollapsed ? 'chevron-right' : 'chevron-down', 12);
 					};
 
+					const sectionCtx = {
+						container: addonBody,
+						studioRoot,
+						space,
+						record: rec,
+						schema,
+						ui: curioExtensions.sharedUI,
+						onRecordMutated,
+					};
+
+					if (typeof ext.renderHeaderActions === 'function') {
+						try {
+							const actCleanup = ext.renderHeaderActions(headRight, sectionCtx);
+							if (typeof actCleanup === 'function') this.addonCleanups.push(actCleanup);
+						} catch (err) {
+							console.error(`[Curio] Addon inspector header actions "${ext.id}" failed:`, err);
+						}
+					}
+					if (!headRight.childElementCount) {
+						headRight.createSpan({ text: t('insp_addon_badge'), cls: 'bc-insp-addon-pill bc-mono' });
+					}
+
 					try {
-						const cleanup = ext.render({
-							container: addonBody,
-							studioRoot,
-							space,
-							record: rec,
-							schema,
-							ui: curioExtensions.sharedUI,
-							onRecordMutated,
-						});
+						const cleanup = ext.render(sectionCtx);
 						if (typeof cleanup === 'function') this.addonCleanups.push(cleanup);
 						if (!addonBody.childElementCount) card.remove();
 					} catch (err) {

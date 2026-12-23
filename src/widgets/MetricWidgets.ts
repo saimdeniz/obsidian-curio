@@ -199,16 +199,14 @@ export function renderMetricWidget(ctx: WidgetRenderContext): number {
 	const { container, config, records, space, onDrillFilter } = ctx;
 	const rawAgg = config.aggregation ?? 'count';
 	const agg = VALID_METRIC_AGGS.has(rawAgg) ? rawAgg : 'count';
-	const fmt = resolvePropertyFormat(space, config.field, config.numberFormat, config.unit);
-	const res = Aggregator.computeMetric(
-		records,
-		config.field,
-		agg,
-		config.formulaExpr,
-		space.formulas,
-		config.unit,
-		fmt,
-	);
+	const metricSpec = {
+		field: config.field,
+		aggregation: agg,
+		formulaExpr: config.formulaExpr,
+		unit: config.unit,
+		numberFormat: config.numberFormat,
+	};
+	const res = Aggregator.computeSpaceMetric(space, records, metricSpec);
 
 	const accentVar = config.accentColor
 		? 'var(--bc-accent)'
@@ -257,15 +255,7 @@ export function renderMetricWidget(ctx: WidgetRenderContext): number {
 		ctx.previousPeriodLabel &&
 		agg !== 'range'
 	) {
-		const prevRes = Aggregator.computeMetric(
-			ctx.previousRecords,
-			config.field,
-			agg,
-			config.formulaExpr,
-			space.formulas,
-			config.unit,
-			fmt,
-		);
+		const prevRes = Aggregator.computeSpaceMetric(space, ctx.previousRecords, metricSpec);
 		const delta = Aggregator.computePeriodDelta(
 			res.numericValue,
 			prevRes.numericValue,

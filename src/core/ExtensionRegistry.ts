@@ -169,9 +169,13 @@ export interface CurioInspectorExtension {
 	id: string;
 	addonId: string;
 	addonName: string;
+	/** Optional muted subtitle rendered beside addonName in the collapsible card header (e.g. "STEAM & ITAD"). */
+	subtitle?: string;
 	/** Where to mount inside Side Inspector: 'body' (default full-width section) or 'hero' (bottom-right Hero corner badges). */
 	slot?: 'body' | 'hero';
 	matchesRecord: (record: VaultRecord, space: SpaceConfig) => boolean;
+	/** Optional right-side header action buttons rendered inside the collapsible card header bar. */
+	renderHeaderActions?: (container: HTMLElement, ctx: CurioInspectorSectionContext) => (() => void) | void;
 	render: (ctx: CurioInspectorSectionContext) => (() => void) | void;
 }
 
@@ -264,8 +268,10 @@ class CurioExtensionRegistry {
 	private indexMetrics = new Map<string, CurioIndexMetricExtension>();
 	private inspectorSections = new Map<string, CurioInspectorExtension>();
 	private recordFields = new Map<string, CurioRecordFieldsExtension>();
-	private changeListeners = new Set<() => void>();
+	private changeListeners = new Set<(affectsRecordFields: boolean) => void>();
 	private themeListeners = new Set<(theme: CurioThemeSnapshot) => void>();
+	private emitScheduled = false;
+	private pendingAffectsFields = false;
 
 	private themeGetter: () => CurioThemeSnapshot = () => ({
 		mode: 'dark',
@@ -363,9 +369,9 @@ class CurioExtensionRegistry {
 			},
 			registerRecordFields: (ext) => {
 				this.recordFields.set(ext.id, ext);
-				this.emitChange();
+				this.emitChange(true);
 				return () => {
-					if (this.recordFields.delete(ext.id)) this.emitChange();
+					if (this.recordFields.delete(ext.id)) this.emitChange(true);
 				};
 			},
 			getTheme: () => this.themeGetter(),
@@ -378,19 +384,30 @@ class CurioExtensionRegistry {
 			openStatsTab: (spaceId, dashboardTabId) => this.openStatsTabHandler(spaceId, dashboardTabId),
 			getInspectedFile: () => this.inspectedFile,
 			getActiveSelection: () => this.getActiveSelection(),
-			notifyDataChanged: () => this.emitChange(),
+			notifyDataChanged: () => this.emitChange(true),
 		};
 	}
 
-	onChange(cb: () => void): () => void {
+	onChange(cb: (affectsRecordFields: boolean) => void): () => void {
 		this.changeListeners.add(cb);
 		return () => { this.changeListeners.delete(cb); };
 	}
 
-	emitChange(): void {
-		for (const cb of [...this.changeListeners]) {
-			try { cb(); } catch { /* isolate listener failure */ }
-		}
+	/** Coalesces rapid registration bursts (e.g. 14 calls at addon startup) into a single microtask notification. */
+	emitChange(affectsRecordFields = false): void {
+		if (affectsRecordFields) this.pendingAffectsFields = true;
+		if (this.emitScheduled) return;
+		this.emitScheduled = true;
+		const flush = () => {
+			this.emitScheduled = false;
+			const fieldsDirty = this.pendingAffectsFields;
+			this.pendingAffectsFields = false;
+			for (const cb of [...this.changeListeners]) {
+				try { cb(fieldsDirty); } catch { /* isolate listener failure */ }
+			}
+		};
+		if (typeof queueMicrotask === 'function') queueMicrotask(flush);
+		else void Promise.resolve().then(flush);
 	}
 
 	emitThemeChange(): void {

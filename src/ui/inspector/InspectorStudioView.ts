@@ -1,4 +1,4 @@
-import { Notice, type App, type TFile } from 'obsidian';
+import type { App, TFile } from 'obsidian';
 import type { InspectorSectionConfig, PropertyDescriptor, SpaceConfig, VaultRecord } from '../../types';
 import { daysBetweenInclusive, extractDate, formatDateUTC, toNumber } from '../../core/DateUtils';
 import { FormulaEngine } from '../../core/FormulaEngine';
@@ -7,16 +7,23 @@ import { safeStr } from '../../core/utils';
 import { resolveExistingWikilink, resolveWikilinkClickAction } from '../../core/WikilinkResolver';
 import {
 	attachEditorialSuggester,
-	closePopoverForHost,
-	createAnchoredPopover,
 	createIcon,
 	openEditorialDatePicker,
 } from '../primitives';
-import { isExternalLinkValue, normalizePinnedLinks } from '../InspectorLinksBar';
+import { normalizePinnedLinks } from '../InspectorLinksBar';
 import { openDurationCalculatorPopover } from './DurationCalculatorPopover';
 import { resolveHiddenFields, resolvePropertyType } from './InspectorFieldOrganizer';
 import { isInspectorValueEmpty, resolveInspectorSections } from './InspectorLayoutDefaults';
+import {
+	addMultiSelectValue,
+	normalizeMultiSelectValues,
+	openInspectorSelectPopover,
+	toggleMultiSelectValue,
+} from './InspectorSelectPopover';
+import { renderInspectorTechnicalSection } from './InspectorTechnicalSection';
 import { t } from '../../i18n';
+
+export { addMultiSelectValue, normalizeMultiSelectValues, toggleMultiSelectValue };
 
 const TAG_ROW_CLAMP = 5;
 
@@ -47,44 +54,6 @@ export function formatInspectorFieldLabel(rawKey: string): string {
 		})
 		.join(' ');
 	return isFormula ? `ƒ ${formatted}` : formatted;
-}
-
-/** Normalizes a property value into a deduplicated, order-preserving string array for multi-select editing. */
-export function normalizeMultiSelectValues(raw: unknown): string[] {
-	if (raw === null || raw === undefined) return [];
-	const items = Array.isArray(raw) ? raw : [raw];
-	const out: string[] = [];
-	const seen = new Set<string>();
-	for (const item of items) {
-		const clean = safeStr(item).trim();
-		if (!clean) continue;
-		const low = clean.toLowerCase();
-		if (seen.has(low)) continue;
-		seen.add(low);
-		out.push(clean);
-	}
-	return out;
-}
-
-/** Toggles a value in/out of a multi-select list (case-insensitive match, order-preserving). */
-export function toggleMultiSelectValue(current: string[], value: string): string[] {
-	const clean = value.trim();
-	if (!clean) return [...current];
-	const low = clean.toLowerCase();
-	const exists = current.some(v => v.toLowerCase() === low);
-	if (exists) {
-		return current.filter(v => v.toLowerCase() !== low);
-	}
-	return [...current, clean];
-}
-
-/** Adds a custom value to a multi-select list if not already present (case-insensitive). */
-export function addMultiSelectValue(current: string[], value: string): string[] {
-	const clean = value.trim();
-	if (!clean) return [...current];
-	const low = clean.toLowerCase();
-	if (current.some(v => v.toLowerCase() === low)) return [...current];
-	return [...current, clean];
 }
 
 export interface InspectorStudioViewParams {
@@ -203,194 +172,16 @@ export function renderInspectorStudioView(params: InspectorStudioViewParams): vo
 		isListType: boolean,
 		valueLabelEl?: HTMLElement,
 	) => {
-		const popKey = `insp-sel-${field}`;
-		if (closePopoverForHost(host, popKey)) return;
-
-		if (isListType) {
-			let selected = normalizeMultiSelectValues(currentVal);
-			let dirty = false;
-			const pool: string[] = [...(valuePool.get(field) ?? [])];
-			for (const s of selected) {
-				if (!pool.some(v => v.toLowerCase() === s.toLowerCase())) pool.unshift(s);
-			}
-
-			const syncSlotLabel = () => {
-				if (!valueLabelEl) return;
-				const txt = selected.join(', ');
-				valueLabelEl.setText(txt || '—');
-				valueLabelEl.classList.toggle('bc-text-faint', !txt);
-			};
-
-			const pop = createAnchoredPopover({
-				host,
-				key: popKey,
-				align: 'left',
-				width: '236px',
-				onClose: () => {
-					if (dirty) renderDrawer();
-				},
-			});
-
-			const commitList = (nextList: string[]) => {
-				selected = nextList;
-				dirty = true;
-				syncSlotLabel();
-				void writeProp(field, nextList, false);
-			};
-
-			const searchWrap = pop.el.createDiv('bc-views-search-wrap');
-			createIcon(searchWrap, 'search', 12, 'bc-views-search-ico');
-			const searchIn = searchWrap.createEl('input', {
-				type: 'text',
-				cls: 'bc-views-search-in',
-				placeholder: t('insp_select_or_type'),
-			});
-
-			const listEl = pop.el.createDiv('bc-dropdown-list bc-scroll');
-			const foot = pop.el.createDiv('bc-insp-ms-foot');
-			const countEl = foot.createSpan('bc-insp-ms-count bc-mono');
-			const footActs = foot.createDiv('bc-insp-ms-acts');
-			const clrBtn = footActs.createEl('button', {
-				type: 'button',
-				cls: 'bc-btn bc-btn-ghost bc-mono',
-				text: t('dp_clear'),
-			});
-			const doneBtn = footActs.createEl('button', {
-				type: 'button',
-				cls: 'bc-btn bc-btn-accent bc-mono',
-				text: t('done'),
-			});
-
-			const drawOpts = () => {
-				listEl.empty();
-				const q = searchIn.value.trim().toLowerCase();
-				const filtered = q ? pool.filter(v => v.toLowerCase().includes(q)) : pool;
-				const selectedLow = new Set(selected.map(v => v.toLowerCase()));
-
-				for (const opt of filtered) {
-					const active = selectedLow.has(opt.toLowerCase());
-					const item = listEl.createEl('button', {
-						type: 'button',
-						cls: 'bc-dropdown-item bc-insp-ms-item',
-					});
-					item.dataset.active = String(active);
-					item.createSpan({ text: opt, cls: 'bc-ellipsis' });
-					createIcon(item, active ? 'check-square' : 'square', 13, 'bc-insp-ms-ck');
-					item.onclick = () => {
-						commitList(toggleMultiSelectValue(selected, opt));
-						drawOpts();
-					};
-				}
-
-				if (q && !pool.some(v => v.toLowerCase() === q)) {
-					const rawCustom = searchIn.value.trim();
-					const customBtn = listEl.createEl('button', {
-						type: 'button',
-						cls: 'bc-dropdown-item bc-mono',
-						text: `+ "${rawCustom}"`,
-					});
-					customBtn.onclick = () => {
-						if (!pool.some(v => v.toLowerCase() === q)) pool.unshift(rawCustom);
-						commitList(addMultiSelectValue(selected, rawCustom));
-						searchIn.value = '';
-						drawOpts();
-					};
-				}
-
-				countEl.setText(t('insp_selected_count', { n: selected.length }));
-				clrBtn.classList.toggle('bc-hidden', selected.length === 0);
-			};
-
-			clrBtn.onclick = () => {
-				commitList([]);
-				drawOpts();
-			};
-			doneBtn.onclick = () => pop.close();
-
-			searchIn.addEventListener('input', drawOpts);
-			searchIn.addEventListener('keydown', (e) => {
-				if (e.key === 'Enter' && searchIn.value.trim()) {
-					e.preventDefault();
-					const rawCustom = searchIn.value.trim();
-					const qLow = rawCustom.toLowerCase();
-					const exactPool = pool.find(v => v.toLowerCase() === qLow);
-					if (exactPool) {
-						commitList(toggleMultiSelectValue(selected, exactPool));
-					} else {
-						pool.unshift(rawCustom);
-						commitList(addMultiSelectValue(selected, rawCustom));
-					}
-					searchIn.value = '';
-					drawOpts();
-				}
-			});
-			drawOpts();
-			searchIn.focus();
-			return;
-		}
-
-		const pop = createAnchoredPopover({ host, key: popKey, align: 'left', width: '220px' });
-		const pool = valuePool.get(field) ?? [];
-		const curText = Array.isArray(currentVal) ? safeStr(currentVal[0]).trim() : safeStr(currentVal).trim();
-
-		const commitChoice = (nextText: string) => {
-			pop.close();
-			const clean = nextText.trim();
-			void writeProp(field, clean);
-		};
-
-		const searchWrap = pop.el.createDiv('bc-views-search-wrap');
-		createIcon(searchWrap, 'search', 12, 'bc-views-search-ico');
-		const searchIn = searchWrap.createEl('input', {
-			type: 'text',
-			cls: 'bc-views-search-in',
-			placeholder: t('insp_select_or_type'),
+		openInspectorSelectPopover({
+			host,
+			field,
+			currentVal,
+			isListType,
+			valuePool,
+			valueLabelEl,
+			writeProp,
+			renderDrawer,
 		});
-
-		const listEl = pop.el.createDiv('bc-dropdown-list bc-scroll');
-		const drawOpts = () => {
-			listEl.empty();
-			const q = searchIn.value.trim().toLowerCase();
-			const filtered = q ? pool.filter(v => v.toLowerCase().includes(q)) : pool;
-
-			for (const opt of filtered) {
-				const item = listEl.createEl('button', {
-					type: 'button',
-					cls: 'bc-dropdown-item',
-					text: opt,
-				});
-				item.dataset.active = String(opt === curText);
-				item.onclick = () => commitChoice(opt);
-			}
-
-			if (q && !pool.some(v => v.toLowerCase() === q)) {
-				const customBtn = listEl.createEl('button', {
-					type: 'button',
-					cls: 'bc-dropdown-item bc-mono',
-					text: `+ "${searchIn.value.trim()}"`,
-				});
-				customBtn.onclick = () => commitChoice(searchIn.value.trim());
-			}
-
-			if (curText) {
-				const clrBtn = listEl.createEl('button', {
-					type: 'button',
-					cls: 'bc-dropdown-item bc-mono bc-text-faint',
-					text: t('dp_clear'),
-				});
-				clrBtn.onclick = () => commitChoice('');
-			}
-		};
-
-		searchIn.addEventListener('input', drawOpts);
-		searchIn.addEventListener('keydown', (e) => {
-			if (e.key === 'Enter' && searchIn.value.trim()) {
-				e.preventDefault();
-				commitChoice(searchIn.value.trim());
-			}
-		});
-		drawOpts();
-		searchIn.focus();
 	};
 
 	const stream = body.createDiv('bc-insp-studio');
@@ -765,128 +556,29 @@ export function renderInspectorStudioView(params: InspectorStudioViewParams): vo
 			}
 		}
 
-		// Overview tab extras (Collapsible Addon/Lootar Cards + Quick Note Preview + Backlinks)
+		// Overview tab extras (Collapsible Addon Cards + Quick Note Preview + Backlinks)
 		if (activeTab === 'overview') {
 			renderOverviewExtras?.(sectionsHost);
 			return;
 		}
 
-		// Properties tab: Clean key:value Technical & Links Accordion (click-to-edit + copy + pin URL)
+		// Properties tab: Clean key:value Technical & Links Accordion
 		const hiddenKeys = Object.keys(rec.fields)
 			.filter(k => hiddenSet.has(k) && k !== space.roles.coverImage)
 			.filter(k => matchesQuery(k, rec.fields[k]));
 
-		if (hiddenKeys.length > 0) {
-			const techSec = sectionsHost.createDiv('bc-insp-tech-section is-clean');
-			const isOpen = technicalExpanded || Boolean(currentSearch);
-			const techBtn = techSec.createEl('button', {
-				type: 'button',
-				cls: 'bc-insp-tech-toggle',
-				attr: { 'aria-expanded': String(isOpen) },
-			});
-			techBtn.createSpan({ text: `${t('insp_technical')} (${hiddenKeys.length})` });
-			const chevWrap = techBtn.createSpan();
-			chevWrap.classList.add('bc-s-103');
-			createIcon(chevWrap, isOpen ? 'chevron-down' : 'chevron-right', 13);
-
-			const techBody = techSec.createDiv('bc-insp-tech-body is-clean');
-			techBody.classList.toggle('bc-hidden', !isOpen);
-
-			const populateTech = () => {
-				techBody.empty();
-				for (const k of hiddenKeys) {
-					const raw = rec.fields[k];
-					const strVal = Array.isArray(raw) ? raw.map(v => safeStr(v)).join(', ') : safeStr(raw).trim();
-					const safeUrl = isExternalLinkValue(strVal);
-					const isPinned = pinnedLinkSet.has(k);
-
-					const row = techBody.createDiv('bc-insp-tech-row-clean');
-					row.createSpan({ text: k, cls: 'bc-insp-tech-k bc-mono', attr: { title: k } });
-
-					const valBtn = row.createEl('button', {
-						type: 'button',
-						cls: `bc-insp-tech-v bc-mono${strVal ? '' : ' bc-text-faint'}`,
-						text: strVal || '—',
-						attr: { title: strVal || k },
-					});
-					valBtn.onclick = () => {
-						valBtn.classList.add('bc-hidden');
-						const inp = row.createEl('input', { type: 'text', cls: 'bc-input bc-mono bc-insp-tech-in' });
-						inp.value = strVal;
-						inp.focus();
-						inp.select();
-						const commit = () => {
-							const next = inp.value.trim();
-							inp.remove();
-							valBtn.classList.remove('bc-hidden');
-							if (next !== strVal) void writeProp(k, next);
-						};
-						inp.addEventListener('blur', commit);
-						inp.addEventListener('keydown', (ev) => {
-							if (ev.key === 'Enter') { ev.preventDefault(); inp.blur(); }
-							else if (ev.key === 'Escape') { inp.value = strVal; inp.blur(); }
-						});
-					};
-
-					const acts = row.createDiv('bc-insp-tech-acts');
-					if (safeUrl) {
-						const pinBtn = acts.createEl('button', {
-							type: 'button',
-							cls: `bc-insp-tech-ico${isPinned ? ' is-active' : ''}`,
-							attr: { title: isPinned ? t('insp_unpin_link') : t('insp_pin_link') },
-						});
-						createIcon(pinBtn, 'pin', 11);
-						pinBtn.onclick = (e) => {
-							e.stopPropagation();
-							const cur = normalizePinnedLinks(space.pinnedLinkProperties);
-							const idx = cur.findIndex(x => x.property === k);
-							if (idx >= 0) cur.splice(idx, 1);
-							else if (cur.length < 6) cur.push({ property: k });
-							space.pinnedLinkProperties = cur;
-							persistSpace();
-							renderDrawer();
-						};
-						const openUrlBtn = acts.createEl('button', {
-							type: 'button',
-							cls: 'bc-insp-tech-ico',
-							attr: { title: safeUrl },
-						});
-						createIcon(openUrlBtn, 'external-link', 11);
-						openUrlBtn.onclick = (e) => {
-							e.stopPropagation();
-							window.open(safeUrl, '_blank', 'noopener,noreferrer');
-						};
-					} else if (strVal) {
-						const copyBtn = acts.createEl('button', {
-							type: 'button',
-							cls: 'bc-insp-tech-ico',
-							attr: { title: t('insp_copy_value') },
-						});
-						createIcon(copyBtn, 'copy', 11);
-						copyBtn.onclick = (e) => {
-							e.stopPropagation();
-							if (navigator.clipboard?.writeText) {
-								void navigator.clipboard.writeText(strVal).then(() => {
-									new Notice(t('insp_copied_notice'), 1000);
-								});
-							}
-						};
-					}
-				}
-			};
-
-			if (isOpen) populateTech();
-
-			techBtn.onclick = () => {
-				const willOpen = techBody.classList.contains('bc-hidden');
-				onSetTechnicalExpanded(willOpen);
-				techBtn.setAttribute('aria-expanded', String(willOpen));
-				techBody.classList.toggle('bc-hidden', !willOpen);
-				chevWrap.empty();
-				createIcon(chevWrap, willOpen ? 'chevron-down' : 'chevron-right', 13);
-				if (willOpen && !techBody.childElementCount) populateTech();
-			};
-		}
+		renderInspectorTechnicalSection({
+			parent: sectionsHost,
+			rec,
+			space,
+			hiddenKeys,
+			pinnedLinkSet,
+			isOpen: technicalExpanded || Boolean(currentSearch),
+			onSetTechnicalExpanded,
+			writeProp,
+			persistSpace,
+			renderDrawer,
+		});
 	};
 
 	drawSections();

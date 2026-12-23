@@ -1,14 +1,13 @@
 import { type App } from 'obsidian';
 import type {
 	CoverBadgeSize,
-	CoverMultiValueStyle,
-	CurioSettings,
 	CoverCornerDirection,
-	CoverSlotClickMode,
+	CoverMultiValueStyle,
 	CoverSlotConfig,
 	CoverSlotDisplayMode,
 	CoverSlotPosition,
 	CoverStudioConfig,
+	CurioSettings,
 	PropertyDescriptor,
 	SpaceConfig,
 	VaultRecord,
@@ -19,20 +18,15 @@ import {
 	normalizeCoverBadgeSize,
 	normalizeCoverMultiValueMax,
 	normalizeCoverMultiValueStyle,
-	resolveStripeBrand,
 } from '../../core/CoverStudio';
-import { renderCoverStudioOverlays } from '../../ui/CoverStudioRenderer';
-import { isWritableFrontmatterKey } from '../../core/utils';
 import {
-	closePopoverForHost,
-	createAnchoredPopover,
-	createEditorialColorPicker,
 	createEditorialDropdown,
 	createEditorialSegmented,
 	createEditorialToggle,
 	createIcon,
 } from '../../ui/primitives';
-import { renderLucideIconPicker } from './CoverIconPicker';
+import { renderCoverPreviewPanel, type CoverPreviewState } from './CoverPreviewPanel';
+import { renderCoverSlotEditorDrawer } from './CoverSlotEditorDrawer';
 import { renderCoverValueVisualsPanel } from './CoverValueVisualsPanel';
 import { t } from '../../i18n';
 
@@ -59,13 +53,7 @@ const POSITIONS: { pos: CoverSlotPosition; labelKey: 'cs_pos_tl' | 'cs_pos_tr' |
 
 const MAX_BADGES_PER_CORNER = 4;
 
-type PreviewMode = 'card' | 'box' | 'spine';
-type PreviewCardWidth = 'compact' | 'default' | 'wide';
-
-interface AppearanceUIState {
-	previewMode: PreviewMode;
-	previewWidth: PreviewCardWidth;
-	sampleCycle: number;
+interface AppearanceUIState extends CoverPreviewState {
 	selectedSlotIdx: number | null;
 	vvProp: string;
 }
@@ -89,14 +77,6 @@ function ensureCoverStudio(space: SpaceConfig): CoverStudioConfig {
 	return space.coverStudio;
 }
 
-function firstValStr(raw: unknown): string {
-	if (raw === null || raw === undefined) return '';
-	const v: unknown = Array.isArray(raw) ? raw[0] : raw;
-	if (typeof v === 'string') return v.replace(/^\[\[(?:[^\]|]+\|)?([^\]]+)\]\]$/, '$1').trim();
-	if (typeof v === 'number' || typeof v === 'boolean') return String(v);
-	return '';
-}
-
 function modeShortLabel(mode: CoverSlotDisplayMode): string {
 	if (mode === 'logo') return t('cs_mode_icon_logo');
 	if (mode === 'icon_text') return t('cs_mode_icon_text');
@@ -113,10 +93,10 @@ function modeIconName(mode: CoverSlotDisplayMode): string {
 
 /**
  * Cover & Shelf Studio v2 (100% Zero-Hardcoded, Property-First, Stateful 0ms Live Preview):
- * 1. Draggable Cover Corner Badges + click-to-configure inline Badge Settings (Lucide icons, Boolean rules, 4 modes)
- * 2. Property-First Value Visuals (real vault values per property -> Lucide icon, PNG/SVG upload, 2D color, Hide)
+ * 1. Draggable Cover Corner Badges + click-to-configure inline Badge Settings (CoverSlotEditorDrawer)
+ * 2. Property-First Value Visuals (CoverValueVisualsPanel)
  * 3. Dynamic Cover Progress Bar (local DOM toggle, zero page reload)
- * 4. Clean Shelf Property Bindings (no redundant Books/Spines/Boxes mode switcher — already in Library view config!)
+ * 4. Clean Shelf Property Bindings + sticky 0ms Live Preview (CoverPreviewPanel)
  */
 export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams): void {
 	const { cardBody, app, settings, activeSpace, spaceIndex, schema, baseRecords, noteProps, mkSubLabel, onSave } = params;
@@ -152,223 +132,19 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 		void onSave(false);
 	};
 
-	/** Resolves realistic non-empty sample values from the Space's notes so Live Preview always illustrates every active badge. */
-	const samplePoolForProp = (prop: string): string[] => {
-		const seen: string[] = [];
-		const seenSet = new Set<string>();
-		const styledHits: string[] = [];
-		const propPrefix = `${prop.trim().toLowerCase()}::`;
-
-		const pushVal = (s: string) => {
-			const clean = s.trim();
-			const low = clean.toLowerCase();
-			if (!clean || seenSet.has(low)) return;
-			seenSet.add(low);
-			seen.push(clean);
-		};
-
-		for (const rec of baseRecords.slice(0, 180)) {
-			const raw = rec.fields[prop];
-			const items = Array.isArray(raw) ? raw : [raw];
-			for (const it of items) {
-				const s = firstValStr(it);
-				if (!s) continue;
-				const low = s.toLowerCase();
-				const hasStyle = Boolean(
-					studio.valueStyles?.[`${propPrefix}${low}`]
-					|| studio.logoMappings?.[low]
-					|| studio.valueColors?.[low],
-				);
-				if (hasStyle && !styledHits.includes(s)) styledHits.push(s);
-				pushVal(s);
-			}
-			if (seen.length >= 16) break;
-		}
-		for (const fullK of Object.keys(studio.valueStyles ?? {})) {
-			if (fullK.startsWith(propPrefix)) pushVal(fullK.slice(propPrefix.length));
-		}
-		return styledHits.length ? [...styledHits, ...seen.filter(v => !styledHits.includes(v))] : seen;
-	};
-
-	const sampleValueForProp = (prop: string, offset = 0): { val: string; isBool: boolean } => {
-		const desc = propByKey.get(prop);
-		if (desc?.type === 'boolean') return { val: 'true', isBool: true };
-		const pool = samplePoolForProp(prop);
-		if (pool.length) {
-			return { val: pool[(uiState.sampleCycle + offset) % pool.length], isBool: false };
-		}
-		return { val: desc?.type === 'number' ? '9.5' : prop, isBool: false };
-	};
-
-	const buildPreviewOverrides = (): Record<string, { vals: string[]; isBool: boolean }> => {
-		const out: Record<string, { vals: string[]; isBool: boolean }> = {};
-		for (const s of studio.slots ?? []) {
-			if (!s.property || out[s.property]) continue;
-			const desc = propByKey.get(s.property);
-			if (desc?.type === 'boolean') {
-				out[s.property] = { vals: ['true'], isBool: true };
-				continue;
-			}
-			const pool = samplePoolForProp(s.property);
-			const isMultiProp = desc?.type === 'list'
-				|| baseRecords.slice(0, 120).some(r => Array.isArray(r.fields[s.property]) && (r.fields[s.property] as unknown[]).length > 1);
-			if (isMultiProp && pool.length >= 2) {
-				const count = Math.min(4, pool.length);
-				const rotated: string[] = [];
-				for (let i = 0; i < count; i++) {
-					rotated.push(pool[(uiState.sampleCycle + i) % pool.length]);
-				}
-				out[s.property] = { vals: rotated, isBool: false };
-			} else {
-				const sample = sampleValueForProp(s.property);
-				out[s.property] = { vals: [sample.val], isBool: sample.isBool };
-			}
-		}
-		return out;
-	};
-
 	// ── 2-Column Studio Layout: Left = Controls, Right = Sticky 0ms Live Preview ──
 	const layout = cardBody.createDiv('bc-cs-studio-layout');
 	const controlsCol = layout.createDiv('bc-cs-studio-controls');
 	const previewAside = layout.createDiv('bc-cs-studio-preview');
 
-	const previewCard = previewAside.createDiv('bc-cs-prev-box');
-	const prevTop = previewCard.createDiv('bc-cs-prev-head');
-	prevTop.createSpan({ text: t('cs_live_preview').toUpperCase(), cls: 'bc-cs-slot-lbl bc-mono' });
-	const prevHeadActs = prevTop.createDiv('bc-cs-prev-head-acts');
-	const prevWidthBtn = prevHeadActs.createEl('button', {
-		type: 'button',
-		cls: 'bc-btn bc-btn-ghost bc-cs-dir-btn bc-mono',
-		attr: { title: t('cs_prev_size_toggle') },
-	});
-	const syncPrevWidthBtn = () => {
-		prevWidthBtn.setText(uiState.previewWidth === 'compact' ? 'S' : uiState.previewWidth === 'wide' ? 'L' : 'M');
-	};
-	syncPrevWidthBtn();
-	prevWidthBtn.onclick = () => {
-		uiState.previewWidth = uiState.previewWidth === 'default'
-			? 'compact'
-			: uiState.previewWidth === 'compact'
-				? 'wide'
-				: 'default';
-		syncPrevWidthBtn();
-		redrawPreview();
-	};
-	const cycleBtn = prevHeadActs.createEl('button', {
-		type: 'button',
-		cls: 'bc-btn bc-btn-ghost bc-btn-icon',
-		attr: { title: t('cs_cycle_sample') },
-	});
-	createIcon(cycleBtn, 'refresh-cw', 12);
-	cycleBtn.onclick = () => {
-		uiState.sampleCycle++;
-		redrawPreview();
-	};
-
-	const prevModeHost = previewCard.createDiv();
-	const prevStage = previewCard.createDiv('bc-cs-prev-stage');
-	const prevCaption = previewCard.createDiv('bc-cs-prev-caption bc-mono');
-
-	const renderSyntheticArt = (host: HTMLElement, title: string, hueIdx: number) => {
-		const art = host.createDiv('bc-cs-synth-art');
-		art.dataset.tone = String(hueIdx % 4);
-		art.createDiv({ text: title.slice(0, 2).toUpperCase(), cls: 'bc-cs-synth-mono bc-display' });
-		art.createDiv({ text: activeSpace.name.toUpperCase(), cls: 'bc-cs-synth-sub bc-mono' });
-	};
-
-	const renderSyntheticProgress = (host: HTMLElement) => {
-		if (!studio.progress?.enabled) return;
-		const barWrap = host.createDiv('bc-cs-prog-wrap');
-		const track = barWrap.createDiv('bc-cs-prog-track');
-		track.createDiv('bc-cs-prog-fill is-demo');
-		if (studio.progress.showLabel !== false) {
-			barWrap.createSpan({ text: '68%', cls: 'bc-cs-prog-lbl bc-mono' });
-		}
-	};
-
-	const redrawPreview = () => {
-		prevStage.empty();
-		const stripeProp = studio.shelf?.stripeProperty?.trim() || '';
-		const overrides = buildPreviewOverrides();
-		const demoTitles = ['Chronicle I', 'Odyssey', 'Vanguard', 'Solstice'];
-		const mainTitle = demoTitles[uiState.sampleCycle % demoTitles.length];
-		const stripeSample = stripeProp ? sampleValueForProp(stripeProp).val : '';
-		prevCaption.setText(stripeSample ? `${mainTitle} · ${stripeSample}` : mainTitle);
-
-		if (uiState.previewMode === 'spine') {
-			const shelfWrap = prevStage.createDiv('bc-cs-prev-spines');
-			for (let i = 0; i < 4; i++) {
-				const sVal = stripeProp ? sampleValueForProp(stripeProp, i).val : demoTitles[i];
-				const sBrand = resolveStripeBrand(sVal, studio, spaceIndex, stripeProp || undefined);
-				const gSpine = shelfWrap.createDiv('bc-game-spine bc-cs-prev-spine-el');
-				gSpine.style.setProperty('--bc-band-bg', sBrand.color);
-				gSpine.style.setProperty('--bc-band-ink', sBrand.ink);
-				const topBand = gSpine.createDiv('bc-game-spine-band bc-mono');
-				if (sBrand.logo?.kind === 'image') {
-					topBand.createEl('img', { cls: 'bc-shelf-spine-logo', attr: { loading: 'lazy', decoding: 'async', alt: sBrand.logo.label, src: sBrand.logo.src } });
-				} else if (sBrand.logo?.kind === 'icon') {
-					createIcon(topBand, sBrand.logo.icon, 13);
-				} else {
-					topBand.setText(sBrand.short || '•');
-				}
-				const mid = gSpine.createDiv('bc-game-spine-body');
-				mid.createSpan({ text: demoTitles[i], cls: 'bc-spine-title' });
-				gSpine.createDiv('bc-game-spine-foot');
-			}
-			return;
-		}
-
-		const widthCls = uiState.previewWidth === 'compact'
-			? ' is-prev-compact'
-			: uiState.previewWidth === 'wide'
-				? ' is-prev-wide'
-				: '';
-
-		if (uiState.previewMode === 'box') {
-			const brand = stripeSample ? resolveStripeBrand(stripeSample, studio, spaceIndex, stripeProp) : null;
-			const box = prevStage.createDiv(`bc-game-box bc-cs-prev-card-el${widthCls}`);
-			if (stripeSample && brand) {
-				const hdr = box.createDiv('bc-game-box-hdr bc-mono');
-				hdr.style.setProperty('--bc-band-bg', brand.color);
-				hdr.style.setProperty('--bc-band-ink', brand.ink);
-				if (brand.logo?.kind === 'image') {
-					hdr.createEl('img', { cls: 'bc-shelf-box-logo', attr: { loading: 'lazy', decoding: 'async', alt: brand.logo.label, src: brand.logo.src } });
-				} else if (brand.logo?.kind === 'icon') {
-					createIcon(hdr, brand.logo.icon, 12);
-				}
-				hdr.createSpan({ text: stripeSample });
-			}
-			const cover = box.createDiv('bc-game-box-cover');
-			renderSyntheticArt(cover, mainTitle, uiState.sampleCycle);
-			renderCoverStudioOverlays(cover, null, activeSpace, spaceIndex, overrides, undefined, true);
-			renderSyntheticProgress(cover);
-			box.createDiv({ text: mainTitle, cls: 'bc-game-box-title' });
-			return;
-		}
-
-		// Standard Card Preview
-		const card = prevStage.createDiv(`bc-rat-card bc-cs-prev-card-el${widthCls}`);
-		const media = card.createDiv('bc-rat-media bc-card-media');
-		renderSyntheticArt(media, mainTitle, uiState.sampleCycle);
-		renderCoverStudioOverlays(media, null, activeSpace, spaceIndex, overrides, undefined, true);
-		renderSyntheticProgress(media);
-		const body = card.createDiv('bc-rat-card-body');
-		body.createDiv({ text: mainTitle, cls: 'bc-rat-card-title' });
-	};
-
-	createEditorialSegmented<PreviewMode>({
-		parent: prevModeHost,
-		fullWidth: true,
-		value: uiState.previewMode,
-		options: [
-			{ value: 'card', label: t('cs_prev_card') },
-			{ value: 'box', label: t('cs_shelf_box_short') },
-			{ value: 'spine', label: t('cs_shelf_spine_short') },
-		],
-		onChange: (next) => {
-			uiState.previewMode = next;
-			redrawPreview();
-		},
+	const { redraw: redrawPreview } = renderCoverPreviewPanel({
+		parent: previewAside,
+		activeSpace,
+		studio,
+		spaceIndex,
+		baseRecords,
+		propByKey,
+		state: uiState,
 	});
 
 	let vvHandle: { setProperty: (propKey: string) => void } | null = null;
@@ -453,197 +229,23 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 		const idx = uiState.selectedSlotIdx;
 		if (idx === null || !slots[idx]) return;
 		const slot = slots[idx];
-		const desc = propByKey.get(slot.property);
-		const isBool = desc?.type === 'boolean';
-
-		const box = slotEditorHost.createDiv('bc-cs-slot-editor');
-		const head = box.createDiv('bc-cs-se-head');
-		const titleL = head.createDiv('bc-cs-se-title');
-		titleL.createSpan({ text: slot.property, cls: 'bc-mono' });
-		titleL.createSpan({ text: desc?.type ?? 'text', cls: 'bc-cs-type-pill bc-mono' });
-
-		const doneBtn = head.createEl('button', {
-			type: 'button',
-			cls: 'bc-btn bc-btn-ghost bc-mono',
-			text: t('done'),
-		});
-		doneBtn.onclick = () => {
-			uiState.selectedSlotIdx = null;
-			renderCorners();
-			renderSlotEditor();
-		};
-
-		// Display Mode Segmented Control (Auto | Icon/Logo | Icon+Text | Text)
-		const modeRow = box.createDiv('bc-cs-se-row');
-		modeRow.createSpan({ text: t('cs_display_mode'), cls: 'bc-cs-se-lbl' });
-		createEditorialSegmented<CoverSlotDisplayMode>({
-			parent: modeRow,
-			value: slot.mode,
-			options: [
-				{ value: 'logo_or_text', label: t('cs_mode_auto') },
-				{ value: 'logo', label: t('cs_mode_icon_logo') },
-				{ value: 'icon_text', label: t('cs_mode_icon_text') },
-				{ value: 'text', label: t('cs_mode_text') },
-			],
-			onChange: (nextMode) => {
-				slot.mode = nextMode;
+		renderCoverSlotEditorDrawer({
+			host: slotEditorHost,
+			slot,
+			slotIdx: idx,
+			desc: propByKey.get(slot.property),
+			themeMode: settings.themeMode,
+			onDone: () => {
+				uiState.selectedSlotIdx = null;
 				renderCorners();
-				redrawPreview();
-				saveSilently();
+				renderSlotEditor();
 			},
+			onRefreshCorners: renderCorners,
+			onRefreshEditor: renderSlotEditor,
+			onRedrawPreview: redrawPreview,
+			onSaveSilently: saveSilently,
+			onJumpToValueVisuals: (propKey) => vvHandle?.setProperty(propKey),
 		});
-
-		// Boolean-specific smart rule: Show only when true
-		if (isBool) {
-			const boolRow = box.createDiv('bc-cs-se-row');
-			boolRow.createSpan({ text: t('cs_only_when_true', { prop: slot.property }), cls: 'bc-cs-se-lbl' });
-			createEditorialToggle({
-				parent: boolRow,
-				checked: slot.onlyWhenTrue !== false,
-				onChange: (on) => {
-					slot.onlyWhenTrue = on;
-					redrawPreview();
-					saveSilently();
-				},
-			});
-		}
-
-		// Opt-in Interactive Cover Action (edit writable YAML properties directly from cover badges)
-		const isReadOnlySlot = !isWritableFrontmatterKey(slot.property)
-			|| desc?.kind === 'formula'
-			|| desc?.kind === 'file'
-			|| desc?.kind === 'addon';
-		if (isReadOnlySlot) {
-			box.createDiv({ text: t('cs_interactive_formula_ro'), cls: 'bc-cs-se-hint' });
-		} else {
-			const interRow = box.createDiv('bc-cs-se-row');
-			const interLblCol = interRow.createDiv('bc-cs-se-lbl-col');
-			interLblCol.createSpan({ text: t('cs_interactive_lbl'), cls: 'bc-cs-se-lbl' });
-			interLblCol.createSpan({
-				text: isBool ? t('cs_interactive_hint_bool') : t('cs_interactive_hint_val'),
-				cls: 'bc-cs-se-sub',
-			});
-			createEditorialToggle({
-				parent: interRow,
-				checked: Boolean(slot.interactive),
-				onChange: (on) => {
-					slot.interactive = on || undefined;
-					if (!on) slot.clickMode = undefined;
-					renderCorners();
-					renderSlotEditor();
-					saveSilently();
-				},
-			});
-
-			if (slot.interactive && (desc?.type === 'text' || !desc)) {
-				const clickRow = box.createDiv('bc-cs-se-row');
-				clickRow.createSpan({ text: t('cs_click_mode'), cls: 'bc-cs-se-lbl' });
-				createEditorialSegmented<CoverSlotClickMode>({
-					parent: clickRow,
-					value: slot.clickMode ?? 'popover',
-					options: [
-						{ value: 'popover', label: t('cs_click_popover') },
-						{ value: 'cycle', label: t('cs_click_cycle') },
-					],
-					onChange: (nextClickMode) => {
-						slot.clickMode = nextClickMode === 'popover' ? undefined : nextClickMode;
-						renderCorners();
-						saveSilently();
-					},
-				});
-			}
-		}
-
-		// Slot Icon + 2D Accent Color
-		const styleRow = box.createDiv('bc-cs-se-row');
-		styleRow.createSpan({ text: isBool ? t('cs_slot_icon_color_bool') : t('cs_slot_icon_color'), cls: 'bc-cs-se-lbl' });
-		const styleActs = styleRow.createDiv('bc-cs-se-acts');
-
-		const swatchBtn = styleActs.createEl('button', {
-			type: 'button',
-			cls: 'bc-cs-val-color-btn',
-			attr: { title: t('cs_band_color') },
-		});
-		swatchBtn.style.setProperty('--bc-val-swatch', slot.color || '#627CF4');
-		swatchBtn.dataset.custom = String(Boolean(slot.color));
-		swatchBtn.onclick = (ev) => {
-			ev.stopPropagation();
-			const popKey = `cs-slot-clr-${idx}`;
-			if (closePopoverForHost(swatchBtn, popKey)) return;
-			const { el: pop, close } = createAnchoredPopover({
-				host: swatchBtn,
-				key: popKey,
-				align: 'right',
-				width: '280px',
-			});
-			pop.addClass('bc-sec-color-pop');
-			createEditorialColorPicker({
-				parent: pop,
-				hex: slot.color || '#627CF4',
-				themeMode: settings.themeMode,
-				onLiveChange: (hex) => {
-					slot.color = hex;
-					swatchBtn.style.setProperty('--bc-val-swatch', hex);
-					swatchBtn.dataset.custom = 'true';
-					renderCorners();
-					redrawPreview();
-				},
-				onCommit: (hex) => {
-					slot.color = hex;
-					swatchBtn.style.setProperty('--bc-val-swatch', hex);
-					swatchBtn.dataset.custom = 'true';
-					renderCorners();
-					redrawPreview();
-					saveSilently();
-				},
-			});
-			const foot = pop.createDiv('bc-sec-color-foot');
-			const resetBtn = foot.createEl('button', { type: 'button', text: t('cs_color_auto'), cls: 'bc-btn bc-btn-ghost bc-mono' });
-			resetBtn.onclick = () => {
-				slot.color = undefined;
-				close();
-				renderCorners();
-				renderSlotEditor();
-				redrawPreview();
-				saveSilently();
-			};
-		};
-
-		if (slot.color) {
-			const clrReset = styleActs.createEl('button', { type: 'button', cls: 'bc-cs-mode-chip bc-mono', text: t('cs_color_auto') });
-			clrReset.onclick = () => {
-				slot.color = undefined;
-				renderCorners();
-				renderSlotEditor();
-				redrawPreview();
-				saveSilently();
-			};
-		}
-
-		// Inline searchable Lucide Icon Picker for this slot
-		renderLucideIconPicker({
-			parent: box,
-			value: slot.icon ?? '',
-			onSelect: (iconId) => {
-				slot.icon = iconId || undefined;
-				renderCorners();
-				renderSlotEditor();
-				redrawPreview();
-				saveSilently();
-			},
-		});
-
-		// Shortcut to edit per-value visuals for non-boolean properties
-		if (!isBool) {
-			const jumpRow = box.createDiv('bc-cs-se-row bc-cs-se-jump');
-			jumpRow.createSpan({ text: t('cs_per_val_hint'), cls: 'bc-cs-se-lbl' });
-			const jumpBtn = jumpRow.createEl('button', {
-				type: 'button',
-				cls: 'bc-btn bc-btn-ghost bc-mono',
-				text: t('cs_edit_prop_values', { prop: slot.property }),
-			});
-			jumpBtn.onclick = () => vvHandle?.setProperty(slot.property);
-		}
 	};
 
 	const renderCorners = () => {
