@@ -384,7 +384,6 @@
 	border: 1px solid var(--bc-border);
 	border-radius: var(--bc-radius);
 	cursor: crosshair;
-	overflow: hidden;
 	user-select: none;
 }
 
@@ -395,7 +394,7 @@
 	transform: translate(-50%, -50%);
 	border: 2px solid #ffffff;
 	box-shadow: 0 0 0 1px #000000;
-	border-radius: 1px;
+	border-radius: 50%;
 	pointer-events: none;
 }
 
@@ -406,7 +405,7 @@
 	margin-top: 10px;
 	border: 1px solid var(--bc-border);
 	border-radius: var(--bc-radius);
-	background: linear-gradient(90deg, #ff3b30 0%, #ffcc00 17%, #34c759 33%, #00c7be 50%, #007aff 67%, #af52de 83%, #ff3b30 100%);
+	background: linear-gradient(90deg, #ff0000 0%, #ffff00 16.67%, #00ff00 33.33%, #00ffff 50%, #0000ff 66.67%, #ff00ff 83.33%, #ff0000 100%);
 	cursor: ew-resize;
 	user-select: none;
 }

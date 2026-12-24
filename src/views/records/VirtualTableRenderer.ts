@@ -535,6 +535,7 @@ export function renderVirtualTableView(params: VirtualTableRenderParams): void {
 				out.push({
 					key: `tgh:${gIdx}:${grp.key}:${isCollapsed ? 'c' : 'o'}`,
 					estimatedHeight: TABLE_GROUP_HEIGHT,
+					heightGroup: 'tgh',
 					render: () => {
 						const gRow = createEl('button', {
 							type: 'button',
@@ -562,6 +563,7 @@ export function renderVirtualTableView(params: VirtualTableRenderParams): void {
 				out.push({
 					key: `tr:${gIdx}:${rec.filePath}`,
 					estimatedHeight: TABLE_ROW_HEIGHT,
+					heightGroup: 'tr',
 					render: () => renderRecordRow(rec),
 				});
 			}

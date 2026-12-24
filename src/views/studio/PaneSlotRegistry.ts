@@ -146,9 +146,11 @@ export class PaneSlotRegistry {
 			this.savedScrolls.set(targetView, targetScroll);
 			this.touchLru(targetView, onEvict);
 			workspace.scrollTop = targetScroll;
+			workspace.dispatchEvent(new Event('scroll'));
 			win.requestAnimationFrame(() => {
 				if (this.activeView === targetView && workspace.isConnected) {
 					workspace.scrollTop = targetScroll;
+					workspace.dispatchEvent(new Event('scroll'));
 				}
 			});
 			return false;
@@ -172,9 +174,11 @@ export class PaneSlotRegistry {
 		this.touchLru(targetView, onEvict);
 
 		workspace.scrollTop = keepScroll;
+		workspace.dispatchEvent(new Event('scroll'));
 		win.requestAnimationFrame(() => {
 			if (this.activeView === targetView && workspace.isConnected) {
 				workspace.scrollTop = keepScroll;
+				workspace.dispatchEvent(new Event('scroll'));
 			}
 		});
 		return true;

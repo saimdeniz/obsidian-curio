@@ -1,5 +1,7 @@
 import type { GroupByConfig, SavedBaseView, SpaceConfig, VaultRecord } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
+import { FormulaEngine } from '../../core/FormulaEngine';
+import { isValueEmpty } from '../../core/QueryEngine';
 import {
 	computeCardGridColumns,
 	createIcon,
@@ -82,6 +84,19 @@ export function renderVirtualRecordsView(params: VirtualRecordsRenderParams): Vi
 	let lastWidth = measureHostWidth(parent);
 	let lastCols = 0;
 
+	const avgVisibleProps = (() => {
+		if (!visibleKeys.length || !items.length) return 0;
+		const sampleN = Math.min(16, items.length);
+		let total = 0;
+		for (let i = 0; i < sampleN; i++) {
+			const rec = items[i];
+			for (const pk of visibleKeys) {
+				if (!isValueEmpty(FormulaEngine.getRecordValue(rec, pk, space.formulas))) total++;
+			}
+		}
+		return Math.min(visibleKeys.length, Math.round(total / sampleN));
+	})();
+
 	const buildVirtualRows = (hostWidth: number): { rows: VirtualListRow[]; cols: number } => {
 		const rows: VirtualListRow[] = [];
 		const cols = isShelf
@@ -90,7 +105,7 @@ export function renderVirtualRecordsView(params: VirtualRecordsRenderParams): Vi
 
 		const cardRowEst = isShelf
 			? 256
-			: estimateCardRowHeight(hostWidth, cols, view.aspectRatio || 1.35, Boolean(imgProp), visibleKeys.length, 16);
+			: estimateCardRowHeight(hostWidth, cols, view.aspectRatio || 1.35, Boolean(imgProp), avgVisibleProps, 16);
 
 		const shelfAvailW = Math.max(240, hostWidth - 30);
 		const shelfBoxRowEst = (() => {
@@ -115,6 +130,7 @@ export function renderVirtualRecordsView(params: VirtualRecordsRenderParams): Vi
 				rows.push({
 					key: `hdr:${gIdx}:${grp.key}:${isCollapsed ? 'c' : 'o'}`,
 					estimatedHeight: gIdx === 0 ? 44 : 58,
+					heightGroup: gIdx === 0 ? undefined : 'hdr',
 					render: () => {
 						const wrap = createDiv(`bc-virt-group-hdr-wrap${gIdx === 0 ? ' is-first' : ''}`);
 						const gh = wrap.createEl('button', { type: 'button', cls: 'bc-group-header' });
@@ -148,6 +164,7 @@ export function renderVirtualRecordsView(params: VirtualRecordsRenderParams): Vi
 					rows.push({
 						key: `sh:${gIdx}:${rIdx}:${rowItems.length}:${firstPath}`,
 						estimatedHeight: estH,
+						heightGroup: shelfCtx.mode === 'gameshelf_box' ? 'shelf-box' : 'shelf',
 						render: () => {
 							const el = renderShelfRowElement(shelfCtx, rowItems);
 							el.classList.add('bc-virt-shelf-row');
@@ -163,6 +180,7 @@ export function renderVirtualRecordsView(params: VirtualRecordsRenderParams): Vi
 					rows.push({
 						key: `cr:${gIdx}:${cols}:${rIdx}:${firstPath}`,
 						estimatedHeight: cardRowEst,
+						heightGroup: 'card',
 						render: () => {
 							const rowEl = createDiv('bc-virt-card-row');
 							for (let i = 0; i < slice.length; i++) {

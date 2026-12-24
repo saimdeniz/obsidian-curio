@@ -3,6 +3,8 @@ export interface VirtualListRow {
 	key: string;
 	/** Initial estimated height in pixels (refined automatically after mount). */
 	estimatedHeight: number;
+	/** Optional row kind (e.g. `'card'`, `'hdr'`, `'shelf'`) so measured real height propagates to unmeasured peers. */
+	heightGroup?: string;
 	/** Builds the row's DOM element when it enters the visible window. */
 	render: () => HTMLElement;
 }
@@ -118,9 +120,8 @@ export function findScrollContainer(el: HTMLElement, win: Window): HTMLElement |
 /**
  * High-performance Windowed Virtual Scroll engine (Obsidian Bases parity):
  * - Keeps only visible rows + overscan buffer mounted in DOM regardless of total record count (3,000–50,000+).
- * - Lazily resolves & binds the real scroll container AFTER detached-slot DOM insertion (`PaneSlotRegistry`).
- * - Ignores scroll events while hidden inside an inactive keep-alive tab (`display: none`), and immediately
- *   re-syncs when the tab becomes visible again.
+ * - Propagates measured real heights to unmeasured peer rows (`heightGroup`) so offsets stay synced from frame 1.
+ * - Verifies physical bottom coverage against the live viewport so the bottom of the screen is never left blank.
  */
 export function createVirtualList(opts: VirtualListOptions): VirtualListHandle {
 	const {
@@ -142,12 +143,14 @@ export function createVirtualList(opts: VirtualListOptions): VirtualListHandle {
 	let heights: number[] = rows.map(r => Math.max(1, r.estimatedHeight));
 	let measured: Uint8Array = new Uint8Array(rows.length);
 	let offsets: number[] = buildPrefixOffsets(heights);
+	const learnedGroupHeight = new Map<string, number>();
 
 	const mounted = new Map<string, { idx: number; el: HTMLElement }>();
 	let lastStart = 0;
 	let lastEnd = -1;
 	let scrollRaf: number | null = null;
 	let mountRaf: number | null = null;
+	let settleRaf: number | null = null;
 	let scrollIdleTimer: number | null = null;
 	let destroyed = false;
 
@@ -156,7 +159,6 @@ export function createVirtualList(opts: VirtualListOptions): VirtualListHandle {
 
 	const isStageVisible = (): boolean => {
 		if (!stage.isConnected) return false;
-		// Hidden keep-alive pane slots have `display: none` -> offsetParent is null and rect is 0x0
 		if (stage.offsetParent !== null) return true;
 		const r = stage.getBoundingClientRect();
 		return r.width > 0 || r.height > 0;
@@ -189,7 +191,7 @@ export function createVirtualList(opts: VirtualListOptions): VirtualListHandle {
 		bindScrollTarget(scroller ?? win);
 	};
 
-	const renderWindow = () => {
+	const renderWindow = (pass = 0) => {
 		if (destroyed) return;
 		ensureScrollBound();
 		if (!isStageVisible()) return;
@@ -206,21 +208,43 @@ export function createVirtualList(opts: VirtualListOptions): VirtualListHandle {
 
 		let viewTop: number;
 		let viewHeight: number;
+		let viewportBottom: number;
 		if (scroller) {
 			const sRect = scroller.getBoundingClientRect();
 			const stRect = stage.getBoundingClientRect();
 			viewTop = sRect.top - stRect.top;
 			viewHeight = scroller.clientHeight || 900;
+			viewportBottom = sRect.bottom;
 		} else {
 			const stRect = stage.getBoundingClientRect();
 			viewTop = -stRect.top;
 			viewHeight = win.innerHeight || 900;
+			viewportBottom = viewHeight;
 		}
 
-		const { start, end } = computeVirtualRange(offsets, viewTop, viewHeight, overscanBefore, overscanAfter);
-		if (start === lastStart && end === lastEnd && mounted.size === (end - start + 1)) {
+		const { start, end: initialEnd } = computeVirtualRange(offsets, viewTop, viewHeight, overscanBefore, overscanAfter);
+		let end = initialEnd;
+
+		// Physical bottom safety net: if the last currently mounted row doesn't reach past viewportBottom,
+		// ensure we check & expand `end` even when `start === lastStart && end === lastEnd`.
+		const lastChildRect = itemsHost.lastElementChild?.getBoundingClientRect();
+		const needsBottomFill = Boolean(
+			end < rows.length - 1
+			&& lastChildRect
+			&& lastChildRect.bottom < viewportBottom + Math.min(240, overscanAfter),
+		);
+
+		if (!needsBottomFill && start === lastStart && end === lastEnd && mounted.size === (end - start + 1)) {
 			updateSpacers(start, end);
 			return;
+		}
+
+		if (needsBottomFill && lastChildRect) {
+			let deficit = (viewportBottom + overscanAfter) - lastChildRect.bottom;
+			while (deficit > 0 && end < rows.length - 1) {
+				end++;
+				deficit -= Math.max(24, heights[end] || 200);
+			}
 		}
 
 		const keepKeys = new Set<string>();
@@ -239,8 +263,6 @@ export function createVirtualList(opts: VirtualListOptions): VirtualListHandle {
 			}
 		}
 
-		const newlyMounted: { idx: number; el: HTMLElement }[] = [];
-
 		if (!hasOverlap) {
 			const frag = createFragment();
 			for (let i = start; i <= end; i++) {
@@ -248,12 +270,10 @@ export function createVirtualList(opts: VirtualListOptions): VirtualListHandle {
 				const el = row.render();
 				el.classList.add('bc-virt-row');
 				mounted.set(row.key, { idx: i, el });
-				newlyMounted.push({ idx: i, el });
 				frag.appendChild(el);
 			}
 			itemsHost.appendChild(frag);
 		} else {
-			// Ensure DOM children match exact order `[start .. end]` while keeping existing elements untouched
 			let cursor: ChildNode | null = itemsHost.firstChild;
 			for (let i = start; i <= end; i++) {
 				const row = rows[i];
@@ -266,7 +286,6 @@ export function createVirtualList(opts: VirtualListOptions): VirtualListHandle {
 					el = row.render();
 					el.classList.add('bc-virt-row');
 					mounted.set(row.key, { idx: i, el });
-					newlyMounted.push({ idx: i, el });
 				}
 				if (el !== cursor) {
 					itemsHost.insertBefore(el, cursor);
@@ -280,31 +299,58 @@ export function createVirtualList(opts: VirtualListOptions): VirtualListHandle {
 		lastEnd = end;
 		updateSpacers(start, end);
 
-		// Refine measured row heights once so scrollbar height stays pixel-accurate without drift
-		if (newlyMounted.length > 0) {
-			let heightsChanged = false;
-			let aboveDelta = 0;
-			for (const item of newlyMounted) {
-				if (measured[item.idx]) continue;
-				const realH = item.el.offsetHeight;
-				if (realH > 0) {
-					measured[item.idx] = 1;
-					const diff = realH - heights[item.idx];
-					if (Math.abs(diff) >= 2) {
-						if (offsets[item.idx + 1] <= viewTop) {
-							aboveDelta += diff;
-						}
-						heights[item.idx] = realH;
-						heightsChanged = true;
+		// Measure ALL currently mounted unmeasured rows & propagate learned group heights to unmeasured peers
+		let heightsChanged = false;
+		let aboveDelta = 0;
+		const newlyLearnedGroups = new Map<string, number>();
+
+		for (const entry of mounted.values()) {
+			if (measured[entry.idx]) continue;
+			const realH = entry.el.offsetHeight;
+			if (realH > 0) {
+				measured[entry.idx] = 1;
+				const diff = realH - heights[entry.idx];
+				if (Math.abs(diff) >= 2) {
+					if (offsets[entry.idx + 1] <= viewTop) {
+						aboveDelta += diff;
 					}
+					heights[entry.idx] = realH;
+					heightsChanged = true;
+				}
+				const grp = rows[entry.idx]?.heightGroup;
+				if (grp && !learnedGroupHeight.has(grp)) {
+					learnedGroupHeight.set(grp, realH);
+					newlyLearnedGroups.set(grp, realH);
 				}
 			}
-			if (heightsChanged) {
-				offsets = buildPrefixOffsets(heights);
-				updateSpacers(start, end);
-				if (aboveDelta !== 0 && scroller && scroller.scrollTop > 0) {
-					scroller.scrollTop += aboveDelta;
+		}
+
+		if (newlyLearnedGroups.size > 0) {
+			for (let j = 0; j < rows.length; j++) {
+				if (measured[j]) continue;
+				const grp = rows[j].heightGroup;
+				if (!grp) continue;
+				const learned = newlyLearnedGroups.get(grp);
+				if (learned !== undefined && Math.abs(learned - heights[j]) >= 2) {
+					heights[j] = learned;
+					heightsChanged = true;
 				}
+			}
+		}
+
+		if (heightsChanged) {
+			offsets = buildPrefixOffsets(heights);
+			updateSpacers(start, end);
+			if (aboveDelta !== 0 && scroller && scroller.scrollTop > 0) {
+				scroller.scrollTop += aboveDelta;
+			}
+		}
+
+		// Final physical coverage check: if the rendered bottom is still above viewport + buffer, fill immediately
+		if (pass < 3 && end < rows.length - 1) {
+			const postRect = itemsHost.lastElementChild?.getBoundingClientRect();
+			if (postRect && postRect.bottom < viewportBottom + Math.min(240, overscanAfter)) {
+				renderWindow(pass + 1);
 			}
 		}
 	};
@@ -336,8 +382,6 @@ export function createVirtualList(opts: VirtualListOptions): VirtualListHandle {
 	if (stage.isConnected) {
 		renderWindow();
 	} else {
-		// PaneSlotRegistry renders into a detached slot and replaces it synchronously right after renderInto().
-		// Bind to the live `.bc-workspace` scroll container and paint immediately on microtask + next frame.
 		queueMicrotask(() => {
 			if (!destroyed && stage.isConnected) renderWindow();
 		});
@@ -358,6 +402,7 @@ export function createVirtualList(opts: VirtualListOptions): VirtualListHandle {
 				: null;
 
 			rows = nextRows;
+			learnedGroupHeight.clear();
 			heights = rows.map(r => Math.max(1, r.estimatedHeight));
 			measured = new Uint8Array(rows.length);
 			offsets = buildPrefixOffsets(heights);
@@ -380,6 +425,11 @@ export function createVirtualList(opts: VirtualListOptions): VirtualListHandle {
 			lastStart = 0;
 			lastEnd = -1;
 			renderWindow();
+			if (settleRaf !== null) win.cancelAnimationFrame(settleRaf);
+			settleRaf = win.requestAnimationFrame(() => {
+				settleRaf = null;
+				if (!destroyed && stage.isConnected) renderWindow();
+			});
 		},
 		disconnect: () => {
 			if (destroyed) return;
@@ -396,6 +446,10 @@ export function createVirtualList(opts: VirtualListOptions): VirtualListHandle {
 			if (mountRaf !== null) {
 				win.cancelAnimationFrame(mountRaf);
 				mountRaf = null;
+			}
+			if (settleRaf !== null) {
+				win.cancelAnimationFrame(settleRaf);
+				settleRaf = null;
 			}
 			if (scrollIdleTimer !== null) {
 				win.clearTimeout(scrollIdleTimer);

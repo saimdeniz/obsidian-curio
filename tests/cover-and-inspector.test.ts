@@ -21,6 +21,7 @@ import {
 	computeVirtualRange,
 	estimateCardRowHeight,
 } from '../src/ui/primitives/VirtualList';
+import { hexToHsv, hsvToHex } from '../src/ui/primitives/ColorPicker';
 import {
 	buildTableGridTemplate,
 	resolveTableColumnWidth,
@@ -396,5 +397,22 @@ describe('Windowed VirtualList pure math helpers', () => {
 		expect(tpl.minWidthPx).toBe(240 + 150 + 210 + 92);
 		expect(tpl.gridTemplate).toContain('150px');
 		expect(tpl.gridTemplate).toContain('minmax(240px, 1.85fr)');
+	});
+
+	it('maps 2D ColorPicker HSV corners accurately to pure white, pure black, and vivid hues', () => {
+		// Top-left (S=0, V=100) -> Pure White
+		expect(hsvToHex(210, 0, 100)).toBe('#ffffff');
+		// Bottom edge (any H/S, V=0) -> Pure Black
+		expect(hsvToHex(210, 100, 0)).toBe('#000000');
+		expect(hsvToHex(0, 0, 0)).toBe('#000000');
+		// Top-right (S=100, V=100) -> Pure Vivid Hue
+		expect(hsvToHex(0, 100, 100)).toBe('#ff0000');
+		expect(hsvToHex(120, 100, 100)).toBe('#00ff00');
+		expect(hsvToHex(240, 100, 100)).toBe('#0000ff');
+		// Round-trip parsing
+		expect(hexToHsv('#000000')).toEqual({ h: 0, s: 0, v: 0 });
+		expect(hexToHsv('#ffffff')).toEqual({ h: 0, s: 0, v: 100 });
+		expect(hexToHsv('#0000ff')).toEqual({ h: 240, s: 100, v: 100 });
+		expect(hexToHsv('invalid')).toBeNull();
 	});
 });
