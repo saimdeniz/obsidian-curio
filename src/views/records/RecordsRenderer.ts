@@ -137,7 +137,80 @@ function areCellValuesEqual(prev: unknown, next: unknown, propType: PropertyType
 	return prev === next;
 }
 
-/** Progressive-batched Editorial Cards Grid renderer (uses shared BatchLoader). */
+/** Builds a single Editorial Card DOM element (shared by Virtual Cards & Paginated Cards). */
+export function createRecordCardElement(params: {
+	rec: VaultRecord;
+	space: SpaceConfig;
+	view: SavedBaseView;
+	allSorted: VaultRecord[];
+	spaceIndex: SpaceIndex;
+	visibleKeys: readonly string[];
+	imgProp: string;
+	onOpenInspector: (space: SpaceConfig, records: VaultRecord[], filePath: string) => void;
+}): HTMLElement {
+	const { rec, space, allSorted, spaceIndex, visibleKeys, imgProp, onOpenInspector } = params;
+	const card = createEl('article');
+	card.className = 'bc-card';
+	card.onclick = () => onOpenInspector(space, allSorted, rec.filePath);
+
+	if (imgProp) {
+		const rawImg = FormulaEngine.getRecordValue(rec, imgProp, space.formulas);
+		const src = spaceIndex.resolveImageSrc(rawImg);
+		if (src) {
+			const media = createDiv();
+			media.className = 'bc-card-media';
+			const img = createEl('img');
+			img.loading = 'lazy';
+			img.decoding = 'async';
+			img.src = src;
+			media.appendChild(img);
+			renderCoverStudioOverlays(media, rec, space, spaceIndex);
+			card.appendChild(media);
+		}
+	}
+
+	const body = createDiv();
+	body.className = 'bc-card-body';
+	const titleEl = createDiv();
+	titleEl.className = 'bc-card-title';
+	titleEl.textContent = rec.title;
+	titleEl.title = rec.title;
+	body.appendChild(titleEl);
+
+	if (visibleKeys.length > 0) {
+		const propsEl = createDiv();
+		propsEl.className = 'bc-card-props';
+		let addedProps = 0;
+		for (const pk of visibleKeys) {
+			const raw = FormulaEngine.getRecordValue(rec, pk, space.formulas);
+			const formatted = formatRecordCellValue(raw, resolvePropertyFormat(space, pk));
+			if (!formatted || formatted === '—') continue;
+			const row = createDiv();
+			row.className = 'bc-card-prop-row';
+
+			const kEl = createSpan();
+			kEl.className = 'bc-card-prop-k';
+			kEl.textContent = pk;
+
+			const vEl = createSpan();
+			vEl.className = pk.startsWith('formula.')
+				? 'bc-card-prop-v bc-mono is-formula'
+				: 'bc-card-prop-v';
+			vEl.textContent = formatted;
+			vEl.title = formatted;
+
+			row.appendChild(kEl);
+			row.appendChild(vEl);
+			propsEl.appendChild(row);
+			addedProps++;
+		}
+		if (addedProps > 0) body.appendChild(propsEl);
+	}
+	card.appendChild(body);
+	return card;
+}
+
+/** Progressive-batched Editorial Cards Grid renderer (used in paginated mode). */
 export function renderCardsGrid(params: {
 	parent: HTMLElement;
 	space: SpaceConfig;
@@ -161,6 +234,7 @@ export function renderCardsGrid(params: {
 
 	const grid = parent.createDiv('bc-cards-grid');
 	const imgProp = view.imageProperty;
+	const visibleKeys = view.visibleProperties.filter(pk => pk !== 'title');
 
 	attachBatchLoader({
 		parent,
@@ -171,67 +245,16 @@ export function renderCardsGrid(params: {
 		onRenderBatch: (start, end) => {
 			const frag = createFragment();
 			for (let i = start; i < end; i++) {
-				const rec = items[i];
-				const card = createEl('article');
-				card.className = 'bc-card';
-				card.onclick = () => onOpenInspector(space, allSorted, rec.filePath);
-
-				if (imgProp) {
-					const rawImg = FormulaEngine.getRecordValue(rec, imgProp, space.formulas);
-					const src = spaceIndex.resolveImageSrc(rawImg);
-					if (src) {
-						const media = createDiv();
-						media.className = 'bc-card-media';
-						const img = createEl('img');
-						img.loading = 'lazy';
-						img.decoding = 'async';
-						img.src = src;
-						media.appendChild(img);
-						renderCoverStudioOverlays(media, rec, space, spaceIndex);
-						card.appendChild(media);
-					}
-				}
-
-				const body = createDiv();
-				body.className = 'bc-card-body';
-				const titleEl = createDiv();
-				titleEl.className = 'bc-card-title';
-				titleEl.textContent = rec.title;
-				titleEl.title = rec.title;
-				body.appendChild(titleEl);
-
-				const visibleKeys = view.visibleProperties.filter(pk => pk !== 'title');
-				if (visibleKeys.length > 0) {
-					const propsEl = createDiv();
-					propsEl.className = 'bc-card-props';
-					let addedProps = 0;
-					for (const pk of visibleKeys) {
-						const raw = FormulaEngine.getRecordValue(rec, pk, space.formulas);
-						const formatted = formatRecordCellValue(raw, resolvePropertyFormat(space, pk));
-						if (!formatted || formatted === '—') continue;
-						const row = createDiv();
-						row.className = 'bc-card-prop-row';
-
-						const kEl = createSpan();
-						kEl.className = 'bc-card-prop-k';
-						kEl.textContent = pk;
-
-						const vEl = createSpan();
-						vEl.className = pk.startsWith('formula.')
-							? 'bc-card-prop-v bc-mono is-formula'
-							: 'bc-card-prop-v';
-						vEl.textContent = formatted;
-						vEl.title = formatted;
-
-						row.appendChild(kEl);
-						row.appendChild(vEl);
-						propsEl.appendChild(row);
-						addedProps++;
-					}
-					if (addedProps > 0) body.appendChild(propsEl);
-				}
-				card.appendChild(body);
-				frag.appendChild(card);
+				frag.appendChild(createRecordCardElement({
+					rec: items[i],
+					space,
+					view,
+					allSorted,
+					spaceIndex,
+					visibleKeys,
+					imgProp,
+					onOpenInspector,
+				}));
 			}
 			grid.appendChild(frag);
 		},

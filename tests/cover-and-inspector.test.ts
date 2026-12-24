@@ -15,6 +15,16 @@ import {
 } from '../src/core/CoverStudio';
 import { sampleDominantHexFromPixels } from '../src/core/CoverColorExtractor';
 import { Aggregator } from '../src/core/Aggregator';
+import {
+	buildPrefixOffsets,
+	computeCardGridColumns,
+	computeVirtualRange,
+	estimateCardRowHeight,
+} from '../src/ui/primitives/VirtualList';
+import {
+	buildTableGridTemplate,
+	resolveTableColumnWidth,
+} from '../src/views/records/VirtualTableRenderer';
 import { QueryEngine } from '../src/core/QueryEngine';
 import { SpaceIndex } from '../src/core/SpaceIndex';
 import { buildTypedPropertyOptions } from '../src/settings/spaces/SpacePropertyOptions';
@@ -343,5 +353,48 @@ describe('Shelf Spine Color Modes, Cover Sampling & Dynamic Row Packing', () => 
 		expect(groups).toHaveLength(1);
 		expect(groups[0].key).toBe('Yeditepe Yayınevi');
 		expect(groups[0].records).toHaveLength(3);
+	});
+});
+
+describe('Windowed VirtualList pure math helpers', () => {
+	it('computes exact prefix offsets and O(log N) visible ranges with overscan', () => {
+		const heights = [50, 300, 300, 300, 50, 300, 300, 300];
+		const offsets = buildPrefixOffsets(heights);
+		expect(offsets).toEqual([0, 50, 350, 650, 950, 1000, 1300, 1600, 1900]);
+
+		// Top of list (viewTop = 0, viewHeight = 500, overscan = 100 / 200) -> maxY = 700 -> rows 0..3
+		expect(computeVirtualRange(offsets, 0, 500, 100, 200)).toEqual({ start: 0, end: 3 });
+
+		// Deep jump straight to bottom (viewTop = 1400, viewHeight = 500, overscan = 100 / 100) -> minY = 1300 -> rows 6..7
+		expect(computeVirtualRange(offsets, 1400, 500, 100, 100)).toEqual({ start: 6, end: 7 });
+
+		// Empty list safety
+		expect(computeVirtualRange([0], 0, 500, 100, 100)).toEqual({ start: 0, end: -1 });
+	});
+
+	it('computes responsive card grid columns and realistic row height estimates', () => {
+		// 1200px width, 180px cardMin, 16px gap -> floor((1200 + 16) / 196) = 6 columns
+		expect(computeCardGridColumns(1200, 180, 16)).toBe(6);
+		expect(computeCardGridColumns(300, 180, 16)).toBe(1);
+
+		const hWithImg = estimateCardRowHeight(1200, 6, 1.4, true, 2, 16);
+		const hNoImg = estimateCardRowHeight(1200, 6, 1.4, false, 2, 16);
+		expect(hWithImg).toBeGreaterThan(hNoImg + 180);
+	});
+
+	it('builds Bases-style unified table column templates with type defaults and user resize overrides', () => {
+		const types = new Map([
+			['releaseDate', 'date' as const],
+			['developers', 'list' as const],
+			['played', 'boolean' as const],
+		]);
+		expect(resolveTableColumnWidth('__title__', 'text').minPx).toBe(240);
+		expect(resolveTableColumnWidth('played', 'boolean').minPx).toBe(92);
+		expect(resolveTableColumnWidth('developers', 'list', { developers: 310 })).toEqual({ minPx: 310, track: '310px' });
+
+		const tpl = buildTableGridTemplate(['__title__', 'releaseDate', 'developers', 'played'], types, { releaseDate: 150 });
+		expect(tpl.minWidthPx).toBe(240 + 150 + 210 + 92);
+		expect(tpl.gridTemplate).toContain('150px');
+		expect(tpl.gridTemplate).toContain('minmax(240px, 1.85fr)');
 	});
 });

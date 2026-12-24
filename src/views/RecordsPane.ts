@@ -20,6 +20,8 @@ import {
 	renderRuledTable,
 } from './records/RecordsRenderer';
 import { renderShelfView } from './records/ShelfRenderer';
+import { renderVirtualRecordsView, type VirtualRecordsController } from './records/VirtualRecordsRenderer';
+import { renderVirtualTableView } from './records/VirtualTableRenderer';
 import { applyRecordsCardVars, renderViewSwitcherButton } from './records/RecordsViewConfig';
 import {
 	renderFilterPopoverButton,
@@ -65,6 +67,8 @@ export class RecordsPane {
 	private collapsedGroups = new Set<string>();
 	private observers: { disconnect(): void }[] = [];
 	private searchRaf: number | null = null;
+	private liveRelayoutRaf: number | null = null;
+	private virtualController: VirtualRecordsController | null = null;
 	private rafWin: Window | null = null;
 	private resultsHostEl: HTMLElement | null = null;
 	private currentPage = 1;
@@ -86,6 +90,11 @@ export class RecordsPane {
 			(this.rafWin ?? window).cancelAnimationFrame(this.searchRaf);
 			this.searchRaf = null;
 		}
+		if (this.liveRelayoutRaf !== null) {
+			(this.rafWin ?? window).cancelAnimationFrame(this.liveRelayoutRaf);
+			this.liveRelayoutRaf = null;
+		}
+		this.virtualController = null;
 		this.rafWin = null;
 		this.resultsHostEl = null;
 	}
@@ -93,6 +102,7 @@ export class RecordsPane {
 	private clearObservers(): void {
 		for (const obs of this.observers) obs.disconnect();
 		this.observers = [];
+		this.virtualController = null;
 	}
 
 	/** Serendipity: opens the Filtered Random Picker modal for the currently filtered/searched Library pool. */
@@ -317,6 +327,14 @@ export class RecordsPane {
 
 		const applyLiveCardVars = (cardSize: number, aspectRatio: number, imageFit?: 'cover' | 'contain') => {
 			applyRecordsCardVars(this.resultsHostEl, activeView, cardSize, aspectRatio, imageFit);
+			if (this.virtualController) {
+				const win = this.rafWin ?? window;
+				if (this.liveRelayoutRaf !== null) win.cancelAnimationFrame(this.liveRelayoutRaf);
+				this.liveRelayoutRaf = win.requestAnimationFrame(() => {
+					this.liveRelayoutRaf = null;
+					this.virtualController?.relayout();
+				});
+			}
 		};
 
 		renderViewSwitcherButton({
@@ -500,8 +518,82 @@ export class RecordsPane {
 				}
 			}
 
-			const listWrap = resultsHost.createDiv(isGrouped ? 'bc-group-list' : '');
 			const registerObserver = (obs: { disconnect(): void }) => this.observers.push(obs);
+
+			// Unified Bases-Style Virtual Table View (flat, grouped, and paginated — single sticky header & aligned grid!)
+			if (activeView.layout === 'table') {
+				renderVirtualTableView({
+					parent: resultsHost,
+					space,
+					view: activeView,
+					items,
+					groups: displayGroups,
+					effectiveGroupBy,
+					collapsedGroups: this.collapsedGroups,
+					schema,
+					schemaTypes,
+					baseRecords: allRecords,
+					onOpenInspector: this.cb.onOpenInspector,
+					registerObserver,
+					onInlineEdit: handleInlineEdit,
+					onUpdateSummary: (prop: string, type: TableSummaryType | 'none') => {
+						if (!activeView.summaries) activeView.summaries = {};
+						activeView.summaries[prop] = type;
+						void saveAndRerender();
+					},
+					onToggleColumnSort: (prop: string) => {
+						const primary = activeView.sorts[0];
+						if (primary && primary.property === prop) {
+							if (primary.direction === 'asc') {
+								primary.direction = 'desc';
+							} else {
+								activeView.sorts.shift();
+							}
+						} else {
+							activeView.sorts = [{ id: uid('s'), property: prop, direction: 'asc' }];
+						}
+						this.currentPage = 1;
+						void saveAndRerender();
+					},
+					onResizeColumn: () => {
+						void this.cb.onSave(false);
+					},
+				});
+				if (isPaginated) {
+					renderPaginationBar({
+						parent: resultsHost,
+						currentPage: this.currentPage,
+						totalItems: paginationTotalItems,
+						pageSize,
+						onPageChange: (nextPage) => {
+							this.currentPage = nextPage;
+							renderResults(items, grouped);
+							const scroller = resultsHost.closest('.bc-workspace');
+							if (scroller) scroller.scrollTop = 0;
+						},
+					});
+				}
+				return;
+			}
+
+			// Windowed Virtual Scroll for Cards & Physical Shelf in Scroll mode (flat & grouped!)
+			if (!isPaginated && (activeView.layout === 'cards' || activeView.layout === 'shelf')) {
+				this.virtualController = renderVirtualRecordsView({
+					parent: resultsHost,
+					space,
+					view: activeView,
+					items,
+					groups: displayGroups,
+					effectiveGroupBy,
+					collapsedGroups: this.collapsedGroups,
+					spaceIndex,
+					onOpenInspector: this.cb.onOpenInspector,
+					registerObserver,
+				});
+				return;
+			}
+
+			const listWrap = resultsHost.createDiv(isGrouped ? 'bc-group-list' : '');
 
 			const mountGroupSection = (grp: { key: string; records: VaultRecord[]; totalInGroup?: number }) => {
 				const sec = listWrap.createDiv('bc-group-section');

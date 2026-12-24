@@ -295,6 +295,7 @@ export interface SavedBaseView {
 	visibleProperties: string[];   // Ordered visible columns / card fields
 	propertiesInitialized?: boolean; // Distinguishes untouched defaults from intentional Hide All ([])
 	summaries?: Record<string, TableSummaryType>;
+	columnWidths?: Record<string, number>; // Optional user-resized Table column widths in px
 }
 
 export interface DashboardTabConfig {

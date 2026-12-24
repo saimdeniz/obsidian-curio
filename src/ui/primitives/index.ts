@@ -8,6 +8,7 @@ export * from './ColorPicker';
 export * from './DatePicker';
 export * from './Suggester';
 export * from './BatchLoader';
+export * from './VirtualList';
 export * from './Icon';
 export * from './DragReorder';
 export * from './ChartTooltip';

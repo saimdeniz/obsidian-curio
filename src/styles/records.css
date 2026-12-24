@@ -297,6 +297,479 @@
 	gap: 16px;
 }
 
+/* Unified Windowed Virtual Scroll Stage (Obsidian Bases parity) */
+.bc-virt-stage {
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+	min-width: 0;
+}
+
+.bc-virt-stage.bc-shelf-stage {
+	gap: 0;
+}
+
+.bc-virt-spacer {
+	width: 100%;
+	height: var(--bc-virt-h, 0px);
+	flex: 0 0 auto;
+	pointer-events: none;
+}
+
+.bc-virt-items {
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+	min-width: 0;
+}
+
+.bc-virt-card-row {
+	display: grid;
+	grid-template-columns: repeat(var(--bc-virt-cols, 6), minmax(0, 1fr));
+	gap: 16px;
+	padding-bottom: 16px;
+	box-sizing: border-box;
+	contain: layout style;
+}
+
+.bc-virt-card-row .bc-card {
+	content-visibility: visible;
+	contain-intrinsic-size: auto;
+	contain: layout style paint;
+}
+
+.bc-virt-shelf-row {
+	content-visibility: visible;
+	contain-intrinsic-size: auto;
+	padding-bottom: 20px;
+	box-sizing: border-box;
+}
+
+.bc-virt-group-hdr-wrap {
+	padding: 14px 0 10px;
+	box-sizing: border-box;
+}
+
+.bc-virt-group-hdr-wrap.is-first {
+	padding-top: 0;
+}
+
+.bc-virt-stage.is-scrolling .bc-card,
+.bc-virt-stage.is-scrolling .bc-book-spine,
+.bc-virt-stage.is-scrolling .bc-game-spine,
+.bc-virt-stage.is-scrolling .bc-game-box,
+.bc-virt-stage.is-scrolling .bc-bt-row {
+	pointer-events: none;
+}
+
+/* ── Obsidian Bases-Grade Unified Virtual Table View ─────────────────────── */
+.bc-bt-shell {
+	width: 100%;
+	min-width: 0;
+	border: 1px solid var(--bc-border);
+	border-radius: var(--bc-radius);
+	background: color-mix(in srgb, var(--bc-surface) 90%, var(--bc-bg));
+	overflow: visible;
+}
+
+.bc-bt-scroll {
+	width: 100%;
+	overflow: visible;
+}
+
+.bc-bt-scroll.has-x-scroll {
+	overflow-x: auto;
+	overflow-y: visible;
+}
+
+.bc-bt-inner {
+	width: 100%;
+	min-width: max(100%, var(--bc-bt-min-w, 100%));
+	display: flex;
+	flex-direction: column;
+}
+
+/* Single Sticky Header Row */
+.bc-bt-head {
+	position: sticky;
+	top: -20px;
+	z-index: 6;
+	display: grid;
+	grid-template-columns: var(--bc-bt-grid);
+	height: 34px;
+	background: color-mix(in srgb, var(--bc-surface-elevated) 92%, var(--bc-surface));
+	border-bottom: 1px solid var(--bc-border-strong);
+	border-radius: var(--bc-radius) var(--bc-radius) 0 0;
+}
+
+.bc-bt-th {
+	position: relative;
+	display: flex;
+	align-items: center;
+	min-width: 0;
+	border-right: 1px solid color-mix(in srgb, var(--bc-border) 65%, transparent);
+}
+
+.bc-bt-th:last-child {
+	border-right: none;
+}
+
+.curio-root.curio-root button.bc-bt-th-btn,
+.bc-bt-th-static {
+	width: 100%;
+	height: 100%;
+	min-height: 0;
+	padding: 0 10px;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	background: transparent;
+	border: none;
+	border-radius: 0;
+	box-shadow: none;
+	color: var(--bc-ink-muted);
+	font-family: var(--bc-font-ui);
+	font-size: 12px;
+	font-weight: 500;
+	text-align: left;
+	min-width: 0;
+	cursor: pointer;
+	transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.bc-bt-th-static {
+	cursor: default;
+}
+
+.curio-root.curio-root button.bc-bt-th-btn:hover {
+	background: var(--bc-surface-subtle);
+	color: var(--bc-ink);
+}
+
+.curio-root.curio-root button.bc-bt-th-btn[data-sorted='true'] {
+	color: var(--bc-ink);
+}
+
+.bc-bt-th-type-ico {
+	color: var(--bc-ink-faint);
+	flex-shrink: 0;
+	opacity: 0.85;
+}
+
+.bc-bt-th-label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	min-width: 0;
+}
+
+.bc-bt-th-sort-ico {
+	flex-shrink: 0;
+	margin-left: auto;
+	transition: opacity 0.12s ease, color 0.12s ease;
+}
+
+.bc-bt-th-sort-ico.is-active {
+	color: var(--bc-accent);
+	opacity: 1;
+}
+
+.bc-bt-th-sort-ico.is-idle {
+	color: var(--bc-ink-faint);
+	opacity: 0;
+}
+
+.curio-root.curio-root button.bc-bt-th-btn:hover .bc-bt-th-sort-ico.is-idle {
+	opacity: 0.55;
+}
+
+.bc-bt-col-resizer {
+	position: absolute;
+	top: 0;
+	right: -3px;
+	width: 6px;
+	height: 100%;
+	cursor: col-resize;
+	z-index: 2;
+}
+
+.bc-bt-col-resizer:hover,
+.bc-bt-col-resizer.is-resizing {
+	background: color-mix(in srgb, var(--bc-accent) 60%, transparent);
+}
+
+/* Bases-Style Compact Inline Group Divider Row */
+.curio-root.curio-root button.bc-bt-group-row {
+	width: 100%;
+	height: 36px;
+	min-height: 36px;
+	padding: 0 10px;
+	margin: 0;
+	border: none;
+	border-top: 1px solid var(--bc-border-strong);
+	border-bottom: 1px solid var(--bc-border);
+	border-radius: 0;
+	background: color-mix(in srgb, var(--bc-surface-subtle) 86%, var(--bc-bg));
+	color: var(--bc-ink);
+	font-family: var(--bc-font-ui);
+	font-size: 12px;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	text-align: left;
+	cursor: pointer;
+	box-shadow: none;
+	transition: background-color 0.12s ease;
+}
+
+.curio-root.curio-root button.bc-bt-group-row.is-first {
+	border-top: none;
+}
+
+.curio-root.curio-root button.bc-bt-group-row:hover {
+	background: var(--bc-surface-elevated);
+}
+
+.bc-bt-group-chev {
+	color: var(--bc-ink-faint);
+	flex-shrink: 0;
+}
+
+.bc-bt-group-prop {
+	color: var(--bc-ink-faint);
+	font-weight: 400;
+	font-size: 11.5px;
+}
+
+.bc-bt-group-val {
+	color: var(--bc-ink);
+	font-weight: 600;
+	font-size: 12.5px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.bc-bt-group-cnt {
+	margin-left: auto;
+	font-size: 11px;
+	color: var(--bc-ink-faint);
+	padding: 1px 6px;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--bc-surface-elevated) 75%, transparent);
+	border: 1px solid var(--bc-border);
+	flex-shrink: 0;
+}
+
+/* Crisp Spreadsheet Data Row */
+.bc-bt-row {
+	display: grid;
+	grid-template-columns: var(--bc-bt-grid);
+	height: 34px;
+	border-bottom: 1px solid color-mix(in srgb, var(--bc-border) 72%, transparent);
+	background: transparent;
+	cursor: pointer;
+	box-sizing: border-box;
+	contain: layout style;
+}
+
+.bc-bt-row:hover {
+	background: color-mix(in srgb, var(--bc-surface-elevated) 78%, var(--bc-accent-soft));
+}
+
+.bc-bt-cell {
+	display: flex;
+	align-items: center;
+	padding: 0 10px;
+	min-width: 0;
+	height: 100%;
+	border-right: 1px solid color-mix(in srgb, var(--bc-border) 48%, transparent);
+	font-family: var(--bc-font-ui);
+	font-size: 12.5px;
+	color: var(--bc-ink-muted);
+	overflow: hidden;
+}
+
+.bc-bt-cell:last-child {
+	border-right: none;
+}
+
+.bc-bt-cell.is-title {
+	color: var(--bc-ink);
+	font-weight: 500;
+}
+
+.bc-bt-cell.is-tabular {
+	font-variant-numeric: tabular-nums;
+}
+
+.bc-bt-cell.is-editable {
+	cursor: text;
+}
+
+.bc-bt-cell.is-bool.is-editable {
+	cursor: pointer;
+}
+
+.bc-bt-title-txt,
+.bc-bt-val {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	min-width: 0;
+}
+
+.bc-bt-val.is-formula {
+	color: var(--bc-accent);
+	font-family: var(--bc-font-mono);
+	font-size: 11.5px;
+}
+
+/* Compact Obsidian Bases-style List Tag Chips */
+.bc-bt-chips {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+	overflow: hidden;
+}
+
+.bc-bt-chip {
+	display: inline-flex;
+	align-items: center;
+	max-width: 150px;
+	height: 20px;
+	padding: 0 6px;
+	border-radius: 4px;
+	background: color-mix(in srgb, var(--bc-surface-elevated) 84%, transparent);
+	border: 1px solid color-mix(in srgb, var(--bc-border-strong) 70%, transparent);
+	color: var(--bc-ink-muted);
+	font-size: 11.5px;
+	line-height: 1;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	flex-shrink: 1;
+}
+
+.bc-bt-chip.is-more {
+	flex-shrink: 0;
+	font-family: var(--bc-font-mono);
+	font-size: 10.5px;
+	color: var(--bc-ink-faint);
+	padding: 0 5px;
+}
+
+/* 1-Click Boolean Checkbox Indicator */
+.bc-bt-bool {
+	width: 15px;
+	height: 15px;
+	border-radius: 3px;
+	border: 1px solid var(--bc-border-strong);
+	background: var(--bc-bg);
+	color: var(--bc-accent-fg, #ffffff);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.bc-bt-bool.is-checked {
+	background: var(--bc-accent);
+	border-color: var(--bc-accent);
+}
+
+/* Inline Cell Editor Input */
+.bc-bt-cell.is-editing {
+	padding: 2px 4px;
+	background: var(--bc-surface-elevated);
+	box-shadow: inset 0 0 0 1.5px var(--bc-accent);
+}
+
+.curio-root input.bc-bt-inline-input {
+	width: 100%;
+	height: 26px;
+	min-height: 26px;
+	padding: 0 6px;
+	border: none;
+	border-radius: 2px;
+	background: transparent;
+	color: var(--bc-ink);
+	font-family: var(--bc-font-ui);
+	font-size: 12.5px;
+	box-shadow: none;
+	outline: none;
+}
+
+.curio-root input.bc-bt-inline-input.is-invalid {
+	box-shadow: inset 0 0 0 1.5px var(--bc-danger);
+}
+
+/* Single Unified Bottom Summaries Bar */
+.bc-bt-foot {
+	display: grid;
+	grid-template-columns: var(--bc-bt-grid);
+	height: 34px;
+	border-top: 1px solid var(--bc-border-strong);
+	background: color-mix(in srgb, var(--bc-surface-subtle) 92%, var(--bc-surface));
+	border-radius: 0 0 var(--bc-radius) var(--bc-radius);
+}
+
+.bc-bt-fcell {
+	display: flex;
+	align-items: center;
+	padding: 0 8px;
+	min-width: 0;
+	border-right: 1px solid color-mix(in srgb, var(--bc-border) 48%, transparent);
+}
+
+.bc-bt-fcell:last-child {
+	border-right: none;
+}
+
+.bc-bt-fcount {
+	font-size: 11px;
+	color: var(--bc-ink-faint);
+	padding-left: 2px;
+	white-space: nowrap;
+}
+
+.curio-root.curio-root button.bc-bt-sum-btn {
+	max-width: 100%;
+	height: 24px;
+	min-height: 24px;
+	padding: 0 6px;
+	border: 1px solid transparent;
+	border-radius: var(--bc-radius);
+	background: transparent;
+	color: var(--bc-ink-muted);
+	font-size: 11px;
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	cursor: pointer;
+	box-shadow: none;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.curio-root.curio-root button.bc-bt-sum-btn.is-empty {
+	color: var(--bc-ink-faint);
+}
+
+.curio-root.curio-root button.bc-bt-sum-btn:hover {
+	background: var(--bc-surface-elevated);
+	border-color: var(--bc-border);
+	color: var(--bc-ink);
+}
+
+.bc-bt-sum-chev {
+	opacity: 0.65;
+	flex-shrink: 0;
+}
+
 .bc-card {
 	position: relative;
 	border: 1px solid var(--bc-border);

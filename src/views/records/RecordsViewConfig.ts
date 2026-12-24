@@ -25,6 +25,7 @@ function cloneBaseView(src: SavedBaseView): SavedBaseView {
 		visibleProperties: [...src.visibleProperties],
 		propertiesInitialized: src.propertiesInitialized ?? true,
 		summaries: src.summaries ? { ...src.summaries } : {},
+		...(src.columnWidths ? { columnWidths: { ...src.columnWidths } } : {}),
 	};
 }
 

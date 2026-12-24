@@ -1,4 +1,4 @@
-import type { SavedBaseView, ShelfViewMode, SpaceConfig, VaultRecord } from '../../types';
+import type { SavedBaseView, ShelfSpineColorMode, ShelfViewMode, SpaceConfig, VaultRecord } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { FormulaEngine } from '../../core/FormulaEngine';
 import { toFiniteNumber } from '../../core/DateUtils';
@@ -23,6 +23,23 @@ export interface ShelfRenderParams {
 	spaceIndex: SpaceIndex;
 	onOpenInspector: (space: SpaceConfig, records: VaultRecord[], filePath: string) => void;
 	registerObserver: (obs: { disconnect(): void }) => void;
+}
+
+export interface ShelfRowRenderContext {
+	space: SpaceConfig;
+	view: SavedBaseView;
+	allSorted: VaultRecord[];
+	spaceIndex: SpaceIndex;
+	onOpenInspector: (space: SpaceConfig, records: VaultRecord[], filePath: string) => void;
+	mode: ShelfViewMode;
+	thickProp: string;
+	stripeProp: string;
+	colorProp: string;
+	spineColorMode: ShelfSpineColorMode;
+	showTitle: boolean;
+	imgProp: string;
+	thickByPath: Map<string, number | null>;
+	widthByPath: Map<string, number>;
 }
 
 function extractFirstString(raw: unknown): string {
@@ -61,25 +78,16 @@ function measureShelfWidth(shelfRoot: HTMLElement, parent: HTMLElement): number 
 	return Math.max(240, w - 30);
 }
 
-/**
- * 60fps Physical Shelf View (Library 3rd layout mode alongside Cards & Table):
- * - Packs items dynamically to the live container width (and re-packs cleanly on panel/window resize)
- *   with CSS `content-visibility: auto` and `contain: layout style paint`.
- * - Supports 3 Spine Color Modes: Editorial Palette (per-record or grouped by property),
- *   Cover Dominant Color (lazy cached 16x16 canvas extraction), and Top Band with subtle tone variation.
- */
-export function renderShelfView(params: ShelfRenderParams): void {
-	const {
-		parent,
-		space,
-		view,
-		items,
-		allSorted,
-		spaceIndex,
-		onOpenInspector,
-		registerObserver,
-	} = params;
-
+/** Precomputes thickness ranges & spine widths once for a Space shelf pass (shared by Virtual & Paginated Shelf). */
+export function createShelfRowContext(params: {
+	space: SpaceConfig;
+	view: SavedBaseView;
+	items: VaultRecord[];
+	allSorted: VaultRecord[];
+	spaceIndex: SpaceIndex;
+	onOpenInspector: (space: SpaceConfig, records: VaultRecord[], filePath: string) => void;
+}): ShelfRowRenderContext {
+	const { space, view, items, allSorted, spaceIndex, onOpenInspector } = params;
 	const shelfCfg = space.coverStudio?.shelf;
 	const mode: ShelfViewMode = view.shelfMode ?? shelfCfg?.mode ?? 'bookshelf';
 	const thickProp = shelfCfg?.thicknessProperty?.trim() || '';
@@ -112,13 +120,61 @@ export function renderShelfView(params: ShelfRenderParams): void {
 		}
 	}
 
-	const shelfRoot = parent.createDiv(`bc-shelf-stage bc-shelf-mode-${mode}`);
-	let innerObservers: IntersectionObserver[] = [];
-
-	const clearInnerObservers = () => {
-		for (const o of innerObservers) o.disconnect();
-		innerObservers = [];
+	return {
+		space,
+		view,
+		allSorted,
+		spaceIndex,
+		onOpenInspector,
+		mode,
+		thickProp,
+		stripeProp,
+		colorProp,
+		spineColorMode,
+		showTitle,
+		imgProp,
+		thickByPath,
+		widthByPath,
 	};
+}
+
+/** Packs records into shelf rows matching the active shelf mode and available row width. */
+export function packRecordsForShelfMode(
+	ctx: ShelfRowRenderContext,
+	items: VaultRecord[],
+	availRowWidth: number,
+): VaultRecord[][] {
+	if (ctx.mode === 'gameshelf_box') {
+		const boxW = Math.max(120, ctx.view.cardSize || 168);
+		const boxPerRow = Math.max(3, Math.min(12, Math.floor((availRowWidth + 14) / (boxW + 14))));
+		const rows: VaultRecord[][] = [];
+		for (let i = 0; i < items.length; i += boxPerRow) {
+			rows.push(items.slice(i, i + boxPerRow));
+		}
+		return rows;
+	}
+	if (ctx.mode === 'bookshelf') {
+		return packShelfRows(items, availRowWidth, r => ctx.widthByPath.get(r.filePath) ?? 38, 4);
+	}
+	return packShelfRows(items, availRowWidth, () => 34, 4);
+}
+
+/** Builds a single physical `.bc-shelf-row-wrap` DOM element (shared by Virtual & Paginated Shelf). */
+export function renderShelfRowElement(ctx: ShelfRowRenderContext, rowItems: VaultRecord[]): HTMLElement {
+	const {
+		space,
+		allSorted,
+		spaceIndex,
+		onOpenInspector,
+		mode,
+		stripeProp,
+		colorProp,
+		spineColorMode,
+		showTitle,
+		imgProp,
+		thickByPath,
+		widthByPath,
+	} = ctx;
 
 	const resolveRecordSpineColor = (
 		rec: VaultRecord,
@@ -146,24 +202,169 @@ export function renderShelfView(params: ShelfRenderParams): void {
 		};
 	};
 
+	const rowWrap = createDiv('bc-shelf-row-wrap');
+	const rowEl = rowWrap.createDiv('bc-shelf-row');
+
+	for (let i = 0; i < rowItems.length; i++) {
+		const rec = rowItems[i];
+		const stripeRaw = stripeProp ? extractFirstString(FormulaEngine.getRecordValue(rec, stripeProp, space.formulas)) : '';
+		const brand = stripeRaw ? resolveStripeBrand(stripeRaw, space.coverStudio, spaceIndex, stripeProp) : null;
+		const rawImg = imgProp && (mode === 'gameshelf_box' || spineColorMode === 'cover')
+			? FormulaEngine.getRecordValue(rec, imgProp, space.formulas)
+			: null;
+		const coverSrc = rawImg ? spaceIndex.resolveImageSrc(rawImg) : null;
+
+		if (mode === 'bookshelf') {
+			const spine = rowEl.createEl('button', {
+				type: 'button',
+				cls: 'bc-book-spine',
+				attr: { title: stripeRaw ? `${rec.title} · ${stripeRaw}` : rec.title },
+			});
+			const thickNum = thickByPath.get(rec.filePath) ?? null;
+			const wPx = widthByPath.get(rec.filePath) ?? 38;
+			const hPx = 196 + ((Math.abs(rec.title.length * 13 + i * 7) % 6) * 5);
+
+			const { resolved, needsCoverExtract } = resolveRecordSpineColor(rec, brand?.color, coverSrc);
+			spine.style.setProperty('--bc-spine-w', `${wPx}px`);
+			spine.style.setProperty('--bc-spine-h', `${hPx}px`);
+			spine.style.setProperty('--bc-spine-bg', resolved.bg);
+			spine.style.setProperty('--bc-spine-ink', resolved.ink);
+
+			if (needsCoverExtract && coverSrc) {
+				void extractCoverDominantColor(coverSrc, () => spine.isConnected).then((hex) => {
+					if (!hex || !spine.isConnected) return;
+					spine.style.setProperty('--bc-spine-bg', hex);
+					spine.style.setProperty('--bc-spine-ink', contrastInkForHex(hex));
+				});
+			}
+
+			if (brand && spineColorMode !== 'stripe') {
+				const tagBand = spine.createDiv('bc-book-stripe-tag');
+				tagBand.style.setProperty('--bc-band-bg', brand.color);
+			} else {
+				spine.createDiv('bc-book-rib');
+			}
+			if (showTitle) {
+				spine.createSpan({ text: rec.title, cls: 'bc-spine-title' });
+			}
+			if (thickNum !== null && thickNum > 0) {
+				spine.createSpan({ text: String(Math.round(thickNum)), cls: 'bc-spine-foot bc-mono' });
+			} else {
+				spine.createDiv('bc-book-rib bc-book-rib-foot');
+			}
+			spine.onclick = () => onOpenInspector(space, allSorted, rec.filePath);
+		} else if (mode === 'gameshelf_spine') {
+			const gSpine = rowEl.createEl('button', {
+				type: 'button',
+				cls: 'bc-game-spine',
+				attr: { title: stripeRaw ? `${rec.title} · ${stripeRaw}` : rec.title },
+			});
+			const { resolved, needsCoverExtract } = resolveRecordSpineColor(rec, brand?.color, coverSrc);
+			const bandColor = brand?.color ?? resolved.bg;
+			const bandInk = brand?.ink ?? resolved.ink;
+			gSpine.style.setProperty('--bc-band-bg', bandColor);
+			gSpine.style.setProperty('--bc-band-ink', bandInk);
+			gSpine.style.setProperty('--bc-spine-tint', resolved.bg);
+
+			if (needsCoverExtract && coverSrc) {
+				void extractCoverDominantColor(coverSrc, () => gSpine.isConnected).then((hex) => {
+					if (!hex || !gSpine.isConnected) return;
+					gSpine.style.setProperty('--bc-spine-tint', hex);
+					if (!brand) {
+						gSpine.style.setProperty('--bc-band-bg', hex);
+						gSpine.style.setProperty('--bc-band-ink', contrastInkForHex(hex));
+					}
+				});
+			}
+
+			const topBand = gSpine.createDiv('bc-game-spine-band bc-mono');
+			if (brand?.logo?.kind === 'image') {
+				topBand.createEl('img', {
+					cls: 'bc-shelf-spine-logo',
+					attr: { loading: 'lazy', decoding: 'async', alt: brand.logo.label, src: brand.logo.src },
+				});
+			} else if (brand?.logo?.kind === 'icon') {
+				createIcon(topBand, brand.logo.icon, 13);
+			} else {
+				topBand.setText(brand?.short || '•');
+			}
+
+			const mid = gSpine.createDiv('bc-game-spine-body');
+			if (showTitle) {
+				mid.createSpan({ text: rec.title, cls: 'bc-spine-title' });
+			}
+			gSpine.createDiv('bc-game-spine-foot');
+			gSpine.onclick = () => onOpenInspector(space, allSorted, rec.filePath);
+		} else {
+			const box = rowEl.createEl('article', {
+				cls: 'bc-game-box',
+				attr: { title: rec.title },
+			});
+			box.onclick = () => onOpenInspector(space, allSorted, rec.filePath);
+
+			if (stripeRaw && brand) {
+				const hdr = box.createDiv('bc-game-box-hdr bc-mono');
+				hdr.style.setProperty('--bc-band-bg', brand.color);
+				hdr.style.setProperty('--bc-band-ink', brand.ink);
+				if (brand.logo?.kind === 'image') {
+					hdr.createEl('img', {
+						cls: 'bc-shelf-box-logo',
+						attr: { loading: 'lazy', decoding: 'async', alt: brand.logo.label, src: brand.logo.src },
+					});
+				} else if (brand.logo?.kind === 'icon') {
+					createIcon(hdr, brand.logo.icon, 12);
+				}
+				hdr.createSpan({ text: stripeRaw });
+			}
+
+			const cover = box.createDiv('bc-game-box-cover');
+			if (coverSrc) {
+				cover.createEl('img', {
+					cls: 'bc-game-box-img',
+					attr: { loading: 'lazy', decoding: 'async', alt: rec.title, src: coverSrc },
+				});
+			} else {
+				cover.createDiv({ text: rec.title, cls: 'bc-game-box-fallback' });
+			}
+			renderCoverStudioOverlays(cover, rec, space, spaceIndex);
+			box.createDiv({ text: rec.title, cls: 'bc-game-box-title' });
+		}
+	}
+
+	rowWrap.createDiv('bc-shelf-ledge');
+	return rowWrap;
+}
+
+/**
+ * Physical Shelf View renderer for paginated mode (Scroll mode uses VirtualRecordsRenderer
+ * for O(1) windowed DOM count across 3,000+ records and grouped shelves).
+ */
+export function renderShelfView(params: ShelfRenderParams): void {
+	const {
+		parent,
+		space,
+		view,
+		items,
+		allSorted,
+		spaceIndex,
+		onOpenInspector,
+		registerObserver,
+	} = params;
+
+	const ctx = createShelfRowContext({ space, view, items, allSorted, spaceIndex, onOpenInspector });
+	const shelfRoot = parent.createDiv(`bc-shelf-stage bc-shelf-mode-${ctx.mode}`);
+	let innerObservers: IntersectionObserver[] = [];
+
+	const clearInnerObservers = () => {
+		for (const o of innerObservers) o.disconnect();
+		innerObservers = [];
+	};
+
 	const mountRowsForWidth = (availRowWidth: number) => {
 		clearInnerObservers();
 		shelfRoot.empty();
 
-		let rows: VaultRecord[][];
-		if (mode === 'gameshelf_box') {
-			const boxW = Math.max(120, view.cardSize || 168);
-			const boxPerRow = Math.max(3, Math.min(12, Math.floor((availRowWidth + 14) / (boxW + 14))));
-			rows = [];
-			for (let i = 0; i < items.length; i += boxPerRow) {
-				rows.push(items.slice(i, i + boxPerRow));
-			}
-		} else if (mode === 'bookshelf') {
-			rows = packShelfRows(items, availRowWidth, r => widthByPath.get(r.filePath) ?? 38, 4);
-		} else {
-			rows = packShelfRows(items, availRowWidth, () => 34, 4);
-		}
-
+		const rows = packRecordsForShelfMode(ctx, items, availRowWidth);
 		attachBatchLoader({
 			parent: shelfRoot,
 			total: rows.length,
@@ -176,138 +377,7 @@ export function renderShelfView(params: ShelfRenderParams): void {
 			onRenderBatch: (startRow, endRow) => {
 				const frag = createFragment();
 				for (let rIdx = startRow; rIdx < endRow; rIdx++) {
-					const rowItems = rows[rIdx];
-					const rowWrap = createDiv('bc-shelf-row-wrap');
-					const rowEl = rowWrap.createDiv('bc-shelf-row');
-
-					for (let i = 0; i < rowItems.length; i++) {
-						const rec = rowItems[i];
-						const stripeRaw = stripeProp ? extractFirstString(FormulaEngine.getRecordValue(rec, stripeProp, space.formulas)) : '';
-						const brand = stripeRaw ? resolveStripeBrand(stripeRaw, space.coverStudio, spaceIndex, stripeProp) : null;
-						const rawImg = imgProp && (mode === 'gameshelf_box' || spineColorMode === 'cover')
-							? FormulaEngine.getRecordValue(rec, imgProp, space.formulas)
-							: null;
-						const coverSrc = rawImg ? spaceIndex.resolveImageSrc(rawImg) : null;
-
-						if (mode === 'bookshelf') {
-							const spine = rowEl.createEl('button', {
-								type: 'button',
-								cls: 'bc-book-spine',
-								attr: { title: stripeRaw ? `${rec.title} · ${stripeRaw}` : rec.title },
-							});
-							const thickNum = thickByPath.get(rec.filePath) ?? null;
-							const wPx = widthByPath.get(rec.filePath) ?? 38;
-							const hPx = 196 + ((Math.abs(rec.title.length * 13 + i * 7) % 6) * 5);
-
-							const { resolved, needsCoverExtract } = resolveRecordSpineColor(rec, brand?.color, coverSrc);
-							spine.style.setProperty('--bc-spine-w', `${wPx}px`);
-							spine.style.setProperty('--bc-spine-h', `${hPx}px`);
-							spine.style.setProperty('--bc-spine-bg', resolved.bg);
-							spine.style.setProperty('--bc-spine-ink', resolved.ink);
-
-							if (needsCoverExtract && coverSrc) {
-								void extractCoverDominantColor(coverSrc, () => spine.isConnected).then((hex) => {
-									if (!hex || !spine.isConnected) return;
-									spine.style.setProperty('--bc-spine-bg', hex);
-									spine.style.setProperty('--bc-spine-ink', contrastInkForHex(hex));
-								});
-							}
-
-							if (brand && spineColorMode !== 'stripe') {
-								const tagBand = spine.createDiv('bc-book-stripe-tag');
-								tagBand.style.setProperty('--bc-band-bg', brand.color);
-							} else {
-								spine.createDiv('bc-book-rib');
-							}
-							if (showTitle) {
-								spine.createSpan({ text: rec.title, cls: 'bc-spine-title' });
-							}
-							if (thickNum !== null && thickNum > 0) {
-								spine.createSpan({ text: String(Math.round(thickNum)), cls: 'bc-spine-foot bc-mono' });
-							} else {
-								spine.createDiv('bc-book-rib bc-book-rib-foot');
-							}
-							spine.onclick = () => onOpenInspector(space, allSorted, rec.filePath);
-						} else if (mode === 'gameshelf_spine') {
-							const gSpine = rowEl.createEl('button', {
-								type: 'button',
-								cls: 'bc-game-spine',
-								attr: { title: stripeRaw ? `${rec.title} · ${stripeRaw}` : rec.title },
-							});
-							const { resolved, needsCoverExtract } = resolveRecordSpineColor(rec, brand?.color, coverSrc);
-							const bandColor = brand?.color ?? resolved.bg;
-							const bandInk = brand?.ink ?? resolved.ink;
-							gSpine.style.setProperty('--bc-band-bg', bandColor);
-							gSpine.style.setProperty('--bc-band-ink', bandInk);
-							gSpine.style.setProperty('--bc-spine-tint', resolved.bg);
-
-							if (needsCoverExtract && coverSrc) {
-								void extractCoverDominantColor(coverSrc, () => gSpine.isConnected).then((hex) => {
-									if (!hex || !gSpine.isConnected) return;
-									gSpine.style.setProperty('--bc-spine-tint', hex);
-									if (!brand) {
-										gSpine.style.setProperty('--bc-band-bg', hex);
-										gSpine.style.setProperty('--bc-band-ink', contrastInkForHex(hex));
-									}
-								});
-							}
-
-							const topBand = gSpine.createDiv('bc-game-spine-band bc-mono');
-							if (brand?.logo?.kind === 'image') {
-								topBand.createEl('img', {
-									cls: 'bc-shelf-spine-logo',
-									attr: { loading: 'lazy', decoding: 'async', alt: brand.logo.label, src: brand.logo.src },
-								});
-							} else if (brand?.logo?.kind === 'icon') {
-								createIcon(topBand, brand.logo.icon, 13);
-							} else {
-								topBand.setText(brand?.short || '•');
-							}
-
-							const mid = gSpine.createDiv('bc-game-spine-body');
-							if (showTitle) {
-								mid.createSpan({ text: rec.title, cls: 'bc-spine-title' });
-							}
-							gSpine.createDiv('bc-game-spine-foot');
-							gSpine.onclick = () => onOpenInspector(space, allSorted, rec.filePath);
-						} else {
-							const box = rowEl.createEl('article', {
-								cls: 'bc-game-box',
-								attr: { title: rec.title },
-							});
-							box.onclick = () => onOpenInspector(space, allSorted, rec.filePath);
-
-							if (stripeRaw && brand) {
-								const hdr = box.createDiv('bc-game-box-hdr bc-mono');
-								hdr.style.setProperty('--bc-band-bg', brand.color);
-								hdr.style.setProperty('--bc-band-ink', brand.ink);
-								if (brand.logo?.kind === 'image') {
-									hdr.createEl('img', {
-										cls: 'bc-shelf-box-logo',
-										attr: { loading: 'lazy', decoding: 'async', alt: brand.logo.label, src: brand.logo.src },
-									});
-								} else if (brand.logo?.kind === 'icon') {
-									createIcon(hdr, brand.logo.icon, 12);
-								}
-								hdr.createSpan({ text: stripeRaw });
-							}
-
-							const cover = box.createDiv('bc-game-box-cover');
-							if (coverSrc) {
-								cover.createEl('img', {
-									cls: 'bc-game-box-img',
-									attr: { loading: 'lazy', decoding: 'async', alt: rec.title, src: coverSrc },
-								});
-							} else {
-								cover.createDiv({ text: rec.title, cls: 'bc-game-box-fallback' });
-							}
-							renderCoverStudioOverlays(cover, rec, space, spaceIndex);
-							box.createDiv({ text: rec.title, cls: 'bc-game-box-title' });
-						}
-					}
-
-					rowWrap.createDiv('bc-shelf-ledge');
-					frag.appendChild(rowWrap);
+					frag.appendChild(renderShelfRowElement(ctx, rows[rIdx]));
 				}
 				shelfRoot.appendChild(frag);
 			},
@@ -317,7 +387,6 @@ export function renderShelfView(params: ShelfRenderParams): void {
 	let lastAvailWidth = measureShelfWidth(shelfRoot, parent);
 	mountRowsForWidth(lastAvailWidth);
 
-	// Re-pack shelf rows smoothly when window or Side Inspector resizes (skip tiny single-row groups)
 	const win = parent.ownerDocument.defaultView ?? window;
 	if (items.length > 6 && typeof win.ResizeObserver === 'function') {
 		let resizeRaf: number | null = null;
