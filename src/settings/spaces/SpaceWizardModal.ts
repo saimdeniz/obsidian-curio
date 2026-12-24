@@ -19,6 +19,7 @@ import { createEditorialModal } from '../../ui/primitives/ModalShell';
 import { t } from '../../i18n';
 import { createEmptySpace, uid } from '../SettingsRenderer';
 import { getVaultFolders, getVaultPropertyKeys, getVaultPropertyValues, getVaultTags } from '../VaultSuggester';
+import { buildTypedPropertyOptions } from './SpacePropertyOptions';
 
 const WIZARD_DRAFT_ID = '__bc_wizard_draft__';
 const LIVE_COUNT_DEBOUNCE_MS = 180;
@@ -502,9 +503,9 @@ export function openSpaceWizardModal(params: SpaceWizardModalParams): void {
 			}
 
 			const noteProps = schema.filter(p => p.kind === 'note');
-			const dateProps = schema.filter(p => p.type === 'date');
+			const dateOpts = buildTypedPropertyOptions(schema, 'date', { includeFileProps: true });
 			const textProps = noteProps.filter(p => p.type === 'text');
-			const numProps = noteProps.filter(p => p.type === 'number');
+			const numOpts = buildTypedPropertyOptions(noteProps, 'number');
 
 			const summaryBar = body.createDiv('bc-settings-banner');
 			summaryBar.classList.add('bc-s-48');
@@ -523,9 +524,9 @@ export function openSpaceWizardModal(params: SpaceWizardModalParams): void {
 				parent: colPrimary,
 				fullWidth: true,
 				mono: true,
-				searchable: dateProps.length > 6,
+				searchable: dateOpts.length > 6,
 				value: roles.primaryDate,
-				options: [{ value: '', label: t('none') }, ...dateProps.map(p => ({ value: p.key, label: p.key, meta: p.kind }))],
+				options: [{ value: '', label: t('none') }, ...dateOpts],
 				onChange: (v) => { roles.primaryDate = v; },
 			});
 
@@ -552,9 +553,9 @@ export function openSpaceWizardModal(params: SpaceWizardModalParams): void {
 				parent: colStart,
 				fullWidth: true,
 				mono: true,
-				searchable: dateProps.length > 6,
+				searchable: dateOpts.length > 6,
 				value: roles.diaryStartDate,
-				options: [{ value: '', label: t('none') }, ...dateProps.map(p => ({ value: p.key, label: p.key, meta: p.kind }))],
+				options: [{ value: '', label: t('none') }, ...dateOpts],
 				onChange: (v) => { roles.diaryStartDate = v; },
 			});
 
@@ -564,9 +565,9 @@ export function openSpaceWizardModal(params: SpaceWizardModalParams): void {
 				parent: colEnd,
 				fullWidth: true,
 				mono: true,
-				searchable: dateProps.length > 6,
+				searchable: dateOpts.length > 6,
 				value: roles.diaryEndDate,
-				options: [{ value: '', label: t('none') }, ...dateProps.map(p => ({ value: p.key, label: p.key, meta: p.kind }))],
+				options: [{ value: '', label: t('none') }, ...dateOpts],
 				onChange: (v) => { roles.diaryEndDate = v; },
 			});
 
@@ -576,12 +577,9 @@ export function openSpaceWizardModal(params: SpaceWizardModalParams): void {
 				parent: colRating,
 				fullWidth: true,
 				mono: true,
-				searchable: numProps.length > 6,
+				searchable: numOpts.length > 6,
 				value: roles.diaryRatingField,
-				options: [
-					{ value: '', label: t('none') },
-					...numProps.map(p => ({ value: p.key, label: p.key, meta: `${Math.round(p.coverage * 100)}%` })),
-				],
+				options: [{ value: '', label: t('none') }, ...numOpts],
 				onChange: (v) => { roles.diaryRatingField = v; },
 			});
 

@@ -1,6 +1,7 @@
 import type { PropertyDescriptor, SpaceConfig } from '../types';
 import { numberFormatFromPreset, numberFormatToPreset } from '../core/NumberFormat';
 import { createEditorialDropdown, createIcon } from '../ui/primitives';
+import { buildTypedPropertyOptions } from './spaces/SpacePropertyOptions';
 import { t } from '../i18n';
 
 /**
@@ -15,17 +16,17 @@ export function renderSpacePropertyFormats(params: {
 	rerender: () => void;
 }): void {
 	const { parent, space, noteProps, onSave, rerender } = params;
-	const numProps = noteProps.filter(p => p.type === 'number');
+	const numOptions = buildTypedPropertyOptions(noteProps, 'number');
 	const entries = Object.entries(space.propertyFormats ?? {});
 
-	if (!numProps.length && !entries.length) return;
+	if (!numOptions.length && !entries.length) return;
 
 	const block = parent.createDiv('bc-fmt-block');
 
 	const head = block.createDiv('bc-fmt-head');
 	head.createSpan({ text: t('set_prop_formats'), cls: 'bc-fmt-title bc-mono' });
 
-	const unconfigured = numProps.filter(p => !space.propertyFormats?.[p.key]);
+	const unconfigured = numOptions.filter(o => !space.propertyFormats?.[o.value]);
 	if (unconfigured.length > 0) {
 		const dd = createEditorialDropdown({
 			parent: head,
@@ -35,7 +36,14 @@ export function renderSpacePropertyFormats(params: {
 			searchable: unconfigured.length > 6,
 			value: '',
 			placeholder: t('set_prop_format_add'),
-			options: unconfigured.map(p => ({ value: p.key, label: p.key, meta: `${Math.round(p.coverage * 100)}%` })),
+			options: unconfigured.map(o => {
+				const desc = noteProps.find(p => p.key === o.value);
+				return {
+					value: o.value,
+					label: o.label,
+					meta: o.meta ?? (desc ? `${Math.round(desc.coverage * 100)}%` : undefined),
+				};
+			}),
 			onChange: async (key) => {
 				if (!key) return;
 				if (!space.propertyFormats) space.propertyFormats = {};

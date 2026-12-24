@@ -63,7 +63,7 @@ export class RecordsPane {
 	private transientFilter: DrilldownFilterWithGroups | null = null;
 	private allowGroupDuringDrill = false;
 	private collapsedGroups = new Set<string>();
-	private observers: IntersectionObserver[] = [];
+	private observers: { disconnect(): void }[] = [];
 	private searchRaf: number | null = null;
 	private rafWin: Window | null = null;
 	private resultsHostEl: HTMLElement | null = null;
@@ -501,13 +501,14 @@ export class RecordsPane {
 			}
 
 			const listWrap = resultsHost.createDiv(isGrouped ? 'bc-group-list' : '');
-			const registerObserver = (obs: IntersectionObserver) => this.observers.push(obs);
+			const registerObserver = (obs: { disconnect(): void }) => this.observers.push(obs);
 
 			const mountGroupSection = (grp: { key: string; records: VaultRecord[]; totalInGroup?: number }) => {
 				const sec = listWrap.createDiv('bc-group-section');
 				const groupKey = `${activeView.id}|${effectiveGroupBy?.property ?? ''}|${grp.key}`;
-				const bodyHost = createDiv();
-				bodyHost.className = 'bc-group-body';
+				const ghSlot = isGrouped ? sec.createDiv('bc-group-hdr-slot') : null;
+				// Attach bodyHost to live DOM BEFORE rendering so ShelfRenderer measures true container width
+				const bodyHost = sec.createDiv('bc-group-body');
 
 				const renderGroupBody = () => {
 					bodyHost.empty();
@@ -569,9 +570,9 @@ export class RecordsPane {
 					}
 				};
 
-				if (isGrouped) {
+				if (isGrouped && ghSlot) {
 					const isCollapsed = this.collapsedGroups.has(groupKey);
-					const gh = sec.createEl('button', { type: 'button', cls: 'bc-group-header' });
+					const gh = ghSlot.createEl('button', { type: 'button', cls: 'bc-group-header' });
 					gh.dataset.collapsed = String(isCollapsed);
 					const tw = gh.createDiv('bc-group-title-wrap');
 					const chev = createIcon(tw, isCollapsed ? 'chevron-right' : 'chevron-down', 14, 'bc-group-chev');
@@ -609,16 +610,14 @@ export class RecordsPane {
 				} else {
 					renderGroupBody();
 				}
-
-				sec.appendChild(bodyHost);
 			};
 
-			if (isGrouped && !isPaginated && displayGroups.length > 4) {
+			if (isGrouped && !isPaginated && displayGroups.length > 8) {
 				attachBatchLoader({
 					parent: listWrap,
 					total: displayGroups.length,
-					batchSize: 4,
-					rootMargin: '420px',
+					batchSize: 8,
+					rootMargin: '680px',
 					registerObserver,
 					onRenderBatch: (start, end) => {
 						for (let i = start; i < end; i++) {

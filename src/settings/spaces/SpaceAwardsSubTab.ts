@@ -1,11 +1,12 @@
 import type { PropertyDescriptor, SpaceConfig } from '../../types';
 import { createEditorialDropdown, createEditorialToggle, createIcon } from '../../ui/primitives';
+import { buildTypedPropertyOptions } from './SpacePropertyOptions';
 import { t } from '../../i18n';
 
 export interface SpaceAwardsSubTabParams {
 	cardBody: HTMLElement;
 	activeSpace: SpaceConfig;
-	dateProps: PropertyDescriptor[];
+	schema: PropertyDescriptor[];
 	mkSubLabel: (parent: HTMLElement, text: string) => void;
 	rerender: () => void;
 	onSave: (fullRefresh?: boolean) => Promise<void>;
@@ -37,8 +38,12 @@ function migrateAwardCategoryKey(space: SpaceConfig, oldName: string, newName: s
  * (e.g. Overall Winner / Book of the Year / Album of the Year), and up to 12 custom sub-categories.
  */
 export function renderSpaceAwardsSubTab(params: SpaceAwardsSubTabParams): void {
-	const { cardBody, activeSpace, dateProps, mkSubLabel, rerender, onSave } = params;
+	const { cardBody, activeSpace, schema, mkSubLabel, rerender, onSave } = params;
 	const cats = ensureAwardCategories(activeSpace);
+	const awardDateOpts = buildTypedPropertyOptions(schema, 'date', {
+		includeFileProps: true,
+		currentValue: activeSpace.features.awardsDateField,
+	});
 
 	// 1. Enable Toggle + Eligibility Date Property
 	const genBlock = cardBody.createDiv('bc-set-block');
@@ -71,7 +76,7 @@ export function renderSpaceAwardsSubTab(params: SpaceAwardsSubTabParams): void {
 					? t('ov_date_auto', { field: activeSpace.roles.primaryDate })
 					: t('ov_date_auto_none'),
 			},
-			...dateProps.map(p => ({ value: p.key, label: p.key })),
+			...awardDateOpts,
 		],
 		onChange: async (val) => {
 			activeSpace.features.awardsDateField = val || undefined;

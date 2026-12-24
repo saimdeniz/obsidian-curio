@@ -9,6 +9,7 @@ import type {
 	CoverStudioConfig,
 	CurioSettings,
 	PropertyDescriptor,
+	ShelfSpineColorMode,
 	SpaceConfig,
 	VaultRecord,
 } from '../../types';
@@ -18,6 +19,7 @@ import {
 	normalizeCoverBadgeSize,
 	normalizeCoverMultiValueMax,
 	normalizeCoverMultiValueStyle,
+	normalizeShelfSpineColorMode,
 } from '../../core/CoverStudio';
 import {
 	createEditorialDropdown,
@@ -28,6 +30,7 @@ import {
 import { renderCoverPreviewPanel, type CoverPreviewState } from './CoverPreviewPanel';
 import { renderCoverSlotEditorDrawer } from './CoverSlotEditorDrawer';
 import { renderCoverValueVisualsPanel } from './CoverValueVisualsPanel';
+import { buildTypedPropertyOptions } from './SpacePropertyOptions';
 import { t } from '../../i18n';
 
 export interface SpaceAppearanceSubTabParams {
@@ -108,7 +111,7 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 		.map(p => ({ value: p.key, label: p.key, meta: p.type }));
 	const numOptions = [
 		{ value: '', label: t('none') },
-		...schema.filter(p => (p.kind === 'note' || p.kind === 'formula') && p.type === 'number').map(p => ({ value: p.key, label: p.key })),
+		...buildTypedPropertyOptions(schema, 'number', { includeFormulas: true }),
 	];
 
 	let existingUi = uiStateBySpace.get(activeSpace.id);
@@ -527,6 +530,62 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 		options: stripeProps,
 		onChange: (v) => { studio.shelf!.stripeProperty = v || undefined; redrawPreview(); saveSilently(); },
 	});
+
+	// Spine Color Mode (Editorial Palette | Cover Dominant Color | Top Band with subtle tone variation)
+	const spineColorBar = shelfBox.createDiv('bc-cs-global-bar');
+	const spineColorRow = spineColorBar.createDiv('bc-cs-global-row');
+	spineColorRow.createSpan({ text: t('cs_shelf_color_mode'), cls: 'bc-cs-global-lbl' });
+
+	const spineColorDesc = spineColorBar.createDiv('bc-set-row-desc');
+	const spineColorPropHost = shelfBox.createDiv();
+	const colorProps = [
+		{ value: '', label: t('cs_shelf_color_prop_auto') },
+		...noteProps.filter(p => p.type === 'text' || p.type === 'list').map(p => ({ value: p.key, label: p.key })),
+	];
+
+	const renderSpineColorDetails = () => {
+		const curMode = normalizeShelfSpineColorMode(studio.shelf?.spineColorMode);
+		spineColorDesc.setText(
+			curMode === 'cover'
+				? t('cs_shelf_color_desc_cover')
+				: curMode === 'stripe'
+					? t('cs_shelf_color_desc_stripe')
+					: t('cs_shelf_color_desc_palette'),
+		);
+		spineColorPropHost.empty();
+		if (curMode !== 'palette') return;
+		mkSubLabel(spineColorPropHost, t('cs_shelf_color_prop'));
+		createEditorialDropdown({
+			parent: spineColorPropHost,
+			fullWidth: true,
+			searchable: true,
+			mono: true,
+			value: studio.shelf?.colorProperty ?? '',
+			options: colorProps,
+			onChange: (v) => {
+				studio.shelf!.colorProperty = v || undefined;
+				redrawPreview();
+				saveSilently();
+			},
+		});
+	};
+
+	createEditorialSegmented<ShelfSpineColorMode>({
+		parent: spineColorRow,
+		value: normalizeShelfSpineColorMode(studio.shelf?.spineColorMode),
+		options: [
+			{ value: 'palette', label: t('cs_shelf_color_palette') },
+			{ value: 'cover', label: t('cs_shelf_color_cover') },
+			{ value: 'stripe', label: t('cs_shelf_color_stripe') },
+		],
+		onChange: (nextMode) => {
+			studio.shelf!.spineColorMode = nextMode === 'palette' ? undefined : nextMode;
+			renderSpineColorDetails();
+			redrawPreview();
+			saveSilently();
+		},
+	});
+	renderSpineColorDetails();
 
 	redrawPreview();
 }

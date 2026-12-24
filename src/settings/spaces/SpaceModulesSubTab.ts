@@ -12,14 +12,15 @@ import {
 } from '../../ui/primitives';
 import { t } from '../../i18n';
 import { getCommonHeadings } from '../VaultSuggester';
+import { buildTypedPropertyOptions } from './SpacePropertyOptions';
 
 export interface SpaceModulesSubTabContext {
 	cardBody: HTMLElement;
 	app: App;
 	activeSpace: SpaceConfig;
 	spaceIndex: SpaceIndex;
+	schema: PropertyDescriptor[];
 	noteProps: PropertyDescriptor[];
-	dateProps: PropertyDescriptor[];
 	mkSubLabel: (parent: HTMLElement, text: string) => HTMLElement;
 	rerender: () => void;
 	onSave: (fullRefresh?: boolean) => Promise<void>;
@@ -27,7 +28,7 @@ export interface SpaceModulesSubTabContext {
 
 /** Renders the Modules sub-tab (Calendar, History, Notes, and Shelves toggles & pickers). */
 export function renderSpaceModulesSubTab(ctx: SpaceModulesSubTabContext): void {
-	const { cardBody, app, activeSpace, spaceIndex, noteProps, dateProps, mkSubLabel, rerender, onSave } = ctx;
+	const { cardBody, app, activeSpace, spaceIndex, schema, noteProps, mkSubLabel, rerender, onSave } = ctx;
 
 	const mkModCard = (
 		title: string,
@@ -67,11 +68,14 @@ export function renderSpaceModulesSubTab(ctx: SpaceModulesSubTabContext): void {
 
 	if (histBody) {
 		const diaryDatesGrid = histBody.createDiv('bc-field-grid-2');
-		const diaryDateCandidates = [
-			...dateProps,
-			...noteProps.filter(p => p.type === 'text' && /date|start|end|finish|complete/i.test(p.key)),
-		];
-		const uniqueDateOpts = Array.from(new Map(diaryDateCandidates.map(p => [p.key, p])).values());
+		const startDateOpts = buildTypedPropertyOptions(schema, 'date', {
+			includeFileProps: true,
+			currentValue: activeSpace.features.diaryStartDate,
+		});
+		const endDateOpts = buildTypedPropertyOptions(schema, 'date', {
+			includeFileProps: true,
+			currentValue: activeSpace.features.diaryEndDate,
+		});
 
 		const dStartCol = diaryDatesGrid.createDiv();
 		mkSubLabel(dStartCol, t('set_history_start'));
@@ -79,9 +83,9 @@ export function renderSpaceModulesSubTab(ctx: SpaceModulesSubTabContext): void {
 			parent: dStartCol,
 			fullWidth: true,
 			mono: true,
-			searchable: uniqueDateOpts.length > 6,
+			searchable: startDateOpts.length > 6,
 			value: activeSpace.features.diaryStartDate ?? '',
-			options: [{ value: '', label: t('none') }, ...uniqueDateOpts.map(p => ({ value: p.key, label: p.key, meta: p.type }))],
+			options: [{ value: '', label: t('none') }, ...startDateOpts],
 			onChange: async (v) => { activeSpace.features.diaryStartDate = v || undefined; await onSave(false); rerender(); },
 		});
 
@@ -91,9 +95,9 @@ export function renderSpaceModulesSubTab(ctx: SpaceModulesSubTabContext): void {
 			parent: dEndCol,
 			fullWidth: true,
 			mono: true,
-			searchable: uniqueDateOpts.length > 6,
+			searchable: endDateOpts.length > 6,
 			value: activeSpace.features.diaryEndDate ?? '',
-			options: [{ value: '', label: t('none') }, ...uniqueDateOpts.map(p => ({ value: p.key, label: p.key, meta: p.type }))],
+			options: [{ value: '', label: t('none') }, ...endDateOpts],
 			onChange: async (v) => { activeSpace.features.diaryEndDate = v || undefined; await onSave(false); rerender(); },
 		});
 
@@ -358,15 +362,20 @@ export function renderSpaceModulesSubTab(ctx: SpaceModulesSubTabContext): void {
 		activeSpace.features.awardsEnabled !== false,
 		async (on) => { activeSpace.features.awardsEnabled = on; await onSave(true); rerender(); },
 	);
-	if (awardsBody && dateProps.length) {
+	const awardDateOpts = buildTypedPropertyOptions(schema, 'date', {
+		includeFileProps: true,
+		currentValue: activeSpace.features.awardsDateField ?? activeSpace.roles.primaryDate,
+	});
+	if (awardsBody && awardDateOpts.length) {
 		const awCol = awardsBody.createDiv();
 		mkSubLabel(awCol, t('aw_date_field'));
 		createEditorialDropdown({
 			parent: awCol,
 			fullWidth: true,
 			mono: true,
+			searchable: awardDateOpts.length > 6,
 			value: activeSpace.features.awardsDateField ?? activeSpace.roles.primaryDate ?? '',
-			options: [{ value: '', label: t('none') }, ...dateProps.map(p => ({ value: p.key, label: p.key }))],
+			options: [{ value: '', label: t('none') }, ...awardDateOpts],
 			onChange: async (v) => { activeSpace.features.awardsDateField = v || undefined; await onSave(false); },
 		});
 	}

@@ -5,6 +5,7 @@ import type {
 	CoverSlotConfig,
 	CoverStudioConfig,
 	CoverValueStyle,
+	ShelfSpineColorMode,
 	SpaceConfig,
 	VaultRecord,
 } from '../types';
@@ -389,4 +390,187 @@ export function collectCoverPropertyValues(
 	return Array.from(counts.entries())
 		.map(([lower, info]) => ({ value: info.value, lower, count: info.count }))
 		.sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
+}
+
+/** Curated 16-tone cloth/leather editorial bookbinding palette (zero neon, readable ink). */
+export const EDITORIAL_SPINE_PALETTE: readonly string[] = [
+	'#364c6b', // Slate Navy
+	'#6b3446', // Oxblood Burgundy
+	'#2d5949', // Forest Pine
+	'#7a4e2f', // Saddle Leather
+	'#4a406b', // Plum Indigo
+	'#6b5a2e', // Antique Ochre
+	'#2b5866', // Deep Petrol
+	'#733737', // Terracotta Rust
+	'#3d5438', // Moss Olive
+	'#53465e', // Dusty Aubergine
+	'#2c4654', // Midnight Teal
+	'#69463c', // Espresso Umber
+	'#425263', // Steel Ink
+	'#704054', // Mulberry Cloth
+	'#3a5e56', // Sage Slate
+	'#5e4a38', // Walnut Bark
+];
+
+export function normalizeShelfSpineColorMode(mode?: string): ShelfSpineColorMode {
+	if (mode === 'cover' || mode === 'stripe') return mode;
+	return 'palette';
+}
+
+function fnv1a32(input: string): number {
+	let h = 0x811c9dc5;
+	for (let i = 0; i < input.length; i++) {
+		h ^= input.charCodeAt(i);
+		h = Math.imul(h, 0x01000193);
+	}
+	return h >>> 0;
+}
+
+export function pickEditorialSpineColor(seed: string): string {
+	const clean = seed.trim().toLowerCase();
+	if (!clean) return EDITORIAL_SPINE_PALETTE[0];
+	return EDITORIAL_SPINE_PALETTE[fnv1a32(clean) % EDITORIAL_SPINE_PALETTE.length];
+}
+
+function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
+	const rn = Math.max(0, Math.min(255, r)) / 255;
+	const gn = Math.max(0, Math.min(255, g)) / 255;
+	const bn = Math.max(0, Math.min(255, b)) / 255;
+	const max = Math.max(rn, gn, bn);
+	const min = Math.min(rn, gn, bn);
+	const l = (max + min) / 2;
+	if (max === min) return [0, 0, l];
+	const d = max - min;
+	const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+	let h: number;
+	if (max === rn) h = ((gn - bn) / d + (gn < bn ? 6 : 0)) / 6;
+	else if (max === gn) h = ((bn - rn) / d + 2) / 6;
+	else h = ((rn - gn) / d + 4) / 6;
+	return [h * 360, s, l];
+}
+
+function hslToHex(hDeg: number, s: number, l: number): string {
+	const h = (((hDeg % 360) + 360) % 360) / 360;
+	const sc = Math.max(0, Math.min(1, s));
+	const lc = Math.max(0, Math.min(1, l));
+	const hue2rgb = (p: number, q: number, t: number): number => {
+		let tt = t;
+		if (tt < 0) tt += 1;
+		if (tt > 1) tt -= 1;
+		if (tt < 1 / 6) return p + (q - p) * 6 * tt;
+		if (tt < 1 / 2) return q;
+		if (tt < 2 / 3) return p + (q - p) * (2 / 3 - tt) * 6;
+		return p;
+	};
+	let r: number;
+	let g: number;
+	let b: number;
+	if (sc === 0) {
+		r = g = b = lc;
+	} else {
+		const q = lc < 0.5 ? lc * (1 + sc) : lc + sc - lc * sc;
+		const p = 2 * lc - q;
+		r = hue2rgb(p, q, h + 1 / 3);
+		g = hue2rgb(p, q, h);
+		b = hue2rgb(p, q, h - 1 / 3);
+	}
+	const toHex = (n: number) => Math.round(n * 255).toString(16).padStart(2, '0');
+	return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+
+/**
+ * Normalizes a cover-sampled RGB average into a cohesive, readable editorial cloth tone
+ * (avoids near-black mud, washed-out white, or neon spikes while preserving true cover hue).
+ */
+export function normalizeCoverSampledHex(r: number, g: number, b: number): string {
+	const [h, s, l] = rgbToHsl(r, g, b);
+	// Low-chroma (grayscale) covers stay tasteful slate/charcoal; chromatic covers stay vibrant yet matte
+	const targetS = s < 0.08 ? Math.min(0.14, s + 0.04) : Math.max(0.22, Math.min(0.54, s * 0.88));
+	const targetL = Math.max(0.24, Math.min(0.47, l * 0.82 + 0.08));
+	return hslToHex(h, targetS, targetL);
+}
+
+/**
+ * Applies a subtle deterministic per-item lightness & hue shift around a base hex color
+ * so records sharing the same brand/group color read as distinct physical objects rather than flat clones.
+ */
+export function varyHexLightness(hex: string, seed: string, maxLightnessDelta = 0.065): string {
+	if (!HEX_RE.test(hex)) return hex;
+	const r = parseInt(hex.slice(1, 3), 16);
+	const g = parseInt(hex.slice(3, 5), 16);
+	const b = parseInt(hex.slice(5, 7), 16);
+	const [h, s, l] = rgbToHsl(r, g, b);
+	const hash = fnv1a32(seed.trim().toLowerCase() || '0');
+	const lFactor = ((hash % 11) - 5) / 5; // -1.0 .. +1.0
+	const hShift = (((hash >>> 8) % 9) - 4) * 1.1; // -4.4deg .. +4.4deg
+	const nextL = Math.max(0.20, Math.min(0.64, l + lFactor * maxLightnessDelta));
+	const nextS = s < 0.08 ? s : Math.max(0.16, Math.min(0.76, s + lFactor * 0.04));
+	return hslToHex(h + hShift, nextS, nextL);
+}
+
+export interface ResolveSpineColorInput {
+	mode: ShelfSpineColorMode;
+	titleSeed: string;
+	brandColor?: string | null;
+	colorPropValue?: string;
+	colorPropCustomColor?: string | null;
+	coverColor?: string | null;
+}
+
+export interface ResolvedSpineColor {
+	bg: string;
+	ink: string;
+}
+
+/** Resolves a spine's final background color and readable foreground ink across all 3 Spine Color Modes. */
+export function resolveSpineColor(input: ResolveSpineColorInput): ResolvedSpineColor {
+	const { mode, titleSeed, brandColor, colorPropValue, colorPropCustomColor, coverColor } = input;
+	let bg: string;
+
+	if (mode === 'cover' && coverColor && HEX_RE.test(coverColor)) {
+		bg = coverColor;
+	} else if (mode === 'stripe' && brandColor && HEX_RE.test(brandColor)) {
+		bg = varyHexLightness(brandColor, titleSeed, 0.065);
+	} else if (mode === 'palette' && colorPropValue && colorPropValue.trim()) {
+		const groupBase = colorPropCustomColor && HEX_RE.test(colorPropCustomColor)
+			? colorPropCustomColor
+			: pickEditorialSpineColor(colorPropValue);
+		bg = varyHexLightness(groupBase, titleSeed, 0.055);
+	} else {
+		bg = pickEditorialSpineColor(titleSeed);
+	}
+
+	return { bg, ink: contrastInkForHex(bg) };
+}
+
+/**
+ * Greedily packs items into physical shelf rows that fit within `maxRowWidth`
+ * so shelves fill edge-to-edge without leaving right-hand gaps or wrapping onto 2 lines above one ledge.
+ */
+export function packShelfRows<T>(
+	items: T[],
+	maxRowWidth: number,
+	getItemWidth: (item: T) => number,
+	gapPx: number,
+): T[][] {
+	if (!items.length) return [];
+	const limit = Math.max(120, maxRowWidth);
+	const rows: T[][] = [];
+	let current: T[] = [];
+	let used = 0;
+
+	for (const item of items) {
+		const w = Math.max(16, getItemWidth(item));
+		const nextUsed = current.length === 0 ? w : used + gapPx + w;
+		if (current.length > 0 && nextUsed > limit) {
+			rows.push(current);
+			current = [item];
+			used = w;
+		} else {
+			current.push(item);
+			used = nextUsed;
+		}
+	}
+	if (current.length > 0) rows.push(current);
+	return rows;
 }

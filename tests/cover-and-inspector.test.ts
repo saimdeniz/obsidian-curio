@@ -1,13 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import {
 	collectCoverPropertyValues,
+	EDITORIAL_SPINE_PALETTE,
 	normalizeCoverBadgeSize,
 	normalizeCoverMultiValueMax,
 	normalizeCoverMultiValueStyle,
+	normalizeCoverSampledHex,
+	normalizeShelfSpineColorMode,
+	packShelfRows,
+	pickEditorialSpineColor,
 	resolveCoverSlotValues,
+	resolveSpineColor,
+	varyHexLightness,
 } from '../src/core/CoverStudio';
+import { sampleDominantHexFromPixels } from '../src/core/CoverColorExtractor';
 import { Aggregator } from '../src/core/Aggregator';
+import { QueryEngine } from '../src/core/QueryEngine';
 import { SpaceIndex } from '../src/core/SpaceIndex';
+import { buildTypedPropertyOptions } from '../src/settings/spaces/SpacePropertyOptions';
 import {
 	addMultiSelectValue,
 	formatInspectorFieldLabel,
@@ -15,7 +25,7 @@ import {
 	toggleMultiSelectValue,
 } from '../src/ui/inspector/InspectorStudioView';
 import { getSpaceNoteHeadings, writeNoteContent } from '../src/core/NotesExtractor';
-import type { CoverSlotConfig, CoverStudioConfig, SpaceConfig, VaultRecord } from '../src/types';
+import type { CoverSlotConfig, CoverStudioConfig, PropertyDescriptor, SpaceConfig, VaultRecord } from '../src/types';
 import type { App, TFile } from 'obsidian';
 
 const slotStorefront: CoverSlotConfig = {
@@ -232,5 +242,106 @@ describe('collectCoverPropertyValues & SpaceIndex image cache', () => {
 		});
 		expect(res.numericValue).toBe(120);
 		expect(res.display).toBe('2h');
+	});
+
+	it('buildTypedPropertyOptions surfaces unknown empty note properties after typed matches without leaking conflicting types', () => {
+		const schema: PropertyDescriptor[] = [
+			{ key: 'title', kind: 'note', type: 'text', coverage: 1, nonEmptyCount: 10, distinctCount: 10, sampleValues: [] },
+			{ key: 'onlineRating', kind: 'note', type: 'number', coverage: 0.9, nonEmptyCount: 9, distinctCount: 6, sampleValues: [] },
+			{ key: 'startDate', kind: 'note', type: 'date', coverage: 0, nonEmptyCount: 0, distinctCount: 0, sampleValues: [] },
+			{ key: 'readState', kind: 'note', type: 'list', coverage: 0, nonEmptyCount: 0, distinctCount: 0, sampleValues: [] },
+			{ key: 'personalRating', kind: 'note', type: 'text', coverage: 0, nonEmptyCount: 0, distinctCount: 0, sampleValues: [] },
+			{ key: 'file.mtime', kind: 'file', type: 'date', coverage: 1, sampleValues: [] },
+		];
+		expect(buildTypedPropertyOptions(schema, 'number', { emptyLabel: 'empty' })).toEqual([
+			{ value: 'onlineRating', label: 'onlineRating', meta: undefined },
+			{ value: 'personalRating', label: 'personalRating', meta: 'empty' },
+		]);
+		expect(buildTypedPropertyOptions(schema, 'date', { includeFileProps: true, emptyLabel: 'empty' })).toEqual([
+			{ value: 'startDate', label: 'startDate', meta: 'empty' },
+			{ value: 'file.mtime', label: 'file.mtime', meta: 'file' },
+			{ value: 'personalRating', label: 'personalRating', meta: 'empty' },
+		]);
+	});
+});
+
+describe('Shelf Spine Color Modes, Cover Sampling & Dynamic Row Packing', () => {
+	it('normalizes spine color mode safely and picks deterministic editorial colors', () => {
+		expect(normalizeShelfSpineColorMode(undefined)).toBe('palette');
+		expect(normalizeShelfSpineColorMode('invalid')).toBe('palette');
+		expect(normalizeShelfSpineColorMode('cover')).toBe('cover');
+		expect(normalizeShelfSpineColorMode('stripe')).toBe('stripe');
+
+		const c1 = pickEditorialSpineColor('Şeker Portakalı');
+		const c2 = pickEditorialSpineColor('Şeker Portakalı');
+		expect(c1).toBe(c2);
+		expect(EDITORIAL_SPINE_PALETTE).toContain(c1);
+	});
+
+	it('resolves palette, property-grouped palette, cover, and brand-varied stripe spine colors with contrast ink', () => {
+		// Brand/stripe mode produces distinct subtle variations for different titles sharing one brand color
+		const b1 = resolveSpineColor({ mode: 'stripe', titleSeed: 'Book Alpha', brandColor: '#8a3b4f' });
+		const b2 = resolveSpineColor({ mode: 'stripe', titleSeed: 'Book Beta', brandColor: '#8a3b4f' });
+		expect(b1.bg).toMatch(/^#[0-9a-f]{6}$/);
+		expect(b2.bg).toMatch(/^#[0-9a-f]{6}$/);
+		expect(b1.bg).not.toBe(b2.bg);
+		expect(['#ffffff', '#141418']).toContain(b1.ink);
+
+		// Cover mode honors extracted cover color and falls back to editorial palette when absent
+		const cov = resolveSpineColor({ mode: 'cover', titleSeed: 'Dune', coverColor: '#2d5949' });
+		expect(cov.bg).toBe('#2d5949');
+		const covFallback = resolveSpineColor({ mode: 'cover', titleSeed: 'Dune', coverColor: null });
+		expect(EDITORIAL_SPINE_PALETTE).toContain(covFallback.bg);
+
+		// Palette mode with custom group color stays valid and computes dark ink on light colors
+		const light = resolveSpineColor({
+			mode: 'palette',
+			titleSeed: 'Light Novel',
+			colorPropValue: 'Fantasy',
+			colorPropCustomColor: '#e8e0c8',
+		});
+		expect(light.bg).toMatch(/^#[0-9a-f]{6}$/);
+		expect(varyHexLightness('not-hex', 'seed')).toBe('not-hex');
+	});
+
+	it('samples dominant chromatic artwork color from pixel buffers while ignoring white backgrounds', () => {
+		const size = 16;
+		const pixels = new Uint8ClampedArray(size * size * 4);
+		for (let i = 0; i < size * size; i++) {
+			const isArt = i % 3 === 0;
+			pixels[i * 4] = isArt ? 20 : 252;
+			pixels[i * 4 + 1] = isArt ? 140 : 252;
+			pixels[i * 4 + 2] = isArt ? 110 : 252;
+			pixels[i * 4 + 3] = 255;
+		}
+		const hex = sampleDominantHexFromPixels(pixels, size, size);
+		expect(hex).toMatch(/^#[0-9a-f]{6}$/);
+		// Normalized green-teal channel should dominate over red
+		const r = parseInt(hex!.slice(1, 3), 16);
+		const g = parseInt(hex!.slice(3, 5), 16);
+		expect(g).toBeGreaterThan(r);
+		expect(normalizeCoverSampledHex(0, 0, 0)).toMatch(/^#[0-9a-f]{6}$/);
+	});
+
+	it('packs shelf rows dynamically to container width without overflowing', () => {
+		const items = [40, 40, 40, 50, 30, 60];
+		// Width 130 with 4px gap:
+		// Row 1: 40 + 4 + 40 + 4 + 40 = 128 <= 130 -> [40, 40, 40]
+		// Row 2: 50 + 4 + 30 = 84; + 4 + 60 = 148 > 130 -> [50, 30]
+		// Row 3: [60]
+		const rows = packShelfRows(items, 130, (w) => w, 4);
+		expect(rows).toEqual([[40, 40, 40], [50, 30], [60]]);
+	});
+
+	it('normalizes whitespace and NFC unicode in QueryEngine.groupRecords to prevent duplicate group headers', () => {
+		const records: VaultRecord[] = [
+			{ filePath: 'a.md', basename: 'a', title: 'A', fields: { publishers: 'Yeditepe Yayınevi' }, fileFields: {} },
+			{ filePath: 'b.md', basename: 'b', title: 'B', fields: { publishers: 'Yeditepe  Yayınevi' }, fileFields: {} },
+			{ filePath: 'c.md', basename: 'c', title: 'C', fields: { publishers: 'Yeditepe\u00a0Yayınevi ' }, fileFields: {} },
+		];
+		const groups = QueryEngine.groupRecords(records, { property: 'publishers', direction: 'asc' }, '(Empty)');
+		expect(groups).toHaveLength(1);
+		expect(groups[0].key).toBe('Yeditepe Yayınevi');
+		expect(groups[0].records).toHaveLength(3);
 	});
 });

@@ -5,12 +5,19 @@ import type {
 	VaultRecord,
 } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
-import { resolveStripeBrand } from '../../core/CoverStudio';
+import {
+	contrastInkForHex,
+	getValueStyle,
+	normalizeShelfSpineColorMode,
+	resolveSpineColor,
+	resolveStripeBrand,
+} from '../../core/CoverStudio';
+import { extractCoverDominantColor, getCachedCoverColor } from '../../core/CoverColorExtractor';
 import { renderCoverStudioOverlays } from '../../ui/CoverStudioRenderer';
 import { createEditorialSegmented, createIcon } from '../../ui/primitives';
 import { t } from '../../i18n';
 
-export type CoverPreviewMode = 'card' | 'box' | 'spine';
+export type CoverPreviewMode = 'card' | 'books' | 'spine' | 'box';
 export type CoverPreviewWidth = 'compact' | 'default' | 'wide';
 
 export interface CoverPreviewState {
@@ -29,6 +36,8 @@ export interface CoverPreviewPanelParams {
 	state: CoverPreviewState;
 }
 
+const SYNTH_COVER_SWATCHES = ['#355872', '#7a3f52', '#2e6656', '#7a5934'];
+
 function firstValStr(raw: unknown): string {
 	if (raw === null || raw === undefined) return '';
 	const v: unknown = Array.isArray(raw) ? raw[0] : raw;
@@ -39,7 +48,7 @@ function firstValStr(raw: unknown): string {
 
 /**
  * Sticky 0ms WYSIWYG Live Preview panel for Cover & Shelf settings
- * (Card | Box | Spine modes, S/M/L card width toggle, real Space sample cycling).
+ * (Card | Books | Spines | Box modes, S/M/L card width toggle, real Space sample cycling).
  */
 export function renderCoverPreviewPanel(params: CoverPreviewPanelParams): { redraw: () => void } {
 	const { parent, activeSpace, studio, spaceIndex, baseRecords, propByKey, state } = params;
@@ -161,34 +170,107 @@ export function renderCoverPreviewPanel(params: CoverPreviewPanelParams): { redr
 		}
 	};
 
+	const sampleShelfRecords = (count: number): { title: string; rec: VaultRecord | null; coverSrc: string | null }[] => {
+		const demoTitles = ['Chronicle I', 'Odyssey', 'Vanguard', 'Solstice'];
+		const imgProp = activeSpace.roles.coverImage || '';
+		const out: { title: string; rec: VaultRecord | null; coverSrc: string | null }[] = [];
+		const pool = baseRecords.length ? baseRecords : [];
+		for (let i = 0; i < count; i++) {
+			const rec = pool.length ? pool[(state.sampleCycle * 3 + i) % pool.length] : null;
+			const rawImg = rec && imgProp ? rec.fields[imgProp] : null;
+			const coverSrc = rawImg ? spaceIndex.resolveImageSrc(rawImg) : null;
+			out.push({ title: rec?.title ?? demoTitles[i % demoTitles.length], rec, coverSrc });
+		}
+		return out;
+	};
+
 	const redraw = () => {
 		prevStage.empty();
 		const stripeProp = studio.shelf?.stripeProperty?.trim() || '';
+		const colorProp = studio.shelf?.colorProperty?.trim() || '';
+		const spineColorMode = normalizeShelfSpineColorMode(studio.shelf?.spineColorMode);
 		const overrides = buildPreviewOverrides();
 		const demoTitles = ['Chronicle I', 'Odyssey', 'Vanguard', 'Solstice'];
 		const mainTitle = demoTitles[state.sampleCycle % demoTitles.length];
 		const stripeSample = stripeProp ? sampleValueForProp(stripeProp).val : '';
 		prevCaption.setText(stripeSample ? `${mainTitle} · ${stripeSample}` : mainTitle);
 
-		if (state.previewMode === 'spine') {
+		if (state.previewMode === 'books' || state.previewMode === 'spine') {
 			const shelfWrap = prevStage.createDiv('bc-cs-prev-spines');
-			for (let i = 0; i < 4; i++) {
-				const sVal = stripeProp ? sampleValueForProp(stripeProp, i).val : demoTitles[i];
-				const sBrand = resolveStripeBrand(sVal, studio, spaceIndex, stripeProp || undefined);
-				const gSpine = shelfWrap.createDiv('bc-game-spine bc-cs-prev-spine-el');
-				gSpine.style.setProperty('--bc-band-bg', sBrand.color);
-				gSpine.style.setProperty('--bc-band-ink', sBrand.ink);
-				const topBand = gSpine.createDiv('bc-game-spine-band bc-mono');
-				if (sBrand.logo?.kind === 'image') {
-					topBand.createEl('img', { cls: 'bc-shelf-spine-logo', attr: { loading: 'lazy', decoding: 'async', alt: sBrand.logo.label, src: sBrand.logo.src } });
-				} else if (sBrand.logo?.kind === 'icon') {
-					createIcon(topBand, sBrand.logo.icon, 13);
+			const samples = sampleShelfRecords(4);
+			for (let i = 0; i < samples.length; i++) {
+				const sample = samples[i];
+				const sVal = stripeProp
+					? (sample.rec ? firstValStr(sample.rec.fields[stripeProp]) : sampleValueForProp(stripeProp, i).val)
+					: '';
+				const sBrand = sVal ? resolveStripeBrand(sVal, studio, spaceIndex, stripeProp) : null;
+				const colorVal = colorProp
+					? (sample.rec ? firstValStr(sample.rec.fields[colorProp]) : sampleValueForProp(colorProp, i).val)
+					: '';
+				const colorCustom = colorVal ? (getValueStyle(studio, colorProp, colorVal)?.color ?? null) : null;
+				const cachedCover = spineColorMode === 'cover' && sample.coverSrc
+					? getCachedCoverColor(sample.coverSrc)
+					: null;
+				const coverColor = typeof cachedCover === 'string'
+					? cachedCover
+					: (!sample.coverSrc && spineColorMode === 'cover' ? SYNTH_COVER_SWATCHES[(state.sampleCycle + i) % SYNTH_COVER_SWATCHES.length] : null);
+				const resolved = resolveSpineColor({
+					mode: spineColorMode,
+					titleSeed: sample.title,
+					brandColor: sBrand?.color,
+					colorPropValue: colorVal,
+					colorPropCustomColor: colorCustom,
+					coverColor,
+				});
+
+				if (state.previewMode === 'books') {
+					const bSpine = shelfWrap.createDiv('bc-cs-prev-book-el');
+					const hPx = 194 + ((i * 7 + state.sampleCycle * 3) % 4) * 6;
+					bSpine.style.setProperty('--bc-spine-h', `${hPx}px`);
+					bSpine.style.setProperty('--bc-spine-bg', resolved.bg);
+					bSpine.style.setProperty('--bc-spine-ink', resolved.ink);
+					if (sBrand && spineColorMode !== 'stripe') {
+						const tag = bSpine.createDiv('bc-book-stripe-tag');
+						tag.style.setProperty('--bc-band-bg', sBrand.color);
+					} else {
+						bSpine.createDiv('bc-book-rib');
+					}
+					bSpine.createSpan({ text: sample.title, cls: 'bc-spine-title' });
+					bSpine.createDiv('bc-book-rib bc-book-rib-foot');
+					if (spineColorMode === 'cover' && sample.coverSrc && cachedCover === undefined) {
+						void extractCoverDominantColor(sample.coverSrc).then((hex) => {
+							if (!hex || !bSpine.isConnected) return;
+							bSpine.style.setProperty('--bc-spine-bg', hex);
+							bSpine.style.setProperty('--bc-spine-ink', contrastInkForHex(hex));
+						});
+					}
 				} else {
-					topBand.setText(sBrand.short || '•');
+					const gSpine = shelfWrap.createDiv('bc-game-spine bc-cs-prev-spine-el');
+					gSpine.style.setProperty('--bc-band-bg', sBrand?.color ?? resolved.bg);
+					gSpine.style.setProperty('--bc-band-ink', sBrand?.ink ?? resolved.ink);
+					gSpine.style.setProperty('--bc-spine-tint', resolved.bg);
+					const topBand = gSpine.createDiv('bc-game-spine-band bc-mono');
+					if (sBrand?.logo?.kind === 'image') {
+						topBand.createEl('img', { cls: 'bc-shelf-spine-logo', attr: { loading: 'lazy', decoding: 'async', alt: sBrand.logo.label, src: sBrand.logo.src } });
+					} else if (sBrand?.logo?.kind === 'icon') {
+						createIcon(topBand, sBrand.logo.icon, 13);
+					} else {
+						topBand.setText(sBrand?.short || '•');
+					}
+					const mid = gSpine.createDiv('bc-game-spine-body');
+					mid.createSpan({ text: sample.title, cls: 'bc-spine-title' });
+					gSpine.createDiv('bc-game-spine-foot');
+					if (spineColorMode === 'cover' && sample.coverSrc && cachedCover === undefined) {
+						void extractCoverDominantColor(sample.coverSrc).then((hex) => {
+							if (!hex || !gSpine.isConnected) return;
+							gSpine.style.setProperty('--bc-spine-tint', hex);
+							if (!sBrand) {
+								gSpine.style.setProperty('--bc-band-bg', hex);
+								gSpine.style.setProperty('--bc-band-ink', contrastInkForHex(hex));
+							}
+						});
+					}
 				}
-				const mid = gSpine.createDiv('bc-game-spine-body');
-				mid.createSpan({ text: demoTitles[i], cls: 'bc-spine-title' });
-				gSpine.createDiv('bc-game-spine-foot');
 			}
 			return;
 		}
@@ -251,8 +333,9 @@ export function renderCoverPreviewPanel(params: CoverPreviewPanelParams): { redr
 		value: state.previewMode,
 		options: [
 			{ value: 'card', label: t('cs_prev_card') },
-			{ value: 'box', label: t('cs_shelf_box_short') },
+			{ value: 'books', label: t('cs_shelf_bookshelf_short') },
 			{ value: 'spine', label: t('cs_shelf_spine_short') },
+			{ value: 'box', label: t('cs_shelf_box_short') },
 		],
 		onChange: (next) => {
 			state.previewMode = next;

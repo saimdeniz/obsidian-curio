@@ -217,6 +217,7 @@ export type CoverBadgeSize = 'auto' | 'xs' | 'sm' | 'md' | 'lg';
 export type CoverMultiValueStyle = 'capsule' | 'grid' | 'counter';
 export type CoverLogoPackId = 'gaming' | 'streaming';
 export type ShelfViewMode = 'bookshelf' | 'gameshelf_spine' | 'gameshelf_box';
+export type ShelfSpineColorMode = 'palette' | 'cover' | 'stripe';
 
 export interface CoverSlotConfig {
 	position: CoverSlotPosition;
@@ -254,9 +255,11 @@ export interface CoverProgressConfig {
 
 export interface ShelfConfig {
 	mode: ShelfViewMode;
-	thicknessProperty?: string;    // Optional numeric property scaling Bookshelf spine width (e.g. pages)
-	stripeProperty?: string;       // Optional property coloring Gameshelf top band & platform logo
-	showTitleOnSpine?: boolean;    // Default: true
+	thicknessProperty?: string;       // Optional numeric property scaling Bookshelf spine width (e.g. pages)
+	stripeProperty?: string;          // Optional property coloring Gameshelf top band & Bookshelf accent stripe
+	spineColorMode?: ShelfSpineColorMode; // 'palette' (default editorial tones) | 'cover' (dominant cover color) | 'stripe' (brand color + subtle variation)
+	colorProperty?: string;           // Optional property to group spine colors in 'palette' mode (empty = per-record title)
+	showTitleOnSpine?: boolean;       // Default: true
 }
 
 export interface CoverStudioConfig {

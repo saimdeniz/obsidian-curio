@@ -606,11 +606,9 @@ export class QueryEngine {
 			const raw = FormulaEngine.getRecordValue(r, groupBy.property, formulas);
 			let groupKey = emptyLabel;
 			if (!isValueEmpty(raw)) {
-				if (Array.isArray(raw)) {
-					groupKey = String(raw[0] ?? emptyLabel).trim() || emptyLabel;
-				} else {
-					groupKey = String(raw).trim() || emptyLabel;
-				}
+				const rawStr = Array.isArray(raw) ? String(raw[0] ?? '') : String(raw);
+				const normalized = rawStr.normalize('NFC').replace(/\s+/g, ' ').trim();
+				groupKey = normalized || emptyLabel;
 			}
 			const list = map.get(groupKey) ?? [];
 			list.push(r);

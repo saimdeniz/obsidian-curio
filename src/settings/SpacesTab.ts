@@ -129,7 +129,6 @@ function renderSpaceDetailCard(params: {
 	const baseRecords = spaceIndex.getBaseRecords(activeSpace);
 	const matchedCount = baseRecords.length;
 	const noteProps = schema.filter(p => p.kind === 'note');
-	const dateProps = schema.filter(p => p.type === 'date');
 	const studioRoot = editorCard.closest<HTMLElement>('.curio-root') ?? editorCard.ownerDocument.body;
 
 	const mkSubLabel = (parent: HTMLElement, text: string) => {
@@ -258,11 +257,11 @@ function renderSpaceDetailCard(params: {
 
 	if (activeSubTab === 'general') {
 		renderSpaceGeneralSubTab({
-			cardBody, app, activeSpace, spaceIndex, schema, baseRecords, noteProps, dateProps, livePill, mkSubLabel, rerender, onSave,
+			cardBody, app, activeSpace, spaceIndex, schema, baseRecords, noteProps, livePill, mkSubLabel, rerender, onSave,
 		});
 	} else if (activeSubTab === 'modules') {
 		renderSpaceModulesSubTab({
-			cardBody, app, activeSpace, spaceIndex, noteProps, dateProps, mkSubLabel, rerender, onSave,
+			cardBody, app, activeSpace, spaceIndex, schema, noteProps, mkSubLabel, rerender, onSave,
 		});
 	} else if (activeSubTab === 'appearance') {
 		renderSpaceAppearanceSubTab({
@@ -270,7 +269,7 @@ function renderSpaceDetailCard(params: {
 		});
 	} else if (activeSubTab === 'awards') {
 		renderSpaceAwardsSubTab({
-			cardBody, activeSpace, dateProps, mkSubLabel, rerender, onSave,
+			cardBody, activeSpace, schema, mkSubLabel, rerender, onSave,
 		});
 	} else if (activeSubTab === 'actions') {
 		renderSpaceQuickActionsSubTab({

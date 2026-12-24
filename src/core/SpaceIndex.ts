@@ -842,11 +842,19 @@ export class SpaceIndex {
 		const mgr = (this.app as {
 			metadataTypeManager?: {
 				getAssignedType?: (k: string) => string | undefined;
-				properties?: Record<string, { type?: string }>;
+				assignedTypes?: Record<string, string>;
+				properties?: Record<string, { type?: string; widget?: string }>;
 			};
 		}).metadataTypeManager;
 		if (!mgr) return null;
-		const raw = mgr.getAssignedType?.(key) ?? mgr.properties?.[key.toLowerCase()]?.type;
+		const low = key.toLowerCase();
+		const propEntry = mgr.properties?.[low] ?? mgr.properties?.[key];
+		const raw = mgr.getAssignedType?.(low)
+			?? mgr.getAssignedType?.(key)
+			?? mgr.assignedTypes?.[low]
+			?? mgr.assignedTypes?.[key]
+			?? propEntry?.type
+			?? propEntry?.widget;
 		switch (raw) {
 			case 'multitext':
 			case 'tags':
@@ -871,10 +879,15 @@ export class SpaceIndex {
 		if (counts.size === 0) {
 			return assigned ?? 'text';
 		}
-		if (assigned === 'list' || assigned === 'date' || assigned === 'boolean') {
-			// Respect Obsidian's explicit multitext/date/checkbox type when present alongside plain text or nulls
+		if (assigned === 'date') {
+			// Respect Obsidian's explicit date assignment even when values are year-only strings (e.g. "1998")
+			if ((counts.get('date') ?? 0) > 0 || (counts.get('number') ?? 0) > 0 || (counts.get('text') ?? 0) > 0) {
+				return 'date';
+			}
+		}
+		if (assigned === 'list' || assigned === 'boolean') {
+			// Respect Obsidian's explicit multitext/checkbox type when present alongside plain text or nulls
 			if (assigned === 'list' && (counts.get('list') ?? 0) > 0) return 'list';
-			if (assigned === 'date' && (counts.get('date') ?? 0) > 0) return 'date';
 			if (assigned === 'boolean' && (counts.get('boolean') ?? 0) > 0) return 'boolean';
 			if (counts.size === 1 && counts.has('text') && assigned === 'list') return 'list';
 		}

@@ -32,7 +32,7 @@
 }
 
 .bc-stats-hero-band.bc-stats-hero-band-ov {
-	padding-top: 10px;
+	padding-top: 14px;
 	padding-bottom: 14px;
 	gap: 6px;
 }
@@ -1614,7 +1614,8 @@
 	margin-top: -14px;
 }
 
-.bc-dash-tab-strip + .bc-ov-bands {
+.bc-dash-tab-strip + .bc-ov-bands,
+.bc-stats-hero-band + .bc-ov-bands {
 	margin-top: 0;
 }
 

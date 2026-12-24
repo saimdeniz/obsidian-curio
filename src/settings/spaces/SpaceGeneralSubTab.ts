@@ -18,6 +18,7 @@ import { countFilterRules, renderFilterGroupEditor } from '../../ui/FilterGroupE
 import { t } from '../../i18n';
 import { uid } from '../SettingsRenderer';
 import { getVaultFolders, getVaultPropertyKeys, getVaultPropertyValues, getVaultTags } from '../VaultSuggester';
+import { buildTypedPropertyOptions } from './SpacePropertyOptions';
 
 export interface SpaceGeneralSubTabContext {
 	cardBody: HTMLElement;
@@ -27,7 +28,6 @@ export interface SpaceGeneralSubTabContext {
 	schema: PropertyDescriptor[];
 	baseRecords: VaultRecord[];
 	noteProps: PropertyDescriptor[];
-	dateProps: PropertyDescriptor[];
 	livePill: HTMLElement;
 	mkSubLabel: (parent: HTMLElement, text: string) => HTMLElement;
 	rerender: () => void;
@@ -38,7 +38,7 @@ export interface SpaceGeneralSubTabContext {
 export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 	const {
 		cardBody, app, activeSpace, spaceIndex, schema, baseRecords,
-		noteProps, dateProps, livePill, mkSubLabel, rerender, onSave,
+		noteProps, livePill, mkSubLabel, rerender, onSave,
 	} = ctx;
 
 	// 1. Note Source
@@ -180,15 +180,19 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 
 	const roleGrid = rolesBlock.createDiv('bc-field-grid-2');
 
+	const dateRoleOpts = buildTypedPropertyOptions(schema, 'date', {
+		includeFileProps: true,
+		currentValue: activeSpace.roles.primaryDate,
+	});
 	const dateRoleCol = roleGrid.createDiv();
 	mkSubLabel(dateRoleCol, t('set_role_primary_date'));
 	createEditorialDropdown({
 		parent: dateRoleCol,
 		fullWidth: true,
 		mono: true,
-		searchable: dateProps.length > 6,
+		searchable: dateRoleOpts.length > 6,
 		value: activeSpace.roles.primaryDate ?? '',
-		options: [{ value: '', label: t('none') }, ...dateProps.map(p => ({ value: p.key, label: p.key, meta: p.kind }))],
+		options: [{ value: '', label: t('none') }, ...dateRoleOpts],
 		onChange: async (v) => { activeSpace.roles.primaryDate = v || undefined; await onSave(false); rerender(); },
 	});
 
@@ -214,7 +218,9 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 	});
 
 	// Rating Property + Scale Max moved into Core Roles (used across Inspector, History, Shelves, Dashboard)
-	const numProps = noteProps.filter(p => p.type === 'number');
+	const ratingOpts = buildTypedPropertyOptions(noteProps, 'number', {
+		currentValue: activeSpace.features.diaryRatingField,
+	});
 
 	const rFieldCol = roleGrid.createDiv();
 	mkSubLabel(rFieldCol, t('set_diary_rating_field'));
@@ -222,9 +228,9 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 		parent: rFieldCol,
 		fullWidth: true,
 		mono: true,
-		searchable: numProps.length > 6,
+		searchable: ratingOpts.length > 6,
 		value: activeSpace.features.diaryRatingField ?? '',
-		options: [{ value: '', label: t('none') }, ...numProps.map(p => ({ value: p.key, label: p.key }))],
+		options: [{ value: '', label: t('none') }, ...ratingOpts],
 		onChange: async (v) => {
 			activeSpace.features.diaryRatingField = v || undefined;
 			if (v && !activeSpace.features.diaryRatingScale) activeSpace.features.diaryRatingScale = 10;
