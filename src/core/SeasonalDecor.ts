@@ -9,8 +9,10 @@ import type {
 import {
 	appendLinearGrad,
 	getAtmosphereTheme,
+	isVideoMediaPath,
 	makeSvg,
 	mountArtworkImage,
+	mountArtworkVideo,
 	nextSvgId,
 	svgEl,
 } from './themes';
@@ -42,11 +44,64 @@ export function resolveAtmosphereIntensity(ambient?: AmbientConfig): AtmosphereI
 	return 'balanced';
 }
 
+export interface TopBarDecorOptions {
+	topBarMode?: string;
+	animated?: boolean;
+}
+
+/**
+ * Computes a stable identity key for a Custom Theme's TopBar media sky layer so
+ * `StudioTopBar` can preserve live GIF/WebP/video playback seamlessly across view switches.
+ */
+export function computeTopBarCustomSkyKey(
+	season: ResolvedSeasonTheme,
+	decor: SeasonDecorMode,
+	topBarMode = '',
+): string {
+	if (season === 'default' || decor === 'particles') return '';
+	const theme = getAtmosphereTheme(season);
+	if (!theme || theme.group !== 'custom') return '';
+	const isFestive = decor === 'festive';
+	const showSky = isFestive || (theme.showTopBarSkyInEditorial ?? true);
+	if (!showSky) return '';
+	const desktopImg = theme.artwork.topBarImage;
+	const mobileImg = theme.artwork.mobileTopBarImage ?? theme.artwork.topBarImage;
+	if (!desktopImg && !mobileImg) return '';
+	return `${season}|${topBarMode}|${desktopImg ?? ''}|${mobileImg ?? ''}`;
+}
+
+/** Updates TopBar focal-Y CSS var and video play/pause state on a preserved custom sky host. */
+export function syncPreservedTopBarSky(
+	skyHost: HTMLElement,
+	season: ResolvedSeasonTheme,
+	animated = true,
+): void {
+	const theme = getAtmosphereTheme(season);
+	const focusY = `${theme?.artwork.topBarFocusY ?? 50}%`;
+	const mediaEls = skyHost.querySelectorAll<HTMLElement>('.bc-topbar-custom-img, .bc-topbar-custom-video');
+	for (const el of Array.from(mediaEls)) {
+		el.setCssProps({ '--bc-custom-topbar-y': focusY });
+	}
+	const doc = skyHost.ownerDocument;
+	const reduced = Boolean(doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+	const shouldPlay = animated && !reduced && !doc.hidden;
+	const videos = skyHost.querySelectorAll<HTMLVideoElement>('video.bc-topbar-custom-video');
+	for (const vid of Array.from(videos)) {
+		vid.autoplay = shouldPlay;
+		if (shouldPlay) {
+			if (vid.paused) void vid.play().catch(() => {});
+		} else if (!vid.paused) {
+			vid.pause();
+		}
+	}
+}
+
 /** Appends bottom-edge seasonal trim and responsive Desktop/Mobile sky artwork onto `.bc-topbar`. */
 export function appendTopBarSeasonalDecor(
 	bar: HTMLElement,
 	season: ResolvedSeasonTheme,
 	decor: SeasonDecorMode,
+	options?: TopBarDecorOptions,
 ): void {
 	if (season === 'default' || decor === 'particles') return;
 	const theme = getAtmosphereTheme(season);
@@ -54,6 +109,7 @@ export function appendTopBarSeasonalDecor(
 
 	const doc = bar.ownerDocument;
 	const isFestive = decor === 'festive';
+	const animated = options?.animated !== false;
 
 	// 1. Bottom-edge SVG trim (delicate in Editorial, layered drift in Festive)
 	if (theme.artwork.renderTopBarTrim) {
@@ -61,25 +117,50 @@ export function appendTopBarSeasonalDecor(
 		trimHost.appendChild(theme.artwork.renderTopBarTrim(doc, isFestive));
 	}
 
-	const showSky = isFestive || (theme.showTopBarSkyInEditorial ?? theme.group === 'atmosphere');
+	const showSky =
+		isFestive ||
+		(theme.showTopBarSkyInEditorial ?? (theme.group === 'atmosphere' || theme.group === 'custom'));
 	if (!showSky) return;
 
-	// 2. Responsive TopBar scenic sky backdrop (custom image override OR Desktop 1200x48 + Mobile 390x48 SVGs)
+	// 2. Responsive TopBar scenic sky backdrop (custom image/video override OR Desktop 1200x48 + Mobile 390x48 SVGs)
 	const desktopImg = theme.artwork.topBarImage;
 	const mobileImg = theme.artwork.mobileTopBarImage ?? theme.artwork.topBarImage;
 	const hasDesktop = Boolean(desktopImg || theme.artwork.renderTopBarDesktop);
 	const hasMobile = Boolean(mobileImg || theme.artwork.renderTopBarMobile);
 	if (!hasDesktop && !hasMobile) return;
 
+	const focusY = `${theme.artwork.topBarFocusY ?? 50}%`;
 	const skyHost = bar.createDiv('bc-topbar-festive-sky');
+	if (theme.group === 'custom') {
+		skyHost.dataset.customTheme = 'true';
+		skyHost.dataset.skyKey = computeTopBarCustomSkyKey(season, decor, options?.topBarMode ?? '');
+	}
+
+	const mountTopBarMedia = (url: string, extraCls = '') => {
+		const isVideo = isVideoMediaPath(url);
+		const cls = extraCls
+			? `${isVideo ? 'bc-topbar-custom-video' : 'bc-topbar-custom-img'} ${extraCls}`
+			: (isVideo ? 'bc-topbar-custom-video' : 'bc-topbar-custom-img');
+		const el = isVideo
+			? mountArtworkVideo(skyHost, url, cls, animated)
+			: mountArtworkImage(skyHost, url, cls, 'eager');
+		el.setCssProps({ '--bc-custom-topbar-y': focusY });
+	};
+
+	if (desktopImg && desktopImg === mobileImg) {
+		// Mount a single media element when desktop & mobile share the exact same URL (avoids duplicate video/GIF decode)
+		mountTopBarMedia(desktopImg);
+		return;
+	}
+
 	if (desktopImg) {
-		mountArtworkImage(skyHost, desktopImg, 'bc-profile-banner-img bc-topbar-sky-desktop');
+		mountTopBarMedia(desktopImg, 'bc-topbar-sky-desktop');
 	} else if (theme.artwork.renderTopBarDesktop) {
 		skyHost.appendChild(theme.artwork.renderTopBarDesktop(doc));
 	}
 
 	if (mobileImg) {
-		mountArtworkImage(skyHost, mobileImg, 'bc-profile-banner-img bc-topbar-sky-mobile');
+		mountTopBarMedia(mobileImg, 'bc-topbar-sky-mobile');
 	} else if (theme.artwork.renderTopBarMobile) {
 		skyHost.appendChild(theme.artwork.renderTopBarMobile(doc));
 	}
@@ -137,26 +218,35 @@ export function appendBannerSeasonalDecor(
 
 /**
  * Renders an original, minimalist bottom-anchored scenic backdrop (`.bc-ambient-scene`)
- * for Full-Canvas Studio Atmosphere mode — supporting both custom `artwork.fullCanvasImage`
- * overrides and CSS-driven Dark/Light SVG silhouettes from the central theme registry.
+ * for Full-Canvas Studio Atmosphere mode — supporting custom `artwork.fullCanvasImage`
+ * (image, GIF/WebP, or hardware-accelerated `.mp4`/`.webm` video) and CSS-driven SVG silhouettes.
  */
 export function renderFullCanvasBackdrop(
 	parent: HTMLElement,
 	theme: ResolvedSeasonTheme,
+	animated = true,
 ): HTMLElement | null {
 	if (theme === 'default') return null;
 	const def = getAtmosphereTheme(theme);
 	if (!def) return null;
-	if (!def.artwork.fullCanvasImage && !def.artwork.renderFullCanvas) return null;
+	const hasCustomScrimOnly = def.group === 'custom' && Boolean(def.surfaceTintHex);
+	if (!def.artwork.fullCanvasImage && !def.artwork.renderFullCanvas && !hasCustomScrimOnly) return null;
 
 	const host = parent.createDiv('bc-ambient-scene');
 	host.setAttribute('aria-hidden', 'true');
 	host.dataset.sceneTheme = theme;
 
 	if (def.artwork.fullCanvasImage) {
-		mountArtworkImage(host, def.artwork.fullCanvasImage, 'bc-profile-banner-img bc-ambient-scene-svg');
+		if (isVideoMediaPath(def.artwork.fullCanvasImage)) {
+			mountArtworkVideo(host, def.artwork.fullCanvasImage, 'bc-ambient-scene-video', animated);
+		} else {
+			mountArtworkImage(host, def.artwork.fullCanvasImage, 'bc-ambient-scene-img', 'eager');
+		}
+		host.createDiv('bc-ambient-scene-scrim');
 	} else if (def.artwork.renderFullCanvas) {
 		host.appendChild(def.artwork.renderFullCanvas(parent.ownerDocument));
+	} else if (hasCustomScrimOnly) {
+		host.createDiv('bc-ambient-scene-scrim');
 	}
 	return host;
 }
@@ -213,14 +303,21 @@ export function renderSeasonThumbnailSvg(doc: Document, season: SeasonTheme): SV
  */
 export function mountSeasonThumbnail(host: HTMLElement, season: SeasonTheme): void {
 	const def = season === 'default' || season === 'auto' ? undefined : getAtmosphereTheme(season);
+	const mountThumb = (src: string) => {
+		if (isVideoMediaPath(src)) {
+			mountArtworkVideo(host, src, 'bc-season-thumb-img bc-theme-thumb-svg', false);
+		} else {
+			mountArtworkImage(host, src, 'bc-season-thumb-img bc-theme-thumb-svg', 'lazy');
+		}
+	};
 	if (def?.artwork.thumbnailImage) {
-		mountArtworkImage(host, def.artwork.thumbnailImage, 'bc-profile-banner-img bc-theme-thumb-svg');
+		mountThumb(def.artwork.thumbnailImage);
 		return;
 	}
 	if (def && !def.artwork.renderThumbnail) {
 		const fallbackImg = def.artwork.fullCanvasImage ?? def.artwork.topBarImage;
 		if (fallbackImg) {
-			mountArtworkImage(host, fallbackImg, 'bc-profile-banner-img bc-theme-thumb-svg');
+			mountThumb(fallbackImg);
 			return;
 		}
 	}

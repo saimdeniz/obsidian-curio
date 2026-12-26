@@ -9,7 +9,7 @@ import { createIcon, setButtonContent } from '../ui/primitives';
 import { formatLocaleNumber, t } from '../i18n';
 import { renderSpacesTab, type SpaceSubTabId } from './SpacesTab';
 import type { CoverStudioSection } from './spaces/SpaceAppearanceSubTab';
-import { renderAppearanceTab } from './AppearanceTab';
+import { renderAppearanceTab, type AppearanceSubTabId } from './AppearanceTab';
 import { renderProfileTab } from './ProfileTab';
 import { renderAddonsTab } from './AddonsTab';
 import { renderBackupTab } from './BackupTab';
@@ -35,6 +35,57 @@ export interface TraktRowHandle {
 	titleEl: HTMLElement;
 	ctrl: HTMLElement;
 	subpanel: HTMLElement | null;
+}
+
+export interface SettingsContextBarOptions {
+	parent: HTMLElement;
+	icon: string;
+	title: string;
+	meta?: string;
+	anchor?: string;
+	tooltip?: string;
+}
+
+export interface SettingsContextBarHandle {
+	head: HTMLElement;
+	left: HTMLElement;
+	pill: HTMLElement;
+	iconEl: HTMLElement;
+	titleEl: HTMLElement;
+	metaEl: HTMLElement;
+	right: HTMLElement;
+	setMeta: (nextMeta: string) => void;
+}
+
+/**
+ * Creates the unified 40px Settings Context Pill Bar (Option A) matching Spaces & Addons 1:1
+ * so all 5 Settings tabs share the exact same top baseline and vertical geometry.
+ */
+export function createSettingsContextBar(opts: SettingsContextBarOptions): SettingsContextBarHandle {
+	const { parent, icon, title, meta = '', anchor, tooltip } = opts;
+	const head = parent.createDiv('bc-space-ctx-head');
+	if (anchor) head.dataset.setAnchor = anchor;
+
+	const left = head.createDiv('bc-space-ctx-left');
+	const pill = left.createDiv('bc-space-picker-btn');
+	pill.dataset.static = 'true';
+	pill.setAttr('title', tooltip ?? (meta ? `${title} · ${meta}` : title));
+
+	const iconEl = pill.createSpan('bc-space-picker-ico');
+	createIcon(iconEl, icon, 14);
+	const titleEl = pill.createSpan({ text: title, cls: 'bc-space-picker-name' });
+	const metaEl = pill.createSpan({ text: meta, cls: 'bc-space-picker-meta bc-mono' });
+	metaEl.classList.toggle('bc-hidden', !meta);
+
+	const right = head.createDiv('bc-space-ctx-right');
+
+	const setMeta = (nextMeta: string) => {
+		metaEl.setText(nextMeta);
+		metaEl.classList.toggle('bc-hidden', !nextMeta);
+		pill.setAttr('title', nextMeta ? `${title} · ${nextMeta}` : title);
+	};
+
+	return { head, left, pill, iconEl, titleEl, metaEl, right, setMeta };
 }
 
 /** Creates an editorial section header above a flat grouped row-list. */
@@ -92,6 +143,7 @@ interface QuickJumpEntry {
 	id: string;
 	tab: SettingsTabId;
 	spaceSubTab?: SpaceSubTabId;
+	appearanceSubTab?: AppearanceSubTabId;
 	coverSection?: CoverStudioSection;
 	anchor?: string;
 	title: string;
@@ -309,86 +361,107 @@ function buildQuickJumpEntries(): QuickJumpEntry[] {
 			crumb: profTab,
 			keywords: 'mascot sticker overlay png gif webp flip banner',
 		},
-		// Appearance
+		// Appearance -> Interface
 		{
 			id: 'app-theme',
 			tab: 'appearance',
+			appearanceSubTab: 'interface',
 			anchor: 'app-theme',
 			title: t('set_theme_mode'),
-			crumb: `${appTab} · ${t('set_app_interface')}`,
+			crumb: `${appTab} · ${t('set_app_subtab_interface')}`,
 			keywords: 'theme dark light system mode color',
 		},
 		{
 			id: 'app-language',
 			tab: 'appearance',
+			appearanceSubTab: 'interface',
 			anchor: 'app-language',
 			title: t('set_language'),
-			crumb: `${appTab} · ${t('set_app_interface')}`,
+			crumb: `${appTab} · ${t('set_app_subtab_interface')}`,
 			keywords: 'language locale english turkish translation',
 		},
 		{
 			id: 'app-ui-mode',
 			tab: 'appearance',
+			appearanceSubTab: 'interface',
 			anchor: 'app-ui-mode',
 			title: t('set_ui_mode'),
-			crumb: `${appTab} · ${t('set_app_interface')}`,
+			crumb: `${appTab} · ${t('set_app_subtab_interface')}`,
 			keywords: 'mobile desktop auto interface mode responsive dock layout',
 		},
 		{
 			id: 'app-list-nav',
 			tab: 'appearance',
+			appearanceSubTab: 'interface',
 			anchor: 'app-list-nav',
 			title: t('set_list_nav'),
-			crumb: `${appTab} · ${t('set_app_interface')}`,
+			crumb: `${appTab} · ${t('set_app_subtab_interface')}`,
 			keywords: 'pagination endless scroll items per page list navigation',
 		},
 		{
 			id: 'app-page-width',
 			tab: 'appearance',
+			appearanceSubTab: 'interface',
 			anchor: 'app-page-width',
 			title: t('set_page_width'),
-			crumb: `${appTab} · ${t('set_app_interface')}`,
+			crumb: `${appTab} · ${t('set_app_subtab_interface')}`,
 			keywords: 'content width full centered editorial layout',
 		},
 		{
 			id: 'app-banner-mode',
 			tab: 'appearance',
+			appearanceSubTab: 'interface',
 			anchor: 'app-banner-mode',
 			title: t('set_banner_mode'),
-			crumb: `${appTab} · ${t('set_app_interface')}`,
+			crumb: `${appTab} · ${t('set_app_subtab_interface')}`,
 			keywords: 'archive banner visibility hidden profile only header',
 		},
 		{
 			id: 'app-hide-header',
 			tab: 'appearance',
+			appearanceSubTab: 'interface',
 			anchor: 'app-hide-header',
 			title: t('set_hide_view_header'),
-			crumb: `${appTab} · ${t('set_app_interface')}`,
+			crumb: `${appTab} · ${t('set_app_subtab_interface')}`,
 			keywords: 'full-bleed studio header hide view title bar',
 		},
+		// Appearance -> Colors & Canvas
 		{
 			id: 'app-accent',
 			tab: 'appearance',
+			appearanceSubTab: 'colors',
 			anchor: 'app-accent',
 			title: t('set_accent'),
-			crumb: appTab,
+			crumb: `${appTab} · ${t('set_app_subtab_colors')}`,
 			keywords: 'accent color palette hex ramp charts',
 		},
 		{
-			id: 'app-canvas-bg',
+			id: 'app-bg',
 			tab: 'appearance',
+			appearanceSubTab: 'colors',
 			anchor: 'app-canvas-bg',
 			title: t('set_canvas_bg'),
-			crumb: appTab,
+			crumb: `${appTab} · ${t('set_app_subtab_colors')}`,
 			keywords: 'canvas background solid gradient glow radial diagonal atmosphere',
 		},
+		// Appearance -> Themes
 		{
-			id: 'app-season',
+			id: 'app-ambient',
 			tab: 'appearance',
+			appearanceSubTab: 'themes',
 			anchor: 'app-season',
 			title: t('set_season_heading'),
-			crumb: appTab,
-			keywords: 'seasonal ambient winter snow autumn spring sakura summer particles festive decor',
+			crumb: `${appTab} · ${t('set_app_subtab_themes')}`,
+			keywords: 'seasonal ambient winter snow autumn spring sakura summer particles festive decor themes',
+		},
+		{
+			id: 'app-custom-themes',
+			tab: 'appearance',
+			appearanceSubTab: 'themes',
+			anchor: 'app-custom-themes',
+			title: t('set_theme_grp_custom'),
+			crumb: `${appTab} · ${t('set_app_subtab_themes')}`,
+			keywords: 'custom theme gif wallpaper image backdrop studio palette import export',
 		},
 		// Addons & Backup
 		{
@@ -471,6 +544,8 @@ export class SettingsRenderer {
 	private addonSettingsCleanup: (() => void) | null = null;
 	private searchDismissController: AbortController | null = null;
 	private spaceSubTab: SpaceSubTabId = 'general';
+	private appearanceSubTab: AppearanceSubTabId = 'interface';
+	private editingCustomThemeId: string | null = null;
 	private requestedCoverSection: CoverStudioSection | undefined = undefined;
 	private pendingJumpAnchor: string | null = null;
 	private searchQuery = '';
@@ -650,7 +725,18 @@ export class SettingsRenderer {
 		} else if (this.activeTab === 'appearance') {
 			renderAppearanceTab({
 				parent: bodyHost,
+				app,
 				settings,
+				spaceIndex,
+				activeSubTab: this.appearanceSubTab,
+				onSelectSubTab: (tab) => {
+					this.appearanceSubTab = tab;
+					this.editingCustomThemeId = null;
+				},
+				editingCustomThemeId: this.editingCustomThemeId,
+				onSelectEditingCustomTheme: (id) => {
+					this.editingCustomThemeId = id;
+				},
 				activeBgTone: this.activeBgTone,
 				onSelectBgTone: (tone) => { this.activeBgTone = tone; },
 				applyLiveTheme: applySelfTheme,
@@ -714,6 +800,10 @@ export class SettingsRenderer {
 
 			this.activeTab = entry.tab;
 			if (entry.spaceSubTab) this.spaceSubTab = entry.spaceSubTab;
+			if (entry.appearanceSubTab) {
+				this.appearanceSubTab = entry.appearanceSubTab;
+				this.editingCustomThemeId = null;
+			}
 			if (entry.coverSection) this.requestedCoverSection = entry.coverSection;
 			this.pendingJumpAnchor = entry.anchor ?? null;
 			this.render(container);

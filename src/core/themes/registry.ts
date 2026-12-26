@@ -14,13 +14,22 @@ export function registerAtmosphereTheme(def: AtmosphereThemeDefinition): void {
 	THEME_REGISTRY.set(def.id, def);
 }
 
+/** Removes all registered theme definitions matching a group (e.g. `'custom'` before re-syncing). */
+export function clearAtmosphereThemesByGroup(group: AtmosphereThemeGroup): void {
+	for (const [id, def] of THEME_REGISTRY.entries()) {
+		if (def.group === group) {
+			THEME_REGISTRY.delete(id);
+		}
+	}
+}
+
 /** Looks up a registered theme definition by ID (returns `undefined` for `'default'`, `'auto'`, or unknown IDs). */
 export function getAtmosphereTheme(id: string | undefined): AtmosphereThemeDefinition | undefined {
 	if (!id) return undefined;
 	return THEME_REGISTRY.get(id);
 }
 
-/** Lists all registered theme definitions in registration order, optionally filtered by group (`'season' | 'atmosphere'`). */
+/** Lists all registered theme definitions in registration order, optionally filtered by group (`'season' | 'atmosphere' | 'custom'`). */
 export function listAtmosphereThemes(group?: AtmosphereThemeGroup): AtmosphereThemeDefinition[] {
 	const all = Array.from(THEME_REGISTRY.values());
 	return group ? all.filter((def) => def.group === group) : all;

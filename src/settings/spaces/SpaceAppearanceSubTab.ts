@@ -18,13 +18,16 @@ import type {
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import {
 	contrastInkForHex,
+	isTransparentColor,
 	normalizeCoverBadgeSize,
 	normalizeCoverMultiValueMax,
 	normalizeCoverMultiValueStyle,
 	normalizeShelfSpineColorMode,
 } from '../../core/CoverStudio';
+import { HEX_COLOR_RE } from '../../core/utils';
 import { normalizeShelfMaterial, normalizeShelfSpineFinish } from '../../views/records/ShelfRenderer';
 import {
+	closeAllPopovers,
 	createEditorialDropdown,
 	createEditorialSegmented,
 	createEditorialToggle,
@@ -32,7 +35,7 @@ import {
 } from '../../ui/primitives';
 import { createTraktRow, createTraktSectionHead } from '../SettingsRenderer';
 import { renderCoverPreviewPanel, type CoverPreviewState } from './CoverPreviewPanel';
-import { renderCoverSlotEditorDrawer } from './CoverSlotEditorDrawer';
+import { openCoverSlotEditorPopover } from './CoverSlotEditorDrawer';
 import { renderCoverValueVisualsPanel } from './CoverValueVisualsPanel';
 import { buildTypedPropertyOptions } from './SpacePropertyOptions';
 import { t } from '../../i18n';
@@ -293,38 +296,11 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 	const cornersWrap = badgesGroup.createDiv('bc-cs-corners-section');
 	let draggedSlotIdx: number | null = null;
 	const slotGrid = cornersWrap.createDiv('bc-cs-slot-grid');
-	const slotEditorHost = cornersWrap.createDiv();
-
-	const renderSlotEditor = () => {
-		slotEditorHost.empty();
-		const slots = studio.slots ?? [];
-		const idx = uiState.selectedSlotIdx;
-		if (idx === null || !slots[idx]) return;
-		const slot = slots[idx];
-		renderCoverSlotEditorDrawer({
-			host: slotEditorHost,
-			slot,
-			slotIdx: idx,
-			desc: propByKey.get(slot.property),
-			themeMode: settings.themeMode,
-			onDone: () => {
-				uiState.selectedSlotIdx = null;
-				renderCorners();
-				renderSlotEditor();
-			},
-			onRefreshCorners: renderCorners,
-			onRefreshEditor: renderSlotEditor,
-			onRedrawPreview: redrawPreview,
-			onSaveSilently: saveSilently,
-			onJumpToValueVisuals: (propKey) => {
-				setActiveSection('visuals', false);
-				vvHandle?.setProperty(propKey);
-			},
-		});
-	};
+	const chipOpeners = new Map<number, () => void>();
 
 	const renderCorners = () => {
 		slotGrid.empty();
+		chipOpeners.clear();
 		const slots = studio.slots ?? [];
 		if (badgesCountEl) badgesCountEl.setText(String(slots.length));
 
@@ -350,6 +326,8 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 				if (!dragged) return;
 				if (dragged.position !== pos && cornerSlots.length >= MAX_BADGES_PER_CORNER) return;
 				dragged.position = pos;
+				closeAllPopovers();
+				uiState.selectedSlotIdx = null;
 				renderCorners();
 				redrawPreview();
 				saveSilently();
@@ -375,8 +353,7 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 
 			const badgeList = cell.createDiv('bc-cs-badge-stack');
 			for (const { slot, globalIdx } of cornerSlots) {
-				const isSelected = uiState.selectedSlotIdx === globalIdx;
-				const chip = badgeList.createDiv(`bc-cs-badge-item${isSelected ? ' is-selected' : ''}`);
+				const chip = badgeList.createDiv('bc-cs-badge-item');
 				chip.draggable = true;
 				chip.addEventListener('dragstart', () => {
 					draggedSlotIdx = globalIdx;
@@ -401,44 +378,27 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 					const targetIdx = slots.indexOf(slot);
 					const insertAt = targetIdx >= 0 ? targetIdx : slots.length;
 					slots.splice(insertAt, 0, moved);
-					uiState.selectedSlotIdx = insertAt;
 					draggedSlotIdx = null;
+					closeAllPopovers();
+					uiState.selectedSlotIdx = null;
 					renderCorners();
-					renderSlotEditor();
 					redrawPreview();
 					saveSilently();
 				});
-				chip.onclick = () => {
-					uiState.selectedSlotIdx = isSelected ? null : globalIdx;
-					renderCorners();
-					renderSlotEditor();
-				};
 
 				const grip = chip.createSpan('bc-cs-badge-grip');
 				createIcon(grip, 'grip-vertical', 11);
 
-				if (slot.icon || slot.color) {
-					const icoPrev = chip.createSpan('bc-cs-badge-dot');
-					if (slot.color) {
-						icoPrev.style.setProperty('--bc-brand-bg', slot.color);
-						icoPrev.style.setProperty('--bc-brand-ink', contrastInkForHex(slot.color));
-					}
-					createIcon(icoPrev, slot.icon || 'tag', 10);
-				}
-
+				const icoPrev = chip.createSpan('bc-cs-badge-dot');
 				chip.createSpan({ text: slot.property, cls: 'bc-cs-badge-prop bc-mono', attr: { title: slot.property } });
-				if (slot.interactive) {
-					const zapBadge = chip.createSpan({
-						cls: 'bc-cs-inter-dot',
-						attr: { title: t('cs_interactive_lbl') },
-					});
-					createIcon(zapBadge, 'zap', 10);
-				}
-				const modeTag = chip.createSpan({
-					cls: 'bc-cs-mode-tag',
-					attr: { title: modeShortLabel(slot.mode), 'aria-label': modeShortLabel(slot.mode) },
+
+				const zapBadge = chip.createSpan({
+					cls: 'bc-cs-inter-dot',
+					attr: { title: t('cs_interactive_lbl') },
 				});
-				createIcon(modeTag, modeIconName(slot.mode), 11);
+				createIcon(zapBadge, 'zap', 10);
+
+				const modeTag = chip.createSpan('bc-cs-mode-tag');
 
 				const rmBtn = chip.createEl('button', {
 					type: 'button',
@@ -448,13 +408,79 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 				createIcon(rmBtn, 'x', 11);
 				rmBtn.onclick = (e) => {
 					e.stopPropagation();
+					closeAllPopovers();
 					studio.slots = slots.filter(s => s !== slot);
 					uiState.selectedSlotIdx = null;
 					renderCorners();
-					renderSlotEditor();
 					redrawPreview();
 					saveSilently();
 				};
+
+				const syncChip = () => {
+					chip.classList.toggle('is-selected', uiState.selectedSlotIdx === globalIdx);
+					const hasVisual = Boolean(slot.icon || slot.color);
+					icoPrev.classList.toggle('bc-hidden', !hasVisual);
+					if (hasVisual) {
+						icoPrev.empty();
+						const isTrans = isTransparentColor(slot.color);
+						icoPrev.classList.toggle('is-transparent-bg', isTrans);
+						if (isTrans) {
+							icoPrev.dataset.transparent = 'true';
+							icoPrev.setCssProps({ '--bc-brand-bg': '', '--bc-brand-ink': '' });
+						} else if (slot.color && HEX_COLOR_RE.test(slot.color)) {
+							delete icoPrev.dataset.transparent;
+							icoPrev.setCssProps({
+								'--bc-brand-bg': slot.color,
+								'--bc-brand-ink': contrastInkForHex(slot.color),
+							});
+						} else {
+							delete icoPrev.dataset.transparent;
+							icoPrev.setCssProps({ '--bc-brand-bg': '', '--bc-brand-ink': '' });
+						}
+						createIcon(icoPrev, slot.icon || 'tag', 10);
+					}
+					zapBadge.classList.toggle('bc-hidden', !slot.interactive);
+					modeTag.empty();
+					const modeLbl = modeShortLabel(slot.mode);
+					modeTag.setAttribute('title', modeLbl);
+					modeTag.setAttribute('aria-label', modeLbl);
+					createIcon(modeTag, modeIconName(slot.mode), 11);
+				};
+
+				const openSlotPop = () => {
+					const handle = openCoverSlotEditorPopover({
+						host: chip,
+						slot,
+						slotIdx: globalIdx,
+						desc: propByKey.get(slot.property),
+						themeMode: settings.themeMode,
+						onClose: () => {
+							if (uiState.selectedSlotIdx === globalIdx) {
+								uiState.selectedSlotIdx = null;
+							}
+							if (chip.isConnected) syncChip();
+						},
+						onSyncChip: syncChip,
+						onRedrawPreview: redrawPreview,
+						onSaveSilently: saveSilently,
+						onJumpToValueVisuals: (propKey) => {
+							setActiveSection('visuals', false);
+							vvHandle?.setProperty(propKey);
+						},
+					});
+					if (handle) {
+						uiState.selectedSlotIdx = globalIdx;
+						syncChip();
+					}
+				};
+
+				chipOpeners.set(globalIdx, openSlotPop);
+				chip.onclick = (e) => {
+					e.stopPropagation();
+					openSlotPop();
+				};
+
+				syncChip();
 			}
 
 			if (cornerSlots.length < MAX_BADGES_PER_CORNER) {
@@ -479,18 +505,20 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 							...(isBool ? { onlyWhenTrue: true, icon: 'star' } : {}),
 						};
 						studio.slots = [...(studio.slots ?? []), nextSlot];
-						uiState.selectedSlotIdx = studio.slots.length - 1;
+						const newIdx = studio.slots.length - 1;
+						uiState.selectedSlotIdx = null;
 						renderCorners();
-						renderSlotEditor();
 						redrawPreview();
 						saveSilently();
+						window.requestAnimationFrame(() => {
+							chipOpeners.get(newIdx)?.();
+						});
 					},
 				});
 			}
 		}
 	};
 	renderCorners();
-	renderSlotEditor();
 
 	// Dynamic 2-Property Cover Progress Bar (inside Cover Badges pane, local 0ms DOM toggle)
 	createTraktSectionHead(badgesPane, t('cs_prog_heading'));

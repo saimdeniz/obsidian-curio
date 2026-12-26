@@ -1,32 +1,19 @@
+import type { App } from 'obsidian';
 import type {
 	ArchiveBannerMode,
-	AtmosphereIntensity,
-	AtmosphereScope,
 	BackgroundMode,
 	CurioSettings,
 	GradientStyle,
 	ListPaginationMode,
 	PageWidthMode,
-	SeasonDecorMode,
-	SeasonTheme,
 	ThemeMode,
 	UiMode,
 } from '../types';
 import { DEFAULT_AMBIENT, DEFAULT_BACKGROUND } from '../types';
-import {
-	mountSeasonThumbnail,
-	resolveAtmosphereIntensity,
-	resolveAtmosphereScope,
-	resolveEffectiveSeason,
-	resolveSeasonDecor,
-} from '../core/SeasonalDecor';
-import {
-	getAtmosphereTheme,
-	listAtmosphereThemes,
-	resolveThemeLabel,
-	resolveThemeSubtitle,
-} from '../core/themes';
-import { AVAILABLE_LOCALES, setLocale, t } from '../i18n';
+import type { SpaceIndex } from '../core/SpaceIndex';
+import { resolveEffectiveSeason } from '../core/SeasonalDecor';
+import { findCustomTheme, getAtmosphereTheme, listAtmosphereThemes, resolveThemeLabel } from '../core/themes';
+import { AVAILABLE_LOCALES, formatLocaleNumber, setLocale, t } from '../i18n';
 import {
 	createEditorialColorPicker,
 	createEditorialDropdown,
@@ -35,11 +22,20 @@ import {
 	createEditorialToggle,
 	createIcon,
 } from '../ui/primitives';
-import { createTraktRow, createTraktSectionHead } from './SettingsRenderer';
+import { createSettingsContextBar, createTraktRow, createTraktSectionHead } from './SettingsRenderer';
+import { renderThemesSubTab } from './appearance/ThemesSubTab';
+
+export type AppearanceSubTabId = 'interface' | 'colors' | 'themes';
 
 export interface AppearanceTabParams {
 	parent: HTMLElement;
+	app: App;
 	settings: CurioSettings;
+	spaceIndex: SpaceIndex;
+	activeSubTab: AppearanceSubTabId;
+	onSelectSubTab: (tab: AppearanceSubTabId) => void;
+	editingCustomThemeId: string | null;
+	onSelectEditingCustomTheme: (id: string | null) => void;
 	activeBgTone: 'A' | 'B';
 	onSelectBgTone: (tone: 'A' | 'B') => void;
 	applyLiveTheme: () => void;
@@ -48,25 +44,131 @@ export interface AppearanceTabParams {
 }
 
 /**
- * Settings -> Appearance & Studio Atmosphere (Trakt Calm Grouped Row-List):
- * Group 1: Interface & Navigation (7 flat icon-rows, inline Pagination page size subpanel)
- * Group 2: Studio Accent Color & Studio Canvas Background (inline 2D pickers, zero nested boxes)
- * Group 3: Seasonal Ambient Themes with header-integrated Ambient Motion toggle & Decor selector
+ * Settings -> Appearance & Studio Atmosphere (3-Sub-Tab Shell matching SpacesTab 1:1):
+ * - Interface: Theme Mode, Language, UI Mode, Page Width, List Navigation + Page Size, Archive Banner, Full-Bleed Header
+ * - Colors & Canvas: Studio Accent Color + Studio Canvas Background 2D pickers + Auto-Apply Theme Accent notice
+ * - Themes: Clean Themes Gallery ↔ 2-Column Sticky Custom Theme Studio
  */
 export function renderAppearanceTab(params: AppearanceTabParams): void {
-	const { parent, settings, activeBgTone, onSelectBgTone, applyLiveTheme, rerender, onSave } = params;
+	const {
+		parent,
+		app,
+		settings,
+		spaceIndex,
+		activeSubTab,
+		onSelectSubTab,
+		editingCustomThemeId,
+		onSelectEditingCustomTheme,
+		activeBgTone,
+		onSelectBgTone,
+		applyLiveTheme,
+		rerender,
+		onSave,
+	} = params;
+
+	const ambient = settings.ambient ?? { ...DEFAULT_AMBIENT };
+	settings.ambient = ambient;
 
 	const sec = parent.createDiv('bc-settings-section');
 
-	// Clean Borderless Editorial Page Header
-	const head = sec.createDiv('bc-settings-head');
-	const headLeft = head.createDiv('bc-settings-head-left');
-	headLeft.createDiv({ text: t('set_appearance'), cls: 'bc-display bc-u-page-title' });
-	headLeft.createDiv({ text: t('set_appearance_sub'), cls: 'bc-settings-sub' });
+	const modeLabel = settings.themeMode === 'light'
+		? t('set_theme_light')
+		: settings.themeMode === 'system'
+			? t('set_theme_system')
+			: t('set_theme_dark');
 
-	// ── Group 1: Interface & Navigation ─────────────────────────────────────
-	createTraktSectionHead(sec, t('set_app_interface'), t('set_app_interface_desc'));
-	const ifaceGroup = sec.createDiv('bc-trakt-group');
+	const resolveActiveThemeName = (): string => {
+		const season = ambient.season ?? 'default';
+		if (season === 'default') return t('set_season_default');
+		if (season === 'auto') {
+			const eff = resolveEffectiveSeason('auto');
+			const effDef = getAtmosphereTheme(eff);
+			return effDef ? `${t('set_season_auto')} (${resolveThemeLabel(effDef)})` : t('set_season_auto');
+		}
+		const def = getAtmosphereTheme(season);
+		if (def) return resolveThemeLabel(def);
+		const custom = findCustomTheme(settings, season);
+		if (custom?.name) return custom.name;
+		return t('set_season_default');
+	};
+
+	// Unified 40px Context Pill Bar (Option A) — directly above pixel-locked .bc-space-utabs
+	createSettingsContextBar({
+		parent: sec,
+		icon: 'palette',
+		title: t('set_tab_appearance'),
+		meta: `${modeLabel} · ${resolveActiveThemeName()}`,
+	});
+
+	// Underline Sub-Tab Bar matching SpacesTab 1:1 (.bc-space-utabs / .bc-space-utab)
+	const totalThemeCount =
+		2
+		+ listAtmosphereThemes('season').length
+		+ listAtmosphereThemes('atmosphere').length
+		+ (ambient.customThemes?.length ?? 0);
+
+	const subTabsBar = sec.createDiv('bc-space-utabs');
+	const subDefs: { id: AppearanceSubTabId; label: string; count?: string }[] = [
+		{ id: 'interface', label: t('set_app_subtab_interface') },
+		{ id: 'colors', label: t('set_app_subtab_colors') },
+		{ id: 'themes', label: t('set_app_subtab_themes'), count: formatLocaleNumber(totalThemeCount) },
+	];
+
+	for (const st of subDefs) {
+		const btn = subTabsBar.createEl('button', { type: 'button', cls: 'bc-space-utab' });
+		btn.dataset.active = String(activeSubTab === st.id);
+		btn.createSpan({ text: st.label });
+		if (st.count) {
+			btn.createSpan({ text: st.count, cls: 'bc-space-utab-cnt bc-mono' });
+		}
+		btn.onclick = () => {
+			if (activeSubTab === st.id && editingCustomThemeId === null) return;
+			onSelectEditingCustomTheme(null);
+			onSelectSubTab(st.id);
+			rerender();
+		};
+	}
+
+	const tabBody = sec.createDiv('bc-space-tab-body');
+
+	if (activeSubTab === 'interface') {
+		renderInterfaceSubTab({ parent: tabBody, settings, applyLiveTheme, rerender, onSave });
+	} else if (activeSubTab === 'colors') {
+		renderColorsSubTab({
+			parent: tabBody,
+			settings,
+			activeBgTone,
+			onSelectBgTone,
+			applyLiveTheme,
+			rerender,
+			onSave,
+		});
+	} else {
+		renderThemesSubTab({
+			parent: tabBody,
+			app,
+			settings,
+			spaceIndex,
+			editingCustomThemeId,
+			onSelectEditingCustomTheme,
+			applyLiveTheme,
+			rerender,
+			onSave,
+		});
+	}
+}
+
+function renderInterfaceSubTab(params: {
+	parent: HTMLElement;
+	settings: CurioSettings;
+	applyLiveTheme: () => void;
+	rerender: () => void;
+	onSave: (fullRefresh?: boolean) => Promise<void>;
+}): void {
+	const { parent, settings, applyLiveTheme, rerender, onSave } = params;
+
+	createTraktSectionHead(parent, t('set_app_interface'), t('set_app_interface_desc'));
+	const ifaceGroup = parent.createDiv('bc-trakt-group');
 	ifaceGroup.dataset.setAnchor = 'app-interface';
 
 	// Theme Mode
@@ -256,10 +358,30 @@ export function renderAppearanceTab(params: AppearanceTabParams): void {
 			await onSave(false);
 		},
 	});
+}
 
-	// ── Group 2: Studio Accent Color & Canvas Atmosphere ────────────────────
-	createTraktSectionHead(sec, t('set_accent'), t('set_accent_desc'));
-	const colorGroup = sec.createDiv('bc-trakt-group');
+function renderColorsSubTab(params: {
+	parent: HTMLElement;
+	settings: CurioSettings;
+	activeBgTone: 'A' | 'B';
+	onSelectBgTone: (tone: 'A' | 'B') => void;
+	applyLiveTheme: () => void;
+	rerender: () => void;
+	onSave: (fullRefresh?: boolean) => Promise<void>;
+}): void {
+	const { parent, settings, activeBgTone, onSelectBgTone, applyLiveTheme, rerender, onSave } = params;
+
+	createTraktSectionHead(parent, t('set_app_subtab_colors'));
+	const colorGroup = parent.createDiv('bc-trakt-group');
+
+	// Subtle info callout when Auto-Apply Theme Accent is overriding the user's accent
+	const ambient = settings.ambient;
+	if (ambient?.autoApplyAccent && ambient.season && ambient.season !== 'default') {
+		const noticeStrip = parent.createDiv('bc-set-info-strip');
+		createIcon(noticeStrip, 'sparkles', 13);
+		noticeStrip.createSpan({ text: t('set_app_accent_auto_notice') });
+		parent.insertBefore(noticeStrip, colorGroup);
+	}
 
 	// Studio Accent Color Row
 	const accRow = createTraktRow({
@@ -273,7 +395,7 @@ export function renderAppearanceTab(params: AppearanceTabParams): void {
 	});
 	const accBadge = accRow.ctrl.createSpan('bc-trakt-color-pill bc-mono');
 	const accDot = accBadge.createSpan('bc-trakt-color-dot');
-	accDot.style.background = settings.accentHex;
+	accDot.setCssProps({ background: settings.accentHex });
 	const accHexLbl = accBadge.createSpan({ text: settings.accentHex.toUpperCase() });
 
 	createEditorialColorPicker({
@@ -282,13 +404,13 @@ export function renderAppearanceTab(params: AppearanceTabParams): void {
 		themeMode: settings.themeMode,
 		onLiveChange: (hex) => {
 			settings.accentHex = hex;
-			accDot.style.background = hex;
+			accDot.setCssProps({ background: hex });
 			accHexLbl.setText(hex.toUpperCase());
 			applyLiveTheme();
 		},
 		onCommit: async (hex) => {
 			settings.accentHex = hex;
-			accDot.style.background = hex;
+			accDot.setCssProps({ background: hex });
 			accHexLbl.setText(hex.toUpperCase());
 			applyLiveTheme();
 			await onSave(false);
@@ -365,7 +487,7 @@ export function renderAppearanceTab(params: AppearanceTabParams): void {
 				const btn = toneTabs.createEl('button', { type: 'button', cls: 'bc-btn bc-mono bc-tone-btn' });
 				btn.dataset.active = String(activeBgTone === which);
 				const sw = btn.createSpan('bc-tone-swatch');
-				sw.style.background = hex;
+				sw.setCssProps({ background: hex });
 				const txt = btn.createSpan({ text: `${label} (${hex})`, cls: 'bc-tone-label' });
 				txt.title = `${label} (${hex})`;
 				btn.onclick = () => { onSelectBgTone(which); rerender(); };
@@ -380,188 +502,13 @@ export function renderAppearanceTab(params: AppearanceTabParams): void {
 				hex: activeBgTone === 'A' ? bg.colorA : bg.colorB,
 				themeMode: settings.themeMode,
 				onLiveChange: (hex) => {
-					if (activeBgTone === 'A') { bg.colorA = hex; swA.style.background = hex; }
-					else { bg.colorB = hex; swB.style.background = hex; }
+					if (activeBgTone === 'A') { bg.colorA = hex; swA.setCssProps({ background: hex }); }
+					else { bg.colorB = hex; swB.setCssProps({ background: hex }); }
 					applyLiveTheme();
 				},
 				onCommit: async (hex) => {
 					if (activeBgTone === 'A') bg.colorA = hex;
 					else bg.colorB = hex;
-					applyLiveTheme();
-					await onSave(false);
-				},
-			});
-		}
-	}
-
-	// ── Group 3: Seasonal Ambient Themes ────────────────────────────────────
-	const ambient = settings.ambient ?? { ...DEFAULT_AMBIENT };
-	settings.ambient = ambient;
-
-	createTraktSectionHead(sec, t('set_season_heading'), t('set_season_desc'));
-	const seasonGroup = sec.createDiv('bc-trakt-group');
-
-	const seasonRow = createTraktRow({
-		parent: seasonGroup,
-		icon: 'sparkles',
-		activeIcon: ambient.season !== 'default',
-		title: t('set_season_heading'),
-		desc: t('set_season_desc'),
-		anchor: 'app-season',
-		withSubpanel: true,
-	});
-
-	if (ambient.season !== 'default') {
-		const motionWrap = seasonRow.ctrl.createDiv('bc-s-14');
-		motionWrap.createSpan({ text: t('set_season_animated'), cls: 'bc-s-15' });
-		createEditorialToggle({
-			parent: motionWrap,
-			checked: ambient.animated !== false,
-			onChange: async (on) => {
-				ambient.animated = on;
-				applyLiveTheme();
-				await onSave(false);
-			},
-		});
-	}
-
-	const seasonSub = seasonRow.subpanel!;
-	const autoResolved = resolveEffectiveSeason('auto');
-	const autoDef = getAtmosphereTheme(autoResolved);
-	const autoSeasonLabel = autoDef ? resolveThemeLabel(autoDef) : t('set_season_default');
-
-	const seasonGroups: {
-		heading: string;
-		items: { id: SeasonTheme; label: string; sub: string }[];
-	}[] = [
-		{
-			heading: t('set_season_grp_seasons'),
-			items: [
-				{ id: 'default', label: t('set_season_default'), sub: t('set_season_default_sub') },
-				{ id: 'auto', label: t('set_season_auto'), sub: t('set_season_auto_sub', { season: autoSeasonLabel }) },
-				...listAtmosphereThemes('season').map((def) => ({
-					id: def.id as SeasonTheme,
-					label: resolveThemeLabel(def),
-					sub: resolveThemeSubtitle(def),
-				})),
-			],
-		},
-		{
-			heading: t('set_season_grp_atmospheres'),
-			items: listAtmosphereThemes('atmosphere').map((def) => ({
-				id: def.id as SeasonTheme,
-				label: resolveThemeLabel(def),
-				sub: resolveThemeSubtitle(def),
-			})),
-		},
-	];
-
-	for (const group of seasonGroups) {
-		const grpWrap = seasonSub.createDiv('bc-season-group');
-		const grpHead = grpWrap.createDiv('bc-season-group-head');
-		grpHead.createSpan({ text: group.heading, cls: 'bc-season-group-lbl' });
-		grpHead.createSpan({ text: String(group.items.length), cls: 'bc-season-group-cnt' });
-		const seasonGrid = grpWrap.createDiv('bc-season-grid');
-
-		for (const s of group.items) {
-			const isActive = ambient.season === s.id;
-			const tile = seasonGrid.createEl('button', { type: 'button', cls: 'bc-season-tile' });
-			tile.dataset.active = String(isActive);
-			tile.dataset.season = s.id;
-
-			const preview = tile.createDiv('bc-theme-card-preview');
-			mountSeasonThumbnail(preview, s.id);
-			if (isActive) {
-				const checkBadge = preview.createSpan('bc-theme-card-check');
-				createIcon(checkBadge, 'check', 11);
-			}
-
-			const body = tile.createDiv('bc-theme-card-body');
-			const top = body.createDiv('bc-season-tile-top');
-			top.createSpan({ text: s.label, cls: 'bc-season-tile-name' });
-			body.createDiv({ text: s.sub, cls: 'bc-season-tile-sub' });
-
-			tile.onclick = async () => {
-				ambient.season = s.id;
-				applyLiveTheme();
-				await onSave(false);
-				rerender();
-			};
-		}
-	}
-
-	if (ambient.season !== 'default') {
-		const decorRow = seasonSub.createDiv('bc-season-decor-row');
-		const decorInfo = decorRow.createDiv('bc-season-decor-info');
-		decorInfo.createDiv({ text: t('set_season_decor_lbl'), cls: 'bc-trakt-row-title' });
-		decorInfo.createDiv({ text: t('set_season_decor_desc'), cls: 'bc-trakt-row-desc' });
-		createEditorialSegmented<SeasonDecorMode>({
-			parent: decorRow,
-			value: resolveSeasonDecor(ambient),
-			options: [
-				{ value: 'particles', label: t('set_season_decor_particles') },
-				{ value: 'editorial', label: t('set_season_decor_editorial') },
-				{ value: 'festive', label: t('set_season_decor_festive') },
-			],
-			onChange: async (mode) => {
-				ambient.decor = mode;
-				applyLiveTheme();
-				await onSave(false);
-			},
-		});
-	}
-
-	if (bg.mode !== 'default' && ambient.season !== 'default') {
-		const info = seasonSub.createDiv('bc-set-info-strip');
-		createIcon(info, 'sparkles', 13);
-		info.createSpan({ text: t('set_app_season_preserved') });
-	}
-
-	if (ambient.season !== 'default') {
-		const activeScope: AtmosphereScope = resolveAtmosphereScope(ambient);
-		const scopeRow = createTraktRow({
-			parent: seasonGroup,
-			icon: 'layers',
-			activeIcon: activeScope === 'full',
-			title: t('set_ambient_scope'),
-			desc: t('set_ambient_scope_desc'),
-			anchor: 'app-ambient-scope',
-		});
-		createEditorialSegmented<AtmosphereScope>({
-			parent: scopeRow.ctrl,
-			value: activeScope,
-			options: [
-				{ value: 'topbar', label: t('set_ambient_scope_topbar') },
-				{ value: 'full', label: t('set_ambient_scope_full') },
-			],
-			onChange: async (scope) => {
-				ambient.scope = scope;
-				applyLiveTheme();
-				await onSave(false);
-				rerender();
-			},
-		});
-
-		if (activeScope === 'full') {
-			const activeIntensity: AtmosphereIntensity = resolveAtmosphereIntensity(ambient);
-			const intRow = createTraktRow({
-				parent: seasonGroup,
-				icon: 'sliders-horizontal',
-				activeIcon: true,
-				title: t('set_ambient_intensity'),
-				desc: t('set_ambient_intensity_desc'),
-				anchor: 'app-ambient-intensity',
-			});
-			createEditorialSegmented<AtmosphereIntensity>({
-				parent: intRow.ctrl,
-				value: activeIntensity,
-				options: [
-					{ value: 'subtle', label: t('set_ambient_int_subtle') },
-					{ value: 'balanced', label: t('set_ambient_int_balanced') },
-					{ value: 'vivid', label: t('set_ambient_int_vivid') },
-				],
-				onChange: async (intensity) => {
-					ambient.intensity = intensity;
 					applyLiveTheme();
 					await onSave(false);
 				},

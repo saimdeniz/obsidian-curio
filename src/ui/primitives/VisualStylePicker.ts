@@ -10,6 +10,7 @@ import { t } from '../../i18n';
 import { createEditorialColorPicker } from './ColorPicker';
 import { createIcon } from './Icon';
 import { closePopoverForHost, createAnchoredPopover } from './Popover';
+import { createEditorialSegmented, type SegmentedOption } from './Segmented';
 import { attachEditorialSuggester } from './Suggester';
 
 /** Domain-agnostic badge/value visual override (1:1 compatible with `CoverValueStyle`). */
@@ -19,6 +20,8 @@ export interface CurioVisualStyle {
 	color?: string;
 	hidden?: boolean;
 }
+
+export type VisualStyleTabMode = 'icon' | 'logo' | 'text';
 
 const DEFAULT_FALLBACK_COLOR = '#3b4d61';
 
@@ -61,6 +64,14 @@ function resolveColor(color: string | undefined, defaultColor: string | undefine
 	if (color && HEX_COLOR_RE.test(color)) return color;
 	if (defaultColor && HEX_COLOR_RE.test(defaultColor)) return defaultColor;
 	return DEFAULT_FALLBACK_COLOR;
+}
+
+function extractLogoDisplayName(rawPath: string): string {
+	const trimmed = rawPath.trim();
+	if (!trimmed) return '';
+	const noWiki = trimmed.replace(/^\[\[/, '').replace(/\]\]$/, '').split('|')[0] ?? trimmed;
+	const parts = noWiki.split(/[\\/]/);
+	return parts[parts.length - 1] || noWiki;
 }
 
 export interface VaultMediaUploadParams {
@@ -180,8 +191,10 @@ export function renderStyledBadge(parent: HTMLElement, opts: StyledBadgeOptions)
 		badge.classList.add('is-transparent-bg');
 		badge.dataset.transparent = 'true';
 	} else if (customHex) {
-		badge.style.setProperty('--bc-badge-bg', customHex);
-		badge.style.setProperty('--bc-badge-ink', contrastInkForHex(customHex));
+		badge.setCssProps({
+			'--bc-badge-bg': customHex,
+			'--bc-badge-ink': contrastInkForHex(customHex),
+		});
 		badge.dataset.colored = 'true';
 	}
 
@@ -211,143 +224,321 @@ export function renderStyledBadge(parent: HTMLElement, opts: StyledBadgeOptions)
 	return badge;
 }
 
-interface VisualMediaControlsOptions {
+interface VisualStyleTabsOptions {
 	parent: HTMLElement;
 	app?: App;
+	spaceIndex?: SpaceIndex;
 	mediaFolder?: string;
-	image?: string;
-	icon?: string;
+	label?: string;
+	allowTextOnly?: boolean;
+	getState: () => { icon: string; image: string; color?: string };
 	onImageChange: (image: string) => void;
 	onIconChange: (iconId: string) => void;
+	onClear: () => void;
 }
 
 /**
- * Shared Vault image path suggester + PNG/SVG upload + searchable Lucide icon grid.
- * Consumed by `renderVisualStylePicker`, `renderVisualStyleDrawer`, `renderValueVisualsEditor`,
- * and Cover Studio's `CoverValueVisualsPanel`.
+ * Shared 3-mode tabbed visual editor (`Lucide Icon | Logo | Text Only`) powering
+ * both the frosted-glass `openVisualStylePopover` and standalone `renderVisualStylePicker`.
  */
-function renderVisualMediaControls(opts: VisualMediaControlsOptions): void {
-	const { parent, app, mediaFolder, image, icon, onImageChange, onIconChange } = opts;
+function renderVisualStyleTabs(opts: VisualStyleTabsOptions): { repaint: (nextTab?: VisualStyleTabMode) => void } {
+	const {
+		parent,
+		app,
+		spaceIndex,
+		mediaFolder,
+		label = '',
+		allowTextOnly = true,
+		getState,
+		onImageChange,
+		onIconChange,
+		onClear,
+	} = opts;
 
-	const imgRow = parent.createDiv('bc-cs-vv-img-row');
-	const imgIn = imgRow.createEl('input', {
-		type: 'text',
-		cls: 'bc-input bc-mono',
-		placeholder: t('cs_img_path_ph'),
-		value: image ?? '',
-	});
-	if (app) {
-		attachEditorialSuggester({
-			input: imgIn,
-			cacheCandidates: true,
-			getCandidates: () => getVaultImages(app),
-			onSelect: (path) => {
-				imgIn.value = path;
-				onImageChange(path);
+	const initial = getState();
+	let activeTab: VisualStyleTabMode = initial.image ? 'logo' : 'icon';
+
+	const tabsHost = parent.createDiv('bc-vs-tabs-host');
+	const body = parent.createDiv('bc-vs-tab-body');
+
+	const tabOptions: SegmentedOption<VisualStyleTabMode>[] = [
+		{ value: 'icon', label: t('cs_vs_tab_icon') },
+		{ value: 'logo', label: t('cs_vs_tab_logo') },
+	];
+	if (allowTextOnly) {
+		tabOptions.push({ value: 'text', label: t('cs_vs_tab_text') });
+	}
+
+	const paintTabs = () => {
+		tabsHost.empty();
+		createEditorialSegmented<VisualStyleTabMode>({
+			parent: tabsHost,
+			fullWidth: true,
+			value: activeTab,
+			options: tabOptions,
+			onChange: (next) => {
+				activeTab = next;
+				if (next === 'text') {
+					const st = getState();
+					if (st.icon || st.image) {
+						onClear();
+					}
+				}
+				paintBody();
 			},
 		});
-	}
-	imgIn.addEventListener('change', () => {
-		onImageChange(imgIn.value.trim());
-	});
+	};
 
-	if (app) {
-		const upBtn = imgRow.createEl('button', {
-			type: 'button',
-			cls: 'bc-btn bc-btn-ghost bc-mono',
-			attr: { title: t('cs_upload_logo') },
-		});
-		createIcon(upBtn, 'upload', 12);
-		upBtn.createSpan({ text: t('cs_upload_logo') });
-		upBtn.onclick = () => {
-			openVaultMediaUpload({
-				app,
-				mediaFolder,
-				prefix: 'logo',
-				onUploaded: (savedPath) => onImageChange(savedPath),
+	const paintBody = () => {
+		body.empty();
+		const state = getState();
+
+		if (activeTab === 'icon') {
+			renderLucideIconPicker({
+				parent: body,
+				value: state.icon,
+				allowNone: true,
+				onSelect: (iconId) => {
+					onIconChange(iconId);
+				},
 			});
-		};
-	}
+			return;
+		}
 
-	renderLucideIconPicker({
-		parent,
-		value: icon ?? '',
-		onSelect: onIconChange,
-	});
+		if (activeTab === 'logo') {
+			const previewRow = body.createDiv('bc-vs-logo-prev-row');
+			const thumb = previewRow.createDiv('bc-vs-logo-thumb');
+			const metaCol = previewRow.createDiv('bc-vs-logo-meta');
+
+			const renderLogoPreview = (imgPath: string) => {
+				thumb.empty();
+				metaCol.empty();
+				const curColor = getState().color;
+				const isTrans = !curColor || isTransparentColor(curColor);
+				thumb.classList.toggle('is-transparent-bg', isTrans);
+				if (isTrans) {
+					thumb.dataset.transparent = 'true';
+					thumb.setCssProps({ '--bc-brand-bg': '', '--bc-brand-ink': '' });
+				} else if (HEX_COLOR_RE.test(curColor)) {
+					delete thumb.dataset.transparent;
+					thumb.setCssProps({
+						'--bc-brand-bg': curColor,
+						'--bc-brand-ink': contrastInkForHex(curColor),
+					});
+				}
+
+				const resolved = imgPath ? resolveVisualImageSrc(imgPath, spaceIndex, app) : null;
+				if (resolved) {
+					const img = thumb.createEl('img', { cls: 'bc-vs-logo-img' });
+					img.loading = 'lazy';
+					img.decoding = 'async';
+					img.alt = label;
+					img.src = resolved;
+					metaCol.createDiv({
+						text: extractLogoDisplayName(imgPath),
+						cls: 'bc-vs-logo-path bc-mono',
+						attr: { title: imgPath },
+					});
+					const clearLogoBtn = metaCol.createEl('button', {
+						type: 'button',
+						cls: 'bc-btn bc-btn-ghost bc-mono bc-vs-logo-clear-btn',
+						text: t('cs_vs_logo_clear'),
+					});
+					clearLogoBtn.onclick = () => {
+						imgIn.value = '';
+						onImageChange('');
+						renderLogoPreview('');
+					};
+				} else {
+					const emptyIco = thumb.createSpan('bc-vs-logo-empty-ico');
+					createIcon(emptyIco, 'image', 18);
+					metaCol.createDiv({
+						text: t('cs_vs_logo_empty'),
+						cls: 'bc-vs-logo-empty',
+					});
+				}
+			};
+
+			const imgIn = body.createEl('input', {
+				type: 'text',
+				cls: 'bc-input bc-mono bc-vs-logo-input',
+				placeholder: t('cs_img_path_ph'),
+				value: state.image,
+			});
+			if (app) {
+				attachEditorialSuggester({
+					input: imgIn,
+					cacheCandidates: true,
+					getCandidates: () => getVaultImages(app),
+					onSelect: (path) => {
+						imgIn.value = path;
+						onImageChange(path);
+						renderLogoPreview(path);
+					},
+				});
+			}
+			const commitInput = () => {
+				const clean = imgIn.value.trim();
+				onImageChange(clean);
+				renderLogoPreview(clean);
+			};
+			imgIn.addEventListener('change', commitInput);
+			imgIn.addEventListener('keydown', (e) => {
+				if (e.key === 'Enter') {
+					e.preventDefault();
+					commitInput();
+				}
+			});
+
+			if (app) {
+				const upBtn = body.createEl('button', {
+					type: 'button',
+					cls: 'bc-btn bc-btn-ghost bc-mono bc-vs-upload-btn',
+					attr: { title: t('cs_upload_logo') },
+				});
+				createIcon(upBtn, 'upload', 13);
+				upBtn.createSpan({ text: t('cs_upload_logo') });
+				upBtn.onclick = () => {
+					openVaultMediaUpload({
+						app,
+						mediaFolder,
+						prefix: 'logo',
+						onUploaded: (savedPath) => {
+							imgIn.value = savedPath;
+							onImageChange(savedPath);
+							renderLogoPreview(savedPath);
+						},
+					});
+				};
+			}
+
+			renderLogoPreview(state.image);
+			return;
+		}
+
+		// Text Only confirmation state
+		const textState = body.createDiv('bc-vs-text-state');
+		const textBadge = textState.createSpan('bc-vs-text-state-ico');
+		createIcon(textBadge, 'type', 16);
+		const textCopy = textState.createDiv('bc-vs-text-state-copy');
+		textCopy.createDiv({ text: t('cs_vs_text_only_title'), cls: 'bc-vs-text-state-title' });
+		textCopy.createDiv({ text: t('cs_vs_text_only_desc'), cls: 'bc-vs-text-state-desc' });
+	};
+
+	paintTabs();
+	paintBody();
+
+	return {
+		repaint: (nextTab?: VisualStyleTabMode) => {
+			if (nextTab && (nextTab !== 'text' || allowTextOnly)) {
+				activeTab = nextTab;
+			}
+			paintTabs();
+			paintBody();
+		},
+	};
 }
 
-export interface VisualStyleDrawerOptions {
-	parent: HTMLElement;
+export interface VisualStylePopoverOptions {
+	host: HTMLElement;
+	key: string;
 	app?: App;
+	spaceIndex?: SpaceIndex;
 	mediaFolder?: string;
 	/** Optional scope badge displayed before `→ label` (e.g. active property name). */
 	scopeLabel?: string;
 	label: string;
 	image?: string;
 	icon?: string;
-	/** Custom label for the clear-media button (defaults to Reset). */
-	clearLabel?: string;
+	/** Current badge color (hex or `'transparent'`) for accurate logo preview background. */
+	color?: string;
+	/** Show the 3rd `Text Only` tab (default `true`). When `false`, renders `Lucide Icon | Logo`. */
+	allowTextOnly?: boolean;
+	align?: 'left' | 'right' | 'center';
 	onImageChange: (image: string) => void;
 	onIconChange: (iconId: string) => void;
 	onClear: () => void;
-	onDone: () => void;
+	onClose?: () => void;
 }
 
 /**
- * Renders Curio's inline icon/logo customizer drawer (title bar with clear/done actions,
- * Vault image path suggester + PNG/SVG upload, and searchable Lucide icon grid).
+ * Opens Curio's frosted-glass anchored Visual Style Popover (`Lucide Icon | Logo | Text Only`),
+ * shared by both Cover Studio Value Visuals and Lootar's Badge Logos & Colors.
  */
-export function renderVisualStyleDrawer(opts: VisualStyleDrawerOptions): HTMLElement {
-	const {
-		parent,
-		app,
-		mediaFolder,
-		scopeLabel,
-		label,
-		image,
-		icon,
-		clearLabel,
-		onImageChange,
-		onIconChange,
-		onClear,
-		onDone,
-	} = opts;
+export function openVisualStylePopover(opts: VisualStylePopoverOptions): { close: () => void } | null {
+	if (closePopoverForHost(opts.host, opts.key)) return null;
 
-	const drawer = parent.createDiv('bc-cs-vv-drawer');
-	const head = drawer.createDiv('bc-cs-vv-drawer-head');
-	const titleL = head.createDiv('bc-cs-vv-drawer-title');
-	if (scopeLabel) {
-		titleL.createSpan({ text: scopeLabel, cls: 'bc-cs-slot-lbl bc-mono' });
-		titleL.createSpan({ text: '→', cls: 'bc-text-faint' });
+	const popHandle = createAnchoredPopover({
+		host: opts.host,
+		key: opts.key,
+		align: opts.align ?? 'right',
+		width: '320px',
+		maxHeight: 420,
+		onClose: opts.onClose,
+	});
+	popHandle.el.addClass('bc-vs-pop');
+
+	let curIcon = opts.icon?.trim() ?? '';
+	let curImage = opts.image?.trim() ?? '';
+
+	const head = popHandle.el.createDiv('bc-vs-pop-head');
+	const titleWrap = head.createDiv('bc-vs-pop-title');
+	const fullTitle = opts.scopeLabel ? `${opts.scopeLabel} → ${opts.label}` : opts.label;
+	titleWrap.setAttribute('title', fullTitle);
+	if (opts.scopeLabel) {
+		titleWrap.createSpan({ text: opts.scopeLabel, cls: 'bc-vs-pop-scope bc-mono' });
+		titleWrap.createSpan({ text: '→', cls: 'bc-vs-pop-arrow' });
 	}
-	titleL.createSpan({ text: label, cls: 'bc-mono' });
+	titleWrap.createSpan({ text: opts.label, cls: 'bc-vs-pop-name bc-mono' });
 
-	const headR = head.createDiv('bc-cs-vv-drawer-actions');
-	const clearBtn = headR.createEl('button', {
+	const headActs = head.createDiv('bc-vs-pop-head-acts');
+	const resetBtn = headActs.createEl('button', {
 		type: 'button',
-		cls: 'bc-btn bc-btn-ghost bc-mono',
-		text: clearLabel ?? t('wb_widget_color_reset'),
+		cls: 'bc-btn bc-btn-ghost bc-mono bc-vs-pop-reset',
+		text: t('wb_widget_color_reset'),
 	});
-	clearBtn.onclick = onClear;
 
-	const doneBtn = headR.createEl('button', {
+	const closeBtn = headActs.createEl('button', {
 		type: 'button',
-		cls: 'bc-btn bc-btn-accent bc-mono',
-		text: t('done'),
+		cls: 'bc-vs-pop-close',
+		attr: { title: t('mob_sheet_close'), 'aria-label': t('mob_sheet_close') },
 	});
-	doneBtn.onclick = onDone;
+	createIcon(closeBtn, 'x', 13);
+	closeBtn.onclick = () => popHandle.close();
 
-	renderVisualMediaControls({
-		parent: drawer,
-		app,
-		mediaFolder,
-		image,
-		icon,
-		onImageChange,
-		onIconChange,
+	const tabsHandle = renderVisualStyleTabs({
+		parent: popHandle.el,
+		app: opts.app,
+		spaceIndex: opts.spaceIndex,
+		mediaFolder: opts.mediaFolder,
+		label: opts.label,
+		allowTextOnly: opts.allowTextOnly ?? true,
+		getState: () => ({ icon: curIcon, image: curImage, color: opts.color }),
+		onIconChange: (iconId) => {
+			curIcon = iconId;
+			if (iconId) curImage = '';
+			opts.onIconChange(iconId);
+		},
+		onImageChange: (imgPath) => {
+			curImage = imgPath;
+			if (imgPath) curIcon = '';
+			opts.onImageChange(imgPath);
+		},
+		onClear: () => {
+			curIcon = '';
+			curImage = '';
+			opts.onClear();
+		},
 	});
 
-	return drawer;
+	resetBtn.onclick = () => {
+		curIcon = '';
+		curImage = '';
+		opts.onClear();
+		tabsHandle.repaint();
+	};
+
+	return popHandle;
 }
 
 export interface VisualStylePickerOptions {
@@ -358,107 +549,113 @@ export interface VisualStylePickerOptions {
 	themeMode?: ThemeMode;
 	style: CurioVisualStyle;
 	defaultColor?: string;
+	allowTextOnly?: boolean;
 	onChange: (next: CurioVisualStyle) => void;
 }
 
 /**
  * Standalone domain-agnostic customizer for a single badge/value visual:
- * live preview swatch, 2D HSV ColorPicker, Vault image suggester + PNG/SVG upload,
- * searchable Lucide icon grid, and Reset.
+ * live preview swatch, 2D HSV ColorPicker, and 3-mode visual tabs (`Lucide Icon | Logo | Text Only`).
  */
 export function renderVisualStylePicker(opts: VisualStylePickerOptions): void {
-	const { parent, app, spaceIndex, mediaFolder, themeMode, defaultColor, onChange } = opts;
+	const { parent, app, spaceIndex, mediaFolder, themeMode, defaultColor, allowTextOnly = true, onChange } = opts;
 	let cur: CurioVisualStyle = { ...opts.style };
 
 	const root = parent.createDiv('bc-vsp-panel');
+	const topBar = root.createDiv('bc-vsp-bar');
+	const prevWrap = topBar.createDiv('bc-vsp-preview-row');
+	const badgeHost = prevWrap.createSpan('bc-vsp-badge-host');
+	const colorBtn = prevWrap.createEl('button', {
+		type: 'button',
+		cls: 'bc-cs-val-color-btn',
+		attr: { 'aria-label': t('cs_band_color') },
+	});
+	const resetBtn = topBar.createEl('button', {
+		type: 'button',
+		cls: 'bc-btn bc-btn-ghost bc-mono',
+		text: t('wb_widget_color_reset'),
+	});
+	const tabsWrap = root.createDiv('bc-vsp-tabs-wrap');
 
-	const emit = (patch: Partial<CurioVisualStyle>) => {
-		cur = { ...cur, ...patch };
-		const clean = normalizeStyle(cur) ?? {};
-		cur = clean;
-		onChange({ ...clean });
-		if (root.isConnected) paint();
-	};
-
-	const paint = () => {
-		root.empty();
+	const syncTopBar = () => {
 		const isTrans = isTransparentColor(cur.color);
 		const effColor = resolveColor(cur.color, defaultColor);
 
-		// Top preview + color swatch + reset bar
-		const topBar = root.createDiv('bc-vsp-bar');
-		const prevWrap = topBar.createDiv('bc-vsp-preview-row');
-		const previewBadge = renderStyledBadge(prevWrap, {
+		badgeHost.empty();
+		renderStyledBadge(badgeHost, {
 			style: { ...cur, color: isTrans ? TRANSPARENT_COLOR : effColor },
 			spaceIndex,
 			app,
 			size: 'md',
 		});
 
-		const colorBtn = prevWrap.createEl('button', {
-			type: 'button',
-			cls: `bc-cs-val-color-btn${isTrans ? ' is-transparent' : ''}`,
-			attr: {
-				title: isTrans
-					? `${t('cs_band_color')}: ${t('color_transparent')}`
-					: `${t('cs_band_color')}: ${effColor.toUpperCase()}`,
-				'aria-label': t('cs_band_color'),
-			},
-		});
+		colorBtn.classList.toggle('is-transparent', isTrans);
+		colorBtn.setAttribute(
+			'title',
+			isTrans
+				? `${t('cs_band_color')}: ${t('color_transparent')}`
+				: `${t('cs_band_color')}: ${effColor.toUpperCase()}`,
+		);
 		if (isTrans) {
 			colorBtn.dataset.transparent = 'true';
+			colorBtn.setCssProps({ '--bc-val-swatch': '' });
 		} else {
-			colorBtn.style.setProperty('--bc-val-swatch', effColor);
+			delete colorBtn.dataset.transparent;
+			colorBtn.setCssProps({ '--bc-val-swatch': effColor });
 		}
 		colorBtn.dataset.custom = String(Boolean(cur.color));
-		colorBtn.onclick = (ev) => {
-			ev.stopPropagation();
-			openColorPickerPopover({
-				host: colorBtn,
-				key: 'bc-vsp-color',
-				hex: effColor,
-				themeMode,
-				align: 'left',
-				isTransparent: isTrans,
-				onLiveChange: (hex) => {
-					cur = { ...cur, color: hex };
-					colorBtn.classList.remove('is-transparent');
-					delete colorBtn.dataset.transparent;
-					colorBtn.style.setProperty('--bc-val-swatch', hex);
-					colorBtn.dataset.custom = 'true';
-					previewBadge.classList.remove('is-transparent-bg');
-					delete previewBadge.dataset.transparent;
-					previewBadge.style.setProperty('--bc-badge-bg', hex);
-					previewBadge.style.setProperty('--bc-badge-ink', contrastInkForHex(hex));
-					previewBadge.dataset.colored = 'true';
-					onChange({ ...(normalizeStyle(cur) ?? {}) });
-				},
-				onCommit: (hex) => emit({ color: hex }),
-				onTransparent: () => emit({ color: TRANSPARENT_COLOR }),
-				onReset: () => emit({ color: undefined }),
-			});
-		};
+	};
 
-		const resetBtn = topBar.createEl('button', {
-			type: 'button',
-			cls: 'bc-btn bc-btn-ghost bc-mono',
-			text: t('wb_widget_color_reset'),
-		});
-		resetBtn.onclick = () => emit({ icon: undefined, image: undefined, color: undefined });
+	const emit = (patch: Partial<CurioVisualStyle>) => {
+		cur = normalizeStyle({ ...cur, ...patch }) ?? {};
+		onChange({ ...cur });
+		if (root.isConnected) syncTopBar();
+	};
 
-		// Vault image path + upload button + searchable Lucide icon grid
-		renderVisualMediaControls({
-			parent: root,
-			app,
-			mediaFolder,
-			image: cur.image,
-			icon: cur.icon,
-			onImageChange: (clean) => emit({ image: clean || undefined, ...(clean ? { icon: undefined } : {}) }),
-			onIconChange: (iconId) => emit({ icon: iconId || undefined, ...(iconId ? { image: undefined } : {}) }),
+	colorBtn.onclick = (ev) => {
+		ev.stopPropagation();
+		const isTrans = isTransparentColor(cur.color);
+		const effColor = resolveColor(cur.color, defaultColor);
+		openColorPickerPopover({
+			host: colorBtn,
+			key: 'bc-vsp-color',
+			hex: effColor,
+			themeMode,
+			align: 'left',
+			isTransparent: isTrans,
+			onLiveChange: (hex) => {
+				cur = normalizeStyle({ ...cur, color: hex }) ?? {};
+				syncTopBar();
+				onChange({ ...cur });
+			},
+			onCommit: (hex) => emit({ color: hex }),
+			onTransparent: () => emit({ color: TRANSPARENT_COLOR }),
+			onReset: () => emit({ color: undefined }),
 		});
 	};
 
-	paint();
+	const tabsHandle = renderVisualStyleTabs({
+		parent: tabsWrap,
+		app,
+		spaceIndex,
+		mediaFolder,
+		allowTextOnly,
+		getState: () => ({
+			icon: cur.icon ?? '',
+			image: cur.image ?? '',
+			color: cur.color ?? defaultColor,
+		}),
+		onImageChange: (clean) => emit({ image: clean || undefined, ...(clean ? { icon: undefined } : {}) }),
+		onIconChange: (iconId) => emit({ icon: iconId || undefined, ...(iconId ? { image: undefined } : {}) }),
+		onClear: () => emit({ icon: undefined, image: undefined }),
+	});
+
+	resetBtn.onclick = () => {
+		emit({ icon: undefined, image: undefined, color: undefined });
+		tabsHandle.repaint();
+	};
+
+	syncTopBar();
 }
 
 export interface ValueVisualItem {
@@ -479,15 +676,16 @@ export interface ValueVisualsEditorOptions {
 	styles: Record<string, CurioVisualStyle>;
 	allowHide?: boolean;
 	allowCustomAdd?: boolean;
+	allowTextOnly?: boolean;
 	filterPlaceholder?: string;
 	onChange: (key: string, next: CurioVisualStyle | null) => void;
 	onAddCustom?: (key: string) => void;
 }
 
 /**
- * Searchable 2-column visual card grid matching Curio's `Value Visuals` 1:1:
- * each card shows a live preview swatch + label + optional count + inline icon/logo
- * drawer trigger + 2D color swatch + optional hide toggle.
+ * Searchable 2-column visual card grid shared across Curio & Lootar:
+ * each card shows a live preview swatch + label + optional count + frosted-glass visual
+ * style popover trigger + 2D color swatch + optional hide toggle.
  */
 export function renderValueVisualsEditor(opts: ValueVisualsEditorOptions): void {
 	const {
@@ -498,6 +696,7 @@ export function renderValueVisualsEditor(opts: ValueVisualsEditorOptions): void 
 		themeMode,
 		allowHide = false,
 		allowCustomAdd = false,
+		allowTextOnly = true,
 		filterPlaceholder,
 		onChange,
 		onAddCustom,
@@ -510,7 +709,8 @@ export function renderValueVisualsEditor(opts: ValueVisualsEditorOptions): void 
 	}
 
 	let searchQuery = '';
-	let expandedKey: string | null = null;
+	let openKey: string | null = null;
+	const triggerByKey = new Map<string, HTMLButtonElement>();
 
 	const box = parent.createDiv('bc-cs-vv-box');
 	const toolbar = box.createDiv('bc-cs-vv-toolbar');
@@ -523,11 +723,10 @@ export function renderValueVisualsEditor(opts: ValueVisualsEditorOptions): void 
 
 	const gridWrap = box.createDiv('bc-cs-map-scroll bc-scroll');
 	const grid = gridWrap.createDiv('bc-cs-vv-grid');
-	const drawerHost = box.createDiv();
 
 	const getStyle = (key: string): CurioVisualStyle => localStyles[key] ?? {};
 
-	const patchStyle = (key: string, patch: Partial<CurioVisualStyle>, repaint = true) => {
+	const patchStyle = (key: string, patch: Partial<CurioVisualStyle>) => {
 		const merged: CurioVisualStyle = { ...getStyle(key), ...patch };
 		const normalized = normalizeStyle(merged);
 		if (normalized) {
@@ -536,41 +735,11 @@ export function renderValueVisualsEditor(opts: ValueVisualsEditorOptions): void 
 			delete localStyles[key];
 		}
 		onChange(key, normalized);
-		if (repaint && box.isConnected) renderValues();
-	};
-
-	const renderInlineDrawer = () => {
-		drawerHost.empty();
-		if (!expandedKey) return;
-		const activeItem = localItems.find(it => it.key === expandedKey);
-		if (!activeItem) return;
-		const cur = getStyle(activeItem.key);
-
-		renderVisualStyleDrawer({
-			parent: drawerHost,
-			app,
-			mediaFolder,
-			label: activeItem.label,
-			image: cur.image,
-			icon: cur.icon,
-			onImageChange: (clean) => {
-				patchStyle(activeItem.key, { image: clean || undefined, ...(clean ? { icon: undefined } : {}) });
-			},
-			onIconChange: (iconId) => {
-				patchStyle(activeItem.key, { icon: iconId || undefined, ...(iconId ? { image: undefined } : {}) });
-			},
-			onClear: () => {
-				patchStyle(activeItem.key, { icon: undefined, image: undefined });
-			},
-			onDone: () => {
-				expandedKey = null;
-				renderValues();
-			},
-		});
 	};
 
 	const renderValues = () => {
 		grid.empty();
+		triggerByKey.clear();
 		const q = searchQuery.trim().toLowerCase();
 		const filtered = q
 			? localItems.filter(it => it.label.toLowerCase().includes(q) || it.key.toLowerCase().includes(q))
@@ -579,42 +748,12 @@ export function renderValueVisualsEditor(opts: ValueVisualsEditorOptions): void 
 
 		if (!filtered.length) {
 			grid.createDiv({ text: t('empty_records'), cls: 'bc-set-row-desc bc-cs-vv-empty' });
-			renderInlineDrawer();
 			return;
 		}
 
 		for (const item of filtered.slice(0, 80)) {
-			const eff = getStyle(item.key);
-			const isTrans = isTransparentColor(eff.color);
-			const effColor = resolveColor(eff.color, item.defaultColor);
-			const effInk = contrastInkForHex(effColor);
-			const imgSrc = eff.image ? resolveVisualImageSrc(eff.image, spaceIndex, app) : null;
-			const isExpanded = expandedKey === item.key;
-
-			const tile = grid.createDiv(
-				`bc-cs-vv-tile${eff.hidden ? ' is-hidden-val' : ''}${isExpanded ? ' is-selected' : ''}`,
-			);
-
-			const prev = tile.createDiv(`bc-cs-vv-prev${isTrans ? ' is-transparent-bg' : ''}`);
-			if (isTrans) {
-				prev.dataset.transparent = 'true';
-			} else {
-				prev.style.setProperty('--bc-brand-bg', effColor);
-				prev.style.setProperty('--bc-brand-ink', effInk);
-			}
-			if (imgSrc) {
-				const img = prev.createEl('img');
-				img.loading = 'lazy';
-				img.decoding = 'async';
-				img.alt = item.label;
-				img.src = imgSrc;
-			} else if (eff.icon) {
-				createIcon(prev, eff.icon, 13);
-			} else if (item.fallbackGlyph) {
-				item.fallbackGlyph(prev);
-			} else {
-				prev.createSpan({ text: item.label.slice(0, 2).toUpperCase(), cls: 'bc-mono' });
-			}
+			const tile = grid.createDiv('bc-cs-vv-tile');
+			const prev = tile.createDiv('bc-cs-vv-prev');
 
 			const info = tile.createDiv('bc-cs-vv-info');
 			info.createDiv({ text: item.label, cls: 'bc-cs-val-name bc-mono', attr: { title: item.label } });
@@ -626,39 +765,131 @@ export function renderValueVisualsEditor(opts: ValueVisualsEditorOptions): void 
 
 			const visBtn = acts.createEl('button', {
 				type: 'button',
-				cls: `bc-cs-mode-chip bc-mono${isExpanded ? ' is-active' : ''}`,
+				cls: 'bc-cs-mode-chip bc-mono',
 				attr: { title: t('cs_pick_visual') },
 			});
-			if (imgSrc) {
-				visBtn.setText(t('cs_mode_logo'));
-			} else if (eff.icon) {
-				createIcon(visBtn, eff.icon, 11);
-			} else {
-				createIcon(visBtn, 'sparkles', 11);
-			}
-			visBtn.onclick = () => {
-				expandedKey = isExpanded ? null : item.key;
-				renderValues();
-			};
+			triggerByKey.set(item.key, visBtn);
 
 			const colorBtn = acts.createEl('button', {
 				type: 'button',
-				cls: `bc-cs-val-color-btn${isTrans ? ' is-transparent' : ''}`,
-				attr: {
-					title: isTrans
+				cls: 'bc-cs-val-color-btn',
+				attr: { 'aria-label': t('cs_band_color') },
+			});
+
+			const hideBtn = allowHide
+				? acts.createEl('button', { type: 'button', cls: 'bc-cs-badge-rm' })
+				: null;
+
+			const syncTileUI = () => {
+				const eff = getStyle(item.key);
+				const isTrans = isTransparentColor(eff.color);
+				const effColor = resolveColor(eff.color, item.defaultColor);
+				const effInk = contrastInkForHex(effColor);
+				const imgSrc = eff.image ? resolveVisualImageSrc(eff.image, spaceIndex, app) : null;
+				const isOpen = openKey === item.key;
+
+				tile.classList.toggle('is-hidden-val', Boolean(eff.hidden));
+				tile.classList.toggle('is-selected', isOpen);
+
+				prev.empty();
+				prev.classList.toggle('is-transparent-bg', isTrans);
+				if (isTrans) {
+					prev.dataset.transparent = 'true';
+					prev.setCssProps({ '--bc-brand-bg': '', '--bc-brand-ink': '' });
+				} else {
+					delete prev.dataset.transparent;
+					prev.setCssProps({ '--bc-brand-bg': effColor, '--bc-brand-ink': effInk });
+				}
+				if (imgSrc) {
+					const img = prev.createEl('img');
+					img.loading = 'lazy';
+					img.decoding = 'async';
+					img.alt = item.label;
+					img.src = imgSrc;
+				} else if (eff.icon) {
+					createIcon(prev, eff.icon, 13);
+				} else if (item.fallbackGlyph) {
+					item.fallbackGlyph(prev);
+				} else {
+					prev.createSpan({ text: item.label.slice(0, 2).toUpperCase(), cls: 'bc-mono' });
+				}
+
+				visBtn.empty();
+				visBtn.classList.toggle('is-active', isOpen);
+				if (imgSrc) {
+					visBtn.setText(t('cs_mode_logo'));
+				} else if (eff.icon) {
+					createIcon(visBtn, eff.icon, 11);
+				} else {
+					createIcon(visBtn, 'sparkles', 11);
+				}
+
+				colorBtn.classList.toggle('is-transparent', isTrans);
+				colorBtn.setAttribute(
+					'title',
+					isTrans
 						? `${t('cs_band_color')}: ${t('color_transparent')}`
 						: `${t('cs_band_color')}: ${effColor.toUpperCase()}`,
-					'aria-label': t('cs_band_color'),
-				},
-			});
-			if (isTrans) {
-				colorBtn.dataset.transparent = 'true';
-			} else {
-				colorBtn.style.setProperty('--bc-val-swatch', effColor);
-			}
-			colorBtn.dataset.custom = String(Boolean(eff.color));
+				);
+				if (isTrans) {
+					colorBtn.dataset.transparent = 'true';
+					colorBtn.setCssProps({ '--bc-val-swatch': '' });
+				} else {
+					delete colorBtn.dataset.transparent;
+					colorBtn.setCssProps({ '--bc-val-swatch': effColor });
+				}
+				colorBtn.dataset.custom = String(Boolean(eff.color));
+
+				if (hideBtn) {
+					hideBtn.empty();
+					hideBtn.setAttribute('title', eff.hidden ? t('cs_val_hidden_tip') : t('cs_val_visible_tip'));
+					createIcon(hideBtn, eff.hidden ? 'eye-off' : 'eye', 12);
+				}
+			};
+
+			visBtn.onclick = (ev) => {
+				ev.stopPropagation();
+				const cur = getStyle(item.key);
+				const handle = openVisualStylePopover({
+					host: visBtn,
+					key: `bc-vve-vis-${item.key}`,
+					app,
+					spaceIndex,
+					mediaFolder,
+					label: item.label,
+					image: cur.image,
+					icon: cur.icon,
+					color: cur.color ?? item.defaultColor,
+					allowTextOnly,
+					align: 'right',
+					onImageChange: (clean) => {
+						patchStyle(item.key, { image: clean || undefined, ...(clean ? { icon: undefined } : {}) });
+						syncTileUI();
+					},
+					onIconChange: (iconId) => {
+						patchStyle(item.key, { icon: iconId || undefined, ...(iconId ? { image: undefined } : {}) });
+						syncTileUI();
+					},
+					onClear: () => {
+						patchStyle(item.key, { icon: undefined, image: undefined });
+						syncTileUI();
+					},
+					onClose: () => {
+						if (openKey === item.key) openKey = null;
+						if (tile.isConnected) syncTileUI();
+					},
+				});
+				if (handle) {
+					openKey = item.key;
+					syncTileUI();
+				}
+			};
+
 			colorBtn.onclick = (ev) => {
 				ev.stopPropagation();
+				const eff = getStyle(item.key);
+				const isTrans = isTransparentColor(eff.color);
+				const effColor = resolveColor(eff.color, item.defaultColor);
 				openColorPickerPopover({
 					host: colorBtn,
 					key: `bc-vve-color-${item.key}`,
@@ -667,46 +898,34 @@ export function renderValueVisualsEditor(opts: ValueVisualsEditorOptions): void 
 					align: 'right',
 					isTransparent: isTrans,
 					onLiveChange: (hex) => {
-						patchStyle(item.key, { color: hex }, false);
-						colorBtn.classList.remove('is-transparent');
-						delete colorBtn.dataset.transparent;
-						colorBtn.style.setProperty('--bc-val-swatch', hex);
-						colorBtn.dataset.custom = 'true';
-						prev.classList.remove('is-transparent-bg');
-						delete prev.dataset.transparent;
-						prev.style.setProperty('--bc-brand-bg', hex);
-						prev.style.setProperty('--bc-brand-ink', contrastInkForHex(hex));
+						patchStyle(item.key, { color: hex });
+						syncTileUI();
 					},
 					onCommit: (hex) => {
-						patchStyle(item.key, { color: hex }, false);
-						colorBtn.classList.remove('is-transparent');
-						delete colorBtn.dataset.transparent;
-						colorBtn.style.setProperty('--bc-val-swatch', hex);
-						colorBtn.dataset.custom = 'true';
+						patchStyle(item.key, { color: hex });
+						syncTileUI();
 					},
 					onTransparent: () => {
-						patchStyle(item.key, { color: TRANSPARENT_COLOR }, true);
+						patchStyle(item.key, { color: TRANSPARENT_COLOR });
+						syncTileUI();
 					},
 					onReset: () => {
-						patchStyle(item.key, { color: undefined }, true);
+						patchStyle(item.key, { color: undefined });
+						syncTileUI();
 					},
 				});
 			};
 
-			if (allowHide) {
-				const hideBtn = acts.createEl('button', {
-					type: 'button',
-					cls: 'bc-cs-badge-rm',
-					attr: { title: eff.hidden ? t('cs_val_hidden_tip') : t('cs_val_visible_tip') },
-				});
-				createIcon(hideBtn, eff.hidden ? 'eye-off' : 'eye', 12);
+			if (hideBtn) {
 				hideBtn.onclick = () => {
+					const eff = getStyle(item.key);
 					patchStyle(item.key, { hidden: !eff.hidden });
+					syncTileUI();
 				};
 			}
-		}
 
-		renderInlineDrawer();
+			syncTileUI();
+		}
 	};
 
 	if (allowCustomAdd) {
@@ -728,9 +947,10 @@ export function renderValueVisualsEditor(opts: ValueVisualsEditorOptions): void 
 				localItems.push({ key: v, label: v });
 			}
 			customIn.value = '';
-			expandedKey = v;
 			onAddCustom?.(v);
 			renderValues();
+			const btn = triggerByKey.get(v);
+			if (btn) btn.click();
 		};
 		addBtn.onclick = commitAdd;
 		customIn.addEventListener('keydown', (e) => {

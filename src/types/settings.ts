@@ -48,7 +48,8 @@ export type SeasonTheme =
 	| 'rain'
 	| 'starry'
 	| 'sunset'
-	| 'moonlit';
+	| 'moonlit'
+	| `custom:${string}`;
 export type ResolvedSeasonTheme =
 	| 'default'
 	| 'winter'
@@ -59,7 +60,34 @@ export type ResolvedSeasonTheme =
 	| 'rain'
 	| 'starry'
 	| 'sunset'
+	| 'moonlit'
+	| `custom:${string}`;
+export type CustomThemeParticlePreset =
+	| 'none'
+	| 'snow'
+	| 'petals'
+	| 'motes'
+	| 'leaves'
+	| 'sakura'
+	| 'rain'
+	| 'starry'
+	| 'sunset'
 	| 'moonlit';
+
+export interface CustomThemeConfig {
+	id: string;
+	name: string;
+	subtitle?: string;
+	backdropPath: string; // Vault file path or https:// URL (GIF/WebP/PNG/JPG/AVIF)
+	topBarMode: 'fullscreen' | 'crop' | 'separate';
+	topBarPath?: string;
+	topBarFocusY?: number; // 0..100, default 50
+	particlePreset: CustomThemeParticlePreset;
+	particleDensity?: number; // 0.4..1.8, default 1
+	accentHex?: string; // Primary theme accent hex
+	surfaceTintHex?: string; // Subtle atmospheric surface/scrim tint hex
+	extractedSwatches?: string[]; // Up to 6 hex swatches from canvas palette analysis
+}
 export type SeasonDecorMode = 'particles' | 'editorial' | 'festive';
 export type AtmosphereScope = 'topbar' | 'full';
 export type AtmosphereIntensity = 'subtle' | 'balanced' | 'vivid';
@@ -154,6 +182,8 @@ export interface AmbientConfig {
 	decor?: SeasonDecorMode;
 	scope?: AtmosphereScope;
 	intensity?: AtmosphereIntensity;
+	autoApplyAccent?: boolean;
+	customThemes?: CustomThemeConfig[];
 }
 
 export interface CalendarDimRule {
@@ -412,9 +442,12 @@ export interface SpaceQuickActionsConfig {
 	inspector?: SpaceQuickAction[];
 }
 
+export const DEFAULT_SPACE_ICON = 'layers';
+
 export interface SpaceConfig {
 	id: string;
 	name: string;
+	icon?: string;                 // Optional Lucide icon name (default: 'layers')
 	source: SpaceSourceConfig;
 	roles: SpaceFieldRoles;
 	features: SpaceFeatures;
@@ -555,6 +588,7 @@ export const DEFAULT_AMBIENT: AmbientConfig = {
 	decor: 'editorial',
 	scope: 'topbar',
 	intensity: 'balanced',
+	autoApplyAccent: false,
 };
 
 export const DEFAULT_BACKGROUND: CanvasBackgroundConfig = {

@@ -3,6 +3,9 @@ import { t } from '../i18n';
 import { DEFAULT_MEDIA_FOLDER, sanitizeMediaFolder } from './backupUtils';
 
 const ALLOWED_EXTS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'svg']);
+const ALLOWED_VIDEO_EXTS = new Set(['mp4', 'webm']);
+const IMAGE_ACCEPT_ATTR = 'image/png,image/jpeg,image/webp,image/gif,image/avif,image/svg+xml';
+const IMAGE_AND_VIDEO_ACCEPT_ATTR = `${IMAGE_ACCEPT_ATTR},video/mp4,video/webm`;
 
 /** Resolves the target Vault folder for locally uploaded Curio profile/banner images. */
 export function resolveDefaultMediaFolder(app: App, configured?: string): string {
@@ -38,22 +41,24 @@ export interface LocalImageUploadOptions {
 	app: App;
 	folder: string;
 	prefix: string;
+	acceptVideo?: boolean;
 	onUploaded: (vaultPath: string) => void | Promise<void>;
 }
 
-/** Opens a native image picker and saves the chosen file cleanly inside the user's Obsidian Vault. */
+/** Opens a native image (or optional video) picker and saves the chosen file cleanly inside the user's Obsidian Vault. */
 export function openLocalImageUploader(opts: LocalImageUploadOptions): void {
-	const { app, folder, prefix, onUploaded } = opts;
+	const { app, folder, prefix, acceptVideo = false, onUploaded } = opts;
 	const input = createEl('input', {
 		type: 'file',
-		attr: { accept: 'image/png,image/jpeg,image/webp,image/gif,image/avif,image/svg+xml' },
+		attr: { accept: acceptVideo ? IMAGE_AND_VIDEO_ACCEPT_ATTR : IMAGE_ACCEPT_ATTR },
 	});
 
 	input.addEventListener('change', () => {
 		const file = input.files?.[0];
 		if (!file) return;
 		const rawExt = (file.name.split('.').pop() ?? 'png').toLowerCase();
-		const ext = ALLOWED_EXTS.has(rawExt) ? rawExt : 'png';
+		const isAllowed = ALLOWED_EXTS.has(rawExt) || (acceptVideo && ALLOWED_VIDEO_EXTS.has(rawExt));
+		const ext = isAllowed ? rawExt : 'png';
 		const safePrefix = prefix.replace(/[^a-z0-9_-]/gi, '') || 'media';
 		const targetFolder = resolveDefaultMediaFolder(app, folder);
 		const fileName = `${safePrefix}-${Date.now().toString(36)}.${ext}`;

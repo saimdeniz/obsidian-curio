@@ -10,7 +10,6 @@ import type {
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import {
 	collectCoverPropertyValues,
-	contrastInkForHex,
 	isTransparentColor,
 	makeValueStyleKey,
 	resolveCoverLogo,
@@ -22,7 +21,7 @@ import {
 	createEditorialDropdown,
 	createIcon,
 	openColorPickerPopover,
-	renderVisualStyleDrawer,
+	openVisualStylePopover,
 } from '../../ui/primitives';
 import { t } from '../../i18n';
 
@@ -41,9 +40,10 @@ export interface CoverValueVisualsParams {
 }
 
 /**
- * Property-First Value Visuals Panel (Replaces Hardcoded Logo Packs):
+ * Property-First Value Visuals Panel:
  * Pick ANY Space property -> see its real vault values with note counts ->
- * assign a Lucide icon, uploaded PNG/SVG logo, 2D brand color, or Hide toggle per value.
+ * open a sleek frosted-glass popover per row to assign a Lucide icon, uploaded PNG/SVG logo,
+ * Text Only, 2D brand/transparent color, or Hide toggle.
  */
 export function renderCoverValueVisualsPanel(params: CoverValueVisualsParams): { setProperty: (propKey: string) => void } {
 	const {
@@ -73,7 +73,8 @@ export function renderCoverValueVisualsPanel(params: CoverValueVisualsParams): {
 	}
 
 	let searchQuery = '';
-	let expandedValKey: string | null = null;
+	let openValKey: string | null = null;
+	const triggerByVal = new Map<string, HTMLButtonElement>();
 
 	const box = parent.createDiv('bc-cs-vv-box');
 	const toolbar = box.createDiv('bc-cs-vv-toolbar');
@@ -87,7 +88,6 @@ export function renderCoverValueVisualsPanel(params: CoverValueVisualsParams): {
 
 	const gridWrap = box.createDiv('bc-cs-map-scroll bc-scroll');
 	const grid = gridWrap.createDiv('bc-cs-vv-grid');
-	const drawerHost = box.createDiv();
 
 	// Custom value quick-add row (for values not yet present in vault notes)
 	const addRow = box.createDiv('bc-cs-vv-add');
@@ -123,6 +123,8 @@ export function renderCoverValueVisualsPanel(params: CoverValueVisualsParams): {
 		const key = makeValueStyleKey(prop, rawVal);
 		const cur = { ...getEffectiveStyle(prop, rawVal), ...patch };
 		if ('color' in patch && !patch.color) delete cur.color;
+		if ('icon' in patch && !patch.icon) delete cur.icon;
+		if ('image' in patch && !patch.image) delete cur.image;
 		studio.valueStyles![key] = cur;
 		// Keep legacy valueColors / logoMappings in sync if key already existed there
 		const low = rawVal.trim().toLowerCase();
@@ -148,45 +150,8 @@ export function renderCoverValueVisualsPanel(params: CoverValueVisualsParams): {
 			options: propOptions,
 			onChange: (next) => {
 				activeProp = next;
-				expandedValKey = null;
+				openValKey = null;
 				onSelectProperty(next);
-				renderValues();
-			},
-		});
-	};
-
-	const renderInlineDrawer = () => {
-		drawerHost.empty();
-		if (!expandedValKey || !activeProp) return;
-		const rawVal = expandedValKey;
-		const cur = getEffectiveStyle(activeProp, rawVal);
-
-		renderVisualStyleDrawer({
-			parent: drawerHost,
-			app,
-			mediaFolder: settings.profile?.mediaFolder,
-			scopeLabel: activeProp,
-			label: rawVal,
-			image: cur.image,
-			icon: cur.icon,
-			clearLabel: t('cs_mode_text'),
-			onImageChange: (clean) => {
-				patchStyle(activeProp, rawVal, { image: clean, ...(clean ? { icon: '' } : {}) });
-				renderValues();
-				onChanged();
-			},
-			onIconChange: (iconId) => {
-				patchStyle(activeProp, rawVal, { icon: iconId, ...(iconId ? { image: '' } : {}) });
-				renderValues();
-				onChanged();
-			},
-			onClear: () => {
-				patchStyle(activeProp, rawVal, { icon: '', image: '' });
-				renderValues();
-				onChanged();
-			},
-			onDone: () => {
-				expandedValKey = null;
 				renderValues();
 			},
 		});
@@ -194,9 +159,9 @@ export function renderCoverValueVisualsPanel(params: CoverValueVisualsParams): {
 
 	const renderValues = () => {
 		grid.empty();
+		triggerByVal.clear();
 		if (!activeProp) {
 			countEl.setText('0');
-			drawerHost.empty();
 			return;
 		}
 		const allVals = collectCoverPropertyValues(baseRecords, activeProp, studio.valueStyles);
@@ -206,38 +171,12 @@ export function renderCoverValueVisualsPanel(params: CoverValueVisualsParams): {
 
 		if (!filtered.length) {
 			grid.createDiv({ text: t('empty_records'), cls: 'bc-set-row-desc bc-cs-vv-empty' });
-			renderInlineDrawer();
 			return;
 		}
 
 		for (const item of filtered.slice(0, 80)) {
-			const eff = getEffectiveStyle(activeProp, item.value);
-			const isTrans = isTransparentColor(eff.color);
-			const resolvedBrand = resolveStripeBrand(item.value, studio, spaceIndex, activeProp);
-			const resolvedLogo = resolveCoverLogo(item.value, studio, spaceIndex, activeProp);
-			const isExpanded = expandedValKey === item.value;
-
-			const tile = grid.createDiv(`bc-cs-vv-tile${eff.hidden ? ' is-hidden-val' : ''}${isExpanded ? ' is-selected' : ''}`);
-
-			// Preview badge
-			const prev = tile.createDiv(`bc-cs-vv-prev${isTrans ? ' is-transparent-bg' : ''}`);
-			if (isTrans) {
-				prev.dataset.transparent = 'true';
-			} else {
-				prev.style.setProperty('--bc-brand-bg', resolvedBrand.color);
-				prev.style.setProperty('--bc-brand-ink', resolvedBrand.ink);
-			}
-			if (resolvedLogo?.kind === 'image') {
-				const img = prev.createEl('img');
-				img.loading = 'lazy';
-				img.decoding = 'async';
-				img.alt = item.value;
-				img.src = resolvedLogo.src;
-			} else if (resolvedLogo?.kind === 'icon') {
-				createIcon(prev, resolvedLogo.icon, 13);
-			} else {
-				prev.createSpan({ text: item.value.slice(0, 2).toUpperCase(), cls: 'bc-mono' });
-			}
+			const tile = grid.createDiv('bc-cs-vv-tile');
+			const prev = tile.createDiv('bc-cs-vv-prev');
 
 			const info = tile.createDiv('bc-cs-vv-info');
 			info.createDiv({ text: item.value, cls: 'bc-cs-val-name bc-mono', attr: { title: item.value } });
@@ -247,43 +186,135 @@ export function renderCoverValueVisualsPanel(params: CoverValueVisualsParams): {
 
 			const acts = tile.createDiv('bc-cs-vv-acts');
 
-			// Icon / Logo picker toggle
 			const visBtn = acts.createEl('button', {
 				type: 'button',
-				cls: `bc-cs-mode-chip bc-mono${isExpanded ? ' is-active' : ''}`,
+				cls: 'bc-cs-mode-chip bc-mono',
 				attr: { title: t('cs_pick_visual') },
 			});
-			if (resolvedLogo?.kind === 'image') {
-				visBtn.setText(t('cs_mode_logo'));
-			} else if (resolvedLogo?.kind === 'icon') {
-				createIcon(visBtn, resolvedLogo.icon, 11);
-			} else {
-				createIcon(visBtn, 'sparkles', 11);
-			}
-			visBtn.onclick = () => {
-				expandedValKey = isExpanded ? null : item.value;
-				renderValues();
+			triggerByVal.set(item.value, visBtn);
+
+			const colorBtn = acts.createEl('button', {
+				type: 'button',
+				cls: 'bc-cs-val-color-btn',
+				attr: { 'aria-label': t('cs_band_color') },
+			});
+
+			const hideBtn = acts.createEl('button', {
+				type: 'button',
+				cls: 'bc-cs-badge-rm',
+			});
+
+			const syncTileUI = () => {
+				const eff = getEffectiveStyle(activeProp, item.value);
+				const isTrans = isTransparentColor(eff.color);
+				const resolvedBrand = resolveStripeBrand(item.value, studio, spaceIndex, activeProp);
+				const resolvedLogo = resolveCoverLogo(item.value, studio, spaceIndex, activeProp);
+				const isOpen = openValKey === item.value;
+
+				tile.classList.toggle('is-hidden-val', Boolean(eff.hidden));
+				tile.classList.toggle('is-selected', isOpen);
+
+				prev.empty();
+				prev.classList.toggle('is-transparent-bg', isTrans);
+				if (isTrans) {
+					prev.dataset.transparent = 'true';
+					prev.setCssProps({ '--bc-brand-bg': '', '--bc-brand-ink': '' });
+				} else {
+					delete prev.dataset.transparent;
+					prev.setCssProps({ '--bc-brand-bg': resolvedBrand.color, '--bc-brand-ink': resolvedBrand.ink });
+				}
+				if (resolvedLogo?.kind === 'image') {
+					const img = prev.createEl('img');
+					img.loading = 'lazy';
+					img.decoding = 'async';
+					img.alt = item.value;
+					img.src = resolvedLogo.src;
+				} else if (resolvedLogo?.kind === 'icon') {
+					createIcon(prev, resolvedLogo.icon, 13);
+				} else {
+					prev.createSpan({ text: item.value.slice(0, 2).toUpperCase(), cls: 'bc-mono' });
+				}
+
+				visBtn.empty();
+				visBtn.classList.toggle('is-active', isOpen);
+				if (resolvedLogo?.kind === 'image') {
+					visBtn.setText(t('cs_mode_logo'));
+				} else if (resolvedLogo?.kind === 'icon') {
+					createIcon(visBtn, resolvedLogo.icon, 11);
+				} else {
+					createIcon(visBtn, 'sparkles', 11);
+				}
+
+				colorBtn.classList.toggle('is-transparent', isTrans);
+				colorBtn.setAttribute(
+					'title',
+					isTrans
+						? `${t('cs_band_color')}: ${t('color_transparent')}`
+						: `${t('cs_band_color')}: ${resolvedBrand.color.toUpperCase()}`,
+				);
+				if (isTrans) {
+					colorBtn.dataset.transparent = 'true';
+					colorBtn.setCssProps({ '--bc-val-swatch': '' });
+				} else {
+					delete colorBtn.dataset.transparent;
+					colorBtn.setCssProps({ '--bc-val-swatch': resolvedBrand.color });
+				}
+				colorBtn.dataset.custom = String(Boolean(eff.color));
+
+				hideBtn.empty();
+				hideBtn.setAttribute('title', eff.hidden ? t('cs_val_hidden_tip') : t('cs_val_visible_tip'));
+				createIcon(hideBtn, eff.hidden ? 'eye-off' : 'eye', 12);
+			};
+
+			// Frosted-glass Visual Style Popover (Lucide Icon | Logo | Text Only)
+			visBtn.onclick = (ev) => {
+				ev.stopPropagation();
+				const cur = getEffectiveStyle(activeProp, item.value);
+				const handle = openVisualStylePopover({
+					host: visBtn,
+					key: `cs-vv-vis-${activeProp}-${item.lower}`,
+					app,
+					spaceIndex,
+					mediaFolder: settings.profile?.mediaFolder,
+					scopeLabel: activeProp,
+					label: item.value,
+					image: cur.image,
+					icon: cur.icon,
+					color: cur.color,
+					allowTextOnly: true,
+					align: 'right',
+					onImageChange: (clean) => {
+						patchStyle(activeProp, item.value, { image: clean, ...(clean ? { icon: '' } : {}) });
+						syncTileUI();
+						onChanged();
+					},
+					onIconChange: (iconId) => {
+						patchStyle(activeProp, item.value, { icon: iconId, ...(iconId ? { image: '' } : {}) });
+						syncTileUI();
+						onChanged();
+					},
+					onClear: () => {
+						patchStyle(activeProp, item.value, { icon: '', image: '' });
+						syncTileUI();
+						onChanged();
+					},
+					onClose: () => {
+						if (openValKey === item.value) openValKey = null;
+						if (tile.isConnected) syncTileUI();
+					},
+				});
+				if (handle) {
+					openValKey = item.value;
+					syncTileUI();
+				}
 			};
 
 			// 2D Editorial ColorPicker trigger
-			const colorBtn = acts.createEl('button', {
-				type: 'button',
-				cls: `bc-cs-val-color-btn${isTrans ? ' is-transparent' : ''}`,
-				attr: {
-					title: isTrans
-						? `${t('cs_band_color')}: ${t('color_transparent')}`
-						: `${t('cs_band_color')}: ${resolvedBrand.color.toUpperCase()}`,
-					'aria-label': t('cs_band_color'),
-				},
-			});
-			if (isTrans) {
-				colorBtn.dataset.transparent = 'true';
-			} else {
-				colorBtn.style.setProperty('--bc-val-swatch', resolvedBrand.color);
-			}
-			colorBtn.dataset.custom = String(Boolean(eff.color));
 			colorBtn.onclick = (ev) => {
 				ev.stopPropagation();
+				const eff = getEffectiveStyle(activeProp, item.value);
+				const isTrans = isTransparentColor(eff.color);
+				const resolvedBrand = resolveStripeBrand(item.value, studio, spaceIndex, activeProp);
 				openColorPickerPopover({
 					host: colorBtn,
 					key: `cs-vv-color-${activeProp}-${item.lower}`,
@@ -293,52 +324,37 @@ export function renderCoverValueVisualsPanel(params: CoverValueVisualsParams): {
 					isTransparent: isTrans,
 					onLiveChange: (hex) => {
 						patchStyle(activeProp, item.value, { color: hex });
-						colorBtn.classList.remove('is-transparent');
-						delete colorBtn.dataset.transparent;
-						colorBtn.style.setProperty('--bc-val-swatch', hex);
-						colorBtn.dataset.custom = 'true';
-						prev.classList.remove('is-transparent-bg');
-						delete prev.dataset.transparent;
-						prev.style.setProperty('--bc-brand-bg', hex);
-						prev.style.setProperty('--bc-brand-ink', contrastInkForHex(hex));
+						syncTileUI();
 						onChanged();
 					},
 					onCommit: (hex) => {
 						patchStyle(activeProp, item.value, { color: hex });
-						colorBtn.classList.remove('is-transparent');
-						delete colorBtn.dataset.transparent;
-						colorBtn.style.setProperty('--bc-val-swatch', hex);
-						colorBtn.dataset.custom = 'true';
+						syncTileUI();
 						onChanged();
 					},
 					onTransparent: () => {
 						patchStyle(activeProp, item.value, { color: TRANSPARENT_COLOR });
-						renderValues();
+						syncTileUI();
 						onChanged();
 					},
 					onReset: () => {
 						patchStyle(activeProp, item.value, { color: undefined });
-						renderValues();
+						syncTileUI();
 						onChanged();
 					},
 				});
 			};
 
 			// Visibility toggle (hide noisy values like Standalone/None on covers)
-			const hideBtn = acts.createEl('button', {
-				type: 'button',
-				cls: 'bc-cs-badge-rm',
-				attr: { title: eff.hidden ? t('cs_val_hidden_tip') : t('cs_val_visible_tip') },
-			});
-			createIcon(hideBtn, eff.hidden ? 'eye-off' : 'eye', 12);
 			hideBtn.onclick = () => {
+				const eff = getEffectiveStyle(activeProp, item.value);
 				patchStyle(activeProp, item.value, { hidden: !eff.hidden });
-				renderValues();
+				syncTileUI();
 				onChanged();
 			};
-		}
 
-		renderInlineDrawer();
+			syncTileUI();
+		}
 	};
 
 	addBtn.onclick = () => {
@@ -349,9 +365,10 @@ export function renderCoverValueVisualsPanel(params: CoverValueVisualsParams): {
 			studio.valueStyles![key] = {};
 		}
 		customValIn.value = '';
-		expandedValKey = v;
 		renderValues();
 		onChanged();
+		const btn = triggerByVal.get(v);
+		if (btn) btn.click();
 	};
 	customValIn.addEventListener('keydown', (e) => {
 		if (e.key === 'Enter') { e.preventDefault(); addBtn.click(); }
@@ -369,7 +386,7 @@ export function renderCoverValueVisualsPanel(params: CoverValueVisualsParams): {
 		setProperty: (propKey: string) => {
 			if (!propKey || !propOptions.some(o => o.value === propKey)) return;
 			activeProp = propKey;
-			expandedValKey = null;
+			openValKey = null;
 			onSelectProperty(propKey);
 			renderPropDropdown();
 			renderValues();

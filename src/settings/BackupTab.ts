@@ -5,7 +5,7 @@ import { downloadJsonFile, pickJsonFileText } from '../core/ExportUtils';
 import { formatLocaleNumber, setLocale, t } from '../i18n';
 import { createIcon, setButtonContent } from '../ui/primitives';
 import { exportSettingsToClipboard, importSettingsFromClipboard, sanitizeImportedSettings } from './backupUtils';
-import { createTraktRow, createTraktSectionHead } from './SettingsRenderer';
+import { createSettingsContextBar, createTraktRow, createTraktSectionHead } from './SettingsRenderer';
 
 export interface BackupTabParams {
 	parent: HTMLElement;
@@ -26,15 +26,6 @@ export function renderBackupTab(params: BackupTabParams): void {
 	const { parent, settings, spaceIndex, rerender, onSave } = params;
 
 	const sec = parent.createDiv('bc-settings-section');
-
-	// Page Header + Lossless Schema Badge
-	const head = sec.createDiv('bc-settings-head');
-	const headLeft = head.createDiv('bc-settings-head-left');
-	headLeft.createDiv({ text: t('set_backup'), cls: 'bc-display bc-u-page-title' });
-	headLeft.createDiv({ text: t('set_backup_sub'), cls: 'bc-settings-sub' });
-
-	const badge = head.createSpan({ cls: 'bc-set-pill bc-set-pill-green' });
-	badge.setText(`● ${t('set_backup_lossless_badge')} v${settings.schemaVersion}`);
 
 	// Live snapshot stats
 	const totalSpaces = settings.spaces.length;
@@ -59,6 +50,26 @@ export function renderBackupTab(params: BackupTabParams): void {
 						? 'set_theme_system'
 						: 'set_theme_dark',
 			);
+
+	const downloadBackup = () => {
+		const today = new Date().toISOString().slice(0, 10);
+		downloadJsonFile(`curio-backup-${today}.json`, settings);
+	};
+
+	// Unified 40px Context Pill Bar (Option A) + Quick Download CTA
+	const backupMeta = `${formatLocaleNumber(totalSpaces)} ${t('set_tab_spaces').toLowerCase()} · ${t('tpl_widget_count', { count: formatLocaleNumber(totalWidgets) })} · ${t('prop_schema_label')} v${settings.schemaVersion}`;
+	const ctxBar = createSettingsContextBar({
+		parent: sec,
+		icon: 'save',
+		title: t('set_tab_backup'),
+		meta: backupMeta,
+	});
+	const topDlBtn = ctxBar.right.createEl('button', {
+		type: 'button',
+		cls: 'bc-btn bc-btn-accent bc-mono bc-space-new-btn',
+	});
+	setButtonContent(topDlBtn, 'download', t('set_backup_download'), 13);
+	topDlBtn.onclick = downloadBackup;
 
 	// ── Group 1: Snapshot Summary Strip (Zero Nested Boxes) ─────────────────
 	createTraktSectionHead(sec, t('set_backup_snapshot'), t('set_backup_snapshot_desc'));
@@ -96,16 +107,13 @@ export function renderBackupTab(params: BackupTabParams): void {
 	});
 	const dlBtn = dlRow.ctrl.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-accent bc-mono' });
 	setButtonContent(dlBtn, 'download', t('set_backup_download'), 13);
-	dlBtn.onclick = () => {
-		const today = new Date().toISOString().slice(0, 10);
-		downloadJsonFile(`curio-backup-${today}.json`, settings);
-	};
+	dlBtn.onclick = downloadBackup;
 
 	const ulRow = createTraktRow({
 		parent: fileGroup,
 		icon: 'upload',
 		title: t('set_backup_upload'),
-		desc: t('set_backup_file_desc'),
+		desc: t('set_backup_sub'),
 	});
 	const ulBtn = ulRow.ctrl.createEl('button', { type: 'button', cls: 'bc-btn bc-mono' });
 	setButtonContent(ulBtn, 'upload', t('set_backup_upload'), 13);
@@ -147,7 +155,7 @@ export function renderBackupTab(params: BackupTabParams): void {
 		parent: clipGroup,
 		icon: 'clipboard',
 		title: t('set_import_json'),
-		desc: t('set_backup_clip_desc'),
+		desc: t('set_backup_desc'),
 	});
 	const impBtn = impRow.ctrl.createEl('button', { type: 'button', cls: 'bc-btn bc-mono' });
 	setButtonContent(impBtn, 'clipboard', t('set_import_json'), 13);

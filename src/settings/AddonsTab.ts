@@ -8,7 +8,7 @@ import {
 	createIcon,
 } from '../ui/primitives';
 import { formatLocaleNumber, t } from '../i18n';
-import { createTraktRow } from './SettingsRenderer';
+import { createSettingsContextBar, createTraktRow } from './SettingsRenderer';
 
 export interface AddonsTabParams {
 	parent: HTMLElement;
@@ -35,10 +35,12 @@ export function renderAddonsTab(params: AddonsTabParams): (() => void) | null {
 
 	const addons = curioExtensions.getAddons();
 	if (!addons.length) {
-		const head = sec.createDiv('bc-settings-head');
-		const headLeft = head.createDiv('bc-settings-head-left');
-		headLeft.createDiv({ text: t('set_addons_heading'), cls: 'bc-display bc-u-page-title' });
-		headLeft.createDiv({ text: t('set_addons_sub'), cls: 'bc-settings-sub' });
+		createSettingsContextBar({
+			parent: sec,
+			icon: 'puzzle',
+			title: t('set_addons_heading'),
+			meta: `${formatLocaleNumber(0)} ${t('set_addon_active').toLowerCase()}`,
+		});
 
 		const empty = sec.createDiv('bc-empty-state bc-trakt-group');
 		const ico = empty.createDiv('bc-s-7');
@@ -225,44 +227,50 @@ export function renderAddonsTab(params: AddonsTabParams): (() => void) | null {
 		},
 	});
 
-	// ── 2. Curio-Owned Linked Spaces Card for Active Addon ───────────────────
-	const linkGroup = sec.createDiv('bc-trakt-group');
-	const linkRow = createTraktRow({
-		parent: linkGroup,
-		icon: 'layers',
-		activeIcon: linkedIds.length > 0,
-		title: t('set_addon_linked_spaces'),
-		desc: t('set_addon_linked_spaces_desc'),
-		withSubpanel: true,
-	});
-	linkRow.ctrl.createSpan({
-		text: t('set_addon_linked_count', { count: formatLocaleNumber(linkedIds.length) }),
-		cls: 'bc-set-pill bc-mono',
-	});
-
-	const chipsWrap = linkRow.subpanel!.createDiv('bc-addon-space-chips');
-	for (const sp of settings.spaces) {
-		const isLinked = linkedIds.includes(sp.id);
-		const cnt = spaceIndex.getBaseRecords(sp).length;
-		const chip = chipsWrap.createEl('button', {
-			type: 'button',
-			cls: 'bc-addon-space-chip',
+	// ── 2. Curio-Owned Linked Spaces Builder (Mountable Inside Addon Sub-Tabs) ──
+	const renderLinkedSpacesInto = (targetParent: HTMLElement) => {
+		const linkGroup = targetParent.createDiv('bc-trakt-group');
+		const linkRow = createTraktRow({
+			parent: linkGroup,
+			icon: 'layers',
+			activeIcon: linkedIds.length > 0,
+			title: t('set_addon_linked_spaces'),
+			desc: t('set_addon_linked_spaces_desc'),
+			withSubpanel: true,
 		});
-		chip.dataset.active = String(isLinked);
-		if (isLinked) createIcon(chip, 'check', 12);
-		chip.createSpan({ text: sp.name });
-		chip.createSpan({ text: formatLocaleNumber(cnt), cls: 'bc-mono bc-addon-space-cnt' });
-		chip.onclick = async () => {
-			const cfg = ensureAddonCfg(activeAddon.id);
-			const next = new Set(resolveLinkedIds(activeAddon.id));
-			if (next.has(sp.id)) next.delete(sp.id);
-			else next.add(sp.id);
-			cfg.linkedSpaceIds = Array.from(next);
-			await onSave(true);
-			curioExtensions.emitChange();
-			rerender();
-		};
-	}
+		linkRow.ctrl.createSpan({
+			text: t('set_addon_linked_count', { count: formatLocaleNumber(linkedIds.length) }),
+			cls: 'bc-set-pill bc-mono',
+		});
+
+		const chipsWrap = linkRow.subpanel!.createDiv('bc-addon-space-chips');
+		for (const sp of settings.spaces) {
+			const isLinked = linkedIds.includes(sp.id);
+			const cnt = spaceIndex.getBaseRecords(sp).length;
+			const chip = chipsWrap.createEl('button', {
+				type: 'button',
+				cls: 'bc-addon-space-chip',
+			});
+			chip.dataset.active = String(isLinked);
+			if (isLinked) createIcon(chip, 'check', 12);
+			chip.createSpan({ text: sp.name });
+			chip.createSpan({ text: formatLocaleNumber(cnt), cls: 'bc-mono bc-addon-space-cnt' });
+			chip.onclick = async () => {
+				const cfg = ensureAddonCfg(activeAddon.id);
+				const next = new Set(resolveLinkedIds(activeAddon.id));
+				if (next.has(sp.id)) next.delete(sp.id);
+				else next.add(sp.id);
+				cfg.linkedSpaceIds = Array.from(next);
+				await onSave(true);
+				curioExtensions.emitChange();
+				rerender();
+			};
+		}
+	};
+
+	// Fallback host sits above bodyHost only when the addon does not claim mountLinkedSpaces
+	const fallbackLinkedHost = sec.createDiv('bc-addon-linked-fallback');
+	let linkedSpacesClaimed = false;
 
 	// ── 3. Open Airy Addon-Provided Settings Canvas (Zero Nested Card Trap!) ──
 	const bodyHost = sec.createDiv('bc-addon-settings-body');
@@ -277,6 +285,10 @@ export function renderAddonsTab(params: AddonsTabParams): (() => void) | null {
 				ui: curioExtensions.sharedUI,
 				spaces: settings.spaces,
 				linkedSpaceIds: linkedIds,
+				mountLinkedSpaces: (target) => {
+					linkedSpacesClaimed = true;
+					renderLinkedSpacesInto(target);
+				},
 			});
 			if (typeof cleanup === 'function') addonSettingsCleanup = cleanup;
 		} catch (err) {
@@ -287,6 +299,13 @@ export function renderAddonsTab(params: AddonsTabParams): (() => void) | null {
 		const noSetGroup = bodyHost.createDiv('bc-trakt-group bc-trakt-group-pad');
 		const noSet = noSetGroup.createDiv({ text: t('set_addon_no_settings'), cls: 'bc-mono' });
 		noSet.classList.add('bc-s-12');
+	}
+
+	if (!linkedSpacesClaimed) {
+		renderLinkedSpacesInto(fallbackLinkedHost);
+	} else {
+		fallbackLinkedHost.remove();
+		bodyHost.dataset.linkedClaimed = 'true';
 	}
 
 	return addonSettingsCleanup;

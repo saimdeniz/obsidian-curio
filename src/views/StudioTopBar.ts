@@ -1,6 +1,6 @@
 import type { App } from 'obsidian';
 import type { CurioSettings, SpaceConfig, StudioViewMode, TimeScope } from '../types';
-import { DEFAULT_HEADER_TABS, DEFAULT_PROFILE } from '../types';
+import { DEFAULT_HEADER_TABS, DEFAULT_PROFILE, DEFAULT_SPACE_ICON } from '../types';
 import type { ResolvedUiMode } from '../core/UiMode';
 import type { SpaceIndex } from '../core/SpaceIndex';
 import { curioExtensions } from '../core/ExtensionRegistry';
@@ -9,9 +9,12 @@ import {
 	appendAvatarSeasonalCharm,
 	appendFrostCap,
 	appendTopBarSeasonalDecor,
+	computeTopBarCustomSkyKey,
 	resolveEffectiveSeason,
 	resolveSeasonDecor,
+	syncPreservedTopBarSky,
 } from '../core/SeasonalDecor';
+import { findCustomTheme, isCustomThemeSeasonId } from '../core/themes';
 import { attachListDragReorder, closePopoverForHost, createAnchoredPopover, createEditorialDropdown, createIcon } from '../ui/primitives';
 import { formatLocaleNumber, t, tList } from '../i18n';
 
@@ -150,19 +153,65 @@ export function renderStudioTopBar(params: StudioTopBarParams): void {
 		topbarCleanups.delete(host);
 	}
 
-	host.empty();
 	const isStatsView = settings.activeView === 'dashboard' || settings.activeView === 'profile_stats';
 	const showTimeControls = false;
 	const supportsEdit = isStatsView || settings.activeView === 'home' || settings.activeView === 'profile';
 
-	const bar = host.createEl('header', { cls: 'bc-topbar' });
+	const effectiveSeason = resolveEffectiveSeason(settings.ambient?.season);
+	const seasonDecor = resolveSeasonDecor(settings.ambient);
+	const customTheme = findCustomTheme(settings, effectiveSeason);
+	const topBarMode = customTheme?.topBarMode ?? '';
+	const ambientAnimated = settings.ambient?.animated !== false;
+	const nextSkyKey = computeTopBarCustomSkyKey(effectiveSeason, seasonDecor, topBarMode);
+
+	// Preserve existing custom TopBar image/video sky across tab & space switches so live GIFs/videos never flash or restart
+	let bar: HTMLElement | null = null;
+	let preservedSky: HTMLElement | null = null;
+	if (nextSkyKey) {
+		const existingBar = Array.from(host.children).find(
+			(el): el is HTMLElement => el.tagName === 'HEADER' && el.classList.contains('bc-topbar'),
+		);
+		if (existingBar) {
+			const existingSky = Array.from(existingBar.children).find(
+				(el): el is HTMLElement =>
+					el.classList.contains('bc-topbar-festive-sky') &&
+					el.getAttribute('data-custom-theme') === 'true' &&
+					el.getAttribute('data-sky-key') === nextSkyKey,
+			);
+			if (existingSky) {
+				bar = existingBar;
+				preservedSky = existingSky;
+			}
+		}
+	}
+
+	if (bar && preservedSky) {
+		for (const child of Array.from(bar.childNodes)) {
+			if (child !== preservedSky) {
+				child.remove();
+			}
+		}
+		if (uiMode !== 'mobile') {
+			delete bar.dataset.uiMode;
+		}
+	} else {
+		host.empty();
+		bar = host.createEl('header', { cls: 'bc-topbar' });
+	}
+
 	bar.dataset.hasTime = showTimeControls ? 'true' : 'false';
 	bar.dataset.hasEdit = supportsEdit ? 'true' : 'false';
 	bar.dataset.navMode = 'text';
+	bar.dataset.customTheme = isCustomThemeSeasonId(effectiveSeason) ? 'true' : 'false';
 
-	const effectiveSeason = resolveEffectiveSeason(settings.ambient?.season);
-	const seasonDecor = resolveSeasonDecor(settings.ambient);
-	appendTopBarSeasonalDecor(bar, effectiveSeason, seasonDecor);
+	if (preservedSky) {
+		syncPreservedTopBarSky(preservedSky, effectiveSeason, ambientAnimated);
+	} else {
+		appendTopBarSeasonalDecor(bar, effectiveSeason, seasonDecor, {
+			topBarMode,
+			animated: ambientAnimated,
+		});
+	}
 
 	// ── Compact Mobile App Mode TopBar (Direction A: Slide-Over Drawer Trigger) ──
 	if (uiMode === 'mobile') {
@@ -248,6 +297,7 @@ export function renderStudioTopBar(params: StudioTopBarParams): void {
 		return {
 			value: sp.id,
 			label: sp.name,
+			icon: sp.icon || DEFAULT_SPACE_ICON,
 			get meta(): string {
 				const ver = spaceIndex.getVersion();
 				if (cachedVersion !== ver) {

@@ -3,7 +3,7 @@ import type { ResolvedSeasonTheme, SeasonDecorMode } from '../../types';
 import { SVG_NS } from '../utils';
 
 /** Theme grouping displayed in Settings -> Appearance. */
-export type AtmosphereThemeGroup = 'season' | 'atmosphere';
+export type AtmosphereThemeGroup = 'season' | 'atmosphere' | 'custom';
 
 /**
  * Built-in resolved theme IDs plus open string support so contributors can
@@ -24,7 +24,7 @@ export type ThemeParticlePreset =
 	| 'moonlit';
 
 export interface ThemeParticleConfig {
-	preset: ThemeParticlePreset;
+	preset: ThemeParticlePreset | 'none';
 	/** Optional density multiplier applied on top of scope/intensity scaling (defaults to `1`). */
 	density?: number;
 }
@@ -51,6 +51,8 @@ export interface ThemeArtwork {
 	bannerImage?: string;
 	/** Optional Settings -> Appearance card thumbnail image URL/resource path (overrides `renderThumbnail`). */
 	thumbnailImage?: string;
+	/** Optional vertical crop focus percentage (`0..100`, default `50`) for TopBar artwork images. */
+	topBarFocusY?: number;
 
 	renderTopBarDesktop?: (doc: Document) => SVGSVGElement;
 	renderTopBarMobile?: (doc: Document) => SVGSVGElement;
@@ -74,8 +76,12 @@ export interface AtmosphereThemeDefinition {
 	subtitleKey?: I18nKey;
 	/** Fallback subtitle for custom/external themes without an i18n key. */
 	subtitle?: string;
-	/** Whether TopBar sky artwork is shown in `editorial` decor mode (defaults to `true` for `'atmosphere'` themes). */
+	/** Whether TopBar sky artwork is shown in `editorial` decor mode (defaults to `true` for `'atmosphere'` and `'custom'` themes). */
 	showTopBarSkyInEditorial?: boolean;
+	/** Optional primary accent hex color used when `ambient.autoApplyAccent` is enabled. */
+	accentHex?: string;
+	/** Optional subtle atmospheric surface/scrim tint hex color for full-canvas backdrop contrast. */
+	surfaceTintHex?: string;
 	particles: ThemeParticleConfig;
 	artwork: ThemeArtwork;
 }
@@ -239,17 +245,18 @@ export function appendCrescentMoon(
 
 /**
  * Safely mounts a decorative custom artwork `<img>` using Obsidian DOM helpers with
- * `loading="lazy"` and `decoding="async"` explicitly set before `src`.
+ * `loading` and `decoding="async"` explicitly set before `src`.
  */
 export function mountArtworkImage(
 	parent: HTMLElement,
 	src: string,
 	cls: string,
+	loading: 'lazy' | 'eager' = 'lazy',
 ): HTMLImageElement {
 	const img = parent.createEl('img', {
 		cls,
 		attr: {
-			loading: 'lazy',
+			loading,
 			decoding: 'async',
 			alt: '',
 			'aria-hidden': 'true',
@@ -257,4 +264,40 @@ export function mountArtworkImage(
 	});
 	img.src = src;
 	return img;
+}
+
+/**
+ * Safely mounts a muted looping hardware-accelerated `<video>` artwork layer using
+ * Obsidian DOM helpers, respecting `autoplay`, `prefers-reduced-motion`, and document visibility.
+ */
+export function mountArtworkVideo(
+	parent: HTMLElement,
+	src: string,
+	cls: string,
+	autoplay = true,
+): HTMLVideoElement {
+	const doc = parent.ownerDocument;
+	const reduced = Boolean(doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+	const shouldPlay = autoplay && !reduced && !doc.hidden;
+	const attrs: Record<string, string> = {
+		preload: 'auto',
+		muted: '',
+		loop: '',
+		playsinline: '',
+		'aria-hidden': 'true',
+	};
+	if (shouldPlay) {
+		attrs.autoplay = '';
+	}
+	const video = parent.createEl('video', { cls, attr: attrs });
+	video.muted = true;
+	video.loop = true;
+	video.playsInline = true;
+	video.autoplay = shouldPlay;
+	video.preload = 'auto';
+	video.src = src;
+	if (shouldPlay) {
+		void video.play().catch(() => {});
+	}
+	return video;
 }

@@ -1,24 +1,29 @@
 import type { App } from 'obsidian';
-import type {
-	FilterGroup,
-	FilterOperator,
-	PropertyDescriptor,
-	SpaceConfig,
-	SpaceSourceMode,
-	VaultRecord,
-	WikilinkModifierKey,
+import {
+	DEFAULT_SPACE_ICON,
+	type FilterGroup,
+	type FilterOperator,
+	type PropertyDescriptor,
+	type SpaceConfig,
+	type SpaceSourceMode,
+	type VaultRecord,
+	type WikilinkModifierKey,
 } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import {
 	attachEditorialSuggester,
+	closePopoverForHost,
+	createAnchoredPopover,
 	createEditorialDropdown,
 	createEditorialSegmented,
 	createIcon,
+	setButtonContent,
 } from '../../ui/primitives';
 import { countFilterRules, renderFilterGroupEditor } from '../../ui/FilterGroupEditor';
 import { t } from '../../i18n';
 import { createTraktRow, createTraktSectionHead, uid } from '../SettingsRenderer';
 import { getVaultFolders, getVaultPropertyKeys, getVaultPropertyValues, getVaultTags } from '../VaultSuggester';
+import { renderLucideIconPicker } from './CoverIconPicker';
 import { buildTypedPropertyOptions } from './SpacePropertyOptions';
 
 export interface SpaceGeneralSubTabContext {
@@ -57,6 +62,77 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 			`${t('set_live_count', { notes: nextMatched, props: nextProps })} · ${activeSpace.source.mode}: ${srcSummary}`,
 		);
 	};
+
+	// ── 0. Space Identity (Custom Lucide Icon) ──────────────────────────────
+	createTraktSectionHead(cardBody, t('set_space_identity'));
+	const identityGroup = cardBody.createDiv('bc-trakt-group');
+
+	const currentSpaceIcon = activeSpace.icon || DEFAULT_SPACE_ICON;
+	const hasCustomIcon = Boolean(activeSpace.icon && activeSpace.icon !== DEFAULT_SPACE_ICON);
+	const iconRow = createTraktRow({
+		parent: identityGroup,
+		icon: currentSpaceIcon,
+		activeIcon: true,
+		title: t('set_space_icon'),
+		desc: t('set_space_icon_desc'),
+		anchor: 'sp-icon',
+	});
+
+	const iconCtrlPair = iconRow.ctrl.createDiv('bc-trakt-inline-pair');
+	const iconBadge = iconCtrlPair.createSpan('bc-trakt-color-pill bc-mono');
+	const iconBadgeIco = iconBadge.createSpan('bc-space-picker-ico');
+	createIcon(iconBadgeIco, currentSpaceIcon, 13);
+	iconBadge.createSpan({ text: currentSpaceIcon });
+
+	const chooseIconBtn = iconCtrlPair.createEl('button', {
+		type: 'button',
+		cls: 'bc-btn bc-trakt-expand-btn',
+		attr: { 'aria-label': t('set_space_icon_choose') },
+	});
+	setButtonContent(chooseIconBtn, 'sparkles', t('set_space_icon_choose'), 13);
+	chooseIconBtn.onclick = (e) => {
+		e.stopPropagation();
+		const popKey = `curio-space-icon-${activeSpace.id}`;
+		if (closePopoverForHost(chooseIconBtn, popKey)) return;
+		const { el: pop, close } = createAnchoredPopover({
+			host: chooseIconBtn,
+			key: popKey,
+			align: 'right',
+			width: '276px',
+			maxHeight: 310,
+		});
+		pop.addClass('bc-qa-icon-pop');
+		renderLucideIconPicker({
+			parent: pop,
+			value: currentSpaceIcon,
+			allowNone: true,
+			onSelect: (icName) => {
+				const nextIcon = icName.trim();
+				activeSpace.icon = nextIcon && nextIcon !== DEFAULT_SPACE_ICON ? nextIcon : undefined;
+				close();
+				void onSave(false).then(() => rerender());
+			},
+		});
+		const searchInput = pop.querySelector<HTMLInputElement>('input');
+		if (searchInput) {
+			window.requestAnimationFrame(() => {
+				if (searchInput.isConnected) searchInput.focus();
+			});
+		}
+	};
+
+	if (hasCustomIcon) {
+		const resetIconBtn = iconCtrlPair.createEl('button', {
+			type: 'button',
+			text: t('set_space_icon_reset'),
+			cls: 'bc-btn bc-btn-ghost bc-mono bc-trakt-expand-btn',
+		});
+		resetIconBtn.onclick = async () => {
+			activeSpace.icon = undefined;
+			await onSave(false);
+			rerender();
+		};
+	}
 
 	// ── 1. Note Source ──────────────────────────────────────────────────────
 	createTraktSectionHead(cardBody, t('set_source'));

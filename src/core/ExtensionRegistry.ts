@@ -248,6 +248,8 @@ export interface CurioAddonSettingsContext {
 	ui: CurioSharedUI;
 	spaces: SpaceConfig[];
 	linkedSpaceIds: string[];
+	/** Optional Curio-provided mount callback so addons with sub-tabs can mount Curio's Linked Spaces card inside their primary sub-tab. */
+	mountLinkedSpaces?: (parent: HTMLElement) => void;
 }
 
 export interface CurioAddonManifest {

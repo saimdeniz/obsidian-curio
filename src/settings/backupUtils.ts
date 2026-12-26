@@ -1,6 +1,12 @@
 import { FormulaEngine } from '../core/FormulaEngine';
 import type { SpaceIndex } from '../core/SpaceIndex';
-import { isValidAmbientSeason } from '../core/themes';
+import {
+	CUSTOM_THEME_PREFIX,
+	MAX_CUSTOM_THEMES,
+	isCustomThemeSeasonId,
+	isValidAmbientSeason,
+	sanitizeCustomThemeConfig,
+} from '../core/themes';
 import { setLocale, t } from '../i18n';
 import {
 	DEFAULT_AMBIENT,
@@ -20,6 +26,7 @@ import {
 	type CalendarPreset,
 	type CoverStudioConfig,
 	type CoverValueStyle,
+	type CustomThemeConfig,
 	type DashboardTabConfig,
 	type FilterGroup,
 	type IndexMetricConfig,
@@ -45,6 +52,7 @@ import {
 
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const HEX_COLOR_RE = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
+const SPACE_ICON_RE = /^[a-z0-9-]+$/i;
 const VALID_NOTE_COLOR_PRESETS = new Set([
 	'coral',
 	'amber',
@@ -96,6 +104,13 @@ function sanitizeHexColor(val: unknown, fallback: string): string {
 		if (HEX_COLOR_RE.test(trimmed)) return trimmed;
 	}
 	return fallback;
+}
+
+function sanitizeSpaceIcon(val: unknown): string | undefined {
+	if (typeof val !== 'string') return undefined;
+	const trimmed = val.trim();
+	if (!trimmed || trimmed.length > 48 || !SPACE_ICON_RE.test(trimmed)) return undefined;
+	return trimmed;
 }
 
 function sanitizeStringArray(val: unknown, maxLen?: number): string[] | undefined {
@@ -366,12 +381,33 @@ function sanitizeProfile(val: unknown): ProfileConfig {
 	};
 }
 
+function sanitizeCustomThemes(val: unknown): CustomThemeConfig[] | undefined {
+	if (!Array.isArray(val)) return undefined;
+	const seenIds = new Set<string>();
+	const out: CustomThemeConfig[] = [];
+	for (const item of val) {
+		const clean = sanitizeCustomThemeConfig(item);
+		if (!clean || seenIds.has(clean.id)) continue;
+		seenIds.add(clean.id);
+		out.push(clean);
+		if (out.length >= MAX_CUSTOM_THEMES) break;
+	}
+	return out.length > 0 ? out : undefined;
+}
+
 function sanitizeAmbient(val: unknown): AmbientConfig {
 	if (!isPlainObject(val)) return { ...DEFAULT_AMBIENT };
-	const rawSeason = typeof val.season === 'string' ? val.season : '';
-	const season: SeasonTheme = isValidAmbientSeason(rawSeason)
-		? rawSeason
-		: 'default';
+	const customThemes = sanitizeCustomThemes(val.customThemes);
+	const rawSeason = typeof val.season === 'string' ? val.season.trim() : '';
+	let season: SeasonTheme = 'default';
+	if (isCustomThemeSeasonId(rawSeason)) {
+		const rawId = rawSeason.slice(CUSTOM_THEME_PREFIX.length);
+		if (customThemes?.some((ct) => ct.id === rawId)) {
+			season = rawSeason;
+		}
+	} else if (isValidAmbientSeason(rawSeason)) {
+		season = rawSeason;
+	}
 	const decor: SeasonDecorMode | undefined =
 		val.decor === 'particles' ||
 		val.decor === 'editorial' ||
@@ -386,12 +422,16 @@ function sanitizeAmbient(val: unknown): AmbientConfig {
 		val.intensity === 'vivid'
 			? val.intensity
 			: undefined;
+	const autoApplyAccent =
+		typeof val.autoApplyAccent === 'boolean' ? val.autoApplyAccent : undefined;
 	return {
 		season,
 		animated: typeof val.animated === 'boolean' ? val.animated : DEFAULT_AMBIENT.animated,
 		...(decor ? { decor } : {}),
 		...(scope ? { scope } : {}),
 		...(intensity ? { intensity } : {}),
+		...(autoApplyAccent !== undefined ? { autoApplyAccent } : {}),
+		...(customThemes ? { customThemes } : {}),
 	};
 }
 
@@ -681,6 +721,7 @@ export function sanitizeImportedSettings(rawJson: string): CurioSettings {
 		validSpaces.push({
 			id: sp.id.trim(),
 			name: sp.name.trim() || 'Space',
+			icon: sanitizeSpaceIcon(sp.icon),
 			source: {
 				mode: sp.source.mode === 'tag' || sp.source.mode === 'property' ? sp.source.mode : 'folder',
 				value: typeof sp.source.value === 'string' ? sp.source.value : '',

@@ -1,4 +1,4 @@
-import type { SpaceConfig } from '../../types';
+import { DEFAULT_SPACE_ICON, type SpaceConfig } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { createIcon } from '../../ui/primitives';
 import { formatLocaleNumber, t } from '../../i18n';
@@ -91,7 +91,8 @@ export class MobileSpaceSwitcher {
 		this.triggerEl = trigger;
 
 		const trigLeft = trigger.createSpan('bc-mob-space-trigger-l');
-		trigLeft.createSpan({ cls: 'bc-mob-space-dot is-active' });
+		const trigIco = trigLeft.createSpan('bc-space-picker-ico');
+		createIcon(trigIco, currentSpace.icon || DEFAULT_SPACE_ICON, 14);
 		trigLeft.createSpan({ text: currentSpace.name, cls: 'bc-mob-space-trigger-name' });
 		trigLeft.createSpan({
 			text: `· ${formatLocaleNumber(currentCount)}`,
@@ -207,7 +208,12 @@ export class MobileSpaceSwitcher {
 				cls: 'bc-mob-space-opt',
 			});
 			opt.dataset.active = String(isCurrent);
-			opt.createSpan({ cls: `bc-mob-space-dot${isCurrent ? ' is-active' : ''}` });
+			createIcon(
+				opt,
+				sp.icon || DEFAULT_SPACE_ICON,
+				14,
+				isCurrent ? 'bc-space-picker-ico' : 'bc-s-136',
+			);
 			opt.createSpan({ text: sp.name, cls: 'bc-mob-space-opt-name' });
 			opt.createSpan({ text: formatLocaleNumber(cnt), cls: 'bc-mob-space-opt-cnt bc-mono' });
 

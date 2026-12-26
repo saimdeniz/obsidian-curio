@@ -132,7 +132,9 @@ export class AmbientEngine {
 	private scope: AtmosphereScope = 'topbar';
 	private intensity: AtmosphereIntensity = 'balanced';
 	private sceneEl: HTMLElement | null = null;
+	private sceneVideoEl: HTMLVideoElement | null = null;
 	private sceneTheme: ResolvedSeasonTheme = 'default';
+	private sceneKey = '';
 	private animated = true;
 	private rafId: number | null = null;
 	private resizeTimer: number | null = null;
@@ -189,6 +191,7 @@ export class AmbientEngine {
 			this.prefersReducedMotion = mql.matches;
 			this.reducedMotionHandler = (e: MediaQueryListEvent) => {
 				this.prefersReducedMotion = e.matches;
+				this.syncSceneMediaPlayback();
 				this.syncLoop();
 			};
 			if (typeof mql.addEventListener === 'function') {
@@ -215,10 +218,16 @@ export class AmbientEngine {
 		}
 
 		this.visHandler = () => {
+			this.syncSceneMediaPlayback();
 			if (this.doc.hidden) this.stopLoop();
 			else this.syncLoop();
 		};
 		this.doc.addEventListener('visibilitychange', this.visHandler);
+	}
+
+	/** Returns `true` if this engine instance is still live and mounted on `host`. */
+	isAttachedTo(host: HTMLElement): boolean {
+		return !this.destroyed && this.host === host && this.canvas.isConnected;
 	}
 
 	update(
@@ -231,7 +240,9 @@ export class AmbientEngine {
 		if (this.destroyed) return;
 		const resolved = resolveEffectiveSeason(season);
 		const themeDef = resolved === 'default' ? undefined : getAtmosphereTheme(resolved);
-		const nextPreset: ThemeParticlePreset | null = themeDef?.particles.preset ?? null;
+		const rawPreset = themeDef?.particles.preset;
+		const nextPreset: ThemeParticlePreset | null =
+			rawPreset && rawPreset !== 'none' ? rawPreset : null;
 		const nextDensity = themeDef?.particles.density ?? 1;
 		const nextDecor: SeasonDecorMode = resolved === 'default' ? 'particles' : decor;
 		const nextScope: AtmosphereScope = resolved !== 'default' && scope === 'full' ? 'full' : 'topbar';
@@ -258,6 +269,7 @@ export class AmbientEngine {
 		this.host.dataset.ambientIntensity = nextIntensity;
 
 		this.syncSceneBackdrop();
+		this.syncSceneMediaPlayback();
 
 		if (!this.resizeObs) {
 			this.resize();
@@ -276,30 +288,80 @@ export class AmbientEngine {
 		return 1;
 	}
 
+	private shouldPlaySceneVideo(): boolean {
+		return !this.destroyed && !this.doc.hidden && this.animated && !this.prefersReducedMotion;
+	}
+
+	private syncSceneMediaPlayback(): void {
+		const hidden = this.doc.hidden;
+		if (this.sceneEl) {
+			this.sceneEl.classList.toggle('is-doc-hidden', hidden);
+		}
+		const shouldPlay = this.shouldPlaySceneVideo();
+		const syncVideo = (vid: HTMLVideoElement) => {
+			vid.autoplay = shouldPlay;
+			if (shouldPlay) {
+				if (vid.paused) void vid.play().catch(() => {});
+			} else if (!vid.paused) {
+				vid.pause();
+			}
+		};
+		if (this.sceneVideoEl && this.sceneVideoEl.isConnected) {
+			syncVideo(this.sceneVideoEl);
+		}
+		const topBarSky = this.host.querySelector<HTMLElement>('.bc-topbar-festive-sky');
+		if (topBarSky) {
+			topBarSky.classList.toggle('is-doc-hidden', hidden);
+			const topBarVideos = topBarSky.querySelectorAll<HTMLVideoElement>('video.bc-topbar-custom-video');
+			for (const vid of Array.from(topBarVideos)) {
+				syncVideo(vid);
+			}
+		}
+	}
+
 	private syncSceneBackdrop(): void {
 		const shouldShow = this.scope === 'full' && this.season !== 'default';
 		if (!shouldShow) {
+			if (this.sceneVideoEl) {
+				this.sceneVideoEl.pause();
+				this.sceneVideoEl = null;
+			}
 			if (this.sceneEl) {
 				this.sceneEl.remove();
 				this.sceneEl = null;
 			}
 			this.sceneTheme = 'default';
+			this.sceneKey = '';
 			return;
 		}
-		if (this.sceneEl && this.sceneEl.isConnected && this.sceneTheme === this.season) {
+		const def = getAtmosphereTheme(this.season);
+		const nextKey = `${this.season}|${def?.artwork.fullCanvasImage ?? ''}`;
+		if (
+			this.sceneEl &&
+			this.sceneEl.isConnected &&
+			this.sceneTheme === this.season &&
+			this.sceneKey === nextKey
+		) {
 			return;
+		}
+		if (this.sceneVideoEl) {
+			this.sceneVideoEl.pause();
+			this.sceneVideoEl = null;
 		}
 		if (this.sceneEl) {
 			this.sceneEl.remove();
 			this.sceneEl = null;
 		}
-		const built = renderFullCanvasBackdrop(this.host, this.season);
+		const built = renderFullCanvasBackdrop(this.host, this.season, this.shouldPlaySceneVideo());
 		if (built) {
 			this.host.prepend(built);
 			this.sceneEl = built;
+			this.sceneVideoEl = built.querySelector<HTMLVideoElement>('video');
 			this.sceneTheme = this.season;
+			this.sceneKey = nextKey;
 		} else {
 			this.sceneTheme = 'default';
+			this.sceneKey = '';
 		}
 	}
 
@@ -344,9 +406,14 @@ export class AmbientEngine {
 		this.stars = [];
 		this.meteors = [];
 		this.ctx = null;
+		if (this.sceneVideoEl) {
+			this.sceneVideoEl.pause();
+			this.sceneVideoEl = null;
+		}
 		this.sceneEl?.remove();
 		this.sceneEl = null;
 		this.sceneTheme = 'default';
+		this.sceneKey = '';
 		this.canvas.remove();
 	}
 
@@ -386,19 +453,21 @@ export class AmbientEngine {
 			this.syncLoop();
 			return;
 		}
-		this.canvas.style.width = `${cw}px`;
-		this.canvas.style.height = `${ch}px`;
+		this.canvas.setCssProps({
+			width: `${cw}px`,
+			height: `${ch}px`,
+		});
 		const pixelW = Math.round(cw * dpr);
 		const pixelH = Math.round(ch * dpr);
 		if (this.canvas.width !== pixelW || this.canvas.height !== pixelH) {
 			this.canvas.width = pixelW;
 			this.canvas.height = pixelH;
 			this.ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
-			if (sizeChanged && this.season !== 'default') {
+			if (sizeChanged && this.season !== 'default' && this.particlePreset) {
 				this.clearResizeTimer();
 				this.resizeTimer = this.win.setTimeout(() => {
 					this.resizeTimer = null;
-					if (!this.destroyed && this.season !== 'default') {
+					if (!this.destroyed && this.season !== 'default' && this.particlePreset) {
 						this.initSeason();
 					}
 				}, RESIZE_DEBOUNCE_MS);

@@ -96,9 +96,12 @@ export interface LucideIconPickerParams {
  */
 export function renderLucideIconPicker(params: LucideIconPickerParams): void {
 	const { parent, value, allowNone = true, onSelect } = params;
+	let activeValue = value;
 	const wrap = parent.createDiv('bc-cs-icon-picker');
 
 	const topRow = wrap.createDiv('bc-cs-icon-search-row');
+	const searchIco = topRow.createSpan('bc-cs-icon-search-ico');
+	createIcon(searchIco, 'search', 13);
 	const searchIn = topRow.createEl('input', {
 		type: 'text',
 		cls: 'bc-input bc-mono bc-cs-icon-search',
@@ -107,18 +110,35 @@ export function renderLucideIconPicker(params: LucideIconPickerParams): void {
 
 	const grid = wrap.createDiv('bc-cs-icon-grid bc-scroll');
 
+	const selectIcon = (nextId: string) => {
+		activeValue = nextId;
+		const cells = grid.querySelectorAll<HTMLButtonElement>('.bc-cs-icon-cell');
+		for (const cell of cells) {
+			cell.classList.toggle('is-active', (cell.dataset.iconId ?? '') === activeValue);
+		}
+		onSelect(nextId);
+	};
+
+	const addTile = (iconId: string, glyph: string, title: string, custom = false) => {
+		const btn = grid.createEl('button', {
+			type: 'button',
+			cls: `bc-cs-icon-cell bc-cs-icon-btn${custom ? ' is-custom' : ''}${activeValue === iconId ? ' is-active' : ''}`,
+			attr: { title, 'aria-label': title },
+		});
+		btn.dataset.iconId = iconId;
+		createIcon(btn, glyph, iconId ? 15 : 14);
+		if (custom) {
+			btn.createSpan({ text: iconId, cls: 'bc-mono' });
+		}
+		btn.onclick = () => selectIcon(iconId);
+	};
+
 	const paint = () => {
 		grid.empty();
 		const q = searchIn.value.trim().toLowerCase();
 
 		if (allowNone && !q) {
-			const noneBtn = grid.createEl('button', {
-				type: 'button',
-				cls: `bc-cs-icon-cell${!value ? ' is-active' : ''}`,
-				attr: { title: t('none'), 'aria-label': t('none') },
-			});
-			createIcon(noneBtn, 'ban', 13);
-			noneBtn.onclick = () => onSelect('');
+			addTile('', 'ban', t('none'));
 		}
 
 		const curatedMatches = q
@@ -128,13 +148,7 @@ export function renderLucideIconPicker(params: LucideIconPickerParams): void {
 		const shownIds = new Set<string>();
 		for (const ic of curatedMatches) {
 			shownIds.add(ic.id);
-			const btn = grid.createEl('button', {
-				type: 'button',
-				cls: `bc-cs-icon-cell${value === ic.id ? ' is-active' : ''}`,
-				attr: { title: ic.id, 'aria-label': ic.id },
-			});
-			createIcon(btn, ic.id, 14);
-			btn.onclick = () => onSelect(ic.id);
+			addTile(ic.id, ic.id, ic.id);
 		}
 
 		// When searching, also scan Obsidian's full built-in Lucide icon library (`getIconIds()`)
@@ -151,13 +165,7 @@ export function renderLucideIconPicker(params: LucideIconPickerParams): void {
 				if (shownIds.has(cleanId)) continue;
 				if (!cleanId.toLowerCase().includes(q)) continue;
 				shownIds.add(cleanId);
-				const btn = grid.createEl('button', {
-					type: 'button',
-					cls: `bc-cs-icon-cell${value === cleanId ? ' is-active' : ''}`,
-					attr: { title: cleanId, 'aria-label': cleanId },
-				});
-				createIcon(btn, cleanId, 14);
-				btn.onclick = () => onSelect(cleanId);
+				addTile(cleanId, cleanId, cleanId);
 				extraCount++;
 				if (extraCount >= 48) break;
 			}
@@ -165,14 +173,7 @@ export function renderLucideIconPicker(params: LucideIconPickerParams): void {
 
 		// Allow picking ANY custom Lucide icon name directly when typed
 		if (q && /^[a-z0-9-]+$/.test(q) && !shownIds.has(q)) {
-			const customBtn = grid.createEl('button', {
-				type: 'button',
-				cls: `bc-cs-icon-cell is-custom${value === q ? ' is-active' : ''}`,
-				attr: { title: `lucide: ${q}` },
-			});
-			createIcon(customBtn, q, 14);
-			customBtn.createSpan({ text: q, cls: 'bc-mono' });
-			customBtn.onclick = () => onSelect(q);
+			addTile(q, q, `lucide: ${q}`, true);
 		}
 	};
 

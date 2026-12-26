@@ -1674,6 +1674,9 @@ body.is-mobile .curio-studio[data-ui-mode="mobile"] .bc-mob-drawer-foot {
 
 .curio-studio[data-ui-mode="mobile"] .bc-field-grid-2,
 .curio-studio[data-ui-mode="mobile"] .bc-cs-studio-layout,
+.curio-studio[data-ui-mode="mobile"] .bc-theme-studio-layout,
+.curio-studio[data-ui-mode="mobile"] .bc-season-grid.bc-custom-themes-grid,
+.curio-studio[data-ui-mode="mobile"] .bc-custom-themes-grid,
 .curio-studio[data-ui-mode="mobile"] .bc-cs-slot-grid,
 .curio-studio[data-ui-mode="mobile"] .bc-cs-vv-grid,
 .curio-studio[data-ui-mode="mobile"] .bc-color-picker {
@@ -1703,9 +1706,53 @@ body.is-mobile .curio-studio[data-ui-mode="mobile"] .bc-mob-drawer-foot {
 	min-width: 0;
 }
 
-.curio-studio[data-ui-mode="mobile"] .bc-cs-studio-preview {
+.curio-studio[data-ui-mode="mobile"] .bc-cs-studio-preview,
+.curio-studio[data-ui-mode="mobile"] .bc-theme-studio-preview {
 	position: static;
 	order: -1;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-theme-studio-layout {
+	gap: 14px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-theme-studio-preview {
+	padding: 12px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-theme-studio-head {
+	gap: 8px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-ts-media-row,
+.curio-studio[data-ui-mode="mobile"] .bc-ts-color-row {
+	flex-wrap: wrap;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-custom-themes-grid {
+	gap: 10px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-ct-actions {
+	opacity: 1;
+	gap: 4px;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] button.bc-ct-act-btn {
+	width: 34px;
+	height: 34px;
+	min-width: 34px;
+	min-height: 34px;
+	border-radius: 8px;
+	background: color-mix(in srgb, var(--bc-ink) 5%, transparent);
+	border-color: color-mix(in srgb, var(--bc-border) 72%, transparent);
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] button.bc-ts-swatch {
+	width: 32px;
+	height: 32px;
+	min-width: 32px;
+	min-height: 32px;
 }
 
 .curio-studio[data-ui-mode="mobile"] .bc-cs-studio-controls .bc-set-row-box {

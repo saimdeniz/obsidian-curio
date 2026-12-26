@@ -257,6 +257,17 @@
 	z-index: 0;
 	overflow: hidden;
 	opacity: 0.96;
+	contain: strict;
+	transform: translateZ(0);
+	backface-visibility: hidden;
+}
+
+.bc-topbar-festive-sky.is-doc-hidden {
+	visibility: hidden;
+}
+
+.bc-topbar-festive-sky.is-doc-hidden .bc-topbar-custom-img {
+	display: none;
 }
 
 .curio-studio[data-season-decor="editorial"] .bc-topbar-festive-sky {
@@ -1637,12 +1648,27 @@
    9-Theme Full-Canvas Studio Atmosphere Backgrounds (Dark & Light Parity)
    ═══════════════════════════════════════════════════════════════════════════ */
 
+.curio-studio .bc-workspace {
+	isolation: isolate;
+}
+
 .bc-ambient-scene {
 	position: absolute;
 	inset: 0;
 	pointer-events: none;
 	z-index: 0;
 	overflow: hidden;
+	contain: strict;
+	transform: translateZ(0);
+	backface-visibility: hidden;
+}
+
+.bc-ambient-scene.is-doc-hidden {
+	visibility: hidden;
+}
+
+.bc-ambient-scene.is-doc-hidden .bc-ambient-scene-img {
+	display: none;
 }
 
 .bc-ambient-scene::before {
@@ -1991,6 +2017,7 @@
 .curio-root.curio-studio[data-ambient-scope="full"] .bc-workspace .bc-index-cell,
 .curio-root.curio-studio[data-ambient-scope="full"] .bc-workspace .bc-trakt-group,
 .curio-root.curio-studio[data-ambient-scope="full"] .bc-workspace .bc-cs-prev-box,
+.curio-root.curio-studio[data-ambient-scope="full"] .bc-workspace .bc-theme-studio-preview,
 .curio-root.curio-studio[data-ambient-scope="full"] .bc-workspace .bc-note-card,
 .curio-root.curio-studio[data-ambient-scope="full"] .bc-workspace .bc-tag-card,
 .curio-root.curio-studio[data-ambient-scope="full"] .bc-workspace .bc-diary-hm-card,
@@ -2018,6 +2045,23 @@
 	-webkit-backdrop-filter: blur(var(--bc-glass-blur, 12px)) saturate(1.14);
 }
 
+/* Custom Theme Zero-Flicker Optimization: drop heavy per-card GPU blur behind animated GIF/WebP/video while keeping blur on fixed chrome */
+.curio-root.curio-studio[data-custom-theme="true"][data-ambient-scope="full"] .bc-workspace .bc-card,
+.curio-root.curio-studio[data-custom-theme="true"][data-ambient-scope="full"] .bc-workspace .bc-poster-card,
+.curio-root.curio-studio[data-custom-theme="true"][data-ambient-scope="full"] .bc-workspace .bc-game-box,
+.curio-root.curio-studio[data-custom-theme="true"][data-ambient-scope="full"] .bc-workspace .bc-cell,
+.curio-root.curio-studio[data-custom-theme="true"][data-ambient-scope="full"] .bc-workspace .bc-index-cell,
+.curio-root.curio-studio[data-custom-theme="true"][data-ambient-scope="full"] .bc-workspace .bc-trakt-group,
+.curio-root.curio-studio[data-custom-theme="true"][data-ambient-scope="full"] .bc-workspace .bc-cs-prev-box,
+.curio-root.curio-studio[data-custom-theme="true"][data-ambient-scope="full"] .bc-workspace .bc-theme-studio-preview,
+.curio-root.curio-studio[data-custom-theme="true"][data-ambient-scope="full"] .bc-workspace .bc-note-card,
+.curio-root.curio-studio[data-custom-theme="true"][data-ambient-scope="full"] .bc-workspace .bc-tag-card,
+.curio-root.curio-studio[data-custom-theme="true"][data-ambient-scope="full"] .bc-workspace .bc-diary-hm-card,
+.curio-root.curio-studio[data-custom-theme="true"][data-ambient-scope="full"] .bc-workspace .bc-bt-shell {
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
+}
+
 /* Keep Physical Bookshelf bays open & airy so the landscape breathes behind spines */
 .curio-root.curio-studio[data-ambient-scope="full"] .bc-workspace .bc-shelf-ledge {
 	border-color: var(--bc-glass-border);
@@ -2033,6 +2077,7 @@
 	.curio-root.curio-studio[data-ambient-scope="full"] .bc-workspace .bc-index-cell,
 	.curio-root.curio-studio[data-ambient-scope="full"] .bc-workspace .bc-trakt-group,
 	.curio-root.curio-studio[data-ambient-scope="full"] .bc-workspace .bc-cs-prev-box,
+	.curio-root.curio-studio[data-ambient-scope="full"] .bc-workspace .bc-theme-studio-preview,
 	.curio-root.curio-studio[data-ambient-scope="full"] .bc-workspace .bc-note-card,
 	.curio-root.curio-studio[data-ambient-scope="full"] .bc-workspace .bc-tag-card,
 	.curio-root.curio-studio[data-ambient-scope="full"] .bc-workspace .bc-diary-hm-card,
@@ -2043,5 +2088,231 @@
 		background: var(--bc-surface-elevated);
 		backdrop-filter: none;
 		-webkit-backdrop-filter: none;
+	}
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Custom Themes Runtime (TopBar & Full-Canvas Image/GIF/Video Artwork + Scrim)
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.bc-topbar-custom-img,
+.bc-topbar-custom-video {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	object-position: center var(--bc-custom-topbar-y, 50%);
+	display: block;
+	pointer-events: none;
+	contain: strict;
+	transform: translateZ(0);
+	backface-visibility: hidden;
+	transition: opacity 0.28s ease;
+}
+
+/* Subtle darkening vignette over Custom TopBar artwork in Dark Mode */
+.curio-studio[data-custom-theme="true"] .bc-topbar-festive-sky::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	z-index: 1;
+	background:
+		linear-gradient(
+			90deg,
+			rgba(14, 13, 12, 0.72) 0%,
+			rgba(14, 13, 12, 0.42) 48%,
+			rgba(14, 13, 12, 0.68) 100%
+		),
+		linear-gradient(
+			180deg,
+			color-mix(in srgb, var(--bc-custom-tint, transparent) 22%, transparent) 0%,
+			color-mix(in srgb, var(--bc-custom-tint, transparent) 34%, transparent) 100%
+		);
+}
+
+/* Subtle lightening vignette over Custom TopBar artwork in Light Mode for dark-ink legibility */
+.curio-root[data-mode="light"].curio-studio[data-custom-theme="true"] .bc-topbar-festive-sky::after {
+	background:
+		linear-gradient(
+			90deg,
+			rgba(250, 248, 243, 0.78) 0%,
+			rgba(250, 248, 243, 0.54) 50%,
+			rgba(250, 248, 243, 0.74) 100%
+		),
+		linear-gradient(
+			180deg,
+			color-mix(in srgb, var(--bc-custom-tint, transparent) 10%, transparent) 0%,
+			color-mix(in srgb, var(--bc-custom-tint, transparent) 16%, transparent) 100%
+		);
+}
+
+.curio-studio[data-custom-theme="true"]:not([data-season-decor="particles"]) .bc-topbar {
+	border-bottom-color: color-mix(in srgb, var(--bc-accent) 34%, var(--bc-border));
+}
+
+.curio-studio[data-custom-theme="true"][data-season-decor="editorial"] .bc-topbar-festive-sky {
+	opacity: 0.90;
+}
+
+.curio-studio[data-custom-theme="true"][data-season-decor="festive"] .bc-topbar-festive-sky {
+	opacity: 1;
+}
+
+/* Custom Theme Full-Screen Mode: Seamless edge-to-edge backdrop flowing behind frosted glass TopBar */
+.curio-root.curio-studio[data-custom-theme="true"][data-custom-topbar-mode="fullscreen"][data-ambient-scope="full"] .bc-topbar {
+	background: color-mix(in srgb, var(--bc-surface) 44%, transparent);
+	backdrop-filter: blur(12px) saturate(1.18);
+	-webkit-backdrop-filter: blur(12px) saturate(1.18);
+	border-bottom-color: color-mix(in srgb, var(--bc-ink) 12%, transparent);
+}
+
+.curio-root[data-mode="light"].curio-studio[data-custom-theme="true"][data-custom-topbar-mode="fullscreen"][data-ambient-scope="full"] .bc-topbar {
+	background: color-mix(in srgb, var(--bc-surface) 58%, transparent);
+	border-bottom-color: color-mix(in srgb, var(--bc-ink) 12%, transparent);
+}
+
+.curio-root.curio-studio[data-custom-theme="true"][data-custom-topbar-mode="fullscreen"][data-ambient-scope="topbar"] .bc-topbar {
+	background: color-mix(in srgb, var(--bc-custom-tint, var(--bc-surface)) 24%, var(--bc-surface));
+	border-bottom-color: color-mix(in srgb, var(--bc-ink) 12%, transparent);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+	.curio-root.curio-studio[data-custom-theme="true"][data-custom-topbar-mode="fullscreen"] .bc-topbar,
+	.curio-root[data-mode="light"].curio-studio[data-custom-theme="true"][data-custom-topbar-mode="fullscreen"] .bc-topbar {
+		background: var(--bc-surface);
+		backdrop-filter: none;
+		-webkit-backdrop-filter: none;
+	}
+}
+
+/* Custom Theme Full-Canvas Image/GIF/Video Layer + Atmospheric Readability Scrim */
+.bc-ambient-scene-img,
+.bc-ambient-scene-video {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	object-position: center center;
+	display: block;
+	pointer-events: none;
+	z-index: 1;
+	opacity: var(--bc-scenic-opacity, 0.72);
+	contain: strict;
+	transform: translateZ(0);
+	backface-visibility: hidden;
+	transition: opacity 0.36s ease;
+}
+
+.bc-ts-prev-video {
+	pointer-events: none;
+}
+
+.bc-ambient-scene-scrim {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	z-index: 2;
+	background:
+		linear-gradient(
+			180deg,
+			color-mix(in srgb, var(--bc-custom-tint, #121110) 40%, rgba(14, 13, 12, 0.36)) 0%,
+			color-mix(in srgb, var(--bc-custom-tint, #121110) 56%, rgba(14, 13, 12, 0.56)) 100%
+		);
+	transition: opacity 0.36s ease, background 0.36s ease;
+}
+
+.curio-root[data-mode="light"] .bc-ambient-scene-scrim {
+	background:
+		linear-gradient(
+			180deg,
+			color-mix(in srgb, var(--bc-custom-tint, #F6F3EC) 14%, rgba(250, 248, 243, 0.50)) 0%,
+			color-mix(in srgb, var(--bc-custom-tint, #F6F3EC) 20%, rgba(246, 243, 236, 0.68)) 100%
+		);
+}
+
+.curio-studio[data-custom-theme="true"][data-ambient-scope="full"][data-ambient-intensity="subtle"] .bc-ambient-scene-scrim {
+	opacity: 0.96;
+}
+
+.curio-studio[data-custom-theme="true"][data-ambient-scope="full"][data-ambient-intensity="balanced"] .bc-ambient-scene-scrim {
+	opacity: 0.78;
+}
+
+.curio-studio[data-custom-theme="true"][data-ambient-scope="full"][data-ambient-intensity="vivid"] .bc-ambient-scene-scrim {
+	opacity: 0.54;
+}
+
+/* Custom Theme Full-Canvas Tint & Frosted Glass Surface Harmony (Dark & Light) */
+.curio-studio[data-custom-theme="true"][data-ambient-scope="full"] {
+	--bc-fc-sky: linear-gradient(
+		180deg,
+		color-mix(in srgb, var(--bc-custom-tint, #141311) 64%, #0f0e0d) 0%,
+		color-mix(in srgb, var(--bc-custom-tint, #141311) 46%, #141311) 100%
+	);
+}
+
+.curio-root[data-mode="light"].curio-studio[data-custom-theme="true"][data-ambient-scope="full"] {
+	--bc-fc-sky: linear-gradient(
+		180deg,
+		color-mix(in srgb, var(--bc-custom-tint, #F6F3EC) 14%, #F6F3EC) 0%,
+		color-mix(in srgb, var(--bc-custom-tint, #F6F3EC) 10%, #ECE7DC) 100%
+	);
+}
+
+.curio-studio[data-custom-theme="true"][data-ambient-scope="full"][data-ambient-intensity="subtle"] {
+	--bc-glass-bg: color-mix(in srgb, var(--bc-custom-tint, #141316) 24%, rgba(20, 19, 22, 0.90));
+	--bc-glass-bg-hover: color-mix(in srgb, var(--bc-custom-tint, #1a181d) 28%, rgba(26, 24, 29, 0.95));
+	--bc-glass-band: color-mix(in srgb, var(--bc-custom-tint, #141316) 22%, rgba(20, 19, 22, 0.76));
+}
+
+.curio-studio[data-custom-theme="true"][data-ambient-scope="full"][data-ambient-intensity="balanced"] {
+	--bc-glass-bg: color-mix(in srgb, var(--bc-custom-tint, #141316) 22%, rgba(20, 19, 22, 0.80));
+	--bc-glass-bg-hover: color-mix(in srgb, var(--bc-custom-tint, #1a181d) 26%, rgba(26, 24, 29, 0.90));
+	--bc-glass-band: color-mix(in srgb, var(--bc-custom-tint, #141316) 20%, rgba(20, 19, 22, 0.66));
+}
+
+.curio-studio[data-custom-theme="true"][data-ambient-scope="full"][data-ambient-intensity="vivid"] {
+	--bc-glass-bg: color-mix(in srgb, var(--bc-custom-tint, #141316) 18%, rgba(20, 19, 22, 0.70));
+	--bc-glass-bg-hover: color-mix(in srgb, var(--bc-custom-tint, #1a181d) 22%, rgba(26, 24, 29, 0.84));
+	--bc-glass-band: color-mix(in srgb, var(--bc-custom-tint, #141316) 16%, rgba(20, 19, 22, 0.56));
+}
+
+.curio-root[data-mode="light"].curio-studio[data-custom-theme="true"][data-ambient-scope="full"][data-ambient-intensity="subtle"] {
+	--bc-glass-bg: color-mix(in srgb, var(--bc-custom-tint, #FCF9F4) 10%, rgba(252, 250, 246, 0.93));
+	--bc-glass-bg-hover: color-mix(in srgb, var(--bc-custom-tint, #FFFEFB) 12%, rgba(255, 254, 251, 0.97));
+	--bc-glass-band: color-mix(in srgb, var(--bc-custom-tint, #FCF9F4) 9%, rgba(252, 250, 246, 0.80));
+}
+
+.curio-root[data-mode="light"].curio-studio[data-custom-theme="true"][data-ambient-scope="full"][data-ambient-intensity="balanced"] {
+	--bc-glass-bg: color-mix(in srgb, var(--bc-custom-tint, #FCF9F4) 9%, rgba(252, 250, 246, 0.86));
+	--bc-glass-bg-hover: color-mix(in srgb, var(--bc-custom-tint, #FFFEFB) 11%, rgba(255, 254, 251, 0.93));
+	--bc-glass-band: color-mix(in srgb, var(--bc-custom-tint, #FCF9F4) 8%, rgba(252, 250, 246, 0.72));
+}
+
+.curio-root[data-mode="light"].curio-studio[data-custom-theme="true"][data-ambient-scope="full"][data-ambient-intensity="vivid"] {
+	--bc-glass-bg: color-mix(in srgb, var(--bc-custom-tint, #FCF9F4) 8%, rgba(252, 250, 246, 0.78));
+	--bc-glass-bg-hover: color-mix(in srgb, var(--bc-custom-tint, #FFFEFB) 10%, rgba(255, 254, 251, 0.89));
+	--bc-glass-band: color-mix(in srgb, var(--bc-custom-tint, #FCF9F4) 7%, rgba(252, 250, 246, 0.64));
+}
+
+/* Custom Theme Card Thumbnail Image / Video */
+.bc-season-thumb-img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	object-position: center center;
+	display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.bc-topbar-custom-img,
+	.bc-topbar-custom-video,
+	.bc-ambient-scene-img,
+	.bc-ambient-scene-video,
+	.bc-ambient-scene-scrim {
+		transition: none;
 	}
 }

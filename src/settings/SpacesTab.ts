@@ -1,5 +1,5 @@
 import type { App } from 'obsidian';
-import type { CurioSettings, SpaceConfig } from '../types';
+import { DEFAULT_SPACE_ICON, type CurioSettings, type SpaceConfig } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
 import {
 	closePopoverForHost,
@@ -93,7 +93,8 @@ export function renderSpacesTab(params: SpacesTabParams): void {
 		cls: 'bc-space-picker-btn',
 		attr: { title: `${activeSpace.name} · ${srcLabel}` },
 	});
-	pickerBtn.createSpan('bc-space-picker-dot');
+	const pickerIco = pickerBtn.createSpan('bc-space-picker-ico');
+	createIcon(pickerIco, activeSpace.icon || DEFAULT_SPACE_ICON, 14);
 	const pickerNameSpan = pickerBtn.createSpan({ text: activeSpace.name, cls: 'bc-space-picker-name' });
 	const pickerChev = pickerBtn.createSpan('bc-space-picker-chev');
 	createIcon(pickerChev, 'chevron-down', 14);
@@ -203,7 +204,10 @@ export function renderSpacesTab(params: SpacesTabParams): void {
 				const cnt = spaceIndex.getBaseRecords(sp).length;
 				const opt = listEl.createEl('button', { type: 'button', cls: 'bc-space-pop-item' });
 				opt.dataset.active = String(sp.id === activeSpace.id);
-				const optL = opt.createDiv('bc-space-pop-item-l');
+				const optMain = opt.createDiv('bc-s-157');
+				const optIco = optMain.createSpan('bc-space-picker-ico');
+				createIcon(optIco, sp.icon || DEFAULT_SPACE_ICON, 13);
+				const optL = optMain.createDiv('bc-space-pop-item-l');
 				optL.createDiv({ text: sp.name, cls: 'bc-space-pop-name' });
 				optL.createDiv({ text: formatSpaceSource(sp), cls: 'bc-space-pop-src bc-mono' });
 				opt.createSpan({ text: formatLocaleNumber(cnt), cls: 'bc-space-pop-cnt bc-mono' });

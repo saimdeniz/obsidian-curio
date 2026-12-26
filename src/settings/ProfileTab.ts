@@ -24,7 +24,7 @@ import {
 	updateBannerStickerViewPlacement,
 } from '../views/home/BannerSticker';
 import { formatLocaleNumber, t } from '../i18n';
-import { createTraktRow, createTraktSectionHead } from './SettingsRenderer';
+import { createSettingsContextBar, createTraktRow, createTraktSectionHead } from './SettingsRenderer';
 import { getVaultFolders, getVaultImages } from './VaultSuggester';
 import { openLocalImageUploader, resolveDefaultMediaFolder } from './ProfileMediaUpload';
 import { sanitizeMediaFolder } from './backupUtils';
@@ -92,23 +92,31 @@ export function renderProfileTab(params: ProfileTabParams): void {
 
 	const sec = parent.createDiv('bc-settings-section');
 
-	// Page Header
-	const head = sec.createDiv('bc-settings-head');
-	const headLeft = head.createDiv('bc-settings-head-left');
-	headLeft.createDiv({ text: t('set_profile_heading'), cls: 'bc-display bc-u-page-title' });
-	headLeft.createDiv({ text: t('set_profile_sub'), cls: 'bc-settings-sub' });
+	const bannerTitlePart = t('set_profile_heading').split('&')[1]?.trim() || t('set_profile_show_banner');
+	const formatProfileMeta = (): string => {
+		const name = (profile.displayName || DEFAULT_PROFILE.displayName).trim();
+		return profile.showBanner === false
+			? `${name} · ${bannerTitlePart} (${t('set_prof_banner_off')})`
+			: `${name} · ${bannerTitlePart}`;
+	};
+
+	// Unified 40px Context Pill Bar (Option A)
+	const ctxBar = createSettingsContextBar({
+		parent: sec,
+		icon: 'user',
+		title: t('set_tab_profile'),
+		meta: formatProfileMeta(),
+	});
 
 	// ── 3-Mode True 1:1 Live Banner Preview Card ────────────────────────────
-	const previewGroup = sec.createDiv('bc-trakt-group bc-prof-hero-group');
-	previewGroup.dataset.setAnchor = 'prof-preview';
-
-	const previewBar = previewGroup.createDiv('bc-prof-hero-bar');
-	const pTitleGrp = previewBar.createDiv('bc-trakt-row-copy');
-	pTitleGrp.createDiv({ text: t('set_profile_preview'), cls: 'bc-trakt-row-title' });
-	pTitleGrp.createDiv({ text: t('set_profile_preview_desc'), cls: 'bc-trakt-row-desc' });
+	const { right: previewHeadRight } = createTraktSectionHead(
+		sec,
+		t('set_profile_preview'),
+		t('set_profile_preview_desc'),
+	);
 
 	createEditorialSegmented<BannerStickerViewMode>({
-		parent: previewBar,
+		parent: previewHeadRight,
 		value: activeMode,
 		options: [
 			{ value: 'profile', label: t('nav_profile') },
@@ -124,6 +132,9 @@ export function renderProfileTab(params: ProfileTabParams): void {
 			syncStickerControls?.();
 		},
 	});
+
+	const previewGroup = sec.createDiv('bc-trakt-group bc-prof-hero-group');
+	previewGroup.dataset.setAnchor = 'prof-preview';
 
 	const previewBox = previewGroup.createDiv('bc-prof-preview bc-prof-preview-flush bc-prof-preview-live');
 	previewBox.dataset.mode = activeMode;
@@ -234,6 +245,7 @@ export function renderProfileTab(params: ProfileTabParams): void {
 		syncStickerOverlay(rebuildSticker);
 
 		const displayName = (profile.displayName || DEFAULT_PROFILE.displayName).trim();
+		ctxBar.setMeta(formatProfileMeta());
 		const isDash = activeMode === 'dashboard';
 		const isSlim = activeMode === 'slim';
 

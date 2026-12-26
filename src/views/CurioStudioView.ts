@@ -4,6 +4,12 @@ import type { CurioSettings, DrilldownFilter, FilterOperator, SpaceConfig, Studi
 import { DEFAULT_AMBIENT } from '../types';
 import { applyStudioTheme } from '../core/ColorEngine';
 import { AmbientEngine } from '../core/AmbientEngine';
+import { resolveEffectiveSeason } from '../core/SeasonalDecor';
+import {
+	findCustomTheme,
+	resolveEffectiveAccentHex,
+	syncCustomThemesToRegistry,
+} from '../core/themes';
 import { curioExtensions, type CurioActiveSelection } from '../core/ExtensionRegistry';
 import { isObsidianMobile, resolveEffectiveUiMode, type ResolvedUiMode } from '../core/UiMode';
 import { isEditableFocused } from '../core/utils';
@@ -346,15 +352,8 @@ export class CurioStudioView extends ItemView {
 				this.ambientReadyTimer = window.setTimeout(() => {
 					this.ambientReadyTimer = null;
 					this.ambientStartupReady = true;
-					if (!this.contentEl.isConnected) return;
-					const amb = this.viewSettings.ambient ?? DEFAULT_AMBIENT;
-					this.ambientEngine?.update(
-						amb.season,
-						amb.animated !== false,
-						amb.decor ?? 'editorial',
-						amb.scope ?? 'topbar',
-						amb.intensity ?? 'balanced',
-					);
+					if (!this.contentEl.isConnected || !this.studioRootEl) return;
+					this.syncStudioThemeAndAmbient(this.studioRootEl, this.viewSettings, true);
 				}, 350);
 			});
 		}
@@ -592,6 +591,32 @@ export class CurioStudioView extends ItemView {
 		});
 	}
 
+	private syncStudioThemeAndAmbient(
+		root: HTMLElement,
+		settings: CurioSettings,
+		allowAnimation: boolean,
+	): void {
+		const amb = settings.ambient ?? DEFAULT_AMBIENT;
+		syncCustomThemesToRegistry(this.app, amb.customThemes);
+		const effectiveSeason = resolveEffectiveSeason(amb.season);
+		const customTheme = findCustomTheme(settings, effectiveSeason);
+		const effectiveAccent = resolveEffectiveAccentHex(settings);
+		applyStudioTheme(root, settings.themeMode, effectiveAccent, settings.background);
+		root.dataset.customTheme = customTheme ? 'true' : 'false';
+		root.dataset.customTopbarMode = customTheme ? customTheme.topBarMode : '';
+		root.setCssProps({
+			'--bc-custom-tint': customTheme?.surfaceTintHex ?? '',
+			'--bc-custom-topbar-y': `${customTheme?.topBarFocusY ?? 50}%`,
+		});
+		this.ambientEngine?.update(
+			amb.season,
+			allowAnimation && amb.animated !== false,
+			amb.decor ?? 'editorial',
+			amb.scope ?? 'topbar',
+			amb.intensity ?? 'balanced',
+		);
+	}
+
 	applyLiveTheme(): void {
 		const s = this.viewSettings;
 		this.containerEl.addClass('bc-curio-leaf');
@@ -600,15 +625,7 @@ export class CurioStudioView extends ItemView {
 			this.studioRootEl.dataset.pageWidth = s.pageWidth ?? 'full';
 			const uiModeChanged = this.syncUiMode(false);
 			this.resetOuterScroll();
-			applyStudioTheme(this.studioRootEl, s.themeMode, s.accentHex, s.background);
-			const amb = s.ambient ?? DEFAULT_AMBIENT;
-			this.ambientEngine?.update(
-				amb.season,
-				amb.animated !== false,
-				amb.decor ?? 'editorial',
-				amb.scope ?? 'topbar',
-				amb.intensity ?? 'balanced',
-			);
+			this.syncStudioThemeAndAmbient(this.studioRootEl, s, true);
 			const activeSpace = resolveValidStudioState(this.viewSettings);
 			this.renderTopBar(activeSpace);
 			if (uiModeChanged && this.hasRenderedOnce) {
@@ -1023,6 +1040,10 @@ export class CurioStudioView extends ItemView {
 
 	private ensureShell(): void {
 		if (this.studioRootEl && this.studioRootEl.isConnected && this.topbarHostEl && this.workspaceEl) {
+			if (!this.ambientEngine || !this.ambientEngine.isAttachedTo(this.studioRootEl)) {
+				this.ambientEngine?.destroy();
+				this.ambientEngine = new AmbientEngine(this.studioRootEl);
+			}
 			return;
 		}
 		const { contentEl } = this;
@@ -1038,7 +1059,6 @@ export class CurioStudioView extends ItemView {
 		this.studioRootEl = root;
 		this.effectiveUiMode = this.computeEffectiveUiMode();
 		root.dataset.uiMode = this.effectiveUiMode;
-		applyStudioTheme(root, settings.themeMode, settings.accentHex, settings.background);
 
 		this.mobileNavDrawer?.destroy();
 		this.mobileNavDrawer = null;
@@ -1059,16 +1079,11 @@ export class CurioStudioView extends ItemView {
 			this.uiModeResizeObserver.observe(root);
 		}
 
-		this.ambientEngine?.destroy();
-		this.ambientEngine = new AmbientEngine(root);
-		const amb = settings.ambient ?? DEFAULT_AMBIENT;
-		this.ambientEngine.update(
-			amb.season,
-			this.ambientStartupReady && amb.animated !== false,
-			amb.decor ?? 'editorial',
-			amb.scope ?? 'topbar',
-			amb.intensity ?? 'balanced',
-		);
+		if (!this.ambientEngine || !this.ambientEngine.isAttachedTo(root)) {
+			this.ambientEngine?.destroy();
+			this.ambientEngine = new AmbientEngine(root);
+		}
+		this.syncStudioThemeAndAmbient(root, settings, this.ambientStartupReady);
 
 		this.topbarHostEl = root.createDiv('bc-topbar-host');
 		this.topbarHostEl.classList.add('bc-s-107');
@@ -1096,15 +1111,7 @@ export class CurioStudioView extends ItemView {
 		const root = this.studioRootEl!;
 		root.dataset.pageWidth = settings.pageWidth ?? 'full';
 		this.syncUiMode(false);
-		applyStudioTheme(root, settings.themeMode, settings.accentHex, settings.background);
-		const amb = settings.ambient ?? DEFAULT_AMBIENT;
-		this.ambientEngine?.update(
-			amb.season,
-			this.ambientStartupReady && amb.animated !== false,
-			amb.decor ?? 'editorial',
-			amb.scope ?? 'topbar',
-			amb.intensity ?? 'balanced',
-		);
+		this.syncStudioThemeAndAmbient(root, settings, this.ambientStartupReady);
 		this.containerEl.addClass('bc-curio-leaf');
 		this.containerEl.toggleClass('bc-hide-view-header', settings.hideViewHeader ?? true);
 
