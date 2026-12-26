@@ -455,13 +455,6 @@
 	flex-shrink: 0;
 }
 
-.bc-col-note-thumb img {
-	width: 100%;
-	height: 100%;
-	object-fit: cover;
-	display: block;
-}
-
 .bc-col-note-body {
 	flex: 1 1 auto;
 	min-width: 0;
@@ -744,13 +737,6 @@
 	aspect-ratio: 2 / 3;
 	background: var(--bc-surface-subtle);
 	overflow: hidden;
-}
-
-.bc-rat-media img {
-	width: 100%;
-	height: 100%;
-	object-fit: cover;
-	display: block;
 }
 
 .bc-rat-ph {

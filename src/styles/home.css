@@ -478,7 +478,6 @@
 	--bc-ytd-color: #DF4B5A;
 	padding: 10px 14px 10px;
 	border-top-color: var(--bc-ytd-color);
-	border-right: 1px solid var(--bc-border);
 	background: linear-gradient(180deg, rgba(223, 75, 90, 0.10) 0%, rgba(223, 75, 90, 0.01) 100%);
 }
 

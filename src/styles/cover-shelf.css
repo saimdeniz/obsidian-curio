@@ -1565,7 +1565,8 @@
 	border-color: var(--bc-accent);
 }
 
-.curio-root[data-mode='light'] button.bc-game-spine {
+.curio-root[data-mode='light'] button.bc-game-spine,
+.curio-root[data-mode='light'] .bc-cs-prev-spine-el {
 	border-color: rgba(0, 0, 0, 0.14);
 	border-left-color: color-mix(in srgb, var(--bc-spine-tint, #364c6b) 72%, rgba(0, 0, 0, 0.2));
 	background:
@@ -1824,15 +1825,6 @@
 .bc-cs-prev-box .bc-seg-item {
 	padding: 4px 5px;
 	font-size: 10.5px;
-}
-
-.curio-root[data-mode='light'] .bc-cs-prev-spine-el {
-	border-color: rgba(0, 0, 0, 0.14);
-	border-left-color: color-mix(in srgb, var(--bc-spine-tint, #364c6b) 72%, rgba(0, 0, 0, 0.2));
-	background:
-		linear-gradient(90deg, rgba(255, 255, 255, 0.65), transparent 30%, rgba(0, 0, 0, 0.06)),
-		color-mix(in srgb, var(--bc-spine-tint, #ebe8e0) 18%, #ece9e1);
-	color: var(--bc-ink);
 }
 
 .bc-cs-prev-caption {
@@ -2169,17 +2161,6 @@
 	text-align: left;
 	cursor: pointer;
 	box-shadow: none;
-}
-
-.curio-root.curio-root button.bc-cs-qp-item:hover {
-	background: color-mix(in srgb, var(--bc-ink) 8%, transparent);
-}
-
-.curio-root.curio-root button.bc-cs-qp-item[data-active='true'] {
-	background: color-mix(in srgb, var(--bc-accent) 22%, transparent);
-	border-color: color-mix(in srgb, var(--bc-accent) 42%, transparent);
-	color: var(--bc-ink);
-	font-weight: 600;
 }
 
 .bc-cs-qp-l {
@@ -2838,11 +2819,4 @@
 	transform: translateY(-8px);
 	z-index: 4;
 	border-color: var(--bc-accent);
-}
-
-.bc-book-faceout-img {
-	width: 100%;
-	height: 100%;
-	object-fit: cover;
-	display: block;
 }

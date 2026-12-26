@@ -499,13 +499,6 @@
 	box-shadow: 0 12px 30px rgba(0, 0, 0, 0.48), 0 0 26px color-mix(in srgb, var(--bc-hue-6) 34%, transparent);
 }
 
-.bc-rand-winner-img {
-	width: 100%;
-	height: 100%;
-	object-fit: cover;
-	display: block;
-}
-
 .bc-rand-winner-mono {
 	font-size: 32px;
 	font-weight: 700;
@@ -679,13 +672,6 @@
 	transform: scale(1);
 	border-color: var(--bc-accent);
 	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
-}
-
-.bc-rand-tile img {
-	width: 100%;
-	height: 100%;
-	object-fit: cover;
-	display: block;
 }
 
 .bc-rand-ph {

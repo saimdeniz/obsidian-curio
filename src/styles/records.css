@@ -1614,10 +1614,6 @@
 	box-shadow: none;
 }
 
-.curio-root.curio-root button.bc-bulk-pop-back:hover {
-	background: color-mix(in srgb, var(--bc-ink) 8%, transparent);
-}
-
 .bc-bulk-pop-key {
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -1668,10 +1664,6 @@
 	cursor: pointer;
 	box-shadow: none;
 	transition: background-color 0.1s ease;
-}
-
-.curio-root.curio-root button.bc-bulk-prop-row:hover {
-	background: color-mix(in srgb, var(--bc-ink) 8%, transparent);
 }
 
 .bc-bulk-prop-key {

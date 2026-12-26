@@ -1051,13 +1051,6 @@
 	justify-content: center;
 }
 
-.bc-diary-mob-poster-img {
-	width: 100%;
-	height: 100%;
-	object-fit: cover;
-	display: block;
-}
-
 .bc-diary-mob-poster-mono {
 	font-family: var(--bc-font-display);
 	font-size: 14px;

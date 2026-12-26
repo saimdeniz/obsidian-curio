@@ -162,36 +162,6 @@
 	overflow: hidden;
 }
 
-.curio-root.curio-root .bc-period-picker-pop button.bc-pp-item {
-	width: 100%;
-	min-height: 28px;
-	padding: 5px 10px;
-	border: 1px solid transparent;
-	border-radius: var(--bc-radius-sm, 5px);
-	background: transparent;
-	color: var(--bc-ink);
-	font-size: 12.5px;
-	font-weight: 500;
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 8px;
-	cursor: pointer;
-	box-shadow: none;
-	transition: background-color 0.12s ease, border-color 0.12s ease;
-}
-
-.curio-root.curio-root .bc-period-picker-pop button.bc-pp-item:hover {
-	background: color-mix(in srgb, var(--bc-ink) 8%, transparent);
-}
-
-.curio-root.curio-root .bc-period-picker-pop button.bc-pp-item[data-active='true'] {
-	background: color-mix(in srgb, var(--bc-accent) 22%, transparent);
-	border-color: color-mix(in srgb, var(--bc-accent) 42%, transparent);
-	color: var(--bc-ink);
-	font-weight: 600;
-}
-
 .bc-pp-cnt {
 	font-size: 10.5px;
 	color: var(--bc-ink-faint);
@@ -238,10 +208,6 @@
 	cursor: pointer;
 	box-shadow: none;
 	transition: background-color 0.12s ease, border-color 0.12s ease;
-}
-
-.curio-root.curio-root .bc-period-picker-pop button.bc-pp-month:hover {
-	background: color-mix(in srgb, var(--bc-ink) 8%, transparent);
 }
 
 .curio-root.curio-root .bc-period-picker-pop button.bc-pp-month.is-empty {
@@ -738,13 +704,6 @@
 	color: var(--bc-ink-faint);
 }
 
-.bc-spot-poster img {
-	width: 100%;
-	height: 100%;
-	object-fit: cover;
-	display: block;
-}
-
 .bc-spot-info {
 	min-width: 0;
 	flex: 1;
@@ -984,13 +943,6 @@
 	position: relative;
 	background: var(--bc-surface-subtle);
 	overflow: hidden;
-}
-
-.bc-lst-sh-media img {
-	width: 100%;
-	height: 100%;
-	object-fit: cover;
-	display: block;
 }
 
 .bc-lst-sh-bar {
@@ -1472,7 +1424,6 @@
 	color: var(--bc-ink-faint);
 	flex-shrink: 0;
 }
-.bc-prof-spot-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .bc-prof-spot-rinf { min-width: 0; flex: 1; }
 .bc-prof-spot-rname { font-size: 12.5px; font-weight: 600; color: var(--bc-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bc-prof-spot-rval { font-size: 11px; color: var(--bc-ink-muted); margin-top: 2px; }

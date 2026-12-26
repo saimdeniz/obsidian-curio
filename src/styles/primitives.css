@@ -360,13 +360,12 @@
 	width: 100%;
 }
 
-.curio-root .bc-popover {
+.curio-root .bc-popover,
+.curio-root .bc-set-jump-menu {
 	position: absolute;
-	min-width: 190px;
 	background: color-mix(in srgb, var(--bc-surface-elevated) 78%, transparent);
 	border: 1px solid color-mix(in srgb, var(--bc-ink) 14%, transparent);
 	border-radius: var(--bc-radius-md, 10px);
-	z-index: var(--bc-z-popover, 9990);
 	backdrop-filter: blur(16px) saturate(1.22);
 	-webkit-backdrop-filter: blur(16px) saturate(1.22);
 	box-shadow: var(--bc-shadow-popover), inset 0 1px 0 rgba(255, 255, 255, 0.08);
@@ -374,16 +373,23 @@
 	display: flex;
 	flex-direction: column;
 	overflow-y: auto;
+}
+
+.curio-root .bc-popover {
+	min-width: 190px;
+	z-index: var(--bc-z-popover, 9990);
 	overflow-x: hidden;
 }
 
-.curio-root[data-mode="light"] .bc-popover {
+.curio-root[data-mode="light"] .bc-popover,
+.curio-root[data-mode="light"] .bc-set-jump-menu {
 	background: color-mix(in srgb, var(--bc-surface-elevated) 84%, transparent);
 	border-color: color-mix(in srgb, var(--bc-ink) 14%, transparent);
 	box-shadow: var(--bc-shadow-popover), inset 0 1px 0 rgba(255, 255, 255, 0.8);
 }
 
-.curio-root.curio-studio[data-ambient-scope="full"] .bc-popover {
+.curio-root.curio-studio[data-ambient-scope="full"] .bc-popover,
+.curio-root.curio-studio[data-ambient-scope="full"] .bc-set-jump-menu {
 	background: var(--bc-glass-bg, color-mix(in srgb, var(--bc-surface-elevated) 74%, transparent));
 	border-color: var(--bc-glass-border, color-mix(in srgb, var(--bc-ink) 14%, transparent));
 	backdrop-filter: blur(var(--bc-glass-blur, 14px)) saturate(1.22);
@@ -394,7 +400,10 @@
 @media (prefers-reduced-transparency: reduce) {
 	.curio-root .bc-popover,
 	.curio-root[data-mode="light"] .bc-popover,
-	.curio-root.curio-studio[data-ambient-scope="full"] .bc-popover {
+	.curio-root.curio-studio[data-ambient-scope="full"] .bc-popover,
+	.curio-root .bc-set-jump-menu,
+	.curio-root[data-mode="light"] .bc-set-jump-menu,
+	.curio-root.curio-studio[data-ambient-scope="full"] .bc-set-jump-menu {
 		background: var(--bc-panel-solid);
 		backdrop-filter: none;
 		-webkit-backdrop-filter: none;
@@ -444,12 +453,53 @@
 	transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
 
+/* Shared Frosted-Popover Compact Picker Row Base (Heatmap & Period Pickers) */
+.curio-root.curio-root .bc-diary-hm-pop button.bc-diary-hm-pop-item,
+.curio-root.curio-root .bc-period-picker-pop button.bc-pp-item {
+	width: 100%;
+	min-height: 28px;
+	padding: 5px 10px;
+	border: 1px solid transparent;
+	border-radius: var(--bc-radius-sm, 5px);
+	background: transparent;
+	color: var(--bc-ink);
+	font-size: 12.5px;
+	font-weight: 500;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	cursor: pointer;
+	box-shadow: none;
+	transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+/* Shared Frosted-Popover Item Hover / Highlight State */
 .curio-root.curio-root button.bc-dropdown-item:hover,
-.curio-root.curio-root button.bc-dropdown-item[data-highlighted="true"] {
+.curio-root.curio-root button.bc-dropdown-item[data-highlighted="true"],
+.curio-root.curio-root button.bc-util-menu-item:hover:not(:disabled),
+.curio-root.curio-root button.bc-util-menu-item:focus-visible,
+.curio-root.curio-root button.bc-flyout-item:hover,
+.curio-root.curio-root button.bc-bulk-pop-back:hover,
+.curio-root.curio-root button.bc-bulk-prop-row:hover,
+.curio-root.curio-root button.bc-cs-qp-item:hover,
+.curio-root.curio-root .bc-diary-hm-pop button.bc-diary-hm-pop-item:hover,
+.curio-root.curio-root .bc-period-picker-pop button.bc-pp-item:hover,
+.curio-root.curio-root .bc-period-picker-pop button.bc-pp-month:hover,
+.curio-root.curio-root button.bc-insp-readout-pop-row:hover:not(:disabled),
+.curio-root.curio-root button.bc-space-pop-item:hover,
+.curio-root.curio-root button.bc-space-more-item:hover {
 	background-color: color-mix(in srgb, var(--bc-ink) 8%, transparent);
 }
 
-.curio-root.curio-root button.bc-dropdown-item[data-active="true"] {
+/* Shared Frosted-Popover Item Active Accent Pill */
+.curio-root.curio-root button.bc-dropdown-item[data-active="true"],
+.curio-root.curio-root button.bc-util-menu-item[data-active="true"],
+.curio-root.curio-root button.bc-flyout-item[data-active="true"],
+.curio-root.curio-root button.bc-cs-qp-item[data-active="true"],
+.curio-root.curio-root .bc-diary-hm-pop button.bc-diary-hm-pop-item[data-active="true"],
+.curio-root.curio-root .bc-period-picker-pop button.bc-pp-item[data-active="true"],
+.curio-root.curio-root button.bc-insp-readout-pop-row[data-active="true"] {
 	background-color: color-mix(in srgb, var(--bc-accent) 22%, transparent);
 	border-color: color-mix(in srgb, var(--bc-accent) 42%, transparent);
 	color: var(--bc-ink);
@@ -1152,17 +1202,8 @@
 	font-size: 11.5px;
 }
 
-.curio-root.curio-root button.bc-util-menu-item:hover:not(:disabled),
 .curio-root.curio-root button.bc-util-menu-item:focus-visible {
-	background-color: color-mix(in srgb, var(--bc-ink) 8%, transparent);
 	outline: none;
-}
-
-.curio-root.curio-root button.bc-util-menu-item[data-active="true"] {
-	background-color: color-mix(in srgb, var(--bc-accent) 22%, transparent);
-	border-color: color-mix(in srgb, var(--bc-accent) 42%, transparent);
-	color: var(--bc-ink);
-	font-weight: 600;
 }
 
 .curio-root.curio-root button.bc-util-menu-item:disabled {
@@ -1526,4 +1567,31 @@
 	min-width: 0;
 	margin: 0;
 	padding: 0;
+}
+
+/* ── Shared Full-Bleed Media Cover Fill ──────────────────────────────────── */
+.bc-rand-winner-img,
+.bc-rand-tile img,
+.bc-book-faceout-img,
+.bc-cal-mob-thumb-img,
+.bc-diary-mob-poster-img,
+.bc-col-note-thumb img,
+.bc-rat-media img,
+.bc-aw-yr-main img,
+.bc-aw-mini-poster img,
+.bc-aw-main-poster img,
+.bc-aw-cat-poster img,
+.bc-rec-picker-media img,
+.bc-lst-fan-slot img,
+.bc-spot-poster img,
+.bc-lst-sh-media img,
+.bc-prof-spot-thumb img,
+.bc-note-sheet-cover img,
+.bc-tag-collage img,
+.bc-inspector-cover,
+.curio-studio[data-ui-mode="mobile"] .bc-mob-drawer-avatar img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	display: block;
 }

@@ -688,17 +688,6 @@
 	transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
 
-.curio-root.curio-root button.bc-flyout-item:hover {
-	background: color-mix(in srgb, var(--bc-ink) 8%, transparent);
-}
-
-.curio-root.curio-root button.bc-flyout-item[data-active="true"] {
-	background: color-mix(in srgb, var(--bc-accent) 22%, transparent);
-	border-color: color-mix(in srgb, var(--bc-accent) 42%, transparent);
-	color: var(--bc-ink);
-	font-weight: 600;
-}
-
 .bc-flyout-item-l {
 	display: inline-flex;
 	align-items: center;
@@ -2021,7 +2010,8 @@
 .curio-root.curio-studio[data-ambient-scope="full"] .bc-workspace .bc-note-card,
 .curio-root.curio-studio[data-ambient-scope="full"] .bc-workspace .bc-tag-card,
 .curio-root.curio-studio[data-ambient-scope="full"] .bc-workspace .bc-diary-hm-card,
-.curio-root.curio-studio[data-ambient-scope="full"] .bc-workspace .bc-bt-shell {
+.curio-root.curio-studio[data-ambient-scope="full"] .bc-workspace .bc-bt-shell,
+.curio-root.curio-studio[data-ambient-scope="full"] .bc-workspace .bc-space-picker-btn {
 	background: var(--bc-glass-bg);
 	border-color: var(--bc-glass-border);
 	backdrop-filter: blur(var(--bc-glass-blur, 12px)) saturate(1.14);
@@ -2082,6 +2072,7 @@
 	.curio-root.curio-studio[data-ambient-scope="full"] .bc-workspace .bc-tag-card,
 	.curio-root.curio-studio[data-ambient-scope="full"] .bc-workspace .bc-diary-hm-card,
 	.curio-root.curio-studio[data-ambient-scope="full"] .bc-workspace .bc-bt-shell,
+	.curio-root.curio-studio[data-ambient-scope="full"] .bc-workspace .bc-space-picker-btn,
 	.curio-root.curio-studio[data-ambient-scope="full"] .bc-workspace .bc-archive-bar,
 	.curio-root.curio-studio[data-ambient-scope="full"] .bc-workspace .bc-sub-pill-bar,
 	.curio-root.curio-studio[data-ambient-scope="full"] .bc-workspace .bc-page-band {
