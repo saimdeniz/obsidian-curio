@@ -136,6 +136,7 @@ export function createRecordCardElement(params: {
 		card.appendChild(dot);
 	}
 
+	let hasMedia = false;
 	if (imgProp) {
 		const rawImg = FormulaEngine.getRecordValue(rec, imgProp, space.formulas);
 		const src = spaceIndex.resolveImageSrc(rawImg);
@@ -149,7 +150,11 @@ export function createRecordCardElement(params: {
 			media.appendChild(img);
 			renderCoverStudioOverlays(media, rec, space, spaceIndex);
 			card.appendChild(media);
+			hasMedia = true;
 		}
+	}
+	if (!hasMedia) {
+		card.classList.add('is-no-media');
 	}
 
 	const body = createDiv();

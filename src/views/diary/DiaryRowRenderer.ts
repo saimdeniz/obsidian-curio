@@ -263,6 +263,7 @@ export function renderDiaryInProgressSection(params: {
 	if (collapsed) return;
 
 	if (mobile) {
+		parent.closest('.bc-diary-band')?.classList.add('has-mob-ledger');
 		const mobList = sec.createDiv('bc-diary-mob-ledger');
 		const frag = createFragment();
 		for (const item of shown) {
@@ -574,6 +575,7 @@ export function renderDiaryOnThisDaySection(params: {
 	const shownHits = showAllOnThisDay ? hits : hits.slice(0, ON_THIS_DAY_LEDGER_CAP);
 
 	if (mobile) {
+		parent.closest('.bc-diary-band')?.classList.add('has-mob-ledger');
 		const mobList = sec.createDiv('bc-diary-mob-ledger');
 		const frag = createFragment();
 		for (const hit of shownHits) {

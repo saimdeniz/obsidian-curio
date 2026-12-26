@@ -53,6 +53,7 @@ export function renderDiaryLedgerView(params: DiaryLedgerViewParams): void {
 		renderDiaryMobileLedgerView(params);
 		return;
 	}
+	params.parent.closest('.bc-diary-band')?.classList.remove('has-mob-ledger');
 
 	const {
 		parent,

@@ -806,13 +806,12 @@
 
 .bc-insp-note-md a {
 	color: var(--bc-accent);
-	text-decoration: underline;
-	text-underline-offset: 2px;
-	text-decoration-color: color-mix(in srgb, var(--bc-accent) 42%, transparent);
+	text-decoration: none;
+	border-bottom: 1px solid color-mix(in srgb, var(--bc-accent) 42%, transparent);
 }
 
 .bc-insp-note-md a:hover {
-	text-decoration-color: var(--bc-accent);
+	border-bottom-color: var(--bc-accent);
 }
 
 .bc-insp-note-md h1,

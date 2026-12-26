@@ -70,6 +70,7 @@ export function renderDiaryMobileLedgerView(params: DiaryLedgerViewParams): void
 	const startKey = space.features.diaryStartDate;
 	const endKey = space.features.diaryEndDate;
 
+	parent.closest('.bc-diary-band')?.classList.add('has-mob-ledger');
 	const host = parent.createDiv('bc-diary-mob-ledger');
 
 	const buildMonthDivider = (yr: number, mo: number, count: number): HTMLElement => {

@@ -141,9 +141,7 @@ export function createVirtualList(opts: VirtualListOptions): VirtualListHandle {
 
 	const stage = parent.createDiv(`bc-virt-stage${stageClass ? ` ${stageClass}` : ''}`);
 	if (opts.stageVars) {
-		for (const [k, v] of Object.entries(opts.stageVars)) {
-			stage.style.setProperty(k, v);
-		}
+		stage.setCssProps(opts.stageVars);
 	}
 	const topSpacer = stage.createDiv('bc-virt-spacer');
 	const itemsHost = stage.createDiv('bc-virt-items');
@@ -175,13 +173,17 @@ export function createVirtualList(opts: VirtualListOptions): VirtualListHandle {
 		return r.width > 0 || r.height > 0;
 	};
 
+	const setSpacerHeight = (el: HTMLElement, px: number) => {
+		el.setCssProps({ '--bc-virt-h': `${Math.max(0, Math.round(px))}px` });
+	};
+
 	const updateSpacers = (start: number, end: number) => {
 		const totalHeight = offsets[offsets.length - 1] ?? 0;
 		const topPx = start >= 0 && start < offsets.length ? offsets[start] : 0;
 		const afterIdx = Math.min(offsets.length - 1, end + 1);
 		const bottomPx = end >= start ? Math.max(0, totalHeight - offsets[afterIdx]) : totalHeight;
-		topSpacer.style.setProperty('--bc-virt-h', `${Math.round(topPx)}px`);
-		bottomSpacer.style.setProperty('--bc-virt-h', `${Math.round(bottomPx)}px`);
+		setSpacerHeight(topSpacer, topPx);
+		setSpacerHeight(bottomSpacer, bottomPx);
 	};
 
 	const bindScrollTarget = (nextTarget: EventTarget) => {
@@ -224,8 +226,8 @@ export function createVirtualList(opts: VirtualListOptions): VirtualListHandle {
 			mounted.clear();
 			lastStart = 0;
 			lastEnd = -1;
-			topSpacer.style.setProperty('--bc-virt-h', '0px');
-			bottomSpacer.style.setProperty('--bc-virt-h', '0px');
+			setSpacerHeight(topSpacer, 0);
+			setSpacerHeight(bottomSpacer, 0);
 			return;
 		}
 

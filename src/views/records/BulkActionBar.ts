@@ -90,6 +90,7 @@ export class BulkActionBar {
 		if (this.setPropBtn) closePopoverForHost(this.setPropBtn, 'bulk-set-prop');
 		if (this.addListBtn) closePopoverForHost(this.addListBtn, 'bulk-add-list');
 		this.dockEl?.remove();
+		this.params.parent.classList.remove('has-bulk-dock');
 		this.dockEl = null;
 		this.countEl = null;
 		this.selectAllBtn = null;
@@ -102,6 +103,7 @@ export class BulkActionBar {
 
 	private mount(): void {
 		const dock = this.params.parent.createDiv('bc-bulk-dock');
+		this.params.parent.classList.add('has-bulk-dock');
 		const bar = dock.createDiv('bc-bulk-bar');
 		bar.setAttribute('role', 'toolbar');
 		bar.setAttribute('aria-label', t('bulk_set_prop'));

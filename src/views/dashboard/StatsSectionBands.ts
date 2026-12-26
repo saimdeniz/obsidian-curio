@@ -54,6 +54,42 @@ export const CURATED_SECTION_PALETTE: readonly SectionPalettePreset[] = [
 	{ id: 'rose',    label: 'Dusk Rose',  hex: '#e11d48', tint: 'rose' },
 ];
 
+/** Keeps `.bc-stats-unified-header.has-flush-body` in sync with its immediately following band without `:has()`. */
+export function syncStatsUnifiedHeaderFlush(headerEl: HTMLElement | null): void {
+	if (!headerEl) return;
+	const next = headerEl.nextElementSibling;
+	let flush = false;
+	if (next?.classList.contains('bc-stats-body')) {
+		const first = next.firstElementChild;
+		if (first?.classList.contains('bc-stats-kpi-band')) {
+			flush = true;
+		} else if (first?.classList.contains('bc-stats-bands')) {
+			const firstBand = first.firstElementChild as HTMLElement | null;
+			flush = Boolean(
+				firstBand?.classList.contains('bc-stats-band')
+				&& firstBand.dataset.colored === 'true',
+			);
+		}
+	} else if (next?.classList.contains('bc-ov-bands')) {
+		const firstBand = next.firstElementChild as HTMLElement | null;
+		flush = Boolean(
+			firstBand?.classList.contains('bc-stats-band')
+			&& firstBand.dataset.colored === 'true',
+		);
+	}
+	headerEl.classList.toggle('has-flush-body', flush);
+}
+
+function syncAdjacentUnifiedHeader(band: HTMLElement): void {
+	const bandsContainer = band.parentElement;
+	const prevHost = bandsContainer?.classList.contains('bc-stats-bands')
+		? bandsContainer.parentElement?.previousElementSibling
+		: bandsContainer?.previousElementSibling;
+	if (prevHost?.classList.contains('bc-stats-unified-header')) {
+		syncStatsUnifiedHeaderFlush(prevHost as HTMLElement);
+	}
+}
+
 /** Applies either a custom 16M hex top-down wash or a preset/neutral tint to a Stats band. */
 export function applyStatsBandColor(
 	band: HTMLElement,
@@ -67,6 +103,7 @@ export function applyStatsBandColor(
 		band.style.removeProperty('--bc-band-glow');
 		band.style.removeProperty('--bc-band-accent');
 		band.dataset.tint = 'charcoal';
+		syncAdjacentUnifiedHeader(band);
 		return;
 	}
 	if (custom && HEX_COLOR_RE.test(custom)) {
@@ -75,6 +112,7 @@ export function applyStatsBandColor(
 		band.style.setProperty('--bc-band-glow', custom);
 		band.style.setProperty('--bc-band-accent', custom);
 		delete band.dataset.tint;
+		syncAdjacentUnifiedHeader(band);
 		return;
 	}
 	const resolvedTint = section?.sectionTint ?? fallbackTint;
@@ -88,6 +126,7 @@ export function applyStatsBandColor(
 		band.dataset.colored = 'true';
 		band.style.setProperty('--bc-band-accent', TINT_DEFAULT_HEX[resolvedTint] ?? '#5b62f4');
 	}
+	syncAdjacentUnifiedHeader(band);
 }
 
 /** Picks one stable Space-level categorical property when no explicit Hero insight property is set. */

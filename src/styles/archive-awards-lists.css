@@ -672,7 +672,6 @@
 	font-weight: 600;
 	color: var(--bc-ink);
 	text-decoration: underline;
-	text-underline-offset: 3px;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;

@@ -241,13 +241,9 @@
 	border-bottom: 1px solid var(--bc-border);
 }
 
-.bc-action-band:has(+ .bc-stats-kpi-band) {
-	margin-bottom: 0;
-	border-bottom: none;
-}
-
 .bc-action-band + .bc-stats-kpi-band {
-	margin-top: 0;
+	margin-top: -17px;
+	position: relative;
 }
 
 .bc-addon-page > .bc-page-band + .bc-action-band,

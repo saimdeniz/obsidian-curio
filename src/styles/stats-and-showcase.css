@@ -33,9 +33,7 @@
 }
 
 /* Avoid a double hairline when followed immediately by a band that paints its own tinted top border */
-.bc-stats-unified-header:has(+ .bc-stats-body > .bc-stats-kpi-band:first-child),
-.bc-stats-unified-header:has(+ .bc-stats-body > .bc-stats-bands:first-child > .bc-stats-band[data-colored='true']:first-child),
-.bc-stats-unified-header:has(+ .bc-ov-bands > .bc-stats-band[data-colored='true']:first-child) {
+.bc-stats-unified-header.has-flush-body {
 	border-bottom: none;
 }
 

@@ -886,9 +886,9 @@
 	margin-inline: -14px;
 }
 
-.curio-root.curio-studio[data-ui-mode="mobile"] .bc-workspace .bc-diary-bands > .bc-diary-band.bc-fullbleed-band:has(.bc-diary-mob-ledger),
-.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-band:has(.bc-diary-mob-ledger),
-.curio-root.bc-mobile-mode .bc-diary-band:has(.bc-diary-mob-ledger) {
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-workspace .bc-diary-bands > .bc-diary-band.bc-fullbleed-band.has-mob-ledger,
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-band.has-mob-ledger,
+.curio-root.bc-mobile-mode .bc-diary-band.has-mob-ledger {
 	width: auto;
 	max-width: none;
 	margin-inline: -14px;
@@ -896,8 +896,8 @@
 	overflow-x: hidden;
 }
 
-.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-band:has(.bc-diary-mob-ledger) .bc-otd-ledger-head,
-.curio-root.bc-mobile-mode .bc-diary-band:has(.bc-diary-mob-ledger) .bc-otd-ledger-head {
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-band.has-mob-ledger .bc-otd-ledger-head,
+.curio-root.bc-mobile-mode .bc-diary-band.has-mob-ledger .bc-otd-ledger-head {
 	padding: 10px 14px 8px;
 	box-sizing: border-box;
 	min-width: 0;
@@ -919,13 +919,13 @@
 	white-space: nowrap;
 }
 
-.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-band:has(.bc-diary-mob-ledger) > .bc-pagination-bar,
-.curio-root.bc-mobile-mode .bc-diary-band:has(.bc-diary-mob-ledger) > .bc-pagination-bar {
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-band.has-mob-ledger > .bc-pagination-bar,
+.curio-root.bc-mobile-mode .bc-diary-band.has-mob-ledger > .bc-pagination-bar {
 	padding-inline: 14px;
 }
 
-.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-band:has(.bc-diary-mob-ledger) .bc-load-sentinel,
-.curio-root.bc-mobile-mode .bc-diary-band:has(.bc-diary-mob-ledger) .bc-load-sentinel {
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-band.has-mob-ledger .bc-load-sentinel,
+.curio-root.bc-mobile-mode .bc-diary-band.has-mob-ledger .bc-load-sentinel {
 	margin: 10px 14px 0;
 	width: calc(100% - 28px);
 	box-sizing: border-box;

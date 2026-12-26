@@ -1384,13 +1384,13 @@
 	box-shadow: 0 0 0 1px var(--bc-accent), 0 4px 14px color-mix(in srgb, var(--bc-accent) 16%, transparent);
 }
 
-.bc-records-results[data-selecting="true"] .bc-card:not(:has(.bc-card-media)) .bc-card-title,
-.bc-card:not(:has(.bc-card-media)):hover .bc-card-title {
+.bc-records-results[data-selecting="true"] .bc-card.is-no-media .bc-card-title,
+.bc-card.is-no-media:hover .bc-card-title {
 	padding-left: 24px;
 }
 
 /* ── Floating Bottom Editorial Bulk Action Pill ────────────────────────────── */
-.bc-pane-slot:has(> .bc-bulk-dock) {
+.bc-pane-slot.has-bulk-dock {
 	min-height: 100%;
 	display: flex;
 	flex-direction: column;

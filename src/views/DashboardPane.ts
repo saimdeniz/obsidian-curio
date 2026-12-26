@@ -32,6 +32,7 @@ import {
 	renderStatsHeroBand,
 	renderStatsOverviewHeroBand,
 	renderStatsSectionHeader,
+	syncStatsUnifiedHeaderFlush,
 } from './dashboard/StatsSectionBands';
 import {
 	openOverviewDateSourcesPopover,
@@ -338,7 +339,7 @@ export class DashboardPane {
 
 		// Unified Stats Header Panel: shares one tonal surface for tabs + period/metrics hero,
 		// while keeping tabsHost mounted so live Tab Filter changes update in place without closing popovers.
-		const { tabsHost, heroHost } = createStatsUnifiedHeader(container);
+		const { headerEl, tabsHost, heroHost } = createStatsUnifiedHeader(container);
 		const bodyHost = container.createDiv('bc-stats-body');
 
 		const renderTabBody = () => {
@@ -412,6 +413,7 @@ export class DashboardPane {
 						});
 					},
 				});
+				syncStatsUnifiedHeaderFlush(headerEl);
 				return;
 			}
 
@@ -449,6 +451,7 @@ export class DashboardPane {
 					band.createDiv({ text: t('sec_empty_hint'), cls: 'bc-stats-band-empty bc-mono' });
 				}
 			}
+			syncStatsUnifiedHeaderFlush(headerEl);
 		};
 
 		// ── Seamless Unified Stats Tab Strip (`Overview | Main | Sales`) ───
@@ -626,7 +629,7 @@ export class DashboardPane {
 		}
 
 		// Unified Stats Header Panel: `Overview | Main | Sales` tabs + Cross-Space Period & Summary Metrics
-		const { tabsHost, heroHost } = createStatsUnifiedHeader(container, true);
+		const { headerEl, tabsHost, heroHost } = createStatsUnifiedHeader(container, true);
 		const activeSpace = settings.spaces.find(s => s.id === settings.activeSpaceId) ?? settings.spaces[0];
 		if (activeSpace) {
 			const tabs = ensureDashboardTabs(activeSpace, t('dtab_default_name'));
@@ -685,6 +688,7 @@ export class DashboardPane {
 			onSave: this.cb.onSave,
 			onRedraw: redrawOverview,
 		});
+		syncStatsUnifiedHeaderFlush(headerEl);
 
 		// Resolve valid pinned widgets from any Space
 		const validPins = settings.overviewPins
