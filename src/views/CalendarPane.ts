@@ -1,4 +1,4 @@
-import { type App, Notice, TFile } from 'obsidian';
+import type { App } from 'obsidian';
 import type { CurioSettings, CalendarDimMode, CalendarLayoutMode, PosterDisplayConfig, SpaceConfig, VaultRecord } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
 import type { CurioActiveSelectionSource } from '../core/ExtensionRegistry';
@@ -11,12 +11,12 @@ import { matchesDimRule, resolveSpacePosterStyle } from './calendar/CalendarHelp
 import { openHomeDisplayPopover } from './home/HomeHelpers';
 import { renderCalendarSidebar, type CalendarSidebarHandle } from './calendar/CalendarSidebar';
 import {
-	isWritableDateField,
 	renderCalendarGridView,
 	type CalendarDragBridge,
 	type CalendarDragPayload,
 	type CalendarSecondaryLayer,
 } from './calendar/CalendarGridView';
+import { rescheduleCalendarRecord } from './calendar/CalendarRescheduler';
 import { renderCalendarAgendaListView } from './calendar/CalendarAgendaListView';
 import { renderCalendarYearView } from './calendar/CalendarYearView';
 import {
@@ -671,7 +671,18 @@ export class CalendarPane {
 			setActive: (p) => { this.activeDrag = p; },
 			resolveDateField: () => activeDateField,
 			onDropRecord: (payload, targetIso) => {
-				void this.rescheduleRecord(container, bodyHost, payload, targetIso);
+				void rescheduleCalendarRecord({
+					app: this.resolveApp(),
+					spaceIndex: this.cb.spaceIndex,
+					container,
+					bodyHost,
+					payload,
+					targetIso,
+					isDestroyed: () => this.destroyed,
+					rerenderPreservingScroll: (c, top) => this.rerenderPreservingScroll(c, top),
+					scheduleRaf: (cb, w) => this.scheduleRaf(cb, w),
+					pulseIso: (c, iso) => this.pulseIso(c, iso),
+				});
 			},
 		};
 
@@ -870,95 +881,6 @@ export class CalendarPane {
 
 		renderMainBody(byIso);
 		scheduleFocusSync();
-	}
-
-	private async rescheduleRecord(
-		container: HTMLElement,
-		bodyHost: HTMLElement,
-		payload: CalendarDragPayload,
-		targetIso: string,
-	): Promise<void> {
-		if (!isWritableDateField(payload.dateField) || payload.prevIso === targetIso) return;
-		const app = this.resolveApp();
-		if (!app) return;
-
-		const abstract = app.vault.getAbstractFileByPath(payload.filePath);
-		if (!(abstract instanceof TFile)) return;
-
-		const savedScroll = bodyHost.scrollTop;
-		let capturedPrevValue: unknown = payload.prevIso;
-
-		try {
-			await app.fileManager.processFrontMatter(abstract, (fm: Record<string, unknown>) => {
-				if (payload.dateField in fm) {
-					capturedPrevValue = fm[payload.dateField];
-				}
-				fm[payload.dateField] = targetIso;
-			});
-		} catch (err) {
-			console.error('[Curio] Calendar drag-to-reschedule failed:', err);
-			return;
-		}
-
-		this.cb.spaceIndex.invalidateFile(abstract);
-
-		const doc = container.ownerDocument;
-		const win = doc.defaultView ?? window;
-
-		if (!this.destroyed && container.isConnected) {
-			this.rerenderPreservingScroll(container, savedScroll);
-			this.scheduleRaf(() => {
-				if (container.isConnected) this.pulseIso(container, targetIso);
-			}, win);
-		}
-
-		// Interactive Obsidian Notice with Undo button restoring original YAML value
-		const frag = createFragment();
-		const noticeRow = createDiv();
-		noticeRow.className = 'bc-cal-undo-notice';
-
-		const textEl = createSpan();
-		textEl.className = 'bc-cal-undo-text';
-		textEl.textContent = t('cal_moved_notice', { title: payload.title, date: targetIso });
-		noticeRow.appendChild(textEl);
-
-		const undoBtn = createEl('button');
-		undoBtn.type = 'button';
-		undoBtn.className = 'bc-cal-undo-btn';
-		undoBtn.textContent = t('cal_undo');
-		noticeRow.appendChild(undoBtn);
-		frag.appendChild(noticeRow);
-
-		const notice = new Notice(frag, 6000);
-		let undone = false;
-
-		undoBtn.onclick = async () => {
-			if (undone) return;
-			undone = true;
-			undoBtn.disabled = true;
-			try {
-				await app.fileManager.processFrontMatter(abstract, (fm: Record<string, unknown>) => {
-					if (capturedPrevValue === undefined) {
-						fm[payload.dateField] = null;
-					} else {
-						fm[payload.dateField] = capturedPrevValue;
-					}
-				});
-				this.cb.spaceIndex.invalidateFile(abstract);
-				notice.hide();
-				if (!this.destroyed && container.isConnected) {
-					const curScroll = container.querySelector<HTMLElement>('.bc-cal-canvas')?.scrollTop ?? savedScroll;
-					this.rerenderPreservingScroll(container, curScroll);
-					this.scheduleRaf(() => {
-						if (container.isConnected) this.pulseIso(container, payload.prevIso);
-					}, win);
-				}
-			} catch (err) {
-				console.error('[Curio] Calendar undo reschedule failed:', err);
-				undone = false;
-				undoBtn.disabled = false;
-			}
-		};
 	}
 
 	private buildDateIndex(records: VaultRecord[], space: SpaceConfig, dateField: string): Map<string, VaultRecord[]> {

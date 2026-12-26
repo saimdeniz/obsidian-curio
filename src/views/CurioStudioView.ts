@@ -1,4 +1,4 @@
-import { ItemView, Menu, Scope, TFile, WorkspaceLeaf, type ViewStateResult } from 'obsidian';
+import { ItemView, Menu, TFile, WorkspaceLeaf, type ViewStateResult } from 'obsidian';
 import type CurioPlugin from '../main';
 import type { CurioSettings, DrilldownFilter, FilterOperator, SpaceConfig, StudioViewMode, TimeScope, VaultRecord } from '../types';
 import { DEFAULT_AMBIENT } from '../types';
@@ -12,12 +12,12 @@ import {
 } from '../core/themes';
 import { curioExtensions, type CurioActiveSelection } from '../core/ExtensionRegistry';
 import { isObsidianMobile, resolveEffectiveUiMode, type ResolvedUiMode } from '../core/UiMode';
-import { isEditableFocused } from '../core/utils';
 import { closeAllPopovers, hasOpenPopovers, onPopoversDrained } from '../ui/primitives';
 import { CurioQuickSwitcherModal } from '../ui/QuickSwitcherModal';
 import { SideInspector } from '../ui/SideInspector';
 import type { SettingsTabId } from '../settings/SettingsRenderer';
 import { cleanupStudioTopBar, jumpStatsToToday, renderStudioTopBar, stepStatsPeriod } from './StudioTopBar';
+import { bindStudioShortcuts, type StudioShortcutsController } from './StudioShortcuts';
 import { MobileNavDrawer } from './MobileNavDrawer';
 import { cleanupActivityObservers } from '../widgets/ActivityWidget';
 import { HomeDashboardPane } from './HomeDashboardPane';
@@ -121,9 +121,7 @@ export class CurioStudioView extends ItemView {
 	private uiModeResizeObserver: ResizeObserver | null = null;
 	private uiModeResizeRaf: number | null = null;
 	private panes: StudioPersistentPanes = {};
-	private keyHandler: ((e: KeyboardEvent) => void) | null = null;
-	private mouseHandler: ((e: MouseEvent) => void) | null = null;
-	private boundDoc: Document | null = null;
+	private shortcuts: StudioShortcutsController | null = null;
 	private androidBackBridge: AndroidBackBridge | null = null;
 
 	constructor(leaf: WorkspaceLeaf, private plugin: CurioPlugin) {
@@ -410,106 +408,23 @@ export class CurioStudioView extends ItemView {
 			runExtRefresh();
 		});
 
-		const doc = this.contentEl.ownerDocument ?? (typeof activeDocument !== 'undefined' ? activeDocument : document);
-		this.boundDoc = doc;
-		const hasOpenOverlay = () => Boolean(
-			this.studioRootEl?.querySelector('.bc-modal-overlay, .bc-inspector-overlay') ||
-			doc.querySelector('.modal-container'),
-		);
-
-		const focusActiveSearch = (): boolean => {
-			const activeSlot = this.paneSlots.getActiveSlotElement() ?? this.workspaceEl;
-			if (!activeSlot) return false;
-			const searchHost = activeSlot.querySelector<HTMLElement>('[data-curio-search-host="true"]');
-			if (searchHost && searchHost.offsetParent !== null) {
-				searchHost.dispatchEvent(new CustomEvent('curio:focus-search'));
-				return true;
-			}
-			const candidates = activeSlot.querySelectorAll<HTMLInputElement>(
-				'input[type="search"], input[type="text"].bc-search-input, .bc-bases-search-input, .bc-cal-side-search, .bc-notes-search, .bc-rec-search, .bc-tags-search, .lr-ov-search, input[type="text"].bc-input',
-			);
-			for (const el of Array.from(candidates)) {
-				if (el.offsetParent !== null && !el.disabled) {
-					el.focus();
-					el.select();
-					return true;
-				}
-			}
-			return false;
-		};
-
-		// Register native Obsidian Scope hotkeys so Ctrl+F / Cmd+F is intercepted BEFORE Obsidian's Find bar
-		if (!this.scope) {
-			this.scope = new Scope(this.app.scope);
-		}
-		this.scope.register(['Mod'], 'f', () => {
-			if (hasOpenOverlay()) return true;
-			return focusActiveSearch() ? false : true;
+		this.shortcuts?.dispose();
+		this.shortcuts = bindStudioShortcuts({
+			app: this.app,
+			contentEl: this.contentEl,
+			getScope: () => this.scope,
+			setScope: (scope) => { this.scope = scope; },
+			getStudioRoot: () => this.studioRootEl,
+			getActiveSearchContainer: () => this.paneSlots.getActiveSlotElement() ?? this.workspaceEl,
+			isActiveView: () => this.app.workspace.getActiveViewOfType(CurioStudioView) === this,
+			canToggleEditMode: () => viewSupportsEditMode(this.viewSettings.activeView),
+			onOpenQuickSwitcher: () => this.openQuickSwitcher(),
+			onGoBack: () => this.nav.goBack(),
+			onGoForward: () => this.nav.goForward(),
+			onStepPeriod: (delta) => this.stepPeriod(delta),
+			onJumpToToday: () => this.jumpToToday(),
+			onToggleEditMode: () => this.toggleEditMode(),
 		});
-		this.scope.register(['Mod'], 'k', () => {
-			if (hasOpenOverlay()) return true;
-			this.openQuickSwitcher();
-			return false;
-		});
-
-		this.keyHandler = (e: KeyboardEvent) => {
-			if (!this.contentEl.contains(doc.activeElement) && this.app.workspace.getActiveViewOfType(CurioStudioView) !== this) return;
-			if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
-				if (hasOpenOverlay()) return;
-				e.preventDefault();
-				e.stopPropagation();
-				this.openQuickSwitcher();
-				return;
-			}
-			if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f') {
-				if (hasOpenOverlay()) return;
-				if (focusActiveSearch()) {
-					e.preventDefault();
-					e.stopPropagation();
-					e.stopImmediatePropagation();
-				}
-				return;
-			}
-			if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
-				if (hasOpenOverlay() || isEditableFocused(doc)) return;
-				e.preventDefault();
-				if (e.key === 'ArrowLeft') this.nav.goBack();
-				else this.nav.goForward();
-				return;
-			}
-			if (e.ctrlKey || e.metaKey || e.altKey) return;
-			if (hasOpenOverlay() || isEditableFocused(doc)) return;
-
-			if (e.key === '/') {
-				if (focusActiveSearch()) e.preventDefault();
-				return;
-			}
-
-			if (!e.shiftKey && (e.key === '[' || e.key === ']')) {
-				if (this.stepPeriod(e.key === ']' ? 1 : -1)) e.preventDefault();
-				return;
-			}
-
-			if (!e.shiftKey && e.key === 't') {
-				if (this.jumpToToday()) e.preventDefault();
-				return;
-			}
-
-			if (e.key === 'e' && !e.shiftKey && viewSupportsEditMode(this.viewSettings.activeView)) {
-				e.preventDefault();
-				this.toggleEditMode();
-			}
-		};
-
-		this.mouseHandler = (e: MouseEvent) => {
-			if (e.button !== 3 && e.button !== 4) return;
-			if (hasOpenOverlay()) return;
-			e.preventDefault();
-			if (e.button === 3) this.nav.goBack();
-			else this.nav.goForward();
-		};
-		doc.addEventListener('keydown', this.keyHandler, true);
-		this.contentEl.addEventListener('mouseup', this.mouseHandler);
 		this.unsubPopoversDrained?.();
 		this.unsubPopoversDrained = onPopoversDrained(() => {
 			if (this.pendingExternalRefresh) this.flushPendingRefresh();
@@ -563,10 +478,8 @@ export class CurioStudioView extends ItemView {
 		this.panes.settingsRenderer?.destroy();
 		this.paneSlots.destroy();
 		this.pendingExternalRefresh = false;
-		const doc = this.boundDoc ?? (typeof activeDocument !== 'undefined' ? activeDocument : document);
-		if (this.keyHandler) { doc.removeEventListener('keydown', this.keyHandler, true); this.keyHandler = null; }
-		if (this.mouseHandler) { this.contentEl.removeEventListener('mouseup', this.mouseHandler); this.mouseHandler = null; }
-		this.boundDoc = null;
+		this.shortcuts?.dispose();
+		this.shortcuts = null;
 		this.contentEl.empty();
 	}
 

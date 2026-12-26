@@ -1,4 +1,4 @@
-import { type App, type CachedMetadata, type TAbstractFile, TFile, getAllTags } from 'obsidian';
+import { type App, type CachedMetadata, type TAbstractFile, TFile, TFolder, getAllTags } from 'obsidian';
 import type {
 	FilterGroup,
 	PropertyDescriptor,
@@ -927,16 +927,61 @@ export class SpaceIndex {
 		return data;
 	}
 
+	private collectFolderMarkdownFiles(
+		folder: TFolder,
+		out: TFile[],
+		folderCtor: typeof TFolder,
+	): void {
+		const children = folder.children;
+		if (!Array.isArray(children)) return;
+		for (let i = 0; i < children.length; i++) {
+			const child = children[i];
+			if (child instanceof TFile) {
+				if (child.extension.toLowerCase() === 'md') {
+					out.push(child);
+				}
+			} else if (child instanceof folderCtor) {
+				this.collectFolderMarkdownFiles(child, out, folderCtor);
+			}
+		}
+	}
+
 	private matchSourceFiles(space: SpaceConfig): TFile[] {
-		const allFiles = this.app.vault.getMarkdownFiles();
 		const { mode, value, propertyKey, propertyValue } = space.source;
 
 		if (mode === 'folder') {
 			const clean = (value ?? '').trim().replace(/^\/+|\/+$/g, '');
-			if (!clean) return allFiles;
-			const prefix = clean + '/';
-			return allFiles.filter(f => f.path.startsWith(prefix) || f.parent?.path === clean);
+			if (!clean) return this.app.vault.getMarkdownFiles();
+			let folderCtor: (typeof TFolder) | null;
+			try {
+				folderCtor = typeof TFolder === 'function' ? TFolder : null;
+			} catch {
+				folderCtor = null;
+			}
+			if (
+				folderCtor
+				&& typeof this.app.vault.getAbstractFileByPath === 'function'
+			) {
+				const rootFolder = this.app.vault.getAbstractFileByPath(clean);
+				if (rootFolder instanceof folderCtor) {
+					const out: TFile[] = [];
+					this.collectFolderMarkdownFiles(rootFolder, out, folderCtor);
+					return out;
+				}
+				if (rootFolder instanceof TFile) {
+					return rootFolder.extension.toLowerCase() === 'md' ? [rootFolder] : [];
+				}
+				if (rootFolder === null) {
+					return [];
+				}
+			}
+			const prefix = `${clean}/`;
+			return this.app.vault.getMarkdownFiles().filter(
+				f => f.path.startsWith(prefix) || f.parent?.path === clean,
+			);
 		}
+
+		const allFiles = this.app.vault.getMarkdownFiles();
 
 		if (mode === 'tag') {
 			const rawTag = (value ?? '').trim().toLowerCase();

@@ -5,20 +5,17 @@ import { formatLocaleNumber } from '../i18n';
  * Zero hardcoded property assumptions — operates purely on raw values.
  */
 
-export function extractDate(val: unknown): Date | null {
-	if (val === null || val === undefined || val === '') return null;
-	if (val instanceof Date) return isNaN(val.getTime()) ? null : val;
-	if (typeof val === 'number' && val > 100000000000) {
-		const d = new Date(val);
-		return isNaN(d.getTime()) ? null : d;
-	}
-	if (typeof val !== 'string') return null;
+const ISO_DATE_RE = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/;
+const EU_DATE_RE = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/;
+const YM_DATE_RE = /^(\d{4})[-/.](\d{1,2})$/;
+const NAT_DATE_RE = /^([A-Za-z]{3,})\s+(\d{1,2}),?\s+(\d{4})/;
 
-	const s = val.trim();
-	if (!s) return null;
+export const MAX_DATE_CACHE = 2048;
+const dateParseCache = new Map<string, number | null>();
 
+function parseDateString(s: string): Date | null {
 	// YYYY-MM-DD (optionally with time)
-	const isoMatch = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+	const isoMatch = ISO_DATE_RE.exec(s);
 	if (isoMatch) {
 		const y = Number(isoMatch[1]);
 		const m = Number(isoMatch[2]);
@@ -33,7 +30,7 @@ export function extractDate(val: unknown): Date | null {
 	}
 
 	// DD-MM-YYYY or DD.MM.YYYY
-	const euMatch = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
+	const euMatch = EU_DATE_RE.exec(s);
 	if (euMatch) {
 		const d = Number(euMatch[1]);
 		const m = Number(euMatch[2]);
@@ -48,7 +45,7 @@ export function extractDate(val: unknown): Date | null {
 	}
 
 	// YYYY-MM
-	const ymMatch = s.match(/^(\d{4})[-/.](\d{1,2})$/);
+	const ymMatch = YM_DATE_RE.exec(s);
 	if (ymMatch) {
 		const y = Number(ymMatch[1]);
 		const m = Number(ymMatch[2]);
@@ -56,7 +53,7 @@ export function extractDate(val: unknown): Date | null {
 	}
 
 	// Natural date like "Oct 15, 2024"
-	const natMatch = s.match(/^([A-Za-z]{3,})\s+(\d{1,2}),?\s+(\d{4})/);
+	const natMatch = NAT_DATE_RE.exec(s);
 	if (natMatch) {
 		const parsed = Date.parse(s);
 		if (!isNaN(parsed)) {
@@ -72,13 +69,39 @@ export function extractDate(val: unknown): Date | null {
 	return null;
 }
 
+export function extractDate(val: unknown): Date | null {
+	if (val === null || val === undefined || val === '') return null;
+	if (val instanceof Date) return isNaN(val.getTime()) ? null : val;
+	if (typeof val === 'number' && val > 100000000000) {
+		const d = new Date(val);
+		return isNaN(d.getTime()) ? null : d;
+	}
+	if (typeof val !== 'string') return null;
+
+	const s = val.trim();
+	if (!s) return null;
+
+	if (dateParseCache.has(s)) {
+		const cached = dateParseCache.get(s);
+		return cached === null || cached === undefined ? null : new Date(cached);
+	}
+
+	const dt = parseDateString(s);
+	if (dateParseCache.size >= MAX_DATE_CACHE) {
+		const oldest = dateParseCache.keys().next().value;
+		if (oldest !== undefined) dateParseCache.delete(oldest);
+	}
+	dateParseCache.set(s, dt ? dt.getTime() : null);
+	return dt;
+}
+
 export function isStrictDateString(s: string): boolean {
 	const trimmed = s.trim();
 	return (
-		/^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}/.test(trimmed) ||
-		/^\d{1,2}[-/.]\d{1,2}[-/.]\d{4}$/.test(trimmed) ||
-		/^\d{4}[-/.]\d{1,2}$/.test(trimmed) ||
-		/^[A-Za-z]{3,}\s+\d{1,2},?\s+\d{4}/.test(trimmed)
+		ISO_DATE_RE.test(trimmed) ||
+		EU_DATE_RE.test(trimmed) ||
+		YM_DATE_RE.test(trimmed) ||
+		NAT_DATE_RE.test(trimmed)
 	);
 }
 
