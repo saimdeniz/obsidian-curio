@@ -184,10 +184,10 @@ Build your own Curio addon using the developer guide and TypeScript definitions:
 1. Download or build the release artifacts: `main.js`, `styles.css`, and `manifest.json`.
 2. Copy all three files into your Vault at:
    ```text
-   <YourVault>/.obsidian/plugins/obsidian-curio/
+   <YourVault>/.obsidian/plugins/curio/
    ```
 3. Restart Obsidian (or reload plugins) and enable **Curio** under **Settings → Community Plugins**.
-4. Open Curio from the left ribbon icon or Command Palette (`Curio: Open Dashboard`), then configure your first Space in **Settings → Spaces**.
+4. Open Curio from the left ribbon icon or Command Palette (`Curio: Open dashboard`), then configure your first Space in **Settings → Spaces**.
 
 ---
 
@@ -222,7 +222,7 @@ src/
 ├── core/            # SpaceIndex, QueryEngine, FormulaEngine, CoverStudio, ExtensionRegistry, ColorEngine, AmbientEngine
 ├── i18n/            # English & Turkish locales (100% key parity enforced by tests)
 ├── settings/        # Modular Settings tabs (Spaces, Cover & Shelf Studio, Awards, Profile, Appearance, Addons, Backup)
-├── styles/          # 25 modular CSS files bundled into dist/styles.css
+├── styles/          # 27 modular CSS files bundled into dist/styles.css
 ├── types/           # Strict TypeScript interfaces for Spaces, Views, Widgets, Lists, Awards & Settings
 ├── ui/              # Primitives, Dual-Mode SideInspector, WidgetBuilderModal, QuickSwitcher, FilterEditor
 ├── views/           # HomeDashboard, Library/Shelves, Calendar, Stats/Overview, History, Collection, Activity, Awards, Profile

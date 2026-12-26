@@ -18,7 +18,7 @@ export const tr: LocaleDictionary = {
 	// Command Palette
 	cmd_open_studio: 'Stüdyoyu aç',
 	cmd_quick_switch: 'Hızlı Alan / Görünüm Geçişi',
-	cmd_quick_search: 'Curio Hızlı Arama\'yı Aç',
+	cmd_quick_search: 'Hızlı aramayı aç',
 	cmd_open_home: 'Panoyu Aç',
 	cmd_open_dashboard: 'İstatistikleri Aç',
 	cmd_open_library: 'Kütüphaneyi Aç',

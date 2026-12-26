@@ -7,7 +7,7 @@
     "dev": "vite build --watch --mode development",
     "build": "tsc --noEmit && vite build --mode production",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src",
+    "lint": "eslint src manifest.json package.json LICENSE",
     "test": "vitest run"
   },
   "dependencies": {

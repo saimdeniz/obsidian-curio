@@ -132,6 +132,7 @@ export class RecordsPane {
 			: `${space.name}${activeView?.name ? ` · ${activeView.name}` : ''}`;
 
 		openRandomPickerModal({
+			app: this.cb.app,
 			studioRoot: this.cb.studioRoot,
 			space,
 			spaceIndex: this.cb.spaceIndex,

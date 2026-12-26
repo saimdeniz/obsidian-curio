@@ -1,3 +1,4 @@
+import { requireApiVersion, type App } from 'obsidian';
 import type { SpaceConfig, VaultRecord } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
 import { FormulaEngine } from '../core/FormulaEngine';
@@ -11,6 +12,7 @@ import { createIcon } from './primitives/Icon';
 import { formatLocaleNumber, t } from '../i18n';
 
 export interface RandomPickerModalParams {
+	app: App;
 	studioRoot: HTMLElement;
 	space: SpaceConfig;
 	spaceIndex: SpaceIndex;
@@ -59,22 +61,31 @@ const TECHNICAL_META_RE = /^(datasource|source|url|urlmal|uri|link|slug|id|uuid|
 const PREFERRED_META_RE = /^(year|releasedate|publishdate|genres?|platforms?|storefront|developers?|publishers?|author|studio|director|playstate|status|ownership|playtime|pages|episodes|chapters|runtime)$/i;
 
 let svgGradCounter = 0;
+let lastSessionMode: PickerMode = 'd20';
 
-function readSavedMode(): PickerMode {
-	try {
-		const raw = window.localStorage.getItem(MODE_STORAGE_KEY);
-		if (raw === 'reel' || raw === 'd20') return raw;
-	} catch {
-		// Ignore restricted storage environments
+function readSavedMode(app: App): PickerMode {
+	if (requireApiVersion('1.8.7')) {
+		try {
+			const raw: unknown = app.loadLocalStorage(MODE_STORAGE_KEY);
+			if (raw === 'reel' || raw === 'd20') {
+				lastSessionMode = raw;
+				return raw;
+			}
+		} catch {
+			// Ignore restricted storage environments
+		}
 	}
-	return 'd20';
+	return lastSessionMode;
 }
 
-function writeSavedMode(mode: PickerMode): void {
-	try {
-		window.localStorage.setItem(MODE_STORAGE_KEY, mode);
-	} catch {
-		// Ignore restricted storage environments
+function writeSavedMode(app: App, mode: PickerMode): void {
+	lastSessionMode = mode;
+	if (requireApiVersion('1.8.7')) {
+		try {
+			app.saveLocalStorage(MODE_STORAGE_KEY, mode);
+		} catch {
+			// Ignore restricted storage environments
+		}
 	}
 }
 
@@ -172,6 +183,7 @@ function buildD20Svg(doc: Document): SVGSVGElement {
  */
 export function openRandomPickerModal(params: RandomPickerModalParams): void {
 	const {
+		app,
 		studioRoot,
 		space,
 		spaceIndex,
@@ -185,7 +197,7 @@ export function openRandomPickerModal(params: RandomPickerModalParams): void {
 	} = params;
 	if (!items.length) return;
 
-	let mode: PickerMode = readSavedMode();
+	let mode: PickerMode = readSavedMode(app);
 	const cleanScope = poolSubtitle
 		? poolSubtitle.replace(new RegExp(`^${space.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*[·\\-–—:]\\s*`, 'i'), '').trim()
 		: '';
@@ -855,7 +867,7 @@ export function openRandomPickerModal(params: RandomPickerModalParams): void {
 	const switchMode = (next: PickerMode) => {
 		if (mode === next) return;
 		mode = next;
-		writeSavedMode(mode);
+		writeSavedMode(app, mode);
 		syncModeUi();
 		if (items.length <= 1) {
 			showSettledStatic(currentRec);

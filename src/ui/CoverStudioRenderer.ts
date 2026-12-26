@@ -152,7 +152,7 @@ function renderSlotBadge(
 		: (val.length > 16 ? `${val.slice(0, 15)}…` : val);
 	const tooltip = fullTooltip ?? `${slot.property}: ${val}`;
 	const pulseCls = pulse ? ' bc-cs-pop-anim' : '';
-	const counterCls = counterOverflow > 0 ? ' has-mv-counter' : '';
+	const counterCls = counterOverflow > 0 ? ' bc-has-mv-counter' : '';
 	const isInteractive = Boolean(onClick);
 	const isBoolTrue = isBool && lower === 'true';
 

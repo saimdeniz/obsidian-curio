@@ -3,7 +3,7 @@ import obsidianmd from 'eslint-plugin-obsidianmd';
 
 export default tseslint.config(
 	{
-		ignores: ['dist/**', 'node_modules/**', 'tests/**', 'eslint.config.mjs', 'vite.config.mts'],
+		ignores: ['dist/**', 'node_modules/**', 'tests/**', 'docs/**', 'eslint.config.mjs', 'vite.config.mts'],
 	},
 	...obsidianmd.configs.recommended,
 	{

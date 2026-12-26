@@ -327,7 +327,7 @@ export function renderInspectorStudioView(params: InspectorStudioViewParams): vo
 						subWrap.createSpan({ text: hasVal ? `${Math.round(numVal)}${fmt?.mode === 'duration_sec' ? 's' : 'm'}` : '—' });
 						createIcon(subWrap, 'calculator', 11, 'bc-insp-stat-calc-ico');
 					} else if (isFormula) {
-						cell.createSpan({ text: 'formula', cls: 'bc-insp-stat-sub bc-mono' });
+						cell.createSpan({ text: 'Formula', cls: 'bc-insp-stat-sub bc-mono' });
 					}
 
 					if (!isFormula) {
