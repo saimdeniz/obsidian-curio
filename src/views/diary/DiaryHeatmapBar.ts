@@ -1,6 +1,6 @@
 import { formatDateUTC } from '../../core/DateUtils';
 import { heatmapLevelFor } from '../../core/utils';
-import { bindChartTooltip, createEditorialDropdown, createIcon } from '../../ui/primitives';
+import { bindChartTooltip, closePopoverForHost, createAnchoredPopover, createIcon } from '../../ui/primitives';
 import type { DiaryEventRow } from './DiaryIndex';
 import { formatLocaleNumber, t, tList } from '../../i18n';
 
@@ -16,10 +16,11 @@ export interface DiaryHeatmapBarParams {
 }
 
 /**
- * Unified Curio Stats Heatmap + WeTrakr/MDBList Controls for History:
- * Reuses Curio Stats' exact `.bc-heat-*` matrix, M/W/F day axis, `var(--bc-heat-0..4)` ramp,
- * `Less ▪▪▪▪▪ More` legend, and `ChartTooltip` — paired with a single `< YYYY ⌄ >` year stepper,
- * center month summary, `Hide heatmap ▴` button, and clickable `Jan 26 … Dec 26` month strip.
+ * Unified Curio Stats Heatmap + Editorial Controls for History:
+ * Reuses Curio Stats' `.bc-heat-*` matrix, M/W/F day axis, `var(--bc-heat-0..4)` ramp,
+ * `Less ▪▪▪▪▪ More` legend, and `ChartTooltip` — paired with a centered transparent
+ * Stats-style `< 2026 ⌄ >` / `< All Time ⌄ >` year switcher + frosted popover,
+ * `Hide heatmap ▴` toggle, and clickable `Jan 26 … Dec 26` month strip.
  */
 export function renderDiaryHeatmapBar(params: DiaryHeatmapBarParams): void {
 	const {
@@ -47,7 +48,8 @@ export function renderDiaryHeatmapBar(params: DiaryHeatmapBarParams): void {
 	const years = [...yearsSet].sort((a, b) => b - a);
 	if (!years.length) return;
 
-	const activeYear = selectedYear === 'all' ? years[0] : selectedYear;
+	const isAll = selectedYear === 'all';
+	const activeYear = isAll ? years[0] : selectedYear;
 	const yrIdx = years.indexOf(activeYear);
 	const monthsShort = tList('months_short');
 	const monthsFull = tList('months_full');
@@ -78,71 +80,148 @@ export function renderDiaryHeatmapBar(params: DiaryHeatmapBarParams): void {
 		prevMs = ms;
 	}
 
+	const allTotal = stream.length;
+	const allActiveDays = countByDay.size;
+	const yrEntryWord = yrTotal === 1 ? t('home_ytd_entry_one') : t('home_ytd_entry_many');
+	const allEntryWord = allTotal === 1 ? t('home_ytd_entry_one') : t('home_ytd_entry_many');
+	const activeDaysLbl = `${yearDays.length} ${t('streak_active_days').toLowerCase()}`;
+	const allActiveDaysLbl = `${allActiveDays} ${t('streak_active_days').toLowerCase()}`;
+
+	const renderYearSwitcher = (parent: HTMLElement, compact: boolean) => {
+		const switcher = parent.createDiv(`bc-diary-hm-switcher${compact ? ' is-compact' : ''}`);
+
+		const prevBtn = switcher.createEl('button', {
+			type: 'button',
+			cls: 'bc-diary-hm-step',
+			attr: { 'aria-label': t('cmd_period_prev') },
+		});
+		createIcon(prevBtn, 'chevron-left', compact ? 12 : 14);
+		prevBtn.disabled = isAll ? false : (yrIdx < 0 || yrIdx >= years.length - 1);
+		prevBtn.onclick = () => {
+			if (isAll) {
+				onSelectYear(years[0]);
+			} else if (yrIdx >= 0 && yrIdx < years.length - 1) {
+				onSelectYear(years[yrIdx + 1]);
+			}
+		};
+
+		const switcherLabel = isAll ? t('scope_library') : String(activeYear);
+		const triggerBtn = switcher.createEl('button', {
+			type: 'button',
+			cls: 'bc-diary-hm-trigger',
+			attr: {
+				'aria-label': t('period_jump_title'),
+				'aria-haspopup': 'listbox',
+			},
+		});
+		triggerBtn.createSpan({ text: switcherLabel, cls: 'bc-diary-hm-trigger-lbl bc-display' });
+		const chevWrap = triggerBtn.createSpan('bc-diary-hm-chev');
+		createIcon(chevWrap, 'chevron-down', compact ? 12 : 13);
+
+		triggerBtn.onclick = (e) => {
+			e.stopPropagation();
+			if (closePopoverForHost(triggerBtn, 'diary-hm-year-picker')) {
+				triggerBtn.dataset.open = 'false';
+				return;
+			}
+
+			triggerBtn.dataset.open = 'true';
+			const { el: pop, close } = createAnchoredPopover({
+				host: triggerBtn,
+				key: 'diary-hm-year-picker',
+				align: compact ? 'left' : 'center',
+				width: '204px',
+				maxHeight: 360,
+				onClose: () => {
+					if (triggerBtn.isConnected) triggerBtn.dataset.open = 'false';
+				},
+			});
+			pop.addClass('bc-diary-hm-pop');
+
+			const allBtn = pop.createEl('button', { type: 'button', cls: 'bc-diary-hm-pop-item' });
+			allBtn.dataset.active = String(isAll);
+			allBtn.createSpan({ text: t('scope_library') });
+			allBtn.createSpan({ text: formatLocaleNumber(allTotal), cls: 'bc-diary-hm-pop-cnt bc-mono' });
+			allBtn.onclick = () => {
+				close();
+				onSelectYear('all');
+			};
+
+			pop.createDiv('bc-diary-hm-pop-div');
+			pop.createDiv({ text: t('scope_year').toUpperCase(), cls: 'bc-diary-hm-pop-sec bc-mono' });
+
+			const yList = pop.createDiv('bc-diary-hm-pop-years bc-scroll');
+			for (const yr of years) {
+				const yBtn = yList.createEl('button', { type: 'button', cls: 'bc-diary-hm-pop-item' });
+				yBtn.dataset.active = String(selectedYear === yr);
+				yBtn.createSpan({ text: String(yr), cls: 'bc-diary-hm-pop-yr' });
+				yBtn.createSpan({
+					text: formatLocaleNumber(countByYear.get(yr) ?? 0),
+					cls: 'bc-diary-hm-pop-cnt bc-mono',
+				});
+				yBtn.onclick = () => {
+					close();
+					onSelectYear(yr);
+				};
+			}
+		};
+
+		const nextBtn = switcher.createEl('button', {
+			type: 'button',
+			cls: 'bc-diary-hm-step',
+			attr: { 'aria-label': t('cmd_period_next') },
+		});
+		createIcon(nextBtn, 'chevron-right', compact ? 12 : 14);
+		nextBtn.disabled = isAll || yrIdx <= 0;
+		nextBtn.onclick = () => {
+			if (!isAll && yrIdx > 0) onSelectYear(years[yrIdx - 1]);
+		};
+	};
+
 	const box = host.createDiv(`bc-diary-hm-card${collapsed ? ' is-collapsed' : ''}`);
 
-	// ── Single Clean Header Row: Left (< 2026 ⌄ > · N entries) | Center (Active Month/Year) | Right (Hide/Show heatmap) ──
+	// ── Single Clean Header Row ──
+	// Expanded desktop: Left (Stats only) | Center (Stats-style < 2026 ⌄ > + subline) | Right (Hide heatmap)
+	// Collapsed desktop: Left (Compact < 2026 ⌄ > · stats) | Right (Show heatmap)
+	// Mobile (expanded & collapsed): Left (< 2026 ⌄ >) | Right (Hide/Show)
 	const head = box.createDiv('bc-diary-hm-head');
-
 	const headL = head.createDiv('bc-diary-hm-head-l');
-	const stepper = headL.createDiv('bc-diary-hm-stepper');
-	const prevBtn = stepper.createEl('button', {
-		type: 'button',
-		cls: 'bc-heat-yr-btn',
-		attr: { 'aria-label': t('cmd_period_prev') },
-	});
-	createIcon(prevBtn, 'chevron-left', 12);
-	prevBtn.disabled = yrIdx < 0 || yrIdx >= years.length - 1;
-	prevBtn.onclick = () => {
-		if (yrIdx >= 0 && yrIdx < years.length - 1) onSelectYear(years[yrIdx + 1]);
-	};
 
-	createEditorialDropdown({
-		parent: stepper,
-		mono: true,
-		value: String(activeYear),
-		options: years.map(y => ({ value: String(y), label: String(y), meta: String(countByYear.get(y) ?? 0) })),
-		onChange: (val) => onSelectYear(Number(val)),
-	});
+	if (collapsed) {
+		renderYearSwitcher(headL, true);
+		const collapsedStatText = isAll
+			? `· ${formatLocaleNumber(allTotal)} ${allEntryWord} · ${allActiveDaysLbl}`
+			: `· ${formatLocaleNumber(yrTotal)} ${yrEntryWord} · ${activeDaysLbl}`;
+		headL.createSpan({
+			text: collapsedStatText,
+			cls: 'bc-mono bc-diary-hm-stat',
+		});
+	} else {
+		const expandedStatText = isAll
+			? `${formatLocaleNumber(allTotal)} ${allEntryWord} · ${allActiveDays}d`
+			: `${formatLocaleNumber(yrTotal)} ${yrEntryWord} · ${yearDays.length}d`;
+		headL.createSpan({
+			text: expandedStatText,
+			cls: 'bc-mono bc-diary-hm-stat',
+		});
 
-	const nextBtn = stepper.createEl('button', {
-		type: 'button',
-		cls: 'bc-heat-yr-btn',
-		attr: { 'aria-label': t('cmd_period_next') },
-	});
-	createIcon(nextBtn, 'chevron-right', 12);
-	nextBtn.disabled = yrIdx <= 0;
-	nextBtn.onclick = () => {
-		if (yrIdx > 0) onSelectYear(years[yrIdx - 1]);
-	};
-
-	const yrEntryWord = yrTotal === 1 ? t('home_ytd_entry_one') : t('home_ytd_entry_many');
-	const activeDaysLbl = `${yearDays.length} ${t('streak_active_days').toLowerCase()}`;
-	const desktopStatText = collapsed
-		? `· ${formatLocaleNumber(yrTotal)} ${yrEntryWord} · ${activeDaysLbl}`
-		: `${formatLocaleNumber(yrTotal)} ${yrEntryWord} · ${yearDays.length}d`;
-	headL.createSpan({
-		text: desktopStatText,
-		cls: 'bc-mono bc-diary-hm-stat',
-	});
-
-	// Center readout (Selected Month or All Year — expanded desktop only; mobile hides it, collapsed stays single-line)
-	if (!collapsed) {
 		const headMid = head.createDiv('bc-diary-hm-mid');
-		if (selectedYear === activeYear && selectedMonth !== null) {
+		renderYearSwitcher(headMid, false);
+
+		let midSubText: string;
+		if (isAll) {
+			midSubText = `${activeYear} · ${activeDaysLbl} · ${longestStreak}d ${t('streak_longest').toLowerCase()}`;
+		} else if (selectedYear === activeYear && selectedMonth !== null) {
 			const moCount = monthTotals[selectedMonth - 1];
 			const moEntryWord = moCount === 1 ? t('home_ytd_entry_one') : t('home_ytd_entry_many');
-			headMid.createDiv({ text: monthsFull[selectedMonth - 1], cls: 'bc-diary-hm-mid-title' });
-			headMid.createDiv({
-				text: `${formatLocaleNumber(moCount)} ${moEntryWord}`,
-				cls: 'bc-mono bc-diary-hm-mid-sub',
-			});
+			midSubText = `${monthsFull[selectedMonth - 1]} · ${formatLocaleNumber(moCount)} ${moEntryWord}`;
 		} else {
-			headMid.createDiv({ text: String(activeYear), cls: 'bc-diary-hm-mid-title' });
-			headMid.createDiv({
-				text: `${activeDaysLbl} · ${longestStreak}d ${t('streak_longest').toLowerCase()}`,
-				cls: 'bc-mono bc-diary-hm-mid-sub',
-			});
+			midSubText = `${activeDaysLbl} · ${longestStreak}d ${t('streak_longest').toLowerCase()}`;
 		}
+		headMid.createDiv({
+			text: midSubText,
+			cls: 'bc-mono bc-diary-hm-mid-sub',
+		});
 	}
 
 	// Right Collapse/Expand Button (full text on desktop, compact Hide/Show on mobile)
@@ -162,9 +241,11 @@ export function renderDiaryHeatmapBar(params: DiaryHeatmapBarParams): void {
 	toggleBtn.onclick = onToggleCollapsed;
 
 	// Mobile single-line mono stats summary directly below the header row (hidden on desktop)
-	const mobStatsText = (selectedYear === activeYear && selectedMonth !== null)
-		? `${monthsFull[selectedMonth - 1]} ${activeYear} · ${formatLocaleNumber(monthTotals[selectedMonth - 1])} ${monthTotals[selectedMonth - 1] === 1 ? t('home_ytd_entry_one') : t('home_ytd_entry_many')}`
-		: `${formatLocaleNumber(yrTotal)} ${yrEntryWord} · ${t('heat_active_days', { days: yearDays.length, streak: longestStreak })}`;
+	const mobStatsText = isAll
+		? `${formatLocaleNumber(allTotal)} ${allEntryWord} · ${activeYear}: ${t('heat_active_days', { days: yearDays.length, streak: longestStreak })}`
+		: (selectedYear === activeYear && selectedMonth !== null)
+			? `${monthsFull[selectedMonth - 1]} ${activeYear} · ${formatLocaleNumber(monthTotals[selectedMonth - 1])} ${monthTotals[selectedMonth - 1] === 1 ? t('home_ytd_entry_one') : t('home_ytd_entry_many')}`
+			: `${formatLocaleNumber(yrTotal)} ${yrEntryWord} · ${t('heat_active_days', { days: yearDays.length, streak: longestStreak })}`;
 	box.createDiv({ text: mobStatsText, cls: 'bc-mono bc-diary-hm-mob-stats' });
 
 	if (collapsed) return;

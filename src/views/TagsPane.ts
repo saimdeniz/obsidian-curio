@@ -694,14 +694,29 @@ export class TagsPane {
 					},
 				});
 			} else {
+				const resolveShelfGap = (w: number): number => {
+					const studio = gridHost.closest<HTMLElement>('.curio-studio');
+					const isMobile = studio?.dataset.uiMode ? studio.dataset.uiMode === 'mobile' : w <= 640;
+					return isMobile ? 10 : 16;
+				};
 				renderVirtualPosterGrid({
 					parent: gridHost,
 					items: filtered,
-					gapPx: 16,
+					gapPx: resolveShelfGap,
 					getColumns: viewMode === 'dense'
-						? (w) => computeCardGridColumns(w, w <= 580 ? 150 : 210, 16)
-						: (w) => (w <= 580 ? 1 : computeCardGridColumns(w, 230, 16)),
-					estimateRowHeight: viewMode === 'dense' ? 60 : 198,
+						? (w) => {
+							const gap = resolveShelfGap(w);
+							return w <= 580
+								? computeCardGridColumns(w, 156, gap)
+								: Math.max(3, computeCardGridColumns(w, 210, gap));
+						}
+						: (w) => {
+							const gap = resolveShelfGap(w);
+							if (w < 460) return 1;
+							if (w <= 640) return computeCardGridColumns(w, 210, gap);
+							return computeCardGridColumns(w, 230, gap);
+						},
+					estimateRowHeight: (w) => (viewMode === 'dense' ? 46 : 184) + resolveShelfGap(w),
 					heightGroup: viewMode === 'dense' ? 'tag-dense-row' : 'poster-row',
 					getItemKey: (item) => item.key,
 					renderItem: (item, i) => (viewMode === 'dense' ? createDenseTile(item, i) : createVisualCard(item)),

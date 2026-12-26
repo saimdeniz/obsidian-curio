@@ -98,6 +98,27 @@ export function renderVirtualRecordsView(params: VirtualRecordsRenderParams): Vi
 	let virt: VirtualListHandle | null = null;
 	let lastWidth = measureHostWidth(parent);
 	let lastCols = 0;
+	let lastGap = 16;
+
+	const isMobileUiMode = (hostWidth: number): boolean => {
+		const studio = parent.closest<HTMLElement>('.curio-studio');
+		if (studio?.dataset.uiMode) {
+			return studio.dataset.uiMode === 'mobile';
+		}
+		return hostWidth <= 640;
+	};
+
+	const resolveCardGap = (hostWidth: number): number =>
+		isMobileUiMode(hostWidth) ? 10 : 16;
+
+	const resolveCardCols = (hostWidth: number): number => {
+		const gap = resolveCardGap(hostWidth);
+		const raw = computeCardGridColumns(hostWidth, view.cardSize || 180, gap);
+		if (isMobileUiMode(hostWidth) && hostWidth >= 280) {
+			return Math.max(2, raw);
+		}
+		return raw;
+	};
 
 	const avgVisibleProps = (() => {
 		if (!visibleKeys.length || !items.length) return 0;
@@ -112,11 +133,10 @@ export function renderVirtualRecordsView(params: VirtualRecordsRenderParams): Vi
 		return Math.min(visibleKeys.length, Math.round(total / sampleN));
 	})();
 
-	const buildVirtualRows = (hostWidth: number): { rows: VirtualListRow[]; cols: number } => {
+	const buildVirtualRows = (hostWidth: number): { rows: VirtualListRow[]; cols: number; gap: number } => {
 		const rows: VirtualListRow[] = [];
-		const cols = isShelf
-			? 1
-			: computeCardGridColumns(hostWidth, view.cardSize || 180, 16);
+		const gap = resolveCardGap(hostWidth);
+		const cols = isShelf ? 1 : resolveCardCols(hostWidth);
 
 		const extraH = Math.max(0, extraRowHeight ?? 0);
 		const cardRowEst = isShelf
@@ -127,7 +147,7 @@ export function renderVirtualRecordsView(params: VirtualRecordsRenderParams): Vi
 				view.aspectRatio || 1.35,
 				Boolean(imgProp || renderCustomCard),
 				renderCustomCard ? 0 : avgVisibleProps,
-				16,
+				gap,
 			) + extraH;
 
 		const shelfAvailW = Math.max(240, hostWidth - 30);
@@ -171,6 +191,7 @@ export function renderVirtualRecordsView(params: VirtualRecordsRenderParams): Vi
 							lastWidth = nextW;
 							const rebuilt = buildVirtualRows(nextW);
 							lastCols = rebuilt.cols;
+							lastGap = rebuilt.gap;
 							if (!isShelf && virt) {
 								virt.stage.style.setProperty('--bc-virt-cols', String(lastCols));
 							}
@@ -237,11 +258,12 @@ export function renderVirtualRecordsView(params: VirtualRecordsRenderParams): Vi
 			}
 		}
 
-		return { rows, cols };
+		return { rows, cols, gap };
 	};
 
 	const initial = buildVirtualRows(lastWidth);
 	lastCols = initial.cols;
+	lastGap = initial.gap;
 
 	virt = createVirtualList({
 		parent,
@@ -258,6 +280,7 @@ export function renderVirtualRecordsView(params: VirtualRecordsRenderParams): Vi
 		lastWidth = nextW;
 		const rebuilt = buildVirtualRows(nextW);
 		lastCols = rebuilt.cols;
+		lastGap = rebuilt.gap;
 		if (!isShelf) {
 			virt.stage.style.setProperty('--bc-virt-cols', String(lastCols));
 		}
@@ -268,22 +291,26 @@ export function renderVirtualRecordsView(params: VirtualRecordsRenderParams): Vi
 		parent,
 		virt,
 		(liveW, returning) => {
+			const nextW = liveW > 0 ? liveW : measureHostWidth(parent);
+			const layoutChanged = !isShelf && (
+				resolveCardCols(nextW) !== lastCols || resolveCardGap(nextW) !== lastGap
+			);
 			if (returning) {
-				if (Math.abs(liveW - lastWidth) >= 20) {
+				if (layoutChanged || Math.abs(nextW - lastWidth) >= 20) {
 					relayout();
 					return true;
 				}
 				return false;
 			}
-			const nextW = measureHostWidth(parent);
+			if (layoutChanged) {
+				relayout();
+				return true;
+			}
 			if (Math.abs(nextW - lastWidth) < 20) return false;
 			if (!isShelf) {
-				const nextCols = computeCardGridColumns(nextW, view.cardSize || 180, 16);
-				if (nextCols === lastCols) {
-					lastWidth = nextW;
-					virt?.refresh();
-					return true;
-				}
+				lastWidth = nextW;
+				virt?.refresh();
+				return true;
 			}
 			relayout();
 			return true;

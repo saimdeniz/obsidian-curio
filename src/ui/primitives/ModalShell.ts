@@ -40,20 +40,6 @@ export function closeModalByOverlay(overlay: HTMLElement): boolean {
 	return false;
 }
 
-export function hasOpenModals(root?: HTMLElement | null): boolean {
-	for (let i = modalStack.length - 1; i >= 0; i--) {
-		const entry = modalStack[i];
-		if (!entry.overlay.isConnected) {
-			modalStack.splice(i, 1);
-			continue;
-		}
-		if (!root || entry.studioRoot === root || root.contains(entry.overlay)) {
-			return true;
-		}
-	}
-	return false;
-}
-
 const FOCUSABLE_SELECTOR = [
 	'a[href]',
 	'button:not([disabled])',

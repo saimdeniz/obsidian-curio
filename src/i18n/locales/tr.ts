@@ -772,7 +772,6 @@ export const tr: LocaleDictionary = {
 	tags_min_n: 'En az: {n}+',
 
 	// Ayarlar Stüdyosu v2
-	set_spaces_sub: 'Her arşiv için not kaynaklarını, aktif modülleri ve hesaplanan özellikleri yapılandırın.',
 	set_subtab_general: 'Genel',
 	set_subtab_modules: 'Modüller',
 	set_subtab_formulas: 'Formüller & Şema',
@@ -790,7 +789,6 @@ export const tr: LocaleDictionary = {
 	set_profile_sub: 'Karşılama metnini, avatarı ve uyarlanabilir stüdyo afişini özelleştirin.',
 	set_profile_preview: 'Canlı Afiş Önizlemesi',
 	set_profile_preview_desc: 'Afişi anlık kadrajlamak için aşağıdaki Odak Noktası kaydırıcısını hareket ettirin.',
-	set_profile_preview_expanded: 'Profil (Geniş)',
 	set_profile_preview_slim: 'Arşiv',
 	set_profile_identity: 'Kimlik',
 	set_profile_identity_desc: 'Pano karşılamasında ve Profil başlığında görünür.',
@@ -803,7 +801,6 @@ export const tr: LocaleDictionary = {
 	set_appearance_sub: 'Yerleşim davranışını, vurgu paletini, arka planı ve mevsimsel hareketi yönetin.',
 	set_app_interface: 'Arayüz & Gezinme',
 	set_app_interface_desc: 'Tüm Alanlarda geçerli tema modu, dil ve liste gezinme davranışı.',
-	set_app_bg_default_note: 'Curio\'nun varsayılan arka planı kullanılıyor. Renkleri özelleştirmek için Düz Renk veya Gradyan seçin.',
 	set_app_season_preserved: 'Özel arka planınız korunur — mevsimsel parçacıklar üzerinde temizce akar.',
 	set_season_default_sub: 'Temiz arka plan, parçacık yok',
 	set_season_auto_sub: 'Takvim otomatik · {season}',
@@ -1227,7 +1224,6 @@ export const tr: LocaleDictionary = {
 	qa_cmd_needs_note: 'Bu komut aktif bir not gerektiriyor. Hızlı Eylemler ayarından "Önce notu aç" seçeneğini aktif edin.',
 	qa_topbar_tip: 'Hızlı Eylemler',
 	qa_more_actions: 'Diğer hızlı eylemler',
-	qa_preset_quick_search: 'Curio Hızlı Arama',
 	prof_range_week: 'Son Hafta',
 	prof_range_month: 'Son Ay',
 	prof_range_year: 'Bu Yıl',
@@ -1314,4 +1310,10 @@ export const tr: LocaleDictionary = {
 	notes_edit_write: 'Yaz',
 	notes_edit_preview: 'Önizle',
 	notes_edit_placeholder: 'Markdown notlarını buraya yaz...',
+	insp_note_copy: 'Markdown kopyala',
+	insp_note_expand: 'Okuma alanını genişlet',
+	insp_note_compact: 'Okuma alanını daralt',
+	insp_note_words: '{count} kelime',
+	insp_note_lines: '{count} satır',
+	insp_note_chars: '{count} kar.',
 };

@@ -1834,13 +1834,13 @@
 }
 
 .curio-root.curio-root button.bc-cs-qp-item:hover {
-	background: var(--bc-surface-elevated);
+	background: color-mix(in srgb, var(--bc-ink) 8%, transparent);
 }
 
 .curio-root.curio-root button.bc-cs-qp-item[data-active='true'] {
-	background: var(--bc-accent-soft);
-	border-color: color-mix(in srgb, var(--bc-accent) 40%, transparent);
-	color: var(--bc-accent);
+	background: color-mix(in srgb, var(--bc-accent) 22%, transparent);
+	border-color: color-mix(in srgb, var(--bc-accent) 42%, transparent);
+	color: var(--bc-ink);
 	font-weight: 600;
 }
 

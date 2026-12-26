@@ -211,6 +211,145 @@ export function renderStyledBadge(parent: HTMLElement, opts: StyledBadgeOptions)
 	return badge;
 }
 
+interface VisualMediaControlsOptions {
+	parent: HTMLElement;
+	app?: App;
+	mediaFolder?: string;
+	image?: string;
+	icon?: string;
+	onImageChange: (image: string) => void;
+	onIconChange: (iconId: string) => void;
+}
+
+/**
+ * Shared Vault image path suggester + PNG/SVG upload + searchable Lucide icon grid.
+ * Consumed by `renderVisualStylePicker`, `renderVisualStyleDrawer`, `renderValueVisualsEditor`,
+ * and Cover Studio's `CoverValueVisualsPanel`.
+ */
+function renderVisualMediaControls(opts: VisualMediaControlsOptions): void {
+	const { parent, app, mediaFolder, image, icon, onImageChange, onIconChange } = opts;
+
+	const imgRow = parent.createDiv('bc-cs-vv-img-row');
+	const imgIn = imgRow.createEl('input', {
+		type: 'text',
+		cls: 'bc-input bc-mono',
+		placeholder: t('cs_img_path_ph'),
+		value: image ?? '',
+	});
+	if (app) {
+		attachEditorialSuggester({
+			input: imgIn,
+			cacheCandidates: true,
+			getCandidates: () => getVaultImages(app),
+			onSelect: (path) => {
+				imgIn.value = path;
+				onImageChange(path);
+			},
+		});
+	}
+	imgIn.addEventListener('change', () => {
+		onImageChange(imgIn.value.trim());
+	});
+
+	if (app) {
+		const upBtn = imgRow.createEl('button', {
+			type: 'button',
+			cls: 'bc-btn bc-btn-ghost bc-mono',
+			attr: { title: t('cs_upload_logo') },
+		});
+		createIcon(upBtn, 'upload', 12);
+		upBtn.createSpan({ text: t('cs_upload_logo') });
+		upBtn.onclick = () => {
+			openVaultMediaUpload({
+				app,
+				mediaFolder,
+				prefix: 'logo',
+				onUploaded: (savedPath) => onImageChange(savedPath),
+			});
+		};
+	}
+
+	renderLucideIconPicker({
+		parent,
+		value: icon ?? '',
+		onSelect: onIconChange,
+	});
+}
+
+export interface VisualStyleDrawerOptions {
+	parent: HTMLElement;
+	app?: App;
+	mediaFolder?: string;
+	/** Optional scope badge displayed before `→ label` (e.g. active property name). */
+	scopeLabel?: string;
+	label: string;
+	image?: string;
+	icon?: string;
+	/** Custom label for the clear-media button (defaults to Reset). */
+	clearLabel?: string;
+	onImageChange: (image: string) => void;
+	onIconChange: (iconId: string) => void;
+	onClear: () => void;
+	onDone: () => void;
+}
+
+/**
+ * Renders Curio's inline icon/logo customizer drawer (title bar with clear/done actions,
+ * Vault image path suggester + PNG/SVG upload, and searchable Lucide icon grid).
+ */
+export function renderVisualStyleDrawer(opts: VisualStyleDrawerOptions): HTMLElement {
+	const {
+		parent,
+		app,
+		mediaFolder,
+		scopeLabel,
+		label,
+		image,
+		icon,
+		clearLabel,
+		onImageChange,
+		onIconChange,
+		onClear,
+		onDone,
+	} = opts;
+
+	const drawer = parent.createDiv('bc-cs-vv-drawer');
+	const head = drawer.createDiv('bc-cs-vv-drawer-head');
+	const titleL = head.createDiv('bc-cs-vv-drawer-title');
+	if (scopeLabel) {
+		titleL.createSpan({ text: scopeLabel, cls: 'bc-cs-slot-lbl bc-mono' });
+		titleL.createSpan({ text: '→', cls: 'bc-text-faint' });
+	}
+	titleL.createSpan({ text: label, cls: 'bc-mono' });
+
+	const headR = head.createDiv('bc-cs-vv-drawer-actions');
+	const clearBtn = headR.createEl('button', {
+		type: 'button',
+		cls: 'bc-btn bc-btn-ghost bc-mono',
+		text: clearLabel ?? t('wb_widget_color_reset'),
+	});
+	clearBtn.onclick = onClear;
+
+	const doneBtn = headR.createEl('button', {
+		type: 'button',
+		cls: 'bc-btn bc-btn-accent bc-mono',
+		text: t('done'),
+	});
+	doneBtn.onclick = onDone;
+
+	renderVisualMediaControls({
+		parent: drawer,
+		app,
+		mediaFolder,
+		image,
+		icon,
+		onImageChange,
+		onIconChange,
+	});
+
+	return drawer;
+}
+
 export interface VisualStylePickerOptions {
 	parent: HTMLElement;
 	app?: App;
@@ -307,53 +446,15 @@ export function renderVisualStylePicker(opts: VisualStylePickerOptions): void {
 		});
 		resetBtn.onclick = () => emit({ icon: undefined, image: undefined, color: undefined });
 
-		// Vault image path + upload button
-		const imgRow = root.createDiv('bc-cs-vv-img-row');
-		const imgIn = imgRow.createEl('input', {
-			type: 'text',
-			cls: 'bc-input bc-mono',
-			placeholder: t('cs_img_path_ph'),
-			value: cur.image ?? '',
-		});
-		if (app) {
-			attachEditorialSuggester({
-				input: imgIn,
-				cacheCandidates: true,
-				getCandidates: () => getVaultImages(app),
-				onSelect: (path) => {
-					imgIn.value = path;
-					emit({ image: path, icon: undefined });
-				},
-			});
-		}
-		imgIn.addEventListener('change', () => {
-			const clean = imgIn.value.trim();
-			emit({ image: clean || undefined, ...(clean ? { icon: undefined } : {}) });
-		});
-
-		if (app) {
-			const upBtn = imgRow.createEl('button', {
-				type: 'button',
-				cls: 'bc-btn bc-btn-ghost bc-mono',
-				attr: { title: t('cs_upload_logo') },
-			});
-			createIcon(upBtn, 'upload', 12);
-			upBtn.createSpan({ text: t('cs_upload_logo') });
-			upBtn.onclick = () => {
-				openVaultMediaUpload({
-					app,
-					mediaFolder,
-					prefix: 'logo',
-					onUploaded: (savedPath) => emit({ image: savedPath, icon: undefined }),
-				});
-			};
-		}
-
-		// Searchable Lucide icon grid
-		renderLucideIconPicker({
+		// Vault image path + upload button + searchable Lucide icon grid
+		renderVisualMediaControls({
 			parent: root,
-			value: cur.icon ?? '',
-			onSelect: (iconId) => emit({ icon: iconId || undefined, ...(iconId ? { image: undefined } : {}) }),
+			app,
+			mediaFolder,
+			image: cur.image,
+			icon: cur.icon,
+			onImageChange: (clean) => emit({ image: clean || undefined, ...(clean ? { icon: undefined } : {}) }),
+			onIconChange: (iconId) => emit({ icon: iconId || undefined, ...(iconId ? { image: undefined } : {}) }),
 		});
 	};
 
@@ -445,78 +546,25 @@ export function renderValueVisualsEditor(opts: ValueVisualsEditorOptions): void 
 		if (!activeItem) return;
 		const cur = getStyle(activeItem.key);
 
-		const drawer = drawerHost.createDiv('bc-cs-vv-drawer');
-		const head = drawer.createDiv('bc-cs-vv-drawer-head');
-		const titleL = head.createDiv('bc-cs-vv-drawer-title');
-		titleL.createSpan({ text: activeItem.label, cls: 'bc-mono' });
-
-		const headR = head.createDiv('bc-cs-vv-drawer-actions');
-		const clearBtn = headR.createEl('button', {
-			type: 'button',
-			cls: 'bc-btn bc-btn-ghost bc-mono',
-			text: t('wb_widget_color_reset'),
-		});
-		clearBtn.onclick = () => {
-			patchStyle(activeItem.key, { icon: undefined, image: undefined });
-		};
-		const doneBtn = headR.createEl('button', {
-			type: 'button',
-			cls: 'bc-btn bc-btn-accent bc-mono',
-			text: t('done'),
-		});
-		doneBtn.onclick = () => {
-			expandedKey = null;
-			renderValues();
-		};
-
-		const imgRow = drawer.createDiv('bc-cs-vv-img-row');
-		const imgIn = imgRow.createEl('input', {
-			type: 'text',
-			cls: 'bc-input bc-mono',
-			placeholder: t('cs_img_path_ph'),
-			value: cur.image ?? '',
-		});
-		if (app) {
-			attachEditorialSuggester({
-				input: imgIn,
-				cacheCandidates: true,
-				getCandidates: () => getVaultImages(app),
-				onSelect: (path) => {
-					imgIn.value = path;
-					patchStyle(activeItem.key, { image: path, icon: undefined });
-				},
-			});
-		}
-		imgIn.addEventListener('change', () => {
-			const clean = imgIn.value.trim();
-			patchStyle(activeItem.key, { image: clean || undefined, ...(clean ? { icon: undefined } : {}) });
-		});
-
-		if (app) {
-			const upBtn = imgRow.createEl('button', {
-				type: 'button',
-				cls: 'bc-btn bc-btn-ghost bc-mono',
-				attr: { title: t('cs_upload_logo') },
-			});
-			createIcon(upBtn, 'upload', 12);
-			upBtn.createSpan({ text: t('cs_upload_logo') });
-			upBtn.onclick = () => {
-				openVaultMediaUpload({
-					app,
-					mediaFolder,
-					prefix: 'logo',
-					onUploaded: (savedPath) => {
-						patchStyle(activeItem.key, { image: savedPath, icon: undefined });
-					},
-				});
-			};
-		}
-
-		renderLucideIconPicker({
-			parent: drawer,
-			value: cur.icon ?? '',
-			onSelect: (iconId) => {
+		renderVisualStyleDrawer({
+			parent: drawerHost,
+			app,
+			mediaFolder,
+			label: activeItem.label,
+			image: cur.image,
+			icon: cur.icon,
+			onImageChange: (clean) => {
+				patchStyle(activeItem.key, { image: clean || undefined, ...(clean ? { icon: undefined } : {}) });
+			},
+			onIconChange: (iconId) => {
 				patchStyle(activeItem.key, { icon: iconId || undefined, ...(iconId ? { image: undefined } : {}) });
+			},
+			onClear: () => {
+				patchStyle(activeItem.key, { icon: undefined, image: undefined });
+			},
+			onDone: () => {
+				expandedKey = null;
+				renderValues();
 			},
 		});
 	};

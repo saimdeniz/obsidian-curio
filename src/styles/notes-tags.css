@@ -42,11 +42,7 @@
 	gap: var(--bc-board-gap);
 	align-items: start;
 	width: 100%;
-	max-width: calc(
-		var(--bc-notes-board-cols, 3) * var(--bc-board-card-w, 236px)
-		+ (var(--bc-notes-board-cols, 3) - 1) * var(--bc-board-gap)
-	);
-	transition: max-width 0.08s linear;
+	max-width: none;
 }
 
 .bc-notes-board-col {
@@ -150,7 +146,7 @@
 }
 
 .bc-note-board-content {
-	padding: 13px 14px 6px;
+	padding: var(--bc-board-pad-y, 13px) var(--bc-board-pad-x, 14px) 6px;
 	display: flex;
 	flex-direction: column;
 	gap: 5px;
@@ -158,7 +154,7 @@
 }
 
 .curio-root.curio-root button.bc-note-title.is-board-title {
-	font-size: 15px;
+	font-size: var(--bc-board-title-size, 15px);
 	font-weight: 600;
 	line-height: 1.3;
 	-webkit-line-clamp: 2;
@@ -175,7 +171,7 @@
 }
 
 .bc-note-card.is-board .bc-note-md {
-	font-size: 13px;
+	font-size: var(--bc-board-body-size, 13px);
 	line-height: 1.56;
 }
 
@@ -184,7 +180,7 @@
 	align-items: center;
 	justify-content: flex-end;
 	gap: 4px;
-	padding: 4px 10px 8px;
+	padding: 4px calc(var(--bc-board-pad-x, 14px) - 4px) 8px;
 	opacity: 0;
 	transition: opacity 0.16s ease;
 }
@@ -1308,7 +1304,7 @@
 
 .curio-root.curio-root button.bc-prop-picker-clear:hover {
 	color: var(--bc-ink);
-	background: var(--bc-surface-subtle);
+	background: color-mix(in srgb, var(--bc-ink) 8%, transparent);
 }
 
 .bc-prop-picker-list {
@@ -1335,7 +1331,7 @@
 }
 
 .bc-prop-picker-row:hover {
-	background: var(--bc-surface-subtle);
+	background: color-mix(in srgb, var(--bc-ink) 8%, transparent);
 }
 
 .bc-prop-picker-row.is-disabled {
@@ -1557,6 +1553,10 @@
 	font-family: var(--bc-font-mono);
 	font-size: 11px;
 	color: var(--bc-ink-muted);
+}
+
+@container curio (max-width: 759px) {
+	.bc-notes-board { --bc-board-gap: 12px; }
 }
 
 @container curio (max-width: 559px) {

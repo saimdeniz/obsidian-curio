@@ -221,7 +221,7 @@
 
 .curio-root.curio-root button.bc-pop-add-btn:hover {
 	color: var(--bc-ink);
-	background-color: var(--bc-surface-subtle);
+	background-color: color-mix(in srgb, var(--bc-ink) 8%, transparent);
 }
 
 @container curio (max-width: 780px) {
@@ -953,8 +953,8 @@
 	min-height: 28px;
 	min-width: 140px;
 	padding: 3px 6px;
-	background: var(--bc-surface-subtle);
-	border: 1px solid var(--bc-border);
+	background: color-mix(in srgb, var(--bc-bg) 56%, transparent);
+	border: 1px solid color-mix(in srgb, var(--bc-ink) 14%, transparent);
 	border-radius: var(--bc-radius);
 	cursor: text;
 	transition: border-color 0.14s ease;
@@ -1569,7 +1569,7 @@
 	gap: 8px;
 	padding: 9px 11px;
 	border-bottom: 1px solid var(--bc-border);
-	background: color-mix(in srgb, var(--bc-surface-subtle) 65%, transparent);
+	background: color-mix(in srgb, var(--bc-ink) 4%, transparent);
 }
 
 .bc-bulk-pop-head-l {
@@ -1615,7 +1615,7 @@
 }
 
 .curio-root.curio-root button.bc-bulk-pop-back:hover {
-	background: var(--bc-surface-elevated);
+	background: color-mix(in srgb, var(--bc-ink) 8%, transparent);
 }
 
 .bc-bulk-pop-key {
@@ -1671,7 +1671,7 @@
 }
 
 .curio-root.curio-root button.bc-bulk-prop-row:hover {
-	background: var(--bc-surface-subtle);
+	background: color-mix(in srgb, var(--bc-ink) 8%, transparent);
 }
 
 .bc-bulk-prop-key {

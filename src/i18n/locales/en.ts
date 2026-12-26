@@ -770,7 +770,6 @@ export const en = {
 	tags_min_n: 'Min: {n}+',
 
 	// Settings Studio v2
-	set_spaces_sub: 'Configure note sources, active modules, and calculated properties per archive.',
 	set_subtab_general: 'General',
 	set_subtab_modules: 'Modules',
 	set_subtab_formulas: 'Formulas & Schema',
@@ -788,7 +787,6 @@ export const en = {
 	set_profile_sub: 'Personalize your greeting, avatar, and adaptive studio banner.',
 	set_profile_preview: 'Live Banner Preview',
 	set_profile_preview_desc: 'Drag the Focal Point slider below to frame your banner in real time.',
-	set_profile_preview_expanded: 'Profile (Expanded)',
 	set_profile_preview_slim: 'Archive',
 	set_profile_identity: 'Identity',
 	set_profile_identity_desc: 'Shown in Dashboard greetings and Profile header.',
@@ -801,7 +799,6 @@ export const en = {
 	set_appearance_sub: 'Control layout behavior, accent palette, canvas backdrop, and seasonal motion.',
 	set_app_interface: 'Interface & Navigation',
 	set_app_interface_desc: 'Global theme mode, language, and list browsing behavior across all Spaces.',
-	set_app_bg_default_note: 'Using Curio\'s default editorial backdrop. Switch to Solid or Gradient to customize canvas colors.',
 	set_app_season_preserved: 'Your custom canvas background is preserved — seasonal particles float cleanly over it.',
 	set_season_default_sub: 'Clean canvas, zero particles',
 	set_season_auto_sub: 'Calendar auto · {season}',
@@ -1225,7 +1222,6 @@ export const en = {
 	qa_cmd_needs_note: 'This command requires an active Markdown note. Enable "Open note first" in Quick Actions settings.',
 	qa_topbar_tip: 'Quick Actions',
 	qa_more_actions: 'More quick actions',
-	qa_preset_quick_search: 'Curio Quick Search',
 	prof_range_week: 'Last Week',
 	prof_range_month: 'Last Month',
 	prof_range_year: 'This Year',
@@ -1312,6 +1308,12 @@ export const en = {
 	notes_edit_write: 'Write',
 	notes_edit_preview: 'Preview',
 	notes_edit_placeholder: 'Write your markdown notes here...',
+	insp_note_copy: 'Copy markdown',
+	insp_note_expand: 'Expand reading pane',
+	insp_note_compact: 'Compact reading pane',
+	insp_note_words: '{count} words',
+	insp_note_lines: '{count} lines',
+	insp_note_chars: '{count} chars',
 } as const;
 
 export type I18nKey = keyof typeof en;

@@ -1,9 +1,7 @@
-import { Component, MarkdownRenderer, Notice, type App } from 'obsidian';
+import { Component, Notice, type App } from 'obsidian';
 import type { CurioSettings, NotesLayoutMode, PosterDisplayConfig, SpaceConfig, VaultRecord } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
-import { formatDateUTC } from '../core/DateUtils';
-import { appendStarRating } from '../core/RatingUtils';
-import { clamp, HEX_COLOR_RE } from '../core/utils';
+import { clamp } from '../core/utils';
 import {
 	attachBatchLoader,
 	closePopoverForHost,
@@ -13,7 +11,6 @@ import {
 	createCompactUtilRow,
 	createCompactUtilSearch,
 	createIcon,
-	openColorPickerPopover,
 	renderPaginationBar,
 } from '../ui/primitives';
 import {
@@ -31,7 +28,12 @@ import {
 	writeNoteContent,
 	type ExtractedNoteEntry,
 } from '../core/NotesExtractor';
-import { openNoteEditorModal, type NoteSaveResult } from './notes/NoteEditorModal';
+import type { NoteSaveResult } from './notes/NoteEditorModal';
+import {
+	buildNoteCard,
+	estimateCardWeight,
+	type NoteCardRenderContext,
+} from './notes/NoteCardRenderer';
 
 export type NotesSortMode = 'mtime' | 'date' | 'rating' | 'title';
 
@@ -47,81 +49,14 @@ export interface NotesPaneCallbacks {
 
 const GRID_TABLET_MIN_WIDTH = 560;
 const BOARD_MOBILE_MAX_WIDTH = 560;
-const BOARD_TABLET_MAX_WIDTH = 920;
 const BOARD_MIN_TWO_COL_WIDTH = 280;
 const MASONRY_BATCH_SIZE = 24;
-const CLAMP_MAX_VISIBLE_HEIGHT = 132;
-const CLAMP_OVERFLOW_TRIGGER = 148;
-const BOARD_COMPACT_CLAMP_MAX_HEIGHT = 78;
-const BOARD_COMPACT_CLAMP_TRIGGER = 92;
 
 const NOTES_CARD_SIZE_RANGES: Record<NotesLayoutMode, PosterCardSizeRange> = {
 	feed:  { min: 48,  max: 160, step: 2, defaultVal: 72 },
 	grid:  { min: 48,  max: 160, step: 2, defaultVal: 56 },
 	board: { min: 160, max: 360, step: 4, defaultVal: 236 },
 };
-
-type NoteCardColorPreset = 'coral' | 'amber' | 'sage' | 'sky' | 'lavender' | 'rose' | 'slate';
-
-interface NoteColorPresetDef {
-	key: NoteCardColorPreset;
-	label: string;
-	fallbackHex: string;
-}
-
-const NOTE_COLOR_PRESETS: readonly NoteColorPresetDef[] = [
-	{ key: 'coral', label: 'Coral', fallbackHex: '#D96B52' },
-	{ key: 'amber', label: 'Amber', fallbackHex: '#D49538' },
-	{ key: 'sage', label: 'Sage', fallbackHex: '#4E9A6E' },
-	{ key: 'sky', label: 'Sky', fallbackHex: '#428BB8' },
-	{ key: 'lavender', label: 'Lavender', fallbackHex: '#8C62B8' },
-	{ key: 'rose', label: 'Rose', fallbackHex: '#C95D7A' },
-	{ key: 'slate', label: 'Slate', fallbackHex: '#64748B' },
-];
-
-const NOTE_COLOR_PRESET_SET = new Set<string>(NOTE_COLOR_PRESETS.map(p => p.key));
-
-function applyNoteCardColor(card: HTMLElement, rawColor?: string): void {
-	const val = rawColor?.trim() ?? '';
-	if (!val) {
-		delete card.dataset.noteColor;
-		card.style.removeProperty('--bc-note-custom-bg');
-		return;
-	}
-	if (NOTE_COLOR_PRESET_SET.has(val)) {
-		card.dataset.noteColor = val;
-		card.style.removeProperty('--bc-note-custom-bg');
-		return;
-	}
-	if (HEX_COLOR_RE.test(val)) {
-		card.dataset.noteColor = 'custom';
-		card.style.setProperty('--bc-note-custom-bg', val);
-		return;
-	}
-	delete card.dataset.noteColor;
-	card.style.removeProperty('--bc-note-custom-bg');
-}
-
-function getSavedNoteColor(space: SpaceConfig, filePath: string): string {
-	return space.features.noteCardColors?.[filePath]?.trim() ?? '';
-}
-
-function setSavedNoteColor(space: SpaceConfig, filePath: string, nextColor: string | null): void {
-	const clean = nextColor?.trim() ?? '';
-	if (!clean) {
-		if (space.features.noteCardColors) {
-			delete space.features.noteCardColors[filePath];
-			if (Object.keys(space.features.noteCardColors).length === 0) {
-				space.features.noteCardColors = undefined;
-			}
-		}
-		return;
-	}
-	if (!space.features.noteCardColors) {
-		space.features.noteCardColors = {};
-	}
-	space.features.noteCardColors[filePath] = clean;
-}
 
 function resolveNotesDisplayStyle(space: SpaceConfig, layout: NotesLayoutMode): PosterDisplayConfig {
 	const range = NOTES_CARD_SIZE_RANGES[layout];
@@ -179,35 +114,6 @@ function clearNotesDisplayStyle(space: SpaceConfig, layout: NotesLayoutMode): vo
 		}
 		space.features.notesPosterStyle = undefined;
 	}
-}
-
-function isLongNote(markdown: string, compactBoard = false): boolean {
-	const nonEmptyLines = markdown.split(/\r?\n/).filter(l => l.trim().length > 0).length;
-	if (compactBoard) {
-		return markdown.length > 130 || nonEmptyLines >= 4;
-	}
-	return markdown.length > 260 || nonEmptyLines >= 5;
-}
-
-function estimateCardWeight(
-	item: ExtractedNoteEntry,
-	showCovers: boolean,
-	expanded: boolean,
-	isBoard = false,
-	hasCover = false,
-): number {
-	const headerBase = isBoard
-		? ((showCovers && hasCover ? 124 : 0) + 92)
-		: (showCovers ? 108 : 88);
-	const md = item.markdown || '';
-	if (!expanded && isLongNote(md)) {
-		return headerBase + 166;
-	}
-	const lineCount = md.split(/\r?\n/).length;
-	const charsPerLine = isBoard ? 30 : 46;
-	const approxLines = Math.max(lineCount, Math.ceil(md.length / charsPerLine));
-	const bodyEstimate = Math.min(420, Math.max(28, approxLines * 22));
-	return headerBase + bodyEstimate;
 }
 
 /**
@@ -407,15 +313,33 @@ export class NotesPane {
 
 		let allEntries: ExtractedNoteEntry[] = [];
 		let lastRenderedCols = 1;
+		let lastFilteredCount = 0;
+
+		const computeBoardCoverHeight = (st: PosterDisplayConfig): number =>
+			Math.round(clamp(32 + st.cardSize * 0.34 * st.aspectRatio, 68, 260));
 
 		const applyLiveDisplayVars = () => {
 			const lay: NotesLayoutMode = space.features.notesLayout ?? 'feed';
 			const st = resolveNotesDisplayStyle(space, lay);
 			const showCovers = space.features.notesShowCovers !== false;
 			if (lay === 'board') {
-				const boardCoverH = Math.round(clamp(st.cardSize * 0.42 * st.aspectRatio, 76, 260));
+				const boardRange = NOTES_CARD_SIZE_RANGES.board;
+				const sizeRatio = clamp(
+					(st.cardSize - boardRange.min) / (boardRange.max - boardRange.min),
+					0,
+					1,
+				);
+				const boardCoverH = computeBoardCoverHeight(st);
+				const padX = (11 + sizeRatio * 7).toFixed(1);
+				const padY = (10 + sizeRatio * 7).toFixed(1);
+				const titleSize = (13.5 + sizeRatio * 3.5).toFixed(2);
+				const bodySize = (12.2 + sizeRatio * 2).toFixed(2);
 				listHost.style.setProperty('--bc-board-card-w', `${st.cardSize}px`);
 				listHost.style.setProperty('--bc-board-cover-h', `${boardCoverH}px`);
+				listHost.style.setProperty('--bc-board-pad-x', `${padX}px`);
+				listHost.style.setProperty('--bc-board-pad-y', `${padY}px`);
+				listHost.style.setProperty('--bc-board-title-size', `${titleSize}px`);
+				listHost.style.setProperty('--bc-board-body-size', `${bodySize}px`);
 				listHost.style.setProperty('--bc-note-cover-fit', st.imageFit);
 				listHost.style.setProperty('--bc-note-banner-scale', st.aspectRatio.toFixed(2));
 			} else {
@@ -438,7 +362,11 @@ export class NotesPane {
 			this.boardResizeRaf = win.requestAnimationFrame(() => {
 				this.boardResizeRaf = null;
 				if (!listHost.isConnected) return;
-				if ((space.features.notesLayout ?? 'feed') === 'board' && resolveActiveCols() !== lastRenderedCols) {
+				if (
+					(space.features.notesLayout ?? 'feed') === 'board'
+					&& lastFilteredCount > 0
+					&& resolveActiveCols(lastFilteredCount) !== lastRenderedCols
+				) {
 					renderFiltered();
 				}
 			});
@@ -593,7 +521,7 @@ export class NotesPane {
 					setNotesDisplayStyle(space, activeLay, next);
 					applyLiveDisplayVars();
 					syncDisplayBtn();
-					if (activeLay === 'board' && resolveActiveCols() !== lastRenderedCols) {
+					if (activeLay === 'board' && lastFilteredCount > 0 && resolveActiveCols(lastFilteredCount) !== lastRenderedCols) {
 						renderFiltered();
 					}
 					await this.cb.onSave?.(false);
@@ -606,7 +534,7 @@ export class NotesPane {
 						clearNotesDisplayStyle(space, activeLay);
 						applyLiveDisplayVars();
 						syncDisplayBtn();
-						if (activeLay === 'board' && resolveActiveCols() !== lastRenderedCols) {
+						if (activeLay === 'board' && lastFilteredCount > 0 && resolveActiveCols(lastFilteredCount) !== lastRenderedCols) {
 							renderFiltered();
 						}
 						await this.cb.onSave?.(false);
@@ -621,160 +549,25 @@ export class NotesPane {
 			return measured > 0 ? measured : win.innerWidth;
 		};
 
-		const resolveActiveCols = (): number => {
+		const resolveActiveCols = (itemCount?: number): number => {
 			const lay: NotesLayoutMode = space.features.notesLayout ?? 'feed';
 			if (lay === 'feed') return 1;
 			const availW = getAvailWidth();
 			if (lay === 'grid') {
 				return availW >= GRID_TABLET_MIN_WIDTH ? 2 : 1;
 			}
-			// Board: true 2-col Google Keep masonry on phones (<560px), 3-4 cols on tablets (560-920px),
-			// and fluid 2..6 cols driven by true Board card width (160-360px) on desktop or when customized.
+			// Board: true 2-col Google Keep masonry on phones (<560px) and fluid edge-to-edge
+			// multi-column masonry on desktop/tablet (>=560px) driven by cardSize (160-360px).
 			if (availW < BOARD_MIN_TWO_COL_WIDTH) return 1;
-			if (availW < BOARD_MOBILE_MAX_WIDTH) return 2;
-			if (availW < BOARD_TABLET_MAX_WIDTH && !space.features.notesDisplayByLayout?.board) {
-				return availW >= 780 ? 4 : 3;
+			if (availW < BOARD_MOBILE_MAX_WIDTH) {
+				return itemCount !== undefined && itemCount > 0 ? Math.min(2, itemCount) : 2;
 			}
 			const st = resolveNotesDisplayStyle(space, 'board');
 			const gap = availW < 760 ? 12 : 14;
-			const cardW = clamp(st.cardSize, 160, 360);
-			return clamp(Math.floor((availW + gap) / (cardW + gap)), 2, 6);
-		};
-
-		const openCardColorPopover = (
-			host: HTMLButtonElement,
-			card: HTMLElement,
-			filePath: string,
-		) => {
-			const popKey = `notes-card-color:${filePath}`;
-			if (closePopoverForHost(host, popKey)) return;
-			card.classList.add('has-palette-open');
-
-			const pop = createAnchoredPopover({
-				host,
-				key: popKey,
-				align: 'left',
-				width: '252px',
-				onClose: () => {
-					card.classList.remove('has-palette-open');
-				},
-			});
-			pop.el.classList.add('bc-note-color-pop');
-
-			pop.el.createDiv({ text: t('notes_card_color'), cls: 'bc-note-color-pop-head bc-mono' });
-
-			const swatchRow = pop.el.createDiv('bc-note-color-grid');
-			const curColor = getSavedNoteColor(space, filePath);
-			const isCustomActive = Boolean(curColor) && !NOTE_COLOR_PRESET_SET.has(curColor) && HEX_COLOR_RE.test(curColor);
-			const allSwatchBtns: HTMLButtonElement[] = [];
-
-			const markActive = (activeVal: string) => {
-				for (const btn of allSwatchBtns) {
-					btn.dataset.active = String((btn.dataset.swatchVal ?? '') === activeVal);
-				}
-			};
-
-			const commitColor = (nextColor: string | null, closeAfter = true) => {
-				applyNoteCardColor(card, nextColor ?? '');
-				host.dataset.colored = String(Boolean(nextColor));
-				setSavedNoteColor(space, filePath, nextColor);
-				void this.cb.onSave?.(false);
-				if (closeAfter) pop.close();
-			};
-
-			// Default (clear) swatch
-			const defBtn = swatchRow.createEl('button', {
-				type: 'button',
-				cls: 'bc-note-color-swatch is-default',
-				attr: { 'aria-label': t('notes_color_default') },
-			});
-			defBtn.dataset.swatchVal = '';
-			defBtn.dataset.active = String(!curColor);
-			createIcon(defBtn, 'ban', 13);
-			defBtn.onclick = (e) => {
-				e.stopPropagation();
-				commitColor(null, true);
-			};
-			allSwatchBtns.push(defBtn);
-
-			// 7 curated editorial presets
-			for (const preset of NOTE_COLOR_PRESETS) {
-				const btn = swatchRow.createEl('button', {
-					type: 'button',
-					cls: 'bc-note-color-swatch',
-					attr: { 'aria-label': preset.label },
-				});
-				btn.dataset.swatch = preset.key;
-				btn.dataset.swatchVal = preset.key;
-				btn.dataset.active = String(curColor === preset.key);
-				btn.onclick = (e) => {
-					e.stopPropagation();
-					commitColor(preset.key, true);
-				};
-				allSwatchBtns.push(btn);
-			}
-
-			// Custom color row -> Curio's 2D HSV ColorPicker popover
-			const customRow = pop.el.createDiv('bc-note-color-custom-row');
-			const customBtn = customRow.createEl('button', {
-				type: 'button',
-				cls: 'bc-note-color-custom-btn bc-mono',
-				attr: { 'aria-label': t('notes_color_custom') },
-			});
-			customBtn.dataset.active = String(isCustomActive);
-
-			const customDot = customBtn.createSpan('bc-note-color-custom-dot');
-			if (isCustomActive) {
-				customDot.style.setProperty('--bc-note-custom-swatch', curColor);
-				customDot.dataset.hasCustom = 'true';
-			}
-			customBtn.createSpan({ text: t('notes_color_custom') });
-			createIcon(customBtn, 'pipette', 12);
-
-			customBtn.onclick = (e) => {
-				e.stopPropagation();
-				const savedNow = getSavedNoteColor(space, filePath);
-				const matchedPreset = NOTE_COLOR_PRESETS.find(p => p.key === savedNow);
-				const startHex = HEX_COLOR_RE.test(savedNow)
-					? savedNow
-					: (matchedPreset?.fallbackHex ?? '#58A6D6');
-
-				openColorPickerPopover({
-					host: customBtn,
-					key: `notes-card-custom-color:${filePath}`,
-					hex: startHex,
-					themeMode: settings.themeMode,
-					align: 'right',
-					onLiveChange: (hex) => {
-						applyNoteCardColor(card, hex);
-						host.dataset.colored = 'true';
-						customDot.style.setProperty('--bc-note-custom-swatch', hex);
-						customDot.dataset.hasCustom = 'true';
-						customBtn.dataset.active = 'true';
-						markActive('__custom__');
-					},
-					onCommit: (hex) => {
-						applyNoteCardColor(card, hex);
-						host.dataset.colored = 'true';
-						customDot.style.setProperty('--bc-note-custom-swatch', hex);
-						customDot.dataset.hasCustom = 'true';
-						customBtn.dataset.active = 'true';
-						markActive('__custom__');
-						setSavedNoteColor(space, filePath, hex);
-						void this.cb.onSave?.(false);
-					},
-					onReset: () => {
-						applyNoteCardColor(card, '');
-						host.dataset.colored = 'false';
-						customDot.style.removeProperty('--bc-note-custom-swatch');
-						delete customDot.dataset.hasCustom;
-						customBtn.dataset.active = 'false';
-						markActive('');
-						setSavedNoteColor(space, filePath, null);
-						void this.cb.onSave?.(false);
-					},
-				});
-			};
+			const boardRange = NOTES_CARD_SIZE_RANGES.board;
+			const cardW = clamp(st.cardSize, boardRange.min, boardRange.max);
+			const rawCols = Math.max(2, Math.floor((availW + gap) / (cardW + gap)));
+			return itemCount !== undefined && itemCount > 0 ? Math.min(rawCols, itemCount) : rawCols;
 		};
 
 		const renderFiltered = () => {
@@ -802,6 +595,7 @@ export class NotesPane {
 				filtered.sort((a, b) => a.rec.title.localeCompare(b.rec.title));
 			}
 
+			lastFilteredCount = filtered.length;
 			updateHeaderCount(filtered.length, allEntries.length);
 			this.lastSelection = {
 				spaceId: space.id,
@@ -819,9 +613,10 @@ export class NotesPane {
 			const showCovers = space.features.notesShowCovers !== false;
 			const layout: NotesLayoutMode = space.features.notesLayout ?? 'feed';
 			const availW = getAvailWidth();
-			const activeCols = resolveActiveCols();
+			const activeCols = resolveActiveCols(filtered.length);
 			lastRenderedCols = activeCols;
 			const isBoard = layout === 'board';
+			const boardCoverH = isBoard ? computeBoardCoverHeight(resolveNotesDisplayStyle(space, 'board')) : 124;
 			const isCompactBoard = isBoard && availW < BOARD_MOBILE_MAX_WIDTH;
 			const useMultiColMasonry = (layout === 'grid' || isBoard) && activeCols >= 2;
 
@@ -869,281 +664,30 @@ export class NotesPane {
 				}
 			};
 
-			const buildNoteCard = (item: ExtractedNoteEntry): HTMLElement => {
-				const expandKey = `${this.activeHeadingTab}::${item.rec.filePath}`;
-				const coverSrc = coverKey ? spaceIndex.resolveImageSrc(item.rec.fields[coverKey]) : null;
-				const savedColor = getSavedNoteColor(space, item.rec.filePath);
-				const hasRating = Boolean(ratingKey && item.ratingRaw !== null && Number.isFinite(item.ratingRaw));
-				const hasDate = Boolean(item.entryDate);
-
-				const cardCls = isBoard
-					? `bc-note-card is-board${showCovers && coverSrc ? ' has-banner' : ' no-cover'}`
-					: `bc-note-card${showCovers ? '' : ' no-cover'}`;
-				const card = createEl('article', { cls: cardCls });
-				applyNoteCardColor(card, savedColor);
-
-				let body: HTMLElement;
-				let editBtn: HTMLButtonElement;
-
-				if (isBoard) {
-					// Google Keep-style Pinboard card: optional full-bleed top banner + clean body + subtle bottom action bar
-					if (showCovers && coverSrc) {
-						const bannerBtn = card.createEl('button', {
-							type: 'button',
-							cls: 'bc-note-banner-btn',
-							attr: { 'aria-label': item.rec.title },
-						});
-						bannerBtn.onclick = () => this.cb.onOpenInspector(space, orderedRecs, item.rec.filePath);
-						const img = bannerBtn.createEl('img', { cls: 'bc-poster-img bc-note-banner-img' });
-						img.loading = 'lazy';
-						img.decoding = 'async';
-						img.alt = item.rec.title;
-						img.src = coverSrc;
-					}
-
-					const boardInner = card.createDiv('bc-note-board-content');
-					const ttlBtn = boardInner.createEl('button', {
-						type: 'button',
-						text: item.rec.title,
-						cls: 'bc-display bc-note-title is-board-title',
-					});
-					ttlBtn.onclick = () => this.cb.onOpenInspector(space, orderedRecs, item.rec.filePath);
-
-					if (hasRating || hasDate) {
-						const subRow = boardInner.createDiv('bc-note-subrow is-board-meta');
-						if (hasRating && item.ratingRaw !== null) {
-							appendStarRating(subRow, item.ratingRaw, ratingScale, 11);
-						}
-						if (hasRating && hasDate) {
-							const sep = subRow.createSpan({ text: '·', cls: 'bc-note-subsep' });
-							sep.setAttribute('aria-hidden', 'true');
-						}
-						if (item.entryDate) {
-							subRow.createSpan({ text: formatDateUTC(item.entryDate), cls: 'bc-mono bc-note-date' });
-						}
-					}
-
-					body = boardInner.createDiv('bc-note-body is-board-body');
-
-					const foot = card.createDiv('bc-note-board-foot');
-					const colorBtn = foot.createEl('button', {
-						type: 'button',
-						cls: 'bc-rec-icon-btn bc-note-open-btn is-palette',
-						attr: { 'aria-label': t('notes_card_color') },
-					});
-					colorBtn.dataset.colored = String(Boolean(savedColor));
-					createIcon(colorBtn, 'palette', 13);
-					colorBtn.onclick = (e) => {
-						e.stopPropagation();
-						openCardColorPopover(colorBtn, card, item.rec.filePath);
-					};
-
-					editBtn = foot.createEl('button', {
-						type: 'button',
-						cls: 'bc-rec-icon-btn bc-note-open-btn is-edit',
-						attr: { 'aria-label': t('notes_edit_btn') },
-					});
-					createIcon(editBtn, 'pencil', 13);
-
-					const openBtn = foot.createEl('button', {
-						type: 'button',
-						cls: 'bc-rec-icon-btn bc-note-open-btn',
-						attr: { 'aria-label': t('notes_open_heading') },
-					});
-					createIcon(openBtn, 'arrow-up-right', 13);
-					openBtn.onclick = (e) => {
-						e.stopPropagation();
-						this.cb.onOpenFile(item.rec.filePath, item.headingTarget);
-					};
-				} else {
-					// Top Header Row: [Compact 44×64 cover thumb] + [Title & Rating/Date] + [Pinned Palette, Edit & Open cluster]
-					const head = card.createDiv('bc-note-head');
-
-					if (showCovers) {
-						const thumbBtn = head.createEl('button', {
-							type: 'button',
-							cls: 'bc-note-cover-btn',
-							attr: { 'aria-label': item.rec.title },
-						});
-						thumbBtn.onclick = () => this.cb.onOpenInspector(space, orderedRecs, item.rec.filePath);
-						if (coverSrc) {
-							const img = thumbBtn.createEl('img', { cls: 'bc-poster-img' });
-							img.loading = 'lazy';
-							img.decoding = 'async';
-							img.alt = item.rec.title;
-							img.src = coverSrc;
-						} else {
-							const ph = thumbBtn.createDiv('bc-poster-ph');
-							createIcon(ph, 'file-text', 16);
-						}
-					}
-
-					const metaCol = head.createDiv('bc-note-meta-col');
-					const ttlBtn = metaCol.createEl('button', {
-						type: 'button',
-						text: item.rec.title,
-						cls: 'bc-display bc-note-title',
-					});
-					ttlBtn.onclick = () => this.cb.onOpenInspector(space, orderedRecs, item.rec.filePath);
-
-					if (hasRating || hasDate) {
-						const subRow = metaCol.createDiv('bc-note-subrow');
-						if (hasRating && item.ratingRaw !== null) {
-							appendStarRating(subRow, item.ratingRaw, ratingScale, 12);
-						}
-						if (hasRating && hasDate) {
-							const sep = subRow.createSpan({ text: '·', cls: 'bc-note-subsep' });
-							sep.setAttribute('aria-hidden', 'true');
-						}
-						if (item.entryDate) {
-							subRow.createSpan({ text: formatDateUTC(item.entryDate), cls: 'bc-mono bc-note-date' });
-						}
-					}
-
-					const headActions = head.createDiv('bc-note-head-actions');
-					const colorBtn = headActions.createEl('button', {
-						type: 'button',
-						cls: 'bc-rec-icon-btn bc-note-open-btn is-palette',
-						attr: { 'aria-label': t('notes_card_color') },
-					});
-					colorBtn.dataset.colored = String(Boolean(savedColor));
-					createIcon(colorBtn, 'palette', 13);
-					colorBtn.onclick = (e) => {
-						e.stopPropagation();
-						openCardColorPopover(colorBtn, card, item.rec.filePath);
-					};
-
-					editBtn = headActions.createEl('button', {
-						type: 'button',
-						cls: 'bc-rec-icon-btn bc-note-open-btn is-edit',
-						attr: { 'aria-label': t('notes_edit_btn') },
-					});
-					createIcon(editBtn, 'pencil', 13);
-
-					const openBtn = headActions.createEl('button', {
-						type: 'button',
-						cls: 'bc-rec-icon-btn bc-note-open-btn',
-						attr: { 'aria-label': t('notes_open_heading') },
-					});
-					createIcon(openBtn, 'arrow-up-right', 13);
-					openBtn.onclick = (e) => {
-						e.stopPropagation();
-						this.cb.onOpenFile(item.rec.filePath, item.headingTarget);
-					};
-
-					// Hairline-Separated Rendered Markdown Body
-					body = card.createDiv('bc-note-body');
-				}
-
-				const detachCardComp = () => {
-					const prev = activeCardComps.get(item.rec.filePath);
-					if (prev) {
-						comp.removeChild(prev);
-						activeCardComps.delete(item.rec.filePath);
-					}
-				};
-
-				const renderReadMode = () => {
-					detachCardComp();
-					body.empty();
-					const cardComp = new Component();
-					comp.addChild(cardComp);
-					activeCardComps.set(item.rec.filePath, cardComp);
-
-					const mdEl = body.createDiv('bc-note-md');
-					const expanded = this.expandedKeys.has(expandKey);
-					const initiallyLong = isLongNote(item.markdown, isCompactBoard);
-					const clampTrigger = isCompactBoard ? BOARD_COMPACT_CLAMP_TRIGGER : CLAMP_OVERFLOW_TRIGGER;
-					const clampMax = isCompactBoard ? BOARD_COMPACT_CLAMP_MAX_HEIGHT : CLAMP_MAX_VISIBLE_HEIGHT;
-					if (initiallyLong && !expanded) {
-						mdEl.classList.add('is-clamped');
-					}
-
-					let moreBtn: HTMLButtonElement | null = null;
-					const paintMoreBtn = (btn: HTMLButtonElement, clamped: boolean) => {
-						btn.empty();
-						btn.createSpan({ text: clamped ? t('notes_show_more') : t('notes_show_less') });
-						createIcon(btn, clamped ? 'chevron-down' : 'chevron-up', 12);
-					};
-
-					const mountMoreBtn = (clamped: boolean) => {
-						if (moreBtn) {
-							paintMoreBtn(moreBtn, clamped);
-							return;
-						}
-						moreBtn = body.createEl('button', {
-							type: 'button',
-							cls: 'bc-note-more-btn bc-mono',
-						});
-						paintMoreBtn(moreBtn, clamped);
-						moreBtn.onclick = (e) => {
-							e.stopPropagation();
-							const nowClamped = !mdEl.classList.contains('is-clamped');
-							mdEl.classList.toggle('is-clamped', nowClamped);
-							if (nowClamped) {
-								this.expandedKeys.delete(expandKey);
-							} else {
-								this.expandedKeys.add(expandKey);
-							}
-							if (moreBtn) paintMoreBtn(moreBtn, nowClamped);
-						};
-					};
-
-					if (initiallyLong) {
-						mountMoreBtn(!expanded);
-					}
-
-					void MarkdownRenderer.render(app, item.markdown, mdEl, item.rec.filePath, cardComp).then(() => {
-						if (!mdEl.isConnected) return;
-						const win = mdEl.ownerDocument?.defaultView ?? window;
-						win.requestAnimationFrame(() => {
-							if (!mdEl.isConnected) return;
-							const fullHeight = mdEl.scrollHeight;
-							if (!expanded && fullHeight > clampTrigger && !moreBtn) {
-								mdEl.classList.add('is-clamped');
-								mountMoreBtn(true);
-							} else if (initiallyLong && !expanded && fullHeight > 0 && fullHeight <= clampMax && moreBtn) {
-								mdEl.classList.remove('is-clamped');
-								moreBtn.remove();
-								moreBtn = null;
-							}
-						});
-					});
-				};
-
-				editBtn.onclick = (e) => {
-					e.stopPropagation();
-					const studioRoot = container.closest<HTMLElement>('.curio-studio')
-						?? container.closest<HTMLElement>('.curio-root')
-						?? container;
-					openNoteEditorModal({
-						app,
-						studioRoot,
-						title: item.rec.title,
-						filePath: item.rec.filePath,
-						srcLabel,
-						initialMarkdown: item.markdown,
-						coverSrc,
-						onSave: (nextRaw) => persistNoteEdit(item, nextRaw),
-						onSaved: (result) => {
-							if (result === 'removed') {
-								renderFiltered();
-								return;
-							}
-							renderReadMode();
-							card.classList.add('is-saved-flash');
-							const win = card.ownerDocument?.defaultView ?? window;
-							const timerId = win.setTimeout(() => {
-								this.flashTimers.delete(timerId);
-								card.classList.remove('is-saved-flash');
-							}, 1400);
-							this.flashTimers.add(timerId);
-						},
-					});
-				};
-
-				renderReadMode();
-				return card;
+			const cardCtx: NoteCardRenderContext = {
+				app,
+				container,
+				space,
+				spaceIndex,
+				orderedRecs,
+				activeHeadingTab: this.activeHeadingTab,
+				srcLabel,
+				coverKey,
+				showCovers,
+				isBoard,
+				isCompactBoard,
+				ratingKey,
+				ratingScale,
+				themeMode: settings.themeMode,
+				expandedKeys: this.expandedKeys,
+				parentComp: comp,
+				activeCardComps,
+				flashTimers: this.flashTimers,
+				onOpenInspector: (sp, recs, fp) => this.cb.onOpenInspector(sp, recs, fp),
+				onOpenFile: (fp, heading) => this.cb.onOpenFile(fp, heading),
+				onSaveSettings: (fullRefresh) => this.cb.onSave?.(fullRefresh),
+				onPersistEdit: persistNoteEdit,
+				onNoteRemoved: renderFiltered,
 			};
 
 			// Multi-column height-balanced masonry (2 cols for Journal Grid, 2..5 cols for Pinboard) or 1-column stack
@@ -1182,8 +726,9 @@ export class NotesPane {
 							this.expandedKeys.has(expandKey),
 							isBoard,
 							hasCover,
+							boardCoverH,
 						);
-						const cardEl = buildNoteCard(entry);
+						const cardEl = buildNoteCard(entry, cardCtx);
 						let minIdx = 0;
 						for (let c = 1; c < colWeights.length; c++) {
 							if (colWeights[c] < colWeights[minIdx]) minIdx = c;
@@ -1197,7 +742,7 @@ export class NotesPane {
 				} else {
 					const frag = createFragment();
 					for (let i = startIdx; i < endIdx; i++) {
-						frag.appendChild(buildNoteCard(filtered[i]));
+						frag.appendChild(buildNoteCard(filtered[i], cardCtx));
 					}
 					cardsHost.appendChild(frag);
 				}
@@ -1241,7 +786,7 @@ export class NotesPane {
 				if (typeof RO === 'function') {
 					const ro = new RO(() => {
 						if (!listHost.isConnected) return;
-						const nextCols = resolveActiveCols();
+						const nextCols = resolveActiveCols(lastFilteredCount);
 						const nextCompactBoard = isBoard && getAvailWidth() < BOARD_MOBILE_MAX_WIDTH;
 						if (nextCols !== activeCols || nextCompactBoard !== isCompactBoard) {
 							renderFiltered();

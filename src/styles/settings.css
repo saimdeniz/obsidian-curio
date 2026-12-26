@@ -146,7 +146,7 @@
 	background: var(--bc-surface-hover);
 }
 
-.bc-set-jump-menu {
+.curio-root .bc-set-jump-menu {
 	position: absolute;
 	top: calc(100% + 6px);
 	left: 0;
@@ -154,14 +154,40 @@
 	max-height: 320px;
 	overflow-y: auto;
 	padding: 6px;
-	background: var(--bc-panel-solid);
-	border: 1px solid color-mix(in srgb, var(--bc-border-strong) 45%, var(--bc-border));
-	border-radius: 12px;
-	box-shadow: 0 16px 36px rgba(0, 0, 0, 0.32);
+	background: color-mix(in srgb, var(--bc-surface-elevated) 78%, transparent);
+	border: 1px solid color-mix(in srgb, var(--bc-ink) 14%, transparent);
+	border-radius: var(--bc-radius-md, 10px);
+	backdrop-filter: blur(16px) saturate(1.22);
+	-webkit-backdrop-filter: blur(16px) saturate(1.22);
+	box-shadow: var(--bc-shadow-popover), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 	display: flex;
 	flex-direction: column;
 	gap: 2px;
 	z-index: 40;
+}
+
+.curio-root[data-mode="light"] .bc-set-jump-menu {
+	background: color-mix(in srgb, var(--bc-surface-elevated) 84%, transparent);
+	border-color: color-mix(in srgb, var(--bc-ink) 14%, transparent);
+	box-shadow: var(--bc-shadow-popover), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+.curio-root.curio-studio[data-ambient-scope="full"] .bc-set-jump-menu {
+	background: var(--bc-glass-bg, color-mix(in srgb, var(--bc-surface-elevated) 74%, transparent));
+	border-color: var(--bc-glass-border, color-mix(in srgb, var(--bc-ink) 14%, transparent));
+	backdrop-filter: blur(var(--bc-glass-blur, 14px)) saturate(1.22);
+	-webkit-backdrop-filter: blur(var(--bc-glass-blur, 14px)) saturate(1.22);
+	box-shadow: var(--bc-shadow-popover), var(--bc-glass-highlight, inset 0 1px 0 rgba(255, 255, 255, 0.12));
+}
+
+@media (prefers-reduced-transparency: reduce) {
+	.curio-root .bc-set-jump-menu,
+	.curio-root[data-mode="light"] .bc-set-jump-menu,
+	.curio-root.curio-studio[data-ambient-scope="full"] .bc-set-jump-menu {
+		background: var(--bc-panel-solid);
+		backdrop-filter: none;
+		-webkit-backdrop-filter: none;
+	}
 }
 
 .curio-root.curio-root button.bc-set-jump-opt {
@@ -805,7 +831,7 @@
 .curio-root.curio-root button.bc-space-pop-item {
 	width: 100%;
 	padding: 8px 10px;
-	border: none;
+	border: 1px solid transparent;
 	border-radius: 9px;
 	background: transparent;
 	color: var(--bc-ink);
@@ -816,16 +842,17 @@
 	text-align: left;
 	cursor: pointer;
 	box-shadow: none;
-	transition: background-color 0.12s ease;
+	transition: background-color 0.12s ease, border-color 0.12s ease;
 }
 
 .curio-root.curio-root button.bc-space-pop-item:hover {
-	background: var(--bc-surface-hover);
+	background: color-mix(in srgb, var(--bc-ink) 8%, transparent);
 }
 
 .curio-root.curio-root button.bc-space-pop-item[data-active="true"] {
-	background: var(--bc-accent-soft);
-	color: var(--bc-accent);
+	background: color-mix(in srgb, var(--bc-accent) 22%, transparent);
+	border-color: color-mix(in srgb, var(--bc-accent) 42%, transparent);
+	color: var(--bc-ink);
 }
 
 .bc-space-pop-item-l {
@@ -861,6 +888,10 @@
 	flex-shrink: 0;
 }
 
+.curio-root.curio-root button.bc-space-pop-item[data-active="true"] .bc-space-pop-cnt {
+	color: var(--bc-accent);
+}
+
 /* Overflow `⋯` Space Actions Popover */
 .bc-space-more-pop {
 	padding: 6px;
@@ -887,7 +918,7 @@
 }
 
 .curio-root.curio-root button.bc-space-more-item:hover {
-	background: var(--bc-surface-hover);
+	background: color-mix(in srgb, var(--bc-ink) 8%, transparent);
 }
 
 .curio-root.curio-root button.bc-space-more-item.is-danger {
@@ -908,8 +939,7 @@
 }
 
 /* ONE Single Flat Underline Tab Bar (Shared by Spaces & Addon Sub-Tabs) */
-.bc-space-utabs,
-.bc-trakt-subtabs {
+.bc-space-utabs {
 	display: flex;
 	align-items: center;
 	gap: 20px;
@@ -921,13 +951,11 @@
 	min-width: 0;
 }
 
-.bc-space-utabs::-webkit-scrollbar,
-.bc-trakt-subtabs::-webkit-scrollbar {
+.bc-space-utabs::-webkit-scrollbar {
 	display: none;
 }
 
-.curio-root.curio-root button.bc-space-utab,
-.curio-root.curio-root button.bc-trakt-subtab {
+.curio-root.curio-root button.bc-space-utab {
 	position: relative;
 	height: 38px;
 	min-height: 38px;
@@ -948,19 +976,16 @@
 	transition: color 0.14s ease;
 }
 
-.curio-root.curio-root button.bc-space-utab:hover,
-.curio-root.curio-root button.bc-trakt-subtab:hover {
+.curio-root.curio-root button.bc-space-utab:hover {
 	color: var(--bc-ink);
 }
 
-.curio-root.curio-root button.bc-space-utab[data-active="true"],
-.curio-root.curio-root button.bc-trakt-subtab[data-active="true"] {
+.curio-root.curio-root button.bc-space-utab[data-active="true"] {
 	color: var(--bc-ink);
 	font-weight: 600;
 }
 
-.curio-root.curio-root button.bc-space-utab[data-active="true"]::after,
-.curio-root.curio-root button.bc-trakt-subtab[data-active="true"]::after {
+.curio-root.curio-root button.bc-space-utab[data-active="true"]::after {
 	content: "";
 	position: absolute;
 	left: 0;
@@ -971,8 +996,7 @@
 	background: var(--bc-accent);
 }
 
-.bc-space-utab-cnt,
-.bc-trakt-subtab-cnt {
+.bc-space-utab-cnt {
 	font-size: 10.5px;
 	color: var(--bc-ink-faint);
 }
@@ -1241,21 +1265,6 @@
 .bc-prof-preview-content > div:last-child {
 	min-width: 0;
 	flex: 1;
-}
-
-.bc-prof-preview-tag {
-	position: absolute;
-	top: 10px;
-	right: 12px;
-	z-index: 2;
-	font-family: var(--bc-font-mono);
-	font-size: 10px;
-	color: #FAF8F3;
-	background: rgba(20, 19, 17, 0.72);
-	border: 1px solid rgba(255, 250, 240, 0.22);
-	padding: 3px 8px;
-	border-radius: 999px;
-	backdrop-filter: blur(4px);
 }
 
 /* ── 6. Appearance Color Tone Tabs & Seasonal Grid ──────────────────────── */
@@ -1574,30 +1583,10 @@
 	opacity: 0.65;
 }
 
-.bc-addon-settings-wrap {
-	min-width: 0;
-	overflow: visible;
-}
-
-.bc-trakt-group > .bc-addon-settings-wrap {
-	border-top: 1px solid color-mix(in srgb, var(--bc-border) 62%, transparent);
-	padding: 16px;
-}
-
 .bc-addon-settings-body {
 	display: flex;
 	flex-direction: column;
 	gap: 10px;
-	min-width: 0;
-	overflow: visible;
-}
-
-/* Sticky 2-Column Studio Grid (Shared by Addon Card Studios & Cover & Shelf) */
-.bc-cs-studio-grid {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) 264px;
-	gap: 20px;
-	align-items: start;
 	min-width: 0;
 	overflow: visible;
 }
@@ -2037,10 +2026,6 @@
 		grid-template-columns: 186px minmax(0, 1fr);
 		gap: 24px;
 	}
-	.bc-cs-studio-grid {
-		grid-template-columns: minmax(0, 1fr) 244px;
-		gap: 16px;
-	}
 }
 
 @container curio (max-width: 880px) {
@@ -2049,9 +2034,6 @@
 	}
 	.bc-snap-cell {
 		border-bottom: 1px solid color-mix(in srgb, var(--bc-border) 62%, transparent);
-	}
-	.bc-cs-studio-grid {
-		grid-template-columns: minmax(0, 1fr);
 	}
 }
 

@@ -1,5 +1,6 @@
 import { createAnchoredPopover } from './Popover';
 import { createIcon, setLucideIcon } from './Icon';
+import { scrollElementInsideContainer } from '../../core/utils';
 import { t } from '../../i18n';
 
 export interface DropdownOption<T extends string = string> {
@@ -96,6 +97,7 @@ export function createEditorialDropdown<T extends string = string>(params: {
 		let filteredOptions: DropdownOption<T>[] = [];
 		let itemEls: HTMLButtonElement[] = [];
 		let highlightedIndex = -1;
+		let listEl: HTMLElement | null = null;
 
 		const selectOption = (opt: DropdownOption<T>, restoreFocus = false) => {
 			currentVal = opt.value;
@@ -111,13 +113,12 @@ export function createEditorialDropdown<T extends string = string>(params: {
 				const item = itemEls[i];
 				const opt = filteredOptions[i];
 				const isHl = i === highlightedIndex;
-				item.dataset.highlighted = String(isHl);
-				item.style.backgroundColor = isHl && opt?.value !== currentVal ? 'var(--bc-surface-subtle)' : '';
+				item.dataset.highlighted = String(isHl && opt?.value !== currentVal);
 			}
 			if (highlightedIndex >= 0 && highlightedIndex < itemEls.length) {
 				const activeEl = itemEls[highlightedIndex];
-				if (scrollIntoView && typeof activeEl.scrollIntoView === 'function') {
-					activeEl.scrollIntoView({ block: 'nearest' });
+				if (scrollIntoView) {
+					scrollElementInsideContainer(listEl, activeEl, { block: 'nearest' });
 				}
 				if (focusItem) {
 					activeEl.focus({ preventScroll: true });
@@ -184,11 +185,12 @@ export function createEditorialDropdown<T extends string = string>(params: {
 			win.requestAnimationFrame(() => { if (searchInput.isConnected) searchInput.focus(); });
 		}
 
-		const listEl = openPop.el.createDiv('bc-dropdown-list bc-scroll');
-		listEl.setAttribute('role', 'listbox');
+		const list = openPop.el.createDiv('bc-dropdown-list bc-scroll');
+		listEl = list;
+		list.setAttribute('role', 'listbox');
 
 		const renderItems = () => {
-			listEl.empty();
+			list.empty();
 			filteredOptions = query
 				? options.filter(o =>
 					o.label.toLowerCase().includes(query) ||
@@ -200,13 +202,13 @@ export function createEditorialDropdown<T extends string = string>(params: {
 
 			if (!filteredOptions.length) {
 				highlightedIndex = -1;
-				const empty = listEl.createDiv({ text: '—', cls: 'bc-mono' });
+				const empty = list.createDiv({ text: '—', cls: 'bc-mono' });
 				empty.classList.add('bc-s-138');
 				return;
 			}
 
 			filteredOptions.forEach((opt, idx) => {
-				const item = listEl.createEl('button', {
+				const item = list.createEl('button', {
 					type: 'button',
 					cls: `bc-dropdown-item ${opt.mono || mono ? 'bc-mono' : ''}`,
 				});

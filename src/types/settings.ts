@@ -60,7 +60,6 @@ export type ResolvedSeasonTheme =
 	| 'starry'
 	| 'sunset'
 	| 'moonlit';
-export type AmbientSeason = SeasonTheme;
 export type SeasonDecorMode = 'particles' | 'editorial' | 'festive';
 export type AtmosphereScope = 'topbar' | 'full';
 export type AtmosphereIntensity = 'subtle' | 'balanced' | 'vivid';

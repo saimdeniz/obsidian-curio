@@ -477,7 +477,6 @@ export function renderShelfView(params: ShelfRenderParams): void {
 			rootMargin: '640px',
 			registerObserver: (obs) => {
 				innerObservers.push(obs);
-				registerObserver(obs);
 			},
 			onRenderBatch: (startRow, endRow) => {
 				const frag = createFragment();
@@ -518,5 +517,7 @@ export function renderShelfView(params: ShelfRenderParams): void {
 				ro.disconnect();
 			},
 		});
+	} else {
+		registerObserver({ disconnect: clearInnerObservers });
 	}
 }

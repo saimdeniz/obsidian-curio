@@ -479,11 +479,13 @@
 .bc-diary-hm-card .bc-heat-wrap {
 	width: 100%;
 	margin: 0;
+	overflow-x: auto;
+	padding: 0;
 }
 
 .bc-diary-hm-card .bc-heat-inner {
 	width: 100%;
-	padding: 2px 0;
+	padding: 6px 6px;
 }
 
 .bc-diary-hm-card .bc-heat-cell {
@@ -519,68 +521,216 @@
 .bc-diary-hm-head-l {
 	display: flex;
 	align-items: center;
-	gap: 6px;
+	gap: 8px;
 	min-width: 0;
-}
-
-.curio-root:not([data-ui-mode="mobile"]):not(.bc-mobile-mode) .bc-diary-hm-stepper button.bc-heat-yr-btn {
-	width: 26px;
-	height: 26px;
-	min-height: 26px;
-	border: 1px solid var(--bc-border);
-	border-radius: var(--bc-radius-sm, 5px);
-	background: var(--bc-surface-subtle);
-	color: var(--bc-ink-muted);
-	transition: border-color 0.14s ease, color 0.14s ease, background-color 0.14s ease;
-}
-
-.curio-root:not([data-ui-mode="mobile"]):not(.bc-mobile-mode) .bc-diary-hm-stepper button.bc-heat-yr-btn:hover:not(:disabled) {
-	border-color: var(--bc-border-strong);
-	background: var(--bc-surface-hover);
-	color: var(--bc-ink);
-}
-
-.curio-root:not([data-ui-mode="mobile"]):not(.bc-mobile-mode) .bc-diary-hm-stepper .bc-dropdown > button.bc-btn {
-	height: 26px;
-	min-height: 26px;
-	padding: 0 9px;
-	border: 1px solid var(--bc-border);
-	border-radius: var(--bc-radius-sm, 5px);
-	background: var(--bc-surface-subtle);
-	font-size: 12px;
-	font-weight: 600;
-	color: var(--bc-ink);
-}
-
-.curio-root:not([data-ui-mode="mobile"]):not(.bc-mobile-mode) .bc-diary-hm-stepper .bc-dropdown > button.bc-btn:hover {
-	border-color: var(--bc-border-strong);
-	background: var(--bc-surface-hover);
 }
 
 .bc-diary-hm-stat {
 	font-size: 11px;
 	color: var(--bc-ink-muted);
-	margin-left: 4px;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
 
 .bc-diary-hm-mid {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
 	text-align: center;
 	line-height: 1.2;
+	min-width: 0;
 }
 
-.bc-diary-hm-mid-title {
-	font-size: 13.5px;
-	font-weight: 700;
+.bc-diary-hm-switcher {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	flex-shrink: 0;
+}
+
+.curio-root:not([data-ui-mode="mobile"]):not(.bc-mobile-mode) .bc-diary-hm-switcher.is-compact {
+	gap: 4px;
+}
+
+.curio-root.curio-root button.bc-diary-hm-step {
+	width: 24px;
+	height: 24px;
+	min-height: 24px;
+	padding: 0;
+	border-radius: 999px;
+	border: 1px solid transparent;
+	background: transparent;
+	color: var(--bc-ink-muted);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
+	box-shadow: none;
+	transition: border-color 0.14s ease, color 0.14s ease, background-color 0.14s ease, opacity 0.14s ease;
+}
+
+.curio-root.curio-root button.bc-diary-hm-step:hover:not(:disabled) {
+	background: color-mix(in srgb, var(--bc-ink) 8%, transparent);
+	border-color: var(--bc-border);
 	color: var(--bc-ink);
+}
+
+.curio-root.curio-root button.bc-diary-hm-step:disabled {
+	opacity: 0.28;
+	cursor: default;
+}
+
+.curio-root:not([data-ui-mode="mobile"]):not(.bc-mobile-mode) .bc-diary-hm-switcher.is-compact button.bc-diary-hm-step {
+	width: 22px;
+	height: 22px;
+	min-height: 22px;
+}
+
+.curio-root.curio-root button.bc-diary-hm-trigger {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 5px;
+	padding: 3px 8px 3px 10px;
+	min-height: 28px;
+	border-radius: var(--bc-radius, 7px);
+	border: 1px solid transparent;
+	background: transparent;
+	color: var(--bc-ink);
+	cursor: pointer;
+	box-shadow: none;
+	transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.curio-root.curio-root button.bc-diary-hm-trigger:hover,
+.curio-root.curio-root button.bc-diary-hm-trigger[data-open='true'] {
+	background: color-mix(in srgb, var(--bc-ink) 7%, transparent);
+	border-color: var(--bc-border);
+}
+
+.curio-root:not([data-ui-mode="mobile"]):not(.bc-mobile-mode) .bc-diary-hm-switcher.is-compact button.bc-diary-hm-trigger {
+	min-height: 24px;
+	padding: 2px 7px 2px 8px;
+	gap: 4px;
+}
+
+.bc-diary-hm-trigger-lbl {
+	font-size: 18px;
+	font-weight: 700;
+	letter-spacing: -0.015em;
+	line-height: 1.08;
+	font-variant-numeric: tabular-nums;
+	color: var(--bc-ink);
+	white-space: nowrap;
+}
+
+.curio-root:not([data-ui-mode="mobile"]):not(.bc-mobile-mode) .bc-diary-hm-switcher.is-compact .bc-diary-hm-trigger-lbl {
+	font-size: 14px;
+	font-weight: 700;
+}
+
+.bc-diary-hm-chev {
+	width: 14px;
+	height: 14px;
+	flex: 0 0 14px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	color: var(--bc-ink-muted);
+	transform-origin: center center;
+	transition: transform 0.16s ease, color 0.14s ease;
+}
+
+.curio-root.curio-root button.bc-diary-hm-trigger[data-open='true'] .bc-diary-hm-chev {
+	transform: rotate(180deg);
+	color: var(--bc-accent);
 }
 
 .bc-diary-hm-mid-sub {
 	font-size: 10.5px;
 	color: var(--bc-ink-faint);
 	margin-top: 2px;
+}
+
+/* ── History Heatmap Year / All Time Switcher Popover (inherits .bc-popover frosted glass) ── */
+.curio-root .bc-popover.bc-diary-hm-pop {
+	min-width: 176px;
+	padding: 6px;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	overflow: hidden;
+}
+
+.curio-root.curio-root .bc-diary-hm-pop button.bc-diary-hm-pop-item {
+	width: 100%;
+	min-height: 28px;
+	padding: 5px 10px;
+	border: 1px solid transparent;
+	border-radius: var(--bc-radius-sm, 5px);
+	background: transparent;
+	color: var(--bc-ink);
+	font-size: 12.5px;
+	font-weight: 500;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	cursor: pointer;
+	box-shadow: none;
+	transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.curio-root.curio-root .bc-diary-hm-pop button.bc-diary-hm-pop-item:hover {
+	background: color-mix(in srgb, var(--bc-ink) 8%, transparent);
+}
+
+.curio-root.curio-root .bc-diary-hm-pop button.bc-diary-hm-pop-item[data-active='true'] {
+	background: color-mix(in srgb, var(--bc-accent) 22%, transparent);
+	border-color: color-mix(in srgb, var(--bc-accent) 42%, transparent);
+	color: var(--bc-ink);
+	font-weight: 600;
+}
+
+.bc-diary-hm-pop-yr {
+	font-variant-numeric: tabular-nums;
+}
+
+.bc-diary-hm-pop-cnt {
+	font-size: 10.5px;
+	color: var(--bc-ink-faint);
+}
+
+.bc-diary-hm-pop-item[data-active='true'] .bc-diary-hm-pop-cnt {
+	color: var(--bc-accent);
+}
+
+.bc-diary-hm-pop-div {
+	height: 1px;
+	background: var(--bc-border);
+	margin: 4px 2px;
+	flex-shrink: 0;
+}
+
+.bc-diary-hm-pop-sec {
+	padding: 2px 6px 4px;
+	text-align: center;
+	font-size: 9.5px;
+	font-weight: 600;
+	letter-spacing: 0.11em;
+	color: var(--bc-ink-faint);
+	flex-shrink: 0;
+}
+
+.bc-diary-hm-pop-years {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	max-height: 220px;
+	overflow-y: auto;
+	padding-right: 2px;
 }
 
 .curio-root.curio-root button.bc-diary-hm-toggle {
@@ -601,12 +751,14 @@
 }
 
 .curio-studio:not([data-ui-mode="mobile"]):not(.bc-mobile-mode) .bc-diary-hm-mo-strip {
-	padding-left: 26px;
+	padding-left: 32px;
+	padding-right: 6px;
 }
 
 @container curio (max-width: 720px) {
 	.curio-studio:not([data-ui-mode="mobile"]):not(.bc-mobile-mode) .bc-diary-hm-mo-strip {
 		padding-left: 0;
+		padding-right: 0;
 	}
 }
 

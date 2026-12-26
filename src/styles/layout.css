@@ -422,19 +422,13 @@ body.is-mobile .workspace-leaf-content.bc-curio-leaf.bc-hide-view-header .bc-mob
 	max-width: 400px;
 }
 
-/* ── Date Role Switcher Popover ───────────────────────────────────────────── */
+/* ── Date Role Switcher Popover (inherits .bc-popover frosted glass) ──────── */
 .bc-date-role-pop {
-	position: absolute;
-	z-index: var(--bc-z-sticky, 40);
 	display: flex;
 	flex-direction: column;
 	min-width: 170px;
 	gap: 2px;
 	padding: 6px;
-	background: var(--bc-panel-solid);
-	border: 1px solid var(--bc-border-strong);
-	border-radius: var(--bc-radius-md, 10px);
-	box-shadow: var(--bc-shadow-popover);
 	color: var(--bc-ink);
 	font-size: 12px;
 }

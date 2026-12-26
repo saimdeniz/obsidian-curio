@@ -10,8 +10,8 @@ export interface VirtualPosterGridOptions<T> {
 	items: readonly T[];
 	/** Minimum card width in px (or live getter for slider relayout). Defaults to 142. */
 	cardMinWidth?: number | (() => number);
-	/** Grid gap in px used for column math & row height estimation (default: 16). */
-	gapPx?: number;
+	/** Grid gap in px (or responsive width resolver) used for column math & row height estimation (default: 16 desktop / 10 mobile). */
+	gapPx?: number | ((hostWidth: number) => number);
 	/** Optional custom column count resolver (overrides `cardMinWidth` when provided). */
 	getColumns?: (hostWidth: number) => number;
 	/** Card media aspect ratio (`height / width`, or live getter). Defaults to 1.5 (2:3 poster). */
@@ -93,25 +93,41 @@ export function renderVirtualPosterGrid<T>(opts: VirtualPosterGridOptions<T>): V
 	const resolveAspect = (): number =>
 		typeof aspectRatio === 'function' ? aspectRatio() : aspectRatio;
 
-	const resolveCols = (hostWidth: number): number => {
-		if (getColumns) return Math.max(1, getColumns(hostWidth));
-		return computeCardGridColumns(hostWidth, resolveMinWidth(), gapPx);
+	const isMobileUiMode = (hostWidth: number): boolean => {
+		const studio = parent.closest<HTMLElement>('.curio-studio');
+		if (studio?.dataset.uiMode) {
+			return studio.dataset.uiMode === 'mobile';
+		}
+		return hostWidth <= 640;
 	};
 
-	const resolveRowHeight = (hostWidth: number, cols: number): number => {
+	const resolveGap = (hostWidth: number): number => {
+		if (typeof gapPx === 'function') {
+			return Math.max(0, gapPx(hostWidth));
+		}
+		return isMobileUiMode(hostWidth) ? Math.min(gapPx, 10) : gapPx;
+	};
+
+	const resolveCols = (hostWidth: number): number => {
+		if (getColumns) return Math.max(1, getColumns(hostWidth));
+		return computeCardGridColumns(hostWidth, resolveMinWidth(), resolveGap(hostWidth));
+	};
+
+	const resolveRowHeight = (hostWidth: number, cols: number, gap: number): number => {
 		if (typeof estimateRowHeight === 'function') {
 			return Math.max(24, Math.round(estimateRowHeight(hostWidth, cols)));
 		}
 		if (typeof estimateRowHeight === 'number') {
 			return Math.max(24, Math.round(estimateRowHeight));
 		}
-		const colW = Math.max(80, (Math.max(160, hostWidth) - gapPx * Math.max(0, cols - 1)) / Math.max(1, cols));
-		return Math.round(colW * Math.max(0.4, resolveAspect() || 1.5)) + extraRowHeight + gapPx;
+		const colW = Math.max(80, (Math.max(160, hostWidth) - gap * Math.max(0, cols - 1)) / Math.max(1, cols));
+		return Math.round(colW * Math.max(0.4, resolveAspect() || 1.5)) + extraRowHeight + gap;
 	};
 
-	const buildRows = (hostWidth: number): { rows: VirtualListRow[]; cols: number } => {
+	const buildRows = (hostWidth: number): { rows: VirtualListRow[]; cols: number; gap: number } => {
+		const gap = resolveGap(hostWidth);
 		const cols = resolveCols(hostWidth);
-		const estH = resolveRowHeight(hostWidth, cols);
+		const estH = resolveRowHeight(hostWidth, cols, gap);
 		const rows: VirtualListRow[] = [];
 
 		for (let start = 0, rIdx = 0; start < items.length; start += cols, rIdx++) {
@@ -134,12 +150,13 @@ export function renderVirtualPosterGrid<T>(opts: VirtualPosterGridOptions<T>): V
 			});
 		}
 
-		return { rows, cols };
+		return { rows, cols, gap };
 	};
 
 	let lastWidth = measureGridHostWidth(parent);
 	const initial = buildRows(lastWidth);
 	let lastCols = initial.cols;
+	let lastGap = initial.gap;
 
 	let virt: VirtualListHandle | null = createVirtualList({
 		parent,
@@ -157,6 +174,7 @@ export function renderVirtualPosterGrid<T>(opts: VirtualPosterGridOptions<T>): V
 		lastWidth = nextW;
 		const rebuilt = buildRows(nextW);
 		lastCols = rebuilt.cols;
+		lastGap = rebuilt.gap;
 		virt.stage.style.setProperty('--bc-virt-cols', String(lastCols));
 		virt.setRows(rebuilt.rows, true);
 	};
@@ -179,25 +197,26 @@ export function renderVirtualPosterGrid<T>(opts: VirtualPosterGridOptions<T>): V
 					wasHidden = true;
 					return;
 				}
+				const nextCols = resolveCols(liveW);
+				const nextGap = resolveGap(liveW);
+				const layoutChanged = nextCols !== lastCols || nextGap !== lastGap;
 				// Returning from a hidden keep-alive tab (`display: none` -> visible): refresh window immediately
 				if (wasHidden) {
 					wasHidden = false;
-					if (Math.abs(liveW - lastWidth) >= 20) {
+					if (layoutChanged || Math.abs(liveW - lastWidth) >= 20) {
 						relayout();
 					} else {
 						virt.refresh();
 					}
 					return;
 				}
-				const nextW = measureGridHostWidth(parent);
-				if (Math.abs(nextW - lastWidth) < 20) return;
-				const nextCols = resolveCols(nextW);
-				if (nextCols === lastCols) {
-					lastWidth = nextW;
-					virt.refresh();
+				if (layoutChanged) {
+					relayout();
 					return;
 				}
-				relayout();
+				if (Math.abs(liveW - lastWidth) < 20) return;
+				lastWidth = liveW;
+				virt.refresh();
 			});
 		});
 		ro.observe(parent);

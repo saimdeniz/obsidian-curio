@@ -81,7 +81,6 @@
 .curio-root .bc-s-89 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .curio-root .bc-s-90 { grid-column: 1 / -1; }
 .curio-root input.bc-s-91 { text-align: left; width: 100%; }
-.curio-root .bc-s-92 { color: var(--bc-ink-faint); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
 .curio-root.curio-root button.bc-s-93 { font-size: 11px; height: 24px; min-height: 24px; padding: 0 8px; }
 .curio-root .bc-s-94 { align-items: center; border-bottom: 1.5px solid var(--bc-border-strong); display: flex; flex-wrap: wrap; gap: 6px; justify-content: space-between; padding-bottom: 8px; }
 .curio-root .bc-s-95 { align-items: center; display: flex; gap: 6px; }
@@ -98,10 +97,6 @@
 .curio-root .bc-s-108 { align-items: center; display: inline-flex; gap: 1px; }
 .curio-root .bc-u-cursor-default, .curio-root.curio-root button.bc-u-cursor-default, .curio-root .bc-cursor-default, .curio-root.curio-root button.bc-cursor-default { cursor: default; }
 .curio-root .bc-s-110 { align-items: center; display: flex; gap: 8px; min-width: 0; }
-.curio-root .bc-s-111 { border: 1px solid var(--bc-border); border-radius: 2px; color: var(--bc-ink-faint); font-size: 10.5px; overflow: hidden; padding: 1px 6px; text-overflow: ellipsis; white-space: nowrap; }
-.curio-root.curio-root button.bc-s-112 { flex-shrink: 0; font-size: 11px; height: 24px; min-height: 24px; padding: 0 8px; }
-.curio-root textarea.bc-s-113 { font-size: 12px; line-height: 1.5; min-height: 112px; padding: 8px 10px; resize: vertical; width: 100%; }
-.curio-root .bc-s-114 { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; margin-top: 8px; }
 .curio-root .bc-s-115 { display: flex; gap: 6px; }
 .curio-root.curio-root button.bc-u-h-26 { height: 26px; min-height: 26px; }
 .curio-root .bc-s-117 { color: var(--bc-ink-faint); font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; }

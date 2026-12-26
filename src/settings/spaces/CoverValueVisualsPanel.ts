@@ -17,15 +17,13 @@ import {
 	resolveStripeBrand,
 	TRANSPARENT_COLOR,
 } from '../../core/CoverStudio';
-import { getVaultImages } from '../VaultSuggester';
+import { scrollElementInsideContainer } from '../../core/utils';
 import {
-	attachEditorialSuggester,
 	createEditorialDropdown,
 	createIcon,
 	openColorPickerPopover,
-	openVaultMediaUpload,
+	renderVisualStyleDrawer,
 } from '../../ui/primitives';
-import { renderLucideIconPicker } from './CoverIconPicker';
 import { t } from '../../i18n';
 
 export interface CoverValueVisualsParams {
@@ -163,88 +161,33 @@ export function renderCoverValueVisualsPanel(params: CoverValueVisualsParams): {
 		const rawVal = expandedValKey;
 		const cur = getEffectiveStyle(activeProp, rawVal);
 
-		const drawer = drawerHost.createDiv('bc-cs-vv-drawer');
-		const head = drawer.createDiv('bc-cs-vv-drawer-head');
-		const titleL = head.createDiv('bc-cs-vv-drawer-title');
-		titleL.createSpan({ text: activeProp, cls: 'bc-cs-slot-lbl bc-mono' });
-		titleL.createSpan({ text: '→', cls: 'bc-text-faint' });
-		titleL.createSpan({ text: rawVal, cls: 'bc-mono' });
-
-		const headR = head.createDiv('bc-cs-vv-drawer-actions');
-		const clearBtn = headR.createEl('button', {
-			type: 'button',
-			cls: 'bc-btn bc-btn-ghost bc-mono',
-			text: t('cs_mode_text'),
-		});
-		clearBtn.onclick = () => {
-			patchStyle(activeProp, rawVal, { icon: '', image: '' });
-			renderValues();
-			onChanged();
-		};
-		const doneBtn = headR.createEl('button', {
-			type: 'button',
-			cls: 'bc-btn bc-btn-accent bc-mono',
-			text: t('done'),
-		});
-		doneBtn.onclick = () => {
-			expandedValKey = null;
-			renderValues();
-		};
-
-		// Custom PNG/SVG Upload or Vault Image path row
-		const imgRow = drawer.createDiv('bc-cs-vv-img-row');
-		const imgIn = imgRow.createEl('input', {
-			type: 'text',
-			cls: 'bc-input bc-mono',
-			placeholder: t('cs_img_path_ph'),
-			value: cur.image ?? '',
-		});
-		attachEditorialSuggester({
-			input: imgIn,
-			cacheCandidates: true,
-			getCandidates: () => getVaultImages(app),
-			onSelect: (path) => {
-				imgIn.value = path;
-				patchStyle(activeProp, rawVal, { image: path, icon: '' });
+		renderVisualStyleDrawer({
+			parent: drawerHost,
+			app,
+			mediaFolder: settings.profile?.mediaFolder,
+			scopeLabel: activeProp,
+			label: rawVal,
+			image: cur.image,
+			icon: cur.icon,
+			clearLabel: t('cs_mode_text'),
+			onImageChange: (clean) => {
+				patchStyle(activeProp, rawVal, { image: clean, ...(clean ? { icon: '' } : {}) });
 				renderValues();
 				onChanged();
 			},
-		});
-		imgIn.addEventListener('change', () => {
-			const clean = imgIn.value.trim();
-			patchStyle(activeProp, rawVal, { image: clean, ...(clean ? { icon: '' } : {}) });
-			renderValues();
-			onChanged();
-		});
-
-		const upBtn = imgRow.createEl('button', {
-			type: 'button',
-			cls: 'bc-btn bc-btn-ghost bc-mono',
-			attr: { title: t('cs_upload_logo') },
-		});
-		createIcon(upBtn, 'upload', 12);
-		upBtn.createSpan({ text: t('cs_upload_logo') });
-		upBtn.onclick = () => {
-			openVaultMediaUpload({
-				app,
-				mediaFolder: settings.profile?.mediaFolder,
-				prefix: 'logo',
-				onUploaded: (savedPath) => {
-					patchStyle(activeProp, rawVal, { image: savedPath, icon: '' });
-					renderValues();
-					onChanged();
-				},
-			});
-		};
-
-		// Searchable Lucide Icon Grid
-		renderLucideIconPicker({
-			parent: drawer,
-			value: cur.icon ?? '',
-			onSelect: (iconId) => {
+			onIconChange: (iconId) => {
 				patchStyle(activeProp, rawVal, { icon: iconId, ...(iconId ? { image: '' } : {}) });
 				renderValues();
 				onChanged();
+			},
+			onClear: () => {
+				patchStyle(activeProp, rawVal, { icon: '', image: '' });
+				renderValues();
+				onChanged();
+			},
+			onDone: () => {
+				expandedValKey = null;
+				renderValues();
 			},
 		});
 	};
@@ -430,7 +373,11 @@ export function renderCoverValueVisualsPanel(params: CoverValueVisualsParams): {
 			onSelectProperty(propKey);
 			renderPropDropdown();
 			renderValues();
-			box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+			scrollElementInsideContainer(
+				box.closest<HTMLElement>('.bc-workspace, .bc-modal-body, .bc-scroll'),
+				box,
+				{ behavior: 'smooth', block: 'nearest' },
+			);
 		},
 	};
 }

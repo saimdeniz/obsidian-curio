@@ -184,7 +184,7 @@
 }
 
 .curio-root.curio-root .bc-period-picker-pop button.bc-pp-item:hover {
-	background: var(--bc-surface-hover, rgba(255, 255, 255, 0.06));
+	background: color-mix(in srgb, var(--bc-ink) 8%, transparent);
 }
 
 .curio-root.curio-root .bc-period-picker-pop button.bc-pp-item[data-active='true'] {
@@ -243,7 +243,7 @@
 }
 
 .curio-root.curio-root .bc-period-picker-pop button.bc-pp-month:hover {
-	background: var(--bc-surface-hover, rgba(255, 255, 255, 0.07));
+	background: color-mix(in srgb, var(--bc-ink) 8%, transparent);
 }
 
 .curio-root.curio-root .bc-period-picker-pop button.bc-pp-month.is-empty {

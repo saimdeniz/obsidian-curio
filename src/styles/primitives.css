@@ -363,16 +363,52 @@
 .curio-root .bc-popover {
 	position: absolute;
 	min-width: 190px;
-	background: var(--bc-panel-solid);
-	border: 1px solid var(--bc-border-strong);
+	background: color-mix(in srgb, var(--bc-surface-elevated) 78%, transparent);
+	border: 1px solid color-mix(in srgb, var(--bc-ink) 14%, transparent);
 	border-radius: var(--bc-radius-md, 10px);
 	z-index: var(--bc-z-popover, 9990);
-	box-shadow: var(--bc-shadow-popover);
+	backdrop-filter: blur(16px) saturate(1.22);
+	-webkit-backdrop-filter: blur(16px) saturate(1.22);
+	box-shadow: var(--bc-shadow-popover), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 	padding: 6px;
 	display: flex;
 	flex-direction: column;
 	overflow-y: auto;
 	overflow-x: hidden;
+}
+
+.curio-root[data-mode="light"] .bc-popover {
+	background: color-mix(in srgb, var(--bc-surface-elevated) 84%, transparent);
+	border-color: color-mix(in srgb, var(--bc-ink) 14%, transparent);
+	box-shadow: var(--bc-shadow-popover), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+.curio-root.curio-studio[data-ambient-scope="full"] .bc-popover {
+	background: var(--bc-glass-bg, color-mix(in srgb, var(--bc-surface-elevated) 74%, transparent));
+	border-color: var(--bc-glass-border, color-mix(in srgb, var(--bc-ink) 14%, transparent));
+	backdrop-filter: blur(var(--bc-glass-blur, 14px)) saturate(1.22);
+	-webkit-backdrop-filter: blur(var(--bc-glass-blur, 14px)) saturate(1.22);
+	box-shadow: var(--bc-shadow-popover), var(--bc-glass-highlight, inset 0 1px 0 rgba(255, 255, 255, 0.12));
+}
+
+@media (prefers-reduced-transparency: reduce) {
+	.curio-root .bc-popover,
+	.curio-root[data-mode="light"] .bc-popover,
+	.curio-root.curio-studio[data-ambient-scope="full"] .bc-popover {
+		background: var(--bc-panel-solid);
+		backdrop-filter: none;
+		-webkit-backdrop-filter: none;
+	}
+}
+
+.curio-root .bc-popover input.bc-input {
+	background-color: color-mix(in srgb, var(--bc-bg) 56%, transparent);
+	border-color: color-mix(in srgb, var(--bc-ink) 14%, transparent);
+}
+
+.curio-root .bc-popover input.bc-input:focus {
+	background-color: color-mix(in srgb, var(--bc-bg) 78%, transparent);
+	border-color: var(--bc-accent);
 }
 
 .curio-root .bc-dropdown-list {
@@ -397,7 +433,7 @@
 	font-family: var(--bc-font-ui);
 	color: var(--bc-ink);
 	background-color: transparent;
-	border: none;
+	border: 1px solid transparent;
 	border-radius: var(--bc-radius-sm, 5px);
 	cursor: pointer;
 	display: flex;
@@ -405,17 +441,19 @@
 	justify-content: space-between;
 	gap: 10px;
 	box-shadow: none;
-	transition: background-color 0.12s ease, color 0.12s ease;
+	transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
 
-.curio-root.curio-root button.bc-dropdown-item:hover {
-	background-color: var(--bc-surface-hover);
+.curio-root.curio-root button.bc-dropdown-item:hover,
+.curio-root.curio-root button.bc-dropdown-item[data-highlighted="true"] {
+	background-color: color-mix(in srgb, var(--bc-ink) 8%, transparent);
 }
 
 .curio-root.curio-root button.bc-dropdown-item[data-active="true"] {
-	background-color: var(--bc-accent-soft);
-	color: var(--bc-accent);
-	font-weight: 500;
+	background-color: color-mix(in srgb, var(--bc-accent) 22%, transparent);
+	border-color: color-mix(in srgb, var(--bc-accent) 42%, transparent);
+	color: var(--bc-ink);
+	font-weight: 600;
 }
 
 /* 2D Editorial Color Picker */
@@ -912,950 +950,6 @@
 	}
 }
 
-/* ── Filtered Random Picker Modal (BG3 Arcane D20 + Cover Roulette Reel) ── */
-.curio-root .bc-modal-box.bc-rand-modal {
-	position: relative;
-	overflow: hidden;
-	display: flex;
-	flex-direction: column;
-	gap: 16px;
-	padding: 20px 26px 22px;
-	border-radius: var(--bc-radius-lg, 14px);
-	background:
-		linear-gradient(180deg, color-mix(in srgb, var(--bc-accent) 11%, var(--bc-panel-solid)) 0%, var(--bc-panel-solid) 54%, var(--bc-bg) 100%);
-	border: 1px solid color-mix(in srgb, var(--bc-accent) 32%, var(--bc-border-strong));
-	box-shadow:
-		inset 0 0 0 1px color-mix(in srgb, var(--bc-accent) 12%, transparent),
-		var(--bc-shadow-modal);
-}
-
-.curio-root[data-mode='light'] .bc-modal-box.bc-rand-modal {
-	box-shadow:
-		inset 0 0 0 1px color-mix(in srgb, var(--bc-accent) 10%, transparent),
-		var(--bc-shadow-modal);
-}
-
-/* Delicate inner editorial frame + top arcane aura */
-.curio-root .bc-modal-box.bc-rand-modal::before {
-	content: '';
-	position: absolute;
-	inset: 6px;
-	border-radius: calc(var(--bc-radius-lg, 14px) - 4px);
-	border: 1px solid color-mix(in srgb, var(--bc-accent) 16%, transparent);
-	pointer-events: none;
-	z-index: 1;
-}
-
-.curio-root .bc-modal-box.bc-rand-modal::after {
-	content: '';
-	position: absolute;
-	inset: 0;
-	background: radial-gradient(ellipse 70% 44% at 50% 0%, color-mix(in srgb, var(--bc-accent) 18%, transparent), transparent 72%);
-	pointer-events: none;
-	z-index: 1;
-}
-
-.curio-root .bc-modal-box.bc-rand-modal > :not(.bc-rand-backdrop) {
-	position: relative;
-	z-index: 2;
-}
-
-.bc-rand-backdrop {
-	position: absolute;
-	inset: 0;
-	z-index: 0;
-	pointer-events: none;
-	overflow: hidden;
-	opacity: 0;
-	transition: opacity 0.55s ease;
-	mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.22) 72%, transparent 100%);
-	-webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.22) 72%, transparent 100%);
-}
-
-.bc-rand-backdrop.is-visible {
-	opacity: 0.28;
-}
-
-.curio-root[data-mode='light'] .bc-rand-backdrop.is-visible {
-	opacity: 0.13;
-}
-
-.bc-rand-bg-img {
-	width: 100%;
-	height: 100%;
-	object-fit: cover;
-	filter: blur(38px) saturate(1.45);
-	transform: scale(1.22);
-	display: block;
-}
-
-/* Top Utility Bar (Mode Switcher + ESC) */
-.bc-rand-topbar {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 10px;
-}
-
-.bc-rand-mode-seg {
-	display: inline-flex;
-	align-items: center;
-	border: 1px solid color-mix(in srgb, var(--bc-accent) 22%, var(--bc-border));
-	border-radius: var(--bc-radius, 7px);
-	background: color-mix(in srgb, var(--bc-bg) 76%, transparent);
-	overflow: hidden;
-	flex-shrink: 0;
-}
-
-.curio-root.curio-root button.bc-rand-mode-btn {
-	height: 26px;
-	min-height: 26px;
-	padding: 0 10px;
-	border: none;
-	border-right: 1px solid color-mix(in srgb, var(--bc-border) 80%, transparent);
-	border-radius: 0;
-	background: transparent;
-	color: var(--bc-ink-muted);
-	font-size: 10.5px;
-	display: inline-flex;
-	align-items: center;
-	gap: 5px;
-	cursor: pointer;
-	box-shadow: none;
-	transition: background 0.14s ease, color 0.14s ease;
-}
-
-.curio-root.curio-root button.bc-rand-mode-btn:last-child {
-	border-right: none;
-}
-
-.curio-root.curio-root button.bc-rand-mode-btn:hover {
-	color: var(--bc-ink);
-	background: color-mix(in srgb, var(--bc-surface-subtle) 70%, transparent);
-}
-
-.curio-root.curio-root button.bc-rand-mode-btn.is-active {
-	background: color-mix(in srgb, var(--bc-accent) 18%, transparent);
-	color: var(--bc-accent);
-	box-shadow: inset 0 -2px 0 var(--bc-accent);
-	font-weight: 600;
-}
-
-.bc-rand-top-right {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-}
-
-.curio-root.curio-root button.bc-rand-hist-btn {
-	height: 26px;
-	min-height: 26px;
-	padding: 0 9px;
-	border-radius: var(--bc-radius, 7px);
-	border: 1px solid color-mix(in srgb, var(--bc-accent) 26%, var(--bc-border));
-	background: color-mix(in srgb, var(--bc-bg) 68%, transparent);
-	color: var(--bc-ink-muted);
-	font-size: 10.5px;
-	display: inline-flex;
-	align-items: center;
-	gap: 5px;
-	cursor: pointer;
-	box-shadow: none;
-	transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
-}
-
-.curio-root.curio-root button.bc-rand-hist-btn.bc-hidden {
-	display: none;
-}
-
-.curio-root.curio-root button.bc-rand-hist-btn:hover {
-	border-color: var(--bc-accent);
-	color: var(--bc-ink);
-	background: color-mix(in srgb, var(--bc-accent) 14%, transparent);
-}
-
-.bc-rand-hist-cnt {
-	font-weight: 700;
-	color: var(--bc-accent);
-}
-
-.curio-root.curio-root button.bc-rand-esc-btn {
-	height: 26px;
-	min-height: 26px;
-	padding: 0 10px;
-	border-radius: var(--bc-radius, 7px);
-	border: 1px solid color-mix(in srgb, var(--bc-border) 85%, transparent);
-	background: color-mix(in srgb, var(--bc-bg) 62%, transparent);
-	color: var(--bc-ink-muted);
-	font-size: 10px;
-	letter-spacing: 0.08em;
-	cursor: pointer;
-	box-shadow: none;
-	transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
-}
-
-.curio-root.curio-root button.bc-rand-esc-btn:hover {
-	border-color: var(--bc-accent);
-	color: var(--bc-ink);
-	background: color-mix(in srgb, var(--bc-surface-subtle) 85%, transparent);
-}
-
-/* Centered Editorial Crest Header */
-.bc-rand-crest {
-	text-align: center;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	gap: 4px;
-	margin-top: -4px;
-}
-
-.bc-rand-crest-title {
-	margin: 0;
-	font-size: 22px;
-	font-weight: 600;
-	letter-spacing: 0.015em;
-	line-height: 1.2;
-	color: var(--bc-ink);
-}
-
-.bc-rand-crest-sub {
-	font-size: 10.5px;
-	letter-spacing: 0.12em;
-	text-transform: uppercase;
-	color: var(--bc-accent);
-	opacity: 0.92;
-}
-
-.bc-rand-crest-rule {
-	position: relative;
-	width: 78%;
-	height: 1px;
-	margin-top: 8px;
-	background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--bc-accent) 34%, var(--bc-border)) 26%, color-mix(in srgb, var(--bc-accent) 72%, var(--bc-border)) 50%, color-mix(in srgb, var(--bc-accent) 34%, var(--bc-border)) 74%, transparent 100%);
-}
-
-.bc-rand-crest-diamond {
-	position: absolute;
-	top: 50%;
-	left: 50%;
-	width: 6px;
-	height: 6px;
-	transform: translate(-50%, -50%) rotate(45deg);
-	background: var(--bc-accent);
-	box-shadow: 0 0 0 5px var(--bc-panel-solid);
-}
-
-/* Mode visibility toggle */
-.bc-rand-modal[data-rand-mode='d20'] .bc-rand-reel-block {
-	display: none;
-}
-
-.bc-rand-modal[data-rand-mode='reel'] .bc-rand-arena {
-	display: none;
-}
-
-/* ── STAGE 1: BG3-INSPIRED ARCANE D20 ARENA (Open floating stage, no inner box!) ── */
-.bc-rand-arena {
-	position: relative;
-	min-height: 224px;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	overflow: hidden;
-	padding: 6px 4px;
-}
-
-.bc-rand-sparks {
-	position: absolute;
-	inset: 0;
-	width: 100%;
-	height: 100%;
-	pointer-events: none;
-	z-index: 6;
-}
-
-.bc-rand-ring {
-	position: absolute;
-	width: 176px;
-	height: 176px;
-	border-radius: 50%;
-	border: 1px solid color-mix(in srgb, var(--bc-accent) 36%, var(--bc-border));
-	box-shadow:
-		0 0 34px color-mix(in srgb, var(--bc-accent) 18%, transparent),
-		inset 0 0 24px color-mix(in srgb, var(--bc-accent) 14%, transparent);
-	pointer-events: none;
-	transition: transform 0.35s ease, opacity 0.35s ease, box-shadow 0.35s ease;
-}
-
-.bc-rand-ring::before {
-	content: '';
-	position: absolute;
-	inset: 9px;
-	border-radius: 50%;
-	border: 1px dashed color-mix(in srgb, var(--bc-accent) 44%, transparent);
-	animation: bc-rand-orbit 18s linear infinite;
-}
-
-.bc-rand-ring::after {
-	content: '';
-	position: absolute;
-	inset: -12px;
-	border-radius: 50%;
-	background: conic-gradient(
-		from 0deg,
-		transparent 0deg,
-		color-mix(in srgb, var(--bc-accent) 55%, transparent) 48deg,
-		transparent 98deg,
-		color-mix(in srgb, var(--bc-hue-6) 46%, transparent) 190deg,
-		transparent 250deg,
-		color-mix(in srgb, var(--bc-hue-2) 48%, transparent) 310deg,
-		transparent 360deg
-	);
-	filter: blur(8px);
-	opacity: 0;
-	transition: opacity 0.24s ease;
-}
-
-.bc-rand-arena.is-rolling .bc-rand-ring {
-	transform: scale(1.08);
-	box-shadow:
-		0 0 52px color-mix(in srgb, var(--bc-accent) 46%, transparent),
-		inset 0 0 30px color-mix(in srgb, var(--bc-hue-6) 24%, transparent);
-}
-
-.bc-rand-arena.is-rolling .bc-rand-ring::after {
-	opacity: 1;
-	animation: bc-rand-orbit 0.55s linear infinite;
-}
-
-.bc-rand-arena.is-revealed .bc-rand-ring {
-	opacity: 0.14;
-	transform: scale(1.26);
-}
-
-@keyframes bc-rand-orbit {
-	to { transform: rotate(360deg); }
-}
-
-.bc-rand-shockwave {
-	position: absolute;
-	width: 112px;
-	height: 112px;
-	border-radius: 50%;
-	border: 2px solid var(--bc-accent);
-	opacity: 0;
-	pointer-events: none;
-	z-index: 3;
-}
-
-.bc-rand-shockwave.is-crit {
-	border-color: var(--bc-hue-6);
-}
-
-.bc-rand-shockwave.is-burst {
-	animation: bc-rand-burst 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-@keyframes bc-rand-burst {
-	0% { opacity: 0.95; transform: scale(0.6); }
-	100% { opacity: 0; transform: scale(2.3); }
-}
-
-/* Interactive Faceted SVG D20 */
-.curio-root.curio-root button.bc-rand-d20-btn {
-	position: relative;
-	z-index: 4;
-	width: 132px;
-	height: 132px;
-	min-height: 132px;
-	padding: 0;
-	border: none;
-	background: transparent;
-	box-shadow: none;
-	cursor: pointer;
-	display: grid;
-	place-items: center;
-	transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.26s ease;
-	filter: drop-shadow(0 12px 22px rgba(0, 0, 0, 0.45));
-}
-
-.curio-root.curio-root button.bc-rand-d20-btn:hover {
-	transform: scale(1.06);
-	background: transparent;
-}
-
-.curio-root.curio-root button.bc-rand-d20-btn:active {
-	transform: scale(0.95);
-}
-
-.curio-root.curio-root .bc-rand-arena.is-rolling button.bc-rand-d20-btn {
-	animation: bc-rand-d20-tumble 0.72s cubic-bezier(0.22, 0.85, 0.28, 1);
-}
-
-@keyframes bc-rand-d20-tumble {
-	0% { transform: scale(1) rotate(0deg); }
-	25% { transform: scale(1.18) rotate(135deg); }
-	55% { transform: scale(0.94) rotate(280deg); }
-	80% { transform: scale(1.1) rotate(374deg); }
-	100% { transform: scale(1) rotate(360deg); }
-}
-
-.bc-rand-d20-svg {
-	width: 122px;
-	height: 122px;
-	overflow: visible;
-}
-
-.bc-rand-d20-stop-hi {
-	stop-color: color-mix(in srgb, var(--bc-accent) 72%, #ffffff);
-}
-
-.bc-rand-d20-stop-mid {
-	stop-color: var(--bc-accent);
-}
-
-.bc-rand-d20-stop-lo {
-	stop-color: color-mix(in srgb, var(--bc-accent) 44%, #0b0d14);
-}
-
-.bc-rand-d20-face-hi {
-	stop-color: #ffffff;
-	stop-opacity: 0.3;
-}
-
-.bc-rand-d20-face-lo {
-	stop-color: #000000;
-	stop-opacity: 0.2;
-}
-
-.bc-rand-d20-outer {
-	stroke: color-mix(in srgb, var(--bc-hue-6) 72%, #ffffff);
-	stroke-width: 2.2;
-}
-
-.bc-rand-d20-inner {
-	stroke: color-mix(in srgb, var(--bc-hue-6) 60%, #ffffff);
-	stroke-width: 1.4;
-}
-
-.bc-rand-d20-facet {
-	stroke: color-mix(in srgb, var(--bc-hue-6) 42%, #ffffff);
-	stroke-width: 1.2;
-	stroke-opacity: 0.78;
-}
-
-.bc-rand-d20-num {
-	position: absolute;
-	font-size: 31px;
-	font-weight: 700;
-	color: #ffffff;
-	text-shadow: 0 2px 10px rgba(0, 0, 0, 0.72), 0 0 12px color-mix(in srgb, var(--bc-accent) 65%, transparent);
-	pointer-events: none;
-	user-select: none;
-}
-
-.bc-rand-d20-hint {
-	position: absolute;
-	bottom: 4px;
-	font-size: 9.5px;
-	letter-spacing: 0.08em;
-	text-transform: uppercase;
-	color: var(--bc-ink-faint);
-	pointer-events: none;
-}
-
-/* High specificity to guarantee D20 hides cleanly on reveal */
-.bc-rand-d20-hint.is-hidden,
-.curio-root.curio-root .bc-rand-arena.is-revealed button.bc-rand-d20-btn,
-.curio-root.curio-root .bc-rand-arena.is-revealed .bc-rand-d20-hint {
-	display: none;
-}
-
-/* Revealed Winner Stage */
-.bc-rand-winner-stage {
-	position: relative;
-	z-index: 5;
-	width: 100%;
-	display: none;
-	align-items: center;
-	gap: 20px;
-	padding: 6px 4px;
-	animation: bc-rand-winner-rise 0.36s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.bc-rand-arena.is-revealed .bc-rand-winner-stage {
-	display: flex;
-}
-
-@keyframes bc-rand-winner-rise {
-	from { opacity: 0; transform: translateY(14px) scale(0.95); }
-	to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-.bc-rand-winner-poster {
-	position: relative;
-	width: 124px;
-	height: 186px;
-	border-radius: var(--bc-radius-md, 10px);
-	border: 2px solid color-mix(in srgb, var(--bc-accent) 76%, var(--bc-border));
-	background: var(--bc-surface-elevated);
-	box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), 0 0 24px color-mix(in srgb, var(--bc-accent) 22%, transparent);
-	overflow: hidden;
-	flex-shrink: 0;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-}
-
-.bc-rand-winner-poster.is-crit {
-	border-color: var(--bc-hue-6);
-	box-shadow: 0 12px 30px rgba(0, 0, 0, 0.48), 0 0 26px color-mix(in srgb, var(--bc-hue-6) 34%, transparent);
-}
-
-.bc-rand-winner-img {
-	width: 100%;
-	height: 100%;
-	object-fit: cover;
-	display: block;
-}
-
-.bc-rand-winner-mono {
-	font-size: 32px;
-	font-weight: 700;
-	color: var(--bc-ink-faint);
-}
-
-.bc-rand-roll-tag {
-	position: absolute;
-	top: 7px;
-	right: 7px;
-	padding: 2px 7px;
-	border-radius: 999px;
-	background: color-mix(in srgb, var(--bc-panel-solid) 90%, transparent);
-	border: 1px solid color-mix(in srgb, var(--bc-accent) 72%, var(--bc-border));
-	color: var(--bc-ink);
-	font-size: 9.5px;
-	font-weight: 700;
-	display: inline-flex;
-	align-items: center;
-	gap: 4px;
-	backdrop-filter: blur(6px);
-}
-
-.bc-rand-roll-tag.is-crit {
-	background: var(--bc-hue-6);
-	border-color: color-mix(in srgb, var(--bc-hue-6) 55%, #ffffff);
-	color: #16140f;
-}
-
-.bc-rand-crit-ico,
-.bc-rand-eyebrow-ico {
-	display: inline-flex;
-	align-items: center;
-}
-
-.bc-rand-winner-info {
-	flex: 1;
-	min-width: 0;
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-}
-
-.bc-rand-winner-eyebrow {
-	display: inline-flex;
-	align-items: center;
-	gap: 5px;
-	font-size: 10px;
-	letter-spacing: 0.12em;
-	text-transform: uppercase;
-	color: var(--bc-accent);
-	font-weight: 600;
-}
-
-.bc-rand-winner-eyebrow.is-crit {
-	color: var(--bc-hue-6);
-}
-
-.bc-rand-winner-title {
-	margin: 0;
-	font-size: 24px;
-	font-weight: 700;
-	line-height: 1.15;
-	color: var(--bc-ink);
-	overflow-wrap: anywhere;
-}
-
-.bc-rand-winner-sub {
-	font-size: 11.5px;
-	color: var(--bc-ink-muted);
-}
-
-/* ── STAGE 2: HORIZONTAL 60FPS COVER ROULETTE REEL ── */
-.bc-rand-reel-block {
-	min-height: 224px;
-	display: flex;
-	flex-direction: column;
-	justify-content: center;
-	gap: 12px;
-}
-
-.bc-rand-reel-wrap {
-	position: relative;
-	padding: 18px 0 14px;
-	border: 1px solid color-mix(in srgb, var(--bc-accent) 26%, var(--bc-border));
-	border-radius: var(--bc-radius-md, 10px);
-	background: color-mix(in srgb, var(--bc-bg) 68%, transparent);
-	backdrop-filter: blur(8px);
-	overflow: hidden;
-}
-
-.bc-rand-pointer-top {
-	position: absolute;
-	top: 2px;
-	left: 50%;
-	transform: translateX(-50%);
-	z-index: 5;
-	color: var(--bc-accent);
-	pointer-events: none;
-	filter: drop-shadow(0 2px 6px color-mix(in srgb, var(--bc-accent) 60%, transparent));
-}
-
-.bc-rand-center-frame {
-	position: absolute;
-	top: 15px;
-	left: 50%;
-	width: 90px;
-	height: 132px;
-	transform: translateX(-50%);
-	border-radius: 6px;
-	border: 2px solid color-mix(in srgb, var(--bc-accent) 72%, transparent);
-	box-shadow: 0 0 22px color-mix(in srgb, var(--bc-accent) 30%, transparent);
-	pointer-events: none;
-	z-index: 4;
-	transition: border-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-.bc-rand-reel-wrap.is-landed .bc-rand-center-frame {
-	border-color: var(--bc-accent);
-	box-shadow: 0 0 26px color-mix(in srgb, var(--bc-accent) 50%, transparent);
-}
-
-.bc-rand-reel-viewport {
-	width: 100%;
-	overflow: hidden;
-	cursor: pointer;
-	mask-image: linear-gradient(90deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
-	-webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
-}
-
-.bc-rand-reel-track {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	will-change: transform;
-	transform: translate3d(var(--bc-reel-x, 0px), 0, 0);
-	transition: none;
-}
-
-.bc-rand-reel-track.is-spinning-trans {
-	transition: transform 1050ms cubic-bezier(0.12, 0.88, 0.22, 1);
-}
-
-.bc-rand-reel-track.is-fast-trans {
-	transition: transform 160ms ease-out;
-}
-
-.bc-rand-tile {
-	width: 84px;
-	height: 126px;
-	border-radius: 5px;
-	overflow: hidden;
-	background: var(--bc-surface-elevated);
-	border: 1px solid var(--bc-border);
-	flex-shrink: 0;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	opacity: 0.42;
-	transform: scale(0.92);
-	transition: opacity 0.26s ease, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), filter 0.26s ease;
-}
-
-.bc-rand-reel-wrap.is-spinning .bc-rand-tile {
-	opacity: 0.86;
-	transform: scale(0.96);
-}
-
-.bc-rand-tile.is-winner {
-	opacity: 1;
-	transform: scale(1);
-	border-color: var(--bc-accent);
-	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
-}
-
-.bc-rand-tile img {
-	width: 100%;
-	height: 100%;
-	object-fit: cover;
-	display: block;
-}
-
-.bc-rand-ph {
-	font-size: 22px;
-	color: var(--bc-ink-faint);
-}
-
-.bc-rand-reel-caption {
-	min-height: 48px;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	gap: 5px;
-	text-align: center;
-	animation: bc-rand-reveal 0.24s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.bc-rand-reel-caption.is-rolling {
-	animation: none;
-}
-
-.bc-rand-reel-title {
-	margin: 0;
-	font-size: 20px;
-	font-weight: 700;
-	line-height: 1.2;
-	color: var(--bc-ink);
-}
-
-@keyframes bc-rand-reveal {
-	from { opacity: 0; transform: translateY(4px); }
-	to { opacity: 1; transform: translateY(0); }
-}
-
-.bc-rand-rolling-msg {
-	display: inline-flex;
-	align-items: center;
-	gap: 7px;
-	font-size: 11px;
-	color: var(--bc-accent);
-	letter-spacing: 0.05em;
-}
-
-.bc-rand-rating {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	font-size: 11.5px;
-	color: var(--bc-ink-muted);
-	flex-shrink: 0;
-}
-
-.bc-rand-score {
-	font-weight: 700;
-	color: var(--bc-ink);
-}
-
-/* ── BG3-STYLE SEQUENTIAL TRAIT / MODIFIER CARDS ROW ── */
-.bc-rand-mods {
-	display: grid;
-	grid-template-columns: repeat(4, minmax(0, 1fr));
-	gap: 10px;
-}
-
-.bc-rand-mods[data-cols='1'] { grid-template-columns: minmax(0, 1fr); }
-.bc-rand-mods[data-cols='2'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.bc-rand-mods[data-cols='3'] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-
-.bc-rand-mod-card {
-	position: relative;
-	padding: 11px 8px 10px;
-	border-radius: var(--bc-radius-md, 10px);
-	background: linear-gradient(180deg, color-mix(in srgb, var(--bc-surface-subtle) 86%, transparent) 0%, color-mix(in srgb, var(--bc-bg) 88%, transparent) 100%);
-	border: 1px solid color-mix(in srgb, var(--bc-accent) 22%, var(--bc-border));
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	text-align: center;
-	gap: 6px;
-	opacity: 0.36;
-	transform: translateY(4px);
-	transition: opacity 0.28s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.28s ease, box-shadow 0.28s ease;
-}
-
-.bc-rand-mod-card.is-lit {
-	opacity: 1;
-	transform: translateY(0);
-	border-color: color-mix(in srgb, var(--bc-accent) 56%, var(--bc-border));
-	box-shadow:
-		0 0 18px color-mix(in srgb, var(--bc-accent) 18%, transparent),
-		inset 0 1px 0 color-mix(in srgb, var(--bc-accent) 34%, transparent);
-}
-
-.bc-rand-mod-card.is-flash {
-	animation: bc-rand-card-flash 0.44s ease;
-}
-
-@keyframes bc-rand-card-flash {
-	0% { box-shadow: 0 0 0 transparent; transform: translateY(0); }
-	40% {
-		box-shadow: 0 0 26px color-mix(in srgb, var(--bc-accent) 56%, transparent);
-		transform: translateY(-4px);
-		border-color: var(--bc-accent);
-	}
-	100% {
-		box-shadow: 0 0 18px color-mix(in srgb, var(--bc-accent) 18%, transparent);
-		transform: translateY(0);
-	}
-}
-
-.bc-rand-mod-val {
-	font-size: 11.5px;
-	font-weight: 700;
-	color: var(--bc-ink);
-	max-width: 100%;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.bc-rand-mod-ico {
-	color: var(--bc-accent);
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-}
-
-.bc-rand-mod-lbl {
-	font-size: 9px;
-	letter-spacing: 0.08em;
-	text-transform: uppercase;
-	color: var(--bc-ink-faint);
-	max-width: 100%;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-/* Compact Header History Popover (Zero Modal Height Expansion) */
-.curio-root .bc-popover.bc-rand-hist-pop {
-	border-radius: var(--bc-radius-md, 10px);
-	border-color: color-mix(in srgb, var(--bc-accent) 34%, var(--bc-border-strong));
-	padding: 6px;
-	gap: 4px;
-}
-
-.bc-rand-hist-pop-hd {
-	padding: 4px 8px 6px;
-	font-size: 9.5px;
-	letter-spacing: 0.08em;
-	text-transform: uppercase;
-	color: var(--bc-ink-faint);
-	border-bottom: 1px solid var(--bc-border);
-}
-
-.bc-rand-hist-pop-list {
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-	padding-top: 2px;
-}
-
-.curio-root.curio-root button.bc-rand-hist-pop-item {
-	width: 100%;
-	min-height: 32px;
-	padding: 4px 8px;
-	border: 1px solid transparent;
-	border-radius: var(--bc-radius-sm, 5px);
-	background: transparent;
-	color: var(--bc-ink);
-	font-family: var(--bc-font-ui);
-	font-size: 12px;
-	display: flex;
-	align-items: center;
-	gap: 9px;
-	text-align: left;
-	cursor: pointer;
-	box-shadow: none;
-	transition: background 0.12s ease, border-color 0.12s ease;
-}
-
-.curio-root.curio-root button.bc-rand-hist-pop-item:hover {
-	background: color-mix(in srgb, var(--bc-accent) 14%, transparent);
-	border-color: color-mix(in srgb, var(--bc-accent) 34%, transparent);
-}
-
-.bc-rand-hist-thumb {
-	width: 18px;
-	height: 24px;
-	border-radius: 2px;
-	object-fit: cover;
-	flex-shrink: 0;
-}
-
-.bc-rand-hist-ph {
-	width: 18px;
-	height: 24px;
-	border-radius: 2px;
-	background: var(--bc-surface-subtle);
-	color: var(--bc-ink-faint);
-	font-size: 9px;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	flex-shrink: 0;
-}
-
-.bc-rand-hist-txt {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	flex: 1;
-	min-width: 0;
-}
-
-.bc-rand-foot {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	padding-top: 14px;
-	border-top: 1px solid color-mix(in srgb, var(--bc-accent) 20%, var(--bc-border));
-}
-
-.curio-root.curio-root .bc-rand-foot button.bc-btn {
-	height: 34px;
-	min-height: 34px;
-	padding: 0 14px;
-	border-radius: var(--bc-radius, 7px);
-}
-
-.bc-rand-foot > .bc-btn:first-child {
-	margin-right: auto;
-}
-
-.bc-rand-roll-ico {
-	display: inline-flex;
-	align-items: center;
-}
-
-@container curio (max-width: 560px) {
-	.curio-root .bc-modal-box.bc-rand-modal {
-		padding: 16px 18px 18px;
-	}
-	.bc-rand-winner-stage {
-		flex-direction: column;
-		text-align: center;
-	}
-	.bc-rand-winner-info {
-		align-items: center;
-	}
-	.bc-rand-mods {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-	}
-}
-
 /* ── Unified Compact Icon-Button Toolbar (Desktop & Mobile Non-Library Panes) ── */
 .curio-root .bc-util-row {
 	display: inline-flex;
@@ -2036,7 +1130,7 @@
 	min-height: 32px;
 	flex-shrink: 0;
 	padding: 6px 9px;
-	border: none;
+	border: 1px solid transparent;
 	border-radius: var(--bc-radius-sm, 6px);
 	background-color: transparent;
 	color: var(--bc-ink);
@@ -2050,7 +1144,7 @@
 	gap: 10px;
 	cursor: pointer;
 	box-shadow: none;
-	transition: background-color 0.12s ease, color 0.12s ease;
+	transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
 
 .curio-root.curio-root button.bc-util-menu-item.bc-mono {
@@ -2060,14 +1154,15 @@
 
 .curio-root.curio-root button.bc-util-menu-item:hover:not(:disabled),
 .curio-root.curio-root button.bc-util-menu-item:focus-visible {
-	background-color: var(--bc-surface-hover);
+	background-color: color-mix(in srgb, var(--bc-ink) 8%, transparent);
 	outline: none;
 }
 
 .curio-root.curio-root button.bc-util-menu-item[data-active="true"] {
-	background-color: var(--bc-accent-soft);
-	color: var(--bc-accent);
-	font-weight: 500;
+	background-color: color-mix(in srgb, var(--bc-accent) 22%, transparent);
+	border-color: color-mix(in srgb, var(--bc-accent) 42%, transparent);
+	color: var(--bc-ink);
+	font-weight: 600;
 }
 
 .curio-root.curio-root button.bc-util-menu-item:disabled {

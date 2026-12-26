@@ -26,9 +26,6 @@ export function resolveEffectiveSeason(season: SeasonTheme | undefined, now: Dat
 	return 'autumn';
 }
 
-/** Backward-compatible alias for `resolveEffectiveSeason`. */
-export const resolveSeasonTheme = resolveEffectiveSeason;
-
 export function resolveSeasonDecor(ambient?: AmbientConfig): SeasonDecorMode {
 	const d = ambient?.decor;
 	if (d === 'particles' || d === 'editorial' || d === 'festive') return d;
@@ -87,9 +84,6 @@ export function appendTopBarSeasonalDecor(
 		skyHost.appendChild(theme.artwork.renderTopBarMobile(doc));
 	}
 }
-
-/** Semantic alias for mounting the TopBar seasonal trim and sky backdrop. */
-export const mountTopBarSeasonSky = appendTopBarSeasonalDecor;
 
 /** Appends a fluffy snow cap (Winter) or seasonal micro-accent along the top of the Space Switcher pill. */
 export function appendFrostCap(
