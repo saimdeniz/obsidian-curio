@@ -86,17 +86,7 @@
 	color: var(--bc-accent);
 }
 
-/* Horizontal Bar & Progress Entrance + Spotlight Hover (Ranking, Distribution H-Bar, Histogram H-Bar, Weekday H-Bar) */
-.bc-bar-fill {
-	transform-origin: left center;
-	transition: filter 0.14s ease, transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
-	animation: bc-bar-enter-x 280ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
-}
-
-.bc-ranking-row {
-	transition: opacity 0.16s ease, transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
+/* Ranking Spotlight Hover (base bar/row transitions live in widgets-charts.css) */
 .bc-ranking-list:hover .bc-ranking-row {
 	opacity: 0.40;
 }
@@ -162,10 +152,6 @@
 	filter: brightness(1.14);
 }
 
-.bc-legend-row {
-	transition: opacity 0.15s ease, background-color 0.14s ease, transform 0.15s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
 .bc-legend-row.is-active,
 .bc-legend-row:hover {
 	background: var(--bc-surface-subtle);
@@ -185,19 +171,7 @@
 	opacity: 1;
 }
 
-.curio-root.curio-root button.bc-tag-pill {
-	transition: opacity 0.14s ease, border-color 0.12s ease, color 0.12s ease, background-color 0.12s ease, transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.curio-root.curio-root button.bc-tag-pill[data-clickable="true"]:hover {
-	transform: translateY(-1px);
-}
-
 /* Last 30 Days Category Ribbon Cross-Highlight & KPI Cell Lift */
-.bc-ribbon-seg {
-	transition: opacity 0.15s ease, filter 0.14s ease;
-}
-
 .bc-ribbon-bar:hover .bc-ribbon-seg,
 .bc-ribbon-seg.is-dimmed {
 	opacity: 0.38;
@@ -222,15 +196,6 @@
 	transform: translateY(-1px);
 	border-color: var(--bc-accent);
 	background: var(--bc-surface-elevated);
-}
-
-/* Coverage Matrix Cells Subtle Lift */
-.bc-coverage-item {
-	transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.14s ease;
-}
-
-.bc-coverage-item.bc-clickable:hover {
-	transform: translateY(-1px);
 }
 
 /* Reduced Motion Accessibility Override */

@@ -1,18 +1,22 @@
 import { Notice, normalizePath, type App } from 'obsidian';
 import { t } from '../i18n';
+import { DEFAULT_MEDIA_FOLDER, sanitizeMediaFolder } from './backupUtils';
 
-const ALLOWED_EXTS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif']);
+const ALLOWED_EXTS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'svg']);
 
 /** Resolves the target Vault folder for locally uploaded Curio profile/banner images. */
 export function resolveDefaultMediaFolder(app: App, configured?: string): string {
-	const custom = configured?.trim().replace(/^\/+|\/+$/g, '');
-	if (custom) return normalizePath(custom);
+	if (configured !== undefined && configured.trim().length > 0) {
+		const safeCustom = sanitizeMediaFolder(configured);
+		return safeCustom ? normalizePath(safeCustom) : DEFAULT_MEDIA_FOLDER;
+	}
 	const vaultCfg = (app.vault as { getConfig?: (k: string) => unknown }).getConfig?.('attachmentFolderPath');
 	if (typeof vaultCfg === 'string') {
-		const cleaned = vaultCfg.trim().replace(/^\.\/+/, '').replace(/^\/+|\/+$/g, '');
-		if (cleaned && cleaned !== '.') return normalizePath(cleaned);
+		const withoutDotSlash = vaultCfg.trim().replace(/^\.\/+/, '');
+		const safeVault = sanitizeMediaFolder(withoutDotSlash);
+		if (safeVault) return normalizePath(safeVault);
 	}
-	return 'Attachments/curio';
+	return DEFAULT_MEDIA_FOLDER;
 }
 
 async function ensureFolderRecursive(app: App, folderPath: string): Promise<void> {
@@ -42,7 +46,7 @@ export function openLocalImageUploader(opts: LocalImageUploadOptions): void {
 	const { app, folder, prefix, onUploaded } = opts;
 	const input = createEl('input', {
 		type: 'file',
-		attr: { accept: 'image/png,image/jpeg,image/webp,image/gif,image/avif' },
+		attr: { accept: 'image/png,image/jpeg,image/webp,image/gif,image/avif,image/svg+xml' },
 	});
 
 	input.addEventListener('change', () => {

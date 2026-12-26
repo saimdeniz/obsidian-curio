@@ -46,8 +46,8 @@ export function renderHeatmapWidget(ctx: WidgetRenderContext): number {
 		legend.classList.add('bc-u-flex-row-tight');
 		legend.createSpan({ text: t('heat_less') });
 		for (let lvl = 0; lvl <= 4; lvl++) {
-			const sw = legend.createSpan();
-			sw.style.cssText = `width:10px;height:10px;border-radius:1px;background:var(--bc-heat-${lvl});`;
+			const sw = legend.createSpan('bc-heat-legend-swatch');
+			sw.style.setProperty('--bc-heat-swatch-bg', `var(--bc-heat-${lvl})`);
 		}
 		legend.createSpan({ text: t('heat_more') });
 	};
@@ -73,8 +73,9 @@ export function renderHeatmapWidget(ctx: WidgetRenderContext): number {
 			const val = data.daily[iso] ?? 0;
 			if (val > 0) monthActive++;
 			const lvl = heatmapLevelFor(val, data.max);
-			const cell = grid.createDiv('bc-heat-cell bc-mono');
-			cell.style.cssText = `height:${cellH}px;aspect-ratio:auto;display:flex;align-items:center;justify-content:center;font-size:11px;background:var(--bc-heat-${lvl});color:${lvl >= 3 ? 'var(--bc-accent-fg)' : 'var(--bc-ink-muted)'};`;
+			const cell = grid.createDiv(`bc-heat-cell bc-heat-month-cell bc-mono${lvl >= 3 ? ' is-dark-lvl' : ''}`);
+			cell.style.setProperty('--bc-heat-cell-h', `${cellH}px`);
+			cell.style.setProperty('--bc-heat-cell-bg', `var(--bc-heat-${lvl})`);
 			cell.setText(String(day));
 			if (val > 0 && onDrillFilter) cell.onclick = () => onDrillFilter(config.field, iso);
 			else cell.classList.add('bc-cursor-default');

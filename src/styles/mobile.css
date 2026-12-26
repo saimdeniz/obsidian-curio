@@ -1,0 +1,1749 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   Curio — Mobile App Mode (Direction A: Slide-Over Drawer + Drag-to-Close Sheet)
+   100% Scoped Strictly Under .curio-studio[data-ui-mode="mobile"]
+   Desktop mode (.curio-studio[data-ui-mode="desktop"]) remains 100% untouched!
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Structural Inspector wrappers (shared cleanly across Desktop & Mobile) */
+.bc-insp-sheet-drag-zone {
+	flex-shrink: 0;
+}
+
+.bc-insp-tab-panel {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	flex-shrink: 0;
+	min-width: 0;
+}
+
+.bc-insp-tab-panel.is-full-tab {
+	flex: 1 0 auto;
+}
+
+/* Hide bottom-sheet grab handle in Desktop mode */
+.curio-studio:not([data-ui-mode="mobile"]) .bc-insp-sheet-handle {
+	display: none;
+}
+
+@keyframes bcInspTabFadeSlide {
+	from {
+		opacity: 0;
+		transform: translateY(6px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+/* ── 1. Mobile Surface Tokens (Dark & Light) & Safe-Area Foundation ──────── */
+.curio-studio[data-ui-mode="mobile"] {
+	--bc-bulk-bottom-offset: 16px;
+	--bc-mob-drawer-bg: rgba(24, 23, 21, 0.94);
+	--bc-mob-glass-border: rgba(255, 255, 255, 0.12);
+	--bc-mob-glass-rim: rgba(255, 255, 255, 0.22);
+	--bc-mob-glass-shadow: 12px 0 38px rgba(0, 0, 0, 0.48), 2px 0 12px rgba(0, 0, 0, 0.24);
+	--bc-mob-pill-bg: color-mix(in srgb, var(--bc-accent) 20%, rgba(255, 255, 255, 0.06));
+	--bc-mob-pill-border: color-mix(in srgb, var(--bc-accent) 44%, rgba(255, 255, 255, 0.16));
+	--bc-mob-tile-bg: rgba(255, 255, 255, 0.05);
+	--bc-mob-tile-hover: rgba(255, 255, 255, 0.10);
+}
+
+.curio-root[data-mode="light"].curio-studio[data-ui-mode="mobile"] {
+	--bc-mob-drawer-bg: rgba(251, 249, 244, 0.96);
+	--bc-mob-glass-border: rgba(28, 27, 24, 0.11);
+	--bc-mob-glass-rim: rgba(255, 255, 255, 0.92);
+	--bc-mob-glass-shadow: 12px 0 34px rgba(20, 19, 16, 0.16), 2px 0 10px rgba(20, 19, 16, 0.08);
+	--bc-mob-pill-bg: color-mix(in srgb, var(--bc-accent) 14%, rgba(255, 255, 255, 0.72));
+	--bc-mob-pill-border: color-mix(in srgb, var(--bc-accent) 36%, rgba(28, 27, 24, 0.12));
+	--bc-mob-tile-bg: rgba(28, 27, 24, 0.04);
+	--bc-mob-tile-hover: rgba(28, 27, 24, 0.08);
+}
+
+/* Non-mobile narrow split panes: zero wasted bottom dock gap & zero right-edge scrollbar strip */
+.curio-studio[data-ui-mode="mobile"] .bc-workspace {
+	padding: 12px 14px 24px;
+	scrollbar-gutter: auto;
+	scrollbar-width: none;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-workspace::-webkit-scrollbar,
+body:not(.native-scrollbars) .curio-root.curio-studio[data-ui-mode="mobile"] .bc-workspace::-webkit-scrollbar {
+	width: 0;
+	height: 0;
+	display: none;
+}
+
+/* Real Obsidian Mobile (Android/iOS): clear native floating [1 | Search] & purple (+) buttons */
+body.is-mobile .curio-studio[data-ui-mode="mobile"] {
+	--bc-bulk-bottom-offset: calc(76px + env(safe-area-inset-bottom, 0px));
+}
+
+body.is-mobile .curio-studio[data-ui-mode="mobile"] .bc-workspace {
+	padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-workspace[data-view="calendar"] {
+	padding: 0;
+}
+
+/* Mobile always spans full panel width even when Centered page width is enabled */
+.curio-root.curio-studio[data-ui-mode="mobile"][data-page-width="centered"] .bc-workspace:not([data-view="calendar"]):not([data-view="home"]) > .bc-pane-slot,
+.curio-root.curio-studio[data-ui-mode="mobile"][data-page-width="centered"] .bc-home-stream {
+	max-width: none;
+	margin-left: 0;
+	margin-right: 0;
+}
+
+/* True edge-to-edge full-bleed bands on mobile (outranks archive-bands.css centered 50cqi rules
+   and prevents width: 100% + negative margin right-edge shrinkage; excludes nested .bc-diary-hm-card) */
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-workspace:not([data-view="calendar"]) .bc-fullbleed-band:not(.bc-diary-hm-card),
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-workspace:not([data-view="calendar"]):not([data-view="home"]) .bc-page-band,
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-workspace:not([data-view="calendar"]):not([data-view="home"]) .bc-sub-pill-bar,
+.curio-studio[data-ui-mode="mobile"] .bc-fullbleed-band:not(.bc-diary-hm-card),
+.curio-studio[data-ui-mode="mobile"] .bc-page-band,
+.curio-studio[data-ui-mode="mobile"] .bc-sub-pill-bar {
+	width: auto;
+	max-width: none;
+	margin-inline: -14px;
+	padding-inline: 14px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-page-band {
+	padding-top: 12px;
+	padding-bottom: 12px;
+	gap: 10px;
+	align-items: flex-start;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-page-band-l {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-page-band-r {
+	flex: 1 1 100%;
+	width: 100%;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-page-band-r:empty,
+.curio-studio[data-ui-mode="mobile"] .bc-page-band-r > .bc-s-49:empty {
+	display: none;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-page-band-title {
+	font-size: 18px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-page-band-metrics {
+	gap: 14px;
+	order: -20;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-page-band-metric {
+	text-align: left;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-page-band-metrics.is-compact {
+	padding-right: 0;
+	margin-right: 0;
+	border-right: none;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-page-band-mval {
+	font-size: 17px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-subbar-right,
+.curio-studio[data-ui-mode="mobile"] .bc-lst-detail-tb-r {
+	flex: 1 1 100%;
+	width: 100%;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+/* Unified Mobile Search Field Alignment Across ALL Panes
+   Every pane's inline search input sits consistently directly beneath the section hero/title,
+   ABOVE filter pills & sort controls, with uniform 14px outer inset, 36px height & var(--bc-radius). */
+.curio-root.curio-studio[data-ui-mode="mobile"] input.bc-u-toolbar-search,
+.curio-root.curio-studio[data-ui-mode="mobile"] input.bc-notes-search,
+.curio-root.curio-studio[data-ui-mode="mobile"] input.bc-tags-search,
+.curio-root.curio-studio[data-ui-mode="mobile"] input.bc-diary-search,
+.curio-root.curio-studio[data-ui-mode="mobile"] input.bc-rec-search,
+.curio-root.curio-studio[data-ui-mode="mobile"] input.lr-ov-search,
+.curio-studio[data-ui-mode="mobile"] .bc-mobile-search-slot,
+.curio-studio[data-ui-mode="mobile"] .bc-bases-search-host {
+	flex: 1 1 100%;
+	width: 100%;
+	max-width: none;
+	min-width: 0;
+	margin-left: 0;
+	margin-right: 0;
+	order: -10;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-set-search-wrap {
+	width: 100%;
+	max-width: none;
+	min-width: 0;
+	margin-left: 0;
+	margin-right: 0;
+	order: 0;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] input.bc-u-toolbar-search,
+.curio-root.curio-studio[data-ui-mode="mobile"] input.bc-notes-search,
+.curio-root.curio-studio[data-ui-mode="mobile"] input.bc-tags-search,
+.curio-root.curio-studio[data-ui-mode="mobile"] input.bc-diary-search,
+.curio-root.curio-studio[data-ui-mode="mobile"] input.bc-rec-search,
+.curio-root.curio-studio[data-ui-mode="mobile"] input.lr-ov-search,
+.curio-root.curio-studio[data-ui-mode="mobile"] input.bc-mobile-search-slot,
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-mobile-search-slot input.bc-input,
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-set-search-wrap input.bc-set-search-in {
+	height: 36px;
+	min-height: 36px;
+	width: 100%;
+	max-width: none;
+	min-width: 0;
+	border-radius: var(--bc-radius, 8px);
+	font-size: 13px;
+	box-sizing: border-box;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] input.bc-u-toolbar-search,
+.curio-root.curio-studio[data-ui-mode="mobile"] input.bc-notes-search,
+.curio-root.curio-studio[data-ui-mode="mobile"] input.bc-tags-search,
+.curio-root.curio-studio[data-ui-mode="mobile"] input.bc-diary-search,
+.curio-root.curio-studio[data-ui-mode="mobile"] input.bc-rec-search,
+.curio-root.curio-studio[data-ui-mode="mobile"] input.lr-ov-search,
+.curio-root.curio-studio[data-ui-mode="mobile"] input.bc-mobile-search-slot {
+	padding: 0 12px;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-set-search-wrap input.bc-set-search-in {
+	padding: 0 30px 0 32px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-bases-search-row {
+	width: 100%;
+	min-height: 36px;
+	margin-left: 0;
+	margin-right: 0;
+}
+
+/* ── 2. Compact Edge-to-Edge Mobile TopBar ───────────────────────────────── */
+.curio-studio[data-ui-mode="mobile"] .bc-topbar {
+	height: 48px;
+	min-height: 48px;
+	padding: 0 8px;
+	gap: 6px;
+	overflow: hidden;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-topbar-left {
+	gap: 6px;
+	min-width: 0;
+	flex: 1;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] button.bc-mob-menu-btn {
+	flex-shrink: 0;
+	border-radius: 10px;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] button.bc-mob-back-btn {
+	width: 34px;
+	min-width: 34px;
+	height: 36px;
+	min-height: 36px;
+	flex-shrink: 0;
+	border-radius: 10px;
+	color: var(--bc-ink-muted);
+	margin-left: -2px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-title-group {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	flex: 1 1 auto;
+	overflow: hidden;
+	padding-left: 2px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-space-crumb {
+	font-family: var(--bc-font-ui);
+	font-size: 13px;
+	font-weight: 500;
+	color: var(--bc-ink-muted);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	flex: 0 1 auto;
+	min-width: 0;
+	max-width: 46%;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-title-sep {
+	color: var(--bc-ink-faint);
+	font-size: 13px;
+	line-height: 1;
+	opacity: 0.7;
+	flex-shrink: 0;
+	user-select: none;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-view-title {
+	font-family: var(--bc-font-ui);
+	font-size: 14px;
+	font-weight: 600;
+	color: var(--bc-ink);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	flex: 0 1 auto;
+	min-width: 0;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-topbar-utils {
+	gap: 2px;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] button.bc-mob-hdr-btn {
+	width: 38px;
+	min-width: 38px;
+	height: 38px;
+	min-height: 38px;
+	border-radius: 999px;
+}
+
+/* ── 3. Condensed Mobile ArchiveBanner ───────────────────────────────────── */
+.curio-studio[data-ui-mode="mobile"] .bc-shared-archive-shell {
+	margin: -12px -14px 12px -14px;
+	width: calc(100% + 28px);
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-profile-banner.is-expanded {
+	height: 176px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-profile-banner.is-compact {
+	height: 76px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-profile-banner-inner,
+.curio-studio[data-ui-mode="mobile"] .bc-profile-banner.is-compact .bc-profile-banner-inner {
+	padding: 10px 14px 12px;
+	gap: 10px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-hero-id {
+	gap: 10px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-hero-avatar.is-lg {
+	width: 48px;
+	height: 48px;
+	font-size: 19px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-hero-avatar.is-sm {
+	width: 34px;
+	height: 34px;
+	font-size: 14px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-hero-name.is-lg {
+	font-size: 19px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-hero-name.is-sm {
+	font-size: 15px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-hero-sub {
+	font-size: 10.5px;
+	gap: 5px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-hero-bio-inline,
+.curio-studio[data-ui-mode="mobile"] .bc-profile-banner-edit {
+	display: none;
+}
+
+/* Hide desktop Archive sub-nav strip (duplicated by slide-over drawer), keep Addon sub-nav accessible */
+.curio-studio[data-ui-mode="mobile"] .bc-shared-archive-shell:not([data-addon-mode="true"]) .bc-archive-bar {
+	display: none;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-shared-archive-shell[data-addon-mode="true"] .bc-archive-bar {
+	padding: 0 10px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-shared-archive-shell[data-addon-mode="true"] .bc-archive-bar-inner {
+	height: 42px;
+	gap: 8px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-shared-archive-shell[data-addon-mode="true"] .bc-archive-tab-lbl {
+	display: inline;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-shared-archive-shell[data-addon-mode="true"] button.bc-archive-tab {
+	padding: 0 10px;
+	gap: 5px;
+}
+
+/* ── 4. Direction A: Tactile Left Slide-Over Navigation Drawer ───────────── */
+.curio-studio[data-ui-mode="mobile"] .bc-mob-drawer-wrap {
+	position: absolute;
+	inset: 0;
+	z-index: calc(var(--bc-z-drawer, 85) - 5);
+	pointer-events: none;
+	overflow: hidden;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-drawer-wrap[data-open="true"] {
+	pointer-events: auto;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-drawer-scrim {
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	background: rgba(8, 8, 10, 0.48);
+	backdrop-filter: blur(4px);
+	-webkit-backdrop-filter: blur(4px);
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-drawer-scrim[data-open="true"] {
+	opacity: var(--bc-drawer-scrim-alpha, 1);
+	pointer-events: auto;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-drawer-scrim.is-dragging {
+	transition: none;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-drawer {
+	position: absolute;
+	top: 0;
+	left: 0;
+	bottom: 0;
+	z-index: 2;
+	width: 84vw;
+	max-width: 300px;
+	display: flex;
+	flex-direction: column;
+	background: var(--bc-mob-drawer-bg);
+	backdrop-filter: blur(26px) saturate(170%);
+	-webkit-backdrop-filter: blur(26px) saturate(170%);
+	border-right: 1px solid var(--bc-mob-glass-border);
+	box-shadow: var(--bc-mob-glass-shadow);
+	transform: translateX(-100%);
+	will-change: transform;
+	touch-action: pan-y;
+	pointer-events: auto;
+	transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-drawer[data-open="true"] {
+	transform: translateX(var(--bc-drawer-drag-x, 0px));
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-drawer.is-dragging {
+	transition: none;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-drawer-head {
+	flex: 0 0 auto;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 12px 10px 12px 14px;
+	border-bottom: 1px solid var(--bc-mob-glass-border);
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] button.bc-mob-drawer-profile-btn {
+	flex: 1 1 auto;
+	min-width: 0;
+	padding: 2px 4px 2px 0;
+	border: none;
+	border-radius: 10px;
+	background: transparent;
+	box-shadow: none;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	text-align: left;
+	cursor: pointer;
+	transition: opacity 0.14s ease;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] button.bc-mob-drawer-profile-btn:hover {
+	opacity: 0.88;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-drawer-avatar {
+	width: 36px;
+	height: 36px;
+	flex: 0 0 36px;
+	border-radius: 999px;
+	overflow: hidden;
+	background: var(--bc-mob-pill-bg);
+	border: 1.5px solid var(--bc-mob-pill-border);
+	color: var(--bc-accent);
+	font-size: 14px;
+	font-weight: 700;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-drawer-avatar img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	display: block;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-drawer-id {
+	min-width: 0;
+	flex: 1 1 auto;
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-drawer-name {
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 1.2;
+	color: var(--bc-ink);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-drawer-sub {
+	font-size: 11px;
+	line-height: 1.25;
+	color: var(--bc-ink-muted);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] button.bc-mob-drawer-close {
+	width: 34px;
+	min-width: 34px;
+	height: 34px;
+	min-height: 34px;
+	border-radius: 8px;
+	flex-shrink: 0;
+	color: var(--bc-ink-muted);
+}
+
+/* Linear / Notion-Style Collapsible Single-Row Workspace Space Switcher */
+.curio-studio[data-ui-mode="mobile"] .bc-mob-drawer-switcher-host {
+	flex: 0 0 auto;
+	border-bottom: 1px solid var(--bc-mob-glass-border);
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-space-sw {
+	padding: 8px 10px;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] button.bc-mob-space-trigger {
+	width: 100%;
+	min-height: 36px;
+	padding: 6px 10px;
+	border-radius: 8px;
+	background: var(--bc-mob-tile-bg);
+	border: 1px solid transparent;
+	color: var(--bc-ink);
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	text-align: left;
+	cursor: pointer;
+	transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] button.bc-mob-space-trigger:hover:not(:disabled) {
+	background: var(--bc-mob-tile-hover);
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] button.bc-mob-space-trigger:disabled {
+	cursor: default;
+	opacity: 1;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-space-sw[data-expanded="true"] button.bc-mob-space-trigger {
+	background: var(--bc-mob-pill-bg);
+	border-color: var(--bc-mob-pill-border);
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-space-trigger-l {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	flex: 1 1 auto;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-space-dot {
+	width: 7px;
+	height: 7px;
+	border-radius: 999px;
+	flex-shrink: 0;
+	background: var(--bc-border-strong);
+	opacity: 0.45;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-space-dot.is-active {
+	background: var(--bc-accent);
+	opacity: 1;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-space-trigger-name {
+	font-size: 13.5px;
+	font-weight: 600;
+	color: var(--bc-ink);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	min-width: 0;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-space-trigger-cnt {
+	font-size: 11px;
+	color: var(--bc-ink-faint);
+	flex-shrink: 0;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-space-chev {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	color: var(--bc-ink-muted);
+	flex-shrink: 0;
+	transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), color 0.14s ease;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-space-sw[data-expanded="true"] .bc-mob-space-chev {
+	transform: rotate(180deg);
+	color: var(--bc-accent);
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-space-panel-outer {
+	display: grid;
+	grid-template-rows: 0fr;
+	opacity: 0;
+	transition: grid-template-rows 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-space-sw[data-expanded="true"] .bc-mob-space-panel-outer {
+	grid-template-rows: 1fr;
+	opacity: 1;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-space-panel {
+	overflow: hidden;
+	min-height: 0;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-space-search-wrap {
+	position: relative;
+	display: flex;
+	align-items: center;
+	margin-top: 6px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-space-search-ico {
+	position: absolute;
+	left: 10px;
+	display: inline-flex;
+	align-items: center;
+	color: var(--bc-ink-faint);
+	pointer-events: none;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] input.bc-mob-space-search-in {
+	width: 100%;
+	height: 34px;
+	min-height: 34px;
+	padding: 0 28px 0 30px;
+	border-radius: 9px;
+	font-size: 12.5px;
+	background: var(--bc-mob-tile-bg);
+	border: 1px solid var(--bc-mob-glass-border);
+	box-sizing: border-box;
+	transition: border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] input.bc-mob-space-search-in:focus {
+	border-color: var(--bc-accent);
+	background: var(--bc-surface-elevated);
+	box-shadow: 0 0 0 2px var(--bc-accent-soft);
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] button.bc-mob-space-search-clear {
+	position: absolute;
+	right: 6px;
+	width: 22px;
+	min-width: 22px;
+	height: 22px;
+	min-height: 22px;
+	padding: 0;
+	border: none;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--bc-ink-faint);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
+	box-shadow: none;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] button.bc-mob-space-search-clear:hover {
+	color: var(--bc-ink);
+	background: var(--bc-mob-tile-hover);
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-space-list {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	max-height: 228px;
+	overflow-y: auto;
+	overflow-x: hidden;
+	-webkit-overflow-scrolling: touch;
+	padding: 6px 0 4px;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] button.bc-mob-space-opt {
+	width: 100%;
+	min-height: 36px;
+	padding: 6px 10px;
+	border-radius: 9px;
+	background: transparent;
+	border: 1px solid transparent;
+	color: var(--bc-ink);
+	font-size: 13px;
+	font-weight: 500;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	text-align: left;
+	cursor: pointer;
+	transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] button.bc-mob-space-opt:hover {
+	background: var(--bc-mob-tile-bg);
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] button.bc-mob-space-opt[data-active="true"] {
+	background: var(--bc-mob-pill-bg);
+	border-color: var(--bc-mob-pill-border);
+	color: var(--bc-accent);
+	font-weight: 600;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-space-opt-name {
+	flex: 1 1 auto;
+	min-width: 0;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-space-opt-cnt {
+	flex-shrink: 0;
+	font-size: 11px;
+	color: var(--bc-ink-faint);
+}
+
+.curio-studio[data-ui-mode="mobile"] button.bc-mob-space-opt[data-active="true"] .bc-mob-space-opt-cnt {
+	color: var(--bc-accent);
+	opacity: 0.9;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-space-opt-check {
+	width: 16px;
+	height: 16px;
+	flex: 0 0 16px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	color: var(--bc-accent);
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-space-empty {
+	padding: 10px 8px;
+	font-size: 11.5px;
+	color: var(--bc-ink-faint);
+	text-align: center;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-drawer-scroll {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow-y: auto;
+	overflow-x: hidden;
+	-webkit-overflow-scrolling: touch;
+	padding: 8px 10px 12px;
+	display: flex;
+	flex-direction: column;
+	gap: 0;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-drawer-sep {
+	height: 1px;
+	background: var(--bc-mob-glass-border);
+	margin: 8px 4px;
+	flex-shrink: 0;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-drawer-sec {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-drawer-sec-lbl {
+	font-size: 10px;
+	font-weight: 600;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--bc-ink-faint);
+	padding: 4px 10px 3px;
+}
+
+/* Unified Borderless Editorial Navigation Rows (1:1 Desktop Profile Flyout Language) */
+.curio-studio[data-ui-mode="mobile"] .bc-mob-drawer-nav {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] button.bc-mob-drawer-nav-item {
+	width: 100%;
+	min-height: 36px;
+	padding: 6px 10px;
+	border-radius: 8px;
+	background: transparent;
+	border: none;
+	box-shadow: none;
+	color: var(--bc-ink);
+	font-size: 13px;
+	font-weight: 500;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	text-align: left;
+	cursor: pointer;
+	transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] button.bc-mob-drawer-nav-item:hover {
+	background: var(--bc-mob-tile-bg);
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] button.bc-mob-drawer-nav-item[data-active="true"] {
+	background: var(--bc-accent-soft);
+	color: var(--bc-accent);
+	font-weight: 600;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-drawer-nav-l {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
+	flex: 1 1 auto;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-drawer-nav-svg {
+	flex-shrink: 0;
+	color: var(--bc-ink-muted);
+	transition: color 0.14s ease;
+}
+
+.curio-studio[data-ui-mode="mobile"] button.bc-mob-drawer-nav-item[data-active="true"] .bc-mob-drawer-nav-svg {
+	color: var(--bc-accent);
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-drawer-nav-lbl {
+	min-width: 0;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-drawer-nav-r {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	flex-shrink: 0;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-drawer-nav-tag {
+	font-size: 10px;
+	line-height: 1.25;
+	color: var(--bc-ink-faint);
+	padding: 1px 6px;
+	border-radius: 5px;
+	background: var(--bc-mob-tile-bg);
+}
+
+.curio-studio[data-ui-mode="mobile"] button.bc-mob-drawer-nav-item[data-active="true"] .bc-mob-drawer-nav-tag {
+	color: var(--bc-accent);
+	background: color-mix(in srgb, var(--bc-accent) 16%, transparent);
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-drawer-nav-meta {
+	font-size: 11px;
+	color: var(--bc-ink-faint);
+}
+
+.curio-studio[data-ui-mode="mobile"] button.bc-mob-drawer-nav-item[data-active="true"] .bc-mob-drawer-nav-meta {
+	color: var(--bc-accent);
+}
+
+/* Scalable Per-Addon Collapsible Accordion (Borderless Editorial Parity) */
+.curio-studio[data-ui-mode="mobile"] .bc-mob-addon-grp {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-addon-row {
+	display: flex;
+	align-items: stretch;
+	min-height: 36px;
+	border-radius: 8px;
+	overflow: hidden;
+	background: transparent;
+	transition: background-color 0.14s ease;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-addon-row:hover {
+	background: var(--bc-mob-tile-bg);
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-addon-row[data-active="true"] {
+	background: var(--bc-accent-soft);
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-addon-grp[data-expanded="true"] > .bc-mob-addon-row[data-active="true"] {
+	background: color-mix(in srgb, var(--bc-accent) 9%, transparent);
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] button.bc-mob-addon-main {
+	flex: 1 1 auto;
+	min-width: 0;
+	min-height: 36px;
+	padding: 6px 4px 6px 10px;
+	border: none;
+	border-radius: 8px 0 0 8px;
+	background: transparent;
+	box-shadow: none;
+	color: var(--bc-ink);
+	font-size: 13px;
+	font-weight: 500;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	text-align: left;
+	cursor: pointer;
+	transition: color 0.14s ease;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-mob-addon-row[data-active="true"] button.bc-mob-addon-main {
+	color: var(--bc-accent);
+	font-weight: 600;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-addon-row[data-active="true"] button.bc-mob-addon-main .bc-mob-drawer-nav-svg {
+	color: var(--bc-accent);
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] button.bc-mob-addon-toggle {
+	flex: 0 0 auto;
+	min-width: 44px;
+	min-height: 36px;
+	padding: 0 9px 0 8px;
+	border: none;
+	border-radius: 0 8px 8px 0;
+	background: transparent;
+	box-shadow: none;
+	color: var(--bc-ink-faint);
+	display: inline-flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 4px;
+	cursor: pointer;
+	transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] button.bc-mob-addon-toggle:hover {
+	background: var(--bc-mob-tile-hover);
+	color: var(--bc-ink);
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-mob-addon-row[data-active="true"] button.bc-mob-addon-toggle {
+	color: var(--bc-accent);
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-mob-addon-row[data-active="true"] button.bc-mob-addon-toggle:hover {
+	background: color-mix(in srgb, var(--bc-accent) 16%, transparent);
+	color: var(--bc-accent);
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-addon-cnt {
+	font-size: 11px;
+	line-height: 1;
+	color: inherit;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-addon-chev {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	color: inherit;
+	flex-shrink: 0;
+	transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), color 0.14s ease;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-addon-grp[data-expanded="true"] .bc-mob-addon-chev {
+	transform: rotate(180deg);
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-addon-panel-outer {
+	display: grid;
+	grid-template-rows: 0fr;
+	opacity: 0;
+	transition: grid-template-rows 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-addon-grp[data-expanded="true"] .bc-mob-addon-panel-outer {
+	grid-template-rows: 1fr;
+	opacity: 1;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-addon-panel {
+	overflow: hidden;
+	min-height: 0;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-addon-sublist {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+	margin: 2px 0 4px 17px;
+	padding-left: 8px;
+	border-left: 1px solid var(--bc-mob-glass-border);
+	transition: border-color 0.14s ease;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-addon-grp[data-active="true"] .bc-mob-addon-sublist {
+	border-left-color: color-mix(in srgb, var(--bc-accent) 42%, var(--bc-mob-glass-border));
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] button.bc-mob-drawer-nav-item.bc-mob-addon-subitem {
+	min-height: 33px;
+	padding: 5px 10px;
+	font-size: 12.5px;
+}
+
+/* Single Pinned STUDIO Footer (Safe Clearance Above Obsidian Mobile Floating Bar) */
+.curio-studio[data-ui-mode="mobile"] .bc-mob-drawer-foot {
+	flex-shrink: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding: 8px 10px calc(12px + env(safe-area-inset-bottom, 0px));
+	border-top: 1px solid var(--bc-mob-glass-border);
+	background: color-mix(in srgb, var(--bc-mob-drawer-bg) 98%, transparent);
+}
+
+body.is-mobile .curio-studio[data-ui-mode="mobile"] .bc-mob-drawer-scroll {
+	padding-bottom: 16px;
+}
+
+body.is-mobile .curio-studio[data-ui-mode="mobile"] .bc-mob-drawer-foot {
+	padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+}
+
+/* ── 5. Interactive Drag-to-Close Bottom Sheet SideInspector ─────────────── */
+.curio-studio[data-ui-mode="mobile"] .bc-inspector-overlay {
+	align-items: flex-end;
+	justify-content: center;
+	background: rgba(10, 10, 12, 0.56);
+	backdrop-filter: blur(4px);
+	-webkit-backdrop-filter: blur(4px);
+	opacity: 0;
+	transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-inspector-overlay[data-sheet-open="true"] {
+	opacity: var(--bc-sheet-scrim-alpha, 1);
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-inspector-overlay.is-dragging {
+	transition: none;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-inspector-overlay.is-closing {
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 0.24s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-inspector-drawer {
+	width: 100%;
+	max-width: 100%;
+	height: min(90dvh, 92%);
+	max-height: 92%;
+	border-left: none;
+	border-top: 1px solid var(--bc-border-strong);
+	border-radius: 22px 22px 0 0;
+	box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.44);
+	animation: none;
+	transform: translateY(100%);
+	will-change: transform;
+	transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-inspector-overlay[data-sheet-open="true"] .bc-inspector-drawer {
+	transform: translateY(var(--bc-sheet-drag-y, 0px));
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-inspector-drawer.is-dragging {
+	transition: none;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-inspector-drawer.is-closing {
+	transform: translateY(100%);
+	transition: transform 0.24s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-insp-sheet-drag-zone {
+	flex-shrink: 0;
+	touch-action: none;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+.curio-studio[data-ui-mode="mobile"] button.bc-insp-sheet-handle {
+	width: 100%;
+	height: 28px;
+	min-height: 28px;
+	flex-shrink: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: var(--bc-bg);
+	cursor: grab;
+	touch-action: none;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-inspector-drawer.is-dragging button.bc-insp-sheet-handle {
+	cursor: grabbing;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-insp-sheet-pill {
+	width: 42px;
+	height: 4px;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--bc-ink-faint) 55%, transparent);
+	transition: width 0.16s ease, background-color 0.16s ease;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-inspector-drawer.is-dragging .bc-insp-sheet-pill {
+	width: 52px;
+	background: var(--bc-accent);
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-inspector-head {
+	height: 50px;
+	min-height: 50px;
+	padding: 0 12px 0 16px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-inspector-body {
+	padding: 14px 16px 20px;
+	gap: 14px;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] button.bc-insp-ico-btn {
+	min-width: 40px;
+	min-height: 40px;
+	width: 40px;
+	height: 40px;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] button.bc-insp-dossier-tab {
+	min-height: 42px;
+	padding: 0 12px;
+	font-size: 12.5px;
+	transition: color 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-insp-tab-panel.is-tab-entering {
+	animation: bcInspTabFadeSlide 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-inspector-foot {
+	padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+	min-height: 60px;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-inspector-foot button.bc-btn {
+	min-height: 42px;
+	height: 42px;
+	padding: 0 14px;
+	font-size: 12.5px;
+}
+
+/* ── 6. Full End-to-End Mobile Polish Across EVERY Panel ─────────────────── */
+
+/* 6a. Home Dashboard & Profile Stream */
+.curio-studio[data-ui-mode="mobile"] .bc-home-hero-bleed {
+	margin: -12px -14px 0 -14px;
+	width: calc(100% + 28px);
+	min-height: 220px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-home-hero-stack {
+	padding: 14px 14px 16px;
+	gap: 14px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-home-greeting {
+	font-size: 21px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-hero-glass-ribbon {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-hero-glass-ribbon > .bc-hero-glass-cell,
+.curio-studio[data-ui-mode="mobile"] .bc-hero-glass-ribbon > button.bc-hero-glass-add {
+	padding: 10px 12px;
+	border-bottom: 1px solid var(--bc-border);
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-hero-glass-ribbon > .bc-hero-glass-cell:nth-child(2n),
+.curio-studio[data-ui-mode="mobile"] .bc-hero-glass-ribbon > button.bc-hero-glass-add:nth-child(2n) {
+	border-right: none;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-ytd-bleed {
+	margin: 0 -14px 14px -14px;
+	width: calc(100% + 28px);
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-ytd-strip {
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.curio-studio[data-ui-mode="mobile"] button.bc-ytd-head {
+	grid-column: 1 / -1;
+	grid-row: auto;
+	border-right: none;
+	border-bottom: 1px solid var(--bc-border-strong);
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-home-stream > .bc-home-block.is-half,
+.curio-studio[data-ui-mode="mobile"] .bc-profile-stream > .bc-home-block.is-half {
+	grid-column: span 2;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-home-shelf-rail {
+	-webkit-overflow-scrolling: touch;
+	gap: 10px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-home-shelf-rail > * {
+	flex: 0 0 132px;
+	width: 132px;
+}
+
+/* 6b. Library (RecordsPane: Cards, Bases Table, Bookshelf) */
+.curio-studio[data-ui-mode="mobile"] .bc-bases-toolbar {
+	gap: 8px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-bases-left,
+.curio-studio[data-ui-mode="mobile"] .bc-bases-right {
+	gap: 5px;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-bases-toolbar button.bc-btn {
+	min-height: 36px;
+	height: 36px;
+	padding: 0 9px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-cards-grid {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 10px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-virt-card-row {
+	--bc-virt-cols: 2;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 10px;
+	padding-bottom: 10px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-bt-scroll {
+	overflow-x: auto;
+	-webkit-overflow-scrolling: touch;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-bt-row {
+	min-height: 40px;
+	height: 40px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-bt-head {
+	top: -12px;
+	height: 38px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-shelf-row {
+	overflow-x: auto;
+	-webkit-overflow-scrolling: touch;
+	padding: 10px 10px 0;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-shelf-mode-gameshelf_box .bc-shelf-row {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 10px;
+	overflow-x: visible;
+}
+
+/* 6c. Collection (Summary, Favorites, Ratings, Lists, Notes, Shelves) */
+.curio-studio[data-ui-mode="mobile"] .bc-sub-pill-bar {
+	flex-wrap: nowrap;
+	overflow-x: auto;
+	overflow-y: hidden;
+	scrollbar-width: none;
+	-webkit-overflow-scrolling: touch;
+	gap: 6px;
+	padding-top: 6px;
+	padding-bottom: 6px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-sub-pill-bar::-webkit-scrollbar {
+	display: none;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] button.bc-sub-pill {
+	flex-shrink: 0;
+	white-space: nowrap;
+	min-height: 34px;
+	height: 34px;
+	padding: 0 11px;
+	font-size: 12px;
+}
+
+/* Pin Collection Sub-Tabs at the EXACT SAME Y-position ABOVE Hero on Mobile */
+.curio-studio[data-ui-mode="mobile"] .bc-pane-slot > .bc-col-page:first-child > .bc-sub-pill-bar.bc-col-pills-below,
+.curio-studio[data-ui-mode="mobile"] .bc-col-page > .bc-sub-pill-bar.bc-col-pills-below {
+	order: -20;
+	margin-top: -12px;
+	margin-bottom: 0;
+	min-height: 46px;
+	padding-top: 6px;
+	padding-bottom: 6px;
+	background: color-mix(in srgb, var(--bc-surface) 94%, var(--bc-bg));
+	border-bottom: 1px solid var(--bc-border);
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-pane-slot > .bc-col-page:first-child > .bc-page-band:first-child,
+.curio-studio[data-ui-mode="mobile"] .bc-col-page > .bc-page-band {
+	order: -10;
+	margin-top: -18px;
+	margin-bottom: 0;
+	padding-top: 10px;
+	padding-bottom: 10px;
+	gap: 8px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-col-page > .bc-page-band .bc-page-band-l {
+	width: 100%;
+	gap: 9px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-col-page > .bc-page-band .bc-page-band-bar {
+	height: 22px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-col-page > .bc-page-band .bc-page-band-title {
+	font-size: 16px;
+	line-height: 1.2;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-col-page > .bc-page-band .bc-page-band-sub {
+	font-size: 11px;
+	line-height: 1.3;
+	margin-top: 1px;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-col-page > .bc-col-body {
+	order: 0;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-lst-title-in {
+	min-width: 0;
+	width: 100%;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-wt-tile-grid,
+.curio-studio[data-ui-mode="mobile"] .bc-wt-tile-grid.is-cols-2 {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 8px;
+}
+
+.curio-studio[data-ui-mode="mobile"] button.bc-wt-tile {
+	min-height: 82px;
+	padding: 12px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-wt-tile-big {
+	font-size: 22px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-wt-poster-strip,
+.curio-studio[data-ui-mode="mobile"] .bc-rat-grid {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 10px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-rat-band-grid,
+.curio-studio[data-ui-mode="mobile"] .bc-col-notes-grid,
+.curio-studio[data-ui-mode="mobile"] .bc-lst-grid-wt {
+	grid-template-columns: minmax(0, 1fr);
+	gap: 12px;
+}
+
+/* Force Mobile Notes to Full-Width 1-Column + Safe Long-URL Wrapping */
+.curio-studio[data-ui-mode="mobile"] .bc-notes-feed.is-grid,
+.curio-studio[data-ui-mode="mobile"] .bc-notes-container .bc-virt-card-row {
+	--bc-virt-cols: 1;
+	grid-template-columns: minmax(0, 1fr) !important;
+	gap: 12px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-note-card {
+	grid-template-columns: 56px minmax(0, 1fr);
+	gap: 12px;
+	padding: 12px;
+	min-width: 0;
+	overflow-wrap: anywhere;
+	word-break: break-word;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-note-card.no-cover,
+.curio-studio[data-ui-mode="mobile"] .bc-notes-feed.no-covers .bc-note-card {
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-note-body,
+.curio-studio[data-ui-mode="mobile"] .bc-note-md,
+.curio-studio[data-ui-mode="mobile"] .bc-note-md p,
+.curio-studio[data-ui-mode="mobile"] .bc-note-md a,
+.curio-studio[data-ui-mode="mobile"] .bc-note-md code,
+.curio-studio[data-ui-mode="mobile"] .bc-col-note-card,
+.curio-studio[data-ui-mode="mobile"] .bc-col-note-body,
+.curio-studio[data-ui-mode="mobile"] .bc-col-note-excerpt {
+	min-width: 0;
+	overflow-wrap: anywhere;
+	word-break: break-word;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-note-md {
+	max-width: 100%;
+}
+
+.curio-studio[data-ui-mode="mobile"] button.bc-note-cover-btn {
+	width: 56px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-tax-chips,
+.curio-studio[data-ui-mode="mobile"] .bc-notes-heading-tabs {
+	flex-wrap: nowrap;
+	overflow-x: auto;
+	scrollbar-width: none;
+	-webkit-overflow-scrolling: touch;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-tax-chips::-webkit-scrollbar,
+.curio-studio[data-ui-mode="mobile"] .bc-notes-heading-tabs::-webkit-scrollbar {
+	display: none;
+}
+
+.curio-studio[data-ui-mode="mobile"] button.bc-tax-chip,
+.curio-studio[data-ui-mode="mobile"] button.bc-notes-htab {
+	flex-shrink: 0;
+	white-space: nowrap;
+	min-height: 32px;
+}
+
+/* 6d. History (Diary), Activity & Awards */
+.curio-studio[data-ui-mode="mobile"] .bc-hist-rail-row {
+	grid-template-columns: 52px minmax(0, 1fr);
+	gap: 10px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-act-top-split,
+.curio-studio[data-ui-mode="mobile"] .bc-act-row2,
+.curio-studio[data-ui-mode="mobile"] .bc-aw-dir-grid-2 {
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-act-habits {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 8px;
+}
+
+/* Horizontally scrollable 12x31 Heatmap so 31 day cells stay crisp & tappable */
+.curio-studio[data-ui-mode="mobile"] .bc-act-matrix {
+	overflow-x: auto;
+	-webkit-overflow-scrolling: touch;
+	padding-bottom: 4px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-act-mat-row {
+	min-width: 460px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-aw-yr-showcase {
+	flex-direction: column;
+	padding: 12px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-aw-yr-main {
+	width: 92px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-aw-cats-stage {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 12px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-rec-picker-grid {
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 8px;
+}
+
+/* 6e. Mobile Calendar styles live in src/styles/calendar.css (.bc-cal-mob-*) */
+
+/* 6f. Stats, Dashboard & Profile Showcase */
+.curio-studio[data-ui-mode="mobile"] .bc-grid {
+	grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-span-3,
+.curio-studio[data-ui-mode="mobile"] .bc-span-4,
+.curio-studio[data-ui-mode="mobile"] .bc-span-5,
+.curio-studio[data-ui-mode="mobile"] .bc-span-6,
+.curio-studio[data-ui-mode="mobile"] .bc-span-7,
+.curio-studio[data-ui-mode="mobile"] .bc-span-8,
+.curio-studio[data-ui-mode="mobile"] .bc-span-12 {
+	grid-column: span 12 / span 12;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-index-strip,
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-l30-kpis {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 8px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-cell {
+	padding: 14px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-dash-tab-strip {
+	flex-wrap: nowrap;
+	overflow-x: auto;
+	scrollbar-width: none;
+	-webkit-overflow-scrolling: touch;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-dash-tab-strip::-webkit-scrollbar {
+	display: none;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-prof-spot-split,
+.curio-studio[data-ui-mode="mobile"] .bc-prof-3col,
+.curio-studio[data-ui-mode="mobile"] .bc-prof-2col,
+.curio-studio[data-ui-mode="mobile"] .bc-prof-latest-grid,
+.curio-studio[data-ui-mode="mobile"] .bc-gauge-split {
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-prof-spot-2x2,
+.curio-studio[data-ui-mode="mobile"] .bc-ribbon-legend,
+.curio-studio[data-ui-mode="mobile"] .bc-spot-runners {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Mobile Profile Time-Range Row (Zero Right-Edge Clipping on 360px–430px Screens) */
+.curio-studio[data-ui-mode="mobile"] .bc-prof-range-row {
+	display: flex;
+	align-items: center;
+	flex-wrap: nowrap;
+	width: 100%;
+	max-width: 100%;
+	gap: 6px;
+	box-sizing: border-box;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-prof-range-seg {
+	display: flex;
+	flex: 1 1 0;
+	width: 100%;
+	min-width: 0;
+	padding: 2px;
+	gap: 2px;
+	box-sizing: border-box;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] button.bc-prof-range-btn {
+	flex: 1 1 0;
+	min-width: 0;
+	height: 30px;
+	min-height: 30px;
+	padding: 0 3px;
+	font-size: clamp(8.5px, 2.35vw, 10px);
+	letter-spacing: 0.015em;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	text-align: center;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] button.bc-prof-range-cfg-btn {
+	flex: 0 0 30px;
+	width: 30px;
+	height: 30px;
+	min-height: 30px;
+}
+
+/* 6g. Settings (Single-Column Layouts & 40px Touch Inputs) */
+.curio-studio[data-ui-mode="mobile"] .bc-settings-wrap {
+	gap: 14px;
+	padding-inline: 0;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-field-grid-2,
+.curio-studio[data-ui-mode="mobile"] .bc-cs-studio-layout,
+.curio-studio[data-ui-mode="mobile"] .bc-cs-studio-grid,
+.curio-studio[data-ui-mode="mobile"] .bc-cs-slot-grid,
+.curio-studio[data-ui-mode="mobile"] .bc-cs-vv-grid,
+.curio-studio[data-ui-mode="mobile"] .bc-color-picker {
+	grid-template-columns: minmax(0, 1fr);
+}
+
+/* Full-Width Touch-Friendly Dropdowns, Inputs & Segmented Controls in Settings */
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-settings-wrap input.bc-input:not(.bc-set-search-in),
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-settings-wrap .bc-input:not(.bc-set-search-in),
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-settings-wrap .bc-dropdown,
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-settings-wrap .bc-dropdown > button.bc-btn {
+	width: 100%;
+	min-height: 40px;
+	height: 40px;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-settings-wrap .bc-seg {
+	height: 40px;
+	width: 100%;
+	display: flex;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-settings-wrap button.bc-seg-item {
+	height: 38px;
+	min-height: 38px;
+	flex: 1;
+	min-width: 0;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-cs-studio-preview {
+	position: static;
+	order: -1;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-cs-studio-controls .bc-set-row-box {
+	flex-wrap: wrap;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-qa-sec-head,
+.curio-studio[data-ui-mode="mobile"] .bc-qa-line {
+	flex-wrap: wrap;
+}
+
+/* 6h. Modals & Popovers in Mobile Mode */
+.curio-studio[data-ui-mode="mobile"] .bc-modal-overlay {
+	padding: 10px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-modal-body,
+.curio-studio[data-ui-mode="mobile"] .bc-modal-builder .bc-modal-body {
+	grid-template-columns: minmax(0, 1fr);
+	padding: 14px;
+	overflow-y: auto;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-modal-box.bc-modal-builder {
+	height: 90%;
+	max-width: 100%;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-popover {
+	max-width: calc(100vw - 20px);
+}
+
+/* Reduced Motion Respect */
+@media (prefers-reduced-motion: reduce) {
+	.curio-studio[data-ui-mode="mobile"] .bc-mob-drawer,
+	.curio-studio[data-ui-mode="mobile"] .bc-mob-drawer-scrim,
+	.curio-studio[data-ui-mode="mobile"] .bc-mob-space-panel-outer,
+	.curio-studio[data-ui-mode="mobile"] .bc-mob-space-chev,
+	.curio-studio[data-ui-mode="mobile"] .bc-mob-addon-panel-outer,
+	.curio-studio[data-ui-mode="mobile"] .bc-mob-addon-chev,
+	.curio-studio[data-ui-mode="mobile"] .bc-inspector-overlay,
+	.curio-studio[data-ui-mode="mobile"] .bc-inspector-drawer,
+	.curio-studio[data-ui-mode="mobile"] .bc-insp-tab-panel {
+		transition: none;
+		animation: none;
+	}
+}

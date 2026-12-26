@@ -1,6 +1,9 @@
 import { bindChartTooltip } from '../ui/primitives';
 import { t } from '../i18n';
 
+export const SERIES_VARS = ['--bc-s1', '--bc-s2', '--bc-s3', '--bc-s4', '--bc-s5', '--bc-s6'] as const;
+export const STACK_VARS = ['--bc-s2', '--bc-s3', '--bc-s4', '--bc-s5', '--bc-s1'] as const;
+
 export interface ChartDatum {
 	label: string;
 	shortLabel?: string;

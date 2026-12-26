@@ -1,6 +1,59 @@
 import { attachModalEscape } from './Modal';
 import { closeAllPopovers } from './Popover';
 
+export type ModalLifecycleEvent = 'open' | 'close';
+export type ModalLifecycleListener = (
+	event: ModalLifecycleEvent,
+	overlay: HTMLElement,
+	studioRoot: HTMLElement,
+) => void;
+
+interface ActiveModalEntry {
+	overlay: HTMLElement;
+	studioRoot: HTMLElement;
+	close: () => void;
+}
+
+const modalStack: ActiveModalEntry[] = [];
+const modalLifecycleListeners = new Set<ModalLifecycleListener>();
+
+export function registerModalLifecycleListener(cb: ModalLifecycleListener): () => void {
+	modalLifecycleListeners.add(cb);
+	return () => { modalLifecycleListeners.delete(cb); };
+}
+
+function notifyModalLifecycle(event: ModalLifecycleEvent, overlay: HTMLElement, studioRoot: HTMLElement): void {
+	if (modalLifecycleListeners.size === 0) return;
+	for (const cb of [...modalLifecycleListeners]) {
+		try { cb(event, overlay, studioRoot); } catch { /* isolate modal lifecycle listener failure */ }
+	}
+}
+
+export function closeModalByOverlay(overlay: HTMLElement): boolean {
+	for (let i = modalStack.length - 1; i >= 0; i--) {
+		const entry = modalStack[i];
+		if (entry.overlay === overlay) {
+			entry.close();
+			return true;
+		}
+	}
+	return false;
+}
+
+export function hasOpenModals(root?: HTMLElement | null): boolean {
+	for (let i = modalStack.length - 1; i >= 0; i--) {
+		const entry = modalStack[i];
+		if (!entry.overlay.isConnected) {
+			modalStack.splice(i, 1);
+			continue;
+		}
+		if (!root || entry.studioRoot === root || root.contains(entry.overlay)) {
+			return true;
+		}
+	}
+	return false;
+}
+
 const FOCUSABLE_SELECTOR = [
 	'a[href]',
 	'button:not([disabled])',
@@ -136,6 +189,10 @@ export function createEditorialModal(opts: EditorialModalOptions): EditorialModa
 	const close = () => {
 		if (closed) return;
 		closed = true;
+		const stackIdx = modalStack.findIndex(entry => entry.overlay === overlay);
+		if (stackIdx !== -1) {
+			modalStack.splice(stackIdx, 1);
+		}
 		detachEsc();
 		doc.removeEventListener('keydown', onTabTrap);
 		for (const fn of disposers) {
@@ -149,6 +206,7 @@ export function createEditorialModal(opts: EditorialModalOptions): EditorialModa
 		closeAllPopovers();
 		overlay.remove();
 		onClose?.();
+		notifyModalLifecycle('close', overlay, studioRoot);
 		if (previouslyFocused && previouslyFocused.isConnected) {
 			try {
 				previouslyFocused.focus();
@@ -191,6 +249,9 @@ export function createEditorialModal(opts: EditorialModalOptions): EditorialModa
 			escBtn.onclick = close;
 		}
 	}
+
+	modalStack.push({ overlay, studioRoot, close });
+	notifyModalLifecycle('open', overlay, studioRoot);
 
 	return {
 		overlay,

@@ -1,5 +1,6 @@
 import { FormulaEngine } from '../core/FormulaEngine';
 import type { SpaceIndex } from '../core/SpaceIndex';
+import { isValidAmbientSeason } from '../core/themes';
 import { setLocale, t } from '../i18n';
 import {
 	DEFAULT_AMBIENT,
@@ -9,15 +10,22 @@ import {
 	DEFAULT_PROFILE,
 	DEFAULT_SETTINGS,
 	type AmbientConfig,
+	type AtmosphereIntensity,
+	type AtmosphereScope,
+	type BannerStickerModePlacement,
+	type BannerStickerViewMode,
 	type CurioSettings,
 	type CalendarDimRule,
 	type CalendarLayoutMode,
 	type CalendarPreset,
+	type CoverStudioConfig,
+	type CoverValueStyle,
 	type DashboardTabConfig,
 	type FilterGroup,
 	type IndexMetricConfig,
 	type InspectorSectionConfig,
 	type InspectorSectionStyle,
+	type NotesLayoutMode,
 	type NumberFormatConfig,
 	type OverviewBuiltinCardConfig,
 	type OverviewBuiltinId,
@@ -37,6 +45,15 @@ import {
 
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const HEX_COLOR_RE = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
+const VALID_NOTE_COLOR_PRESETS = new Set([
+	'coral',
+	'amber',
+	'sage',
+	'sky',
+	'lavender',
+	'rose',
+	'slate',
+]);
 const VALID_STUDIO_VIEWS = new Set<StudioViewMode>([
 	'home',
 	'dashboard',
@@ -255,11 +272,73 @@ function sanitizeDashboardTabs(val: unknown): DashboardTabConfig[] | undefined {
 	return tabs;
 }
 
+const VALID_STICKER_VIEW_MODES: readonly BannerStickerViewMode[] = ['profile', 'dashboard', 'slim'];
+
+function sanitizeBannerStickerViews(
+	val: unknown,
+): Partial<Record<BannerStickerViewMode, BannerStickerModePlacement>> | undefined {
+	if (!isPlainObject(val)) return undefined;
+	const views: Partial<Record<BannerStickerViewMode, BannerStickerModePlacement>> = {};
+	let count = 0;
+	for (const mode of VALID_STICKER_VIEW_MODES) {
+		const raw = val[mode];
+		if (!isPlainObject(raw)) continue;
+		const placement: BannerStickerModePlacement = {};
+		if (typeof raw.x === 'number' && Number.isFinite(raw.x)) {
+			placement.x = Math.min(100, Math.max(0, raw.x));
+		}
+		if (typeof raw.y === 'number' && Number.isFinite(raw.y)) {
+			placement.y = Math.min(120, Math.max(-120, raw.y));
+		}
+		if (typeof raw.height === 'number' && Number.isFinite(raw.height)) {
+			placement.height = Math.min(460, Math.max(48, raw.height));
+		}
+		if (typeof raw.flipX === 'boolean') {
+			placement.flipX = raw.flipX;
+		}
+		if (Object.keys(placement).length > 0) {
+			views[mode] = placement;
+			count++;
+		}
+	}
+	return count > 0 ? views : undefined;
+}
+
+export const DEFAULT_MEDIA_FOLDER = 'Attachments/curio';
+
+/**
+ * Validates and normalizes a Vault-relative media folder path.
+ * Rejects path traversal (`..` / `.` segments), backslashes (`\`), colons (`:`),
+ * and ASCII control characters, returning `undefined` when invalid or empty.
+ */
+export function sanitizeMediaFolder(raw: unknown): string | undefined {
+	if (typeof raw !== 'string') return undefined;
+	const trimmed = raw.trim();
+	if (!trimmed) return undefined;
+	for (let i = 0; i < trimmed.length; i++) {
+		const code = trimmed.charCodeAt(i);
+		if (code <= 0x1f || code === 0x7f) return undefined;
+	}
+	if (trimmed.includes('\\') || trimmed.includes(':')) return undefined;
+	const stripped = trimmed.replace(/^\/+|\/+$/g, '');
+	if (!stripped) return undefined;
+	const parts = stripped.split('/');
+	const cleanParts: string[] = [];
+	for (const part of parts) {
+		const seg = part.trim();
+		if (!seg) continue;
+		if (seg === '.' || seg === '..') return undefined;
+		cleanParts.push(seg);
+	}
+	return cleanParts.length > 0 ? cleanParts.join('/') : undefined;
+}
+
 function sanitizeProfile(val: unknown): ProfileConfig {
 	if (!isPlainObject(val)) return { ...DEFAULT_PROFILE };
 	let bannerSticker: ProfileConfig['bannerSticker'];
 	if (isPlainObject(val.bannerSticker)) {
 		const st = val.bannerSticker;
+		const views = sanitizeBannerStickerViews(st.views);
 		bannerSticker = {
 			path: typeof st.path === 'string' ? st.path.trim() : '',
 			enabled: Boolean(st.enabled),
@@ -267,6 +346,7 @@ function sanitizeProfile(val: unknown): ProfileConfig {
 			y: typeof st.y === 'number' && Number.isFinite(st.y) ? Math.min(120, Math.max(-120, st.y)) : 0,
 			height: typeof st.height === 'number' && Number.isFinite(st.height) ? Math.min(460, Math.max(48, st.height)) : 200,
 			flipX: typeof st.flipX === 'boolean' ? st.flipX : false,
+			...(views ? { views } : {}),
 		};
 	}
 	return {
@@ -279,31 +359,39 @@ function sanitizeProfile(val: unknown): ProfileConfig {
 				? Math.min(100, Math.max(0, val.bannerFocusY))
 				: DEFAULT_PROFILE.bannerFocusY,
 		showBanner: typeof val.showBanner === 'boolean' ? val.showBanner : DEFAULT_PROFILE.showBanner,
-		mediaFolder: typeof val.mediaFolder === 'string' && val.mediaFolder.trim() ? val.mediaFolder.trim() : undefined,
+		mediaFolder: typeof val.mediaFolder === 'string' && val.mediaFolder.trim()
+			? (sanitizeMediaFolder(val.mediaFolder) ?? DEFAULT_MEDIA_FOLDER)
+			: undefined,
 		bannerSticker,
 	};
 }
 
 function sanitizeAmbient(val: unknown): AmbientConfig {
 	if (!isPlainObject(val)) return { ...DEFAULT_AMBIENT };
-	const season: SeasonTheme =
-		val.season === 'auto' ||
-		val.season === 'winter' ||
-		val.season === 'autumn' ||
-		val.season === 'spring' ||
-		val.season === 'summer'
-			? val.season
-			: 'default';
+	const rawSeason = typeof val.season === 'string' ? val.season : '';
+	const season: SeasonTheme = isValidAmbientSeason(rawSeason)
+		? rawSeason
+		: 'default';
 	const decor: SeasonDecorMode | undefined =
 		val.decor === 'particles' ||
 		val.decor === 'editorial' ||
 		val.decor === 'festive'
 			? val.decor
 			: undefined;
+	const scope: AtmosphereScope | undefined =
+		val.scope === 'topbar' || val.scope === 'full' ? val.scope : undefined;
+	const intensity: AtmosphereIntensity | undefined =
+		val.intensity === 'subtle' ||
+		val.intensity === 'balanced' ||
+		val.intensity === 'vivid'
+			? val.intensity
+			: undefined;
 	return {
 		season,
 		animated: typeof val.animated === 'boolean' ? val.animated : DEFAULT_AMBIENT.animated,
 		...(decor ? { decor } : {}),
+		...(scope ? { scope } : {}),
+		...(intensity ? { intensity } : {}),
 	};
 }
 
@@ -330,6 +418,45 @@ function sanitizeRoles(val: unknown): SpaceFieldRoles {
 		roles.periodFilter = { ...val.periodFilter } as unknown as SpaceFieldRoles['periodFilter'];
 	}
 	return roles;
+}
+
+function sanitizeNotesDisplayByLayout(
+	val: unknown,
+): Partial<Record<NotesLayoutMode, PosterDisplayConfig>> | undefined {
+	if (!isPlainObject(val)) return undefined;
+	const out: Partial<Record<NotesLayoutMode, PosterDisplayConfig>> = {};
+	let count = 0;
+	const feedCfg = sanitizePosterStyle(val.feed, 48, 160, 72);
+	if (feedCfg) {
+		out.feed = feedCfg;
+		count++;
+	}
+	const gridCfg = sanitizePosterStyle(val.grid, 48, 160, 56);
+	if (gridCfg) {
+		out.grid = gridCfg;
+		count++;
+	}
+	const boardCfg = sanitizePosterStyle(val.board, 160, 360, 236);
+	if (boardCfg) {
+		out.board = boardCfg;
+		count++;
+	}
+	return count > 0 ? out : undefined;
+}
+
+function sanitizeNoteCardColors(val: unknown): Record<string, string> | undefined {
+	if (!isPlainObject(val)) return undefined;
+	const out: Record<string, string> = {};
+	let count = 0;
+	for (const [k, v] of Object.entries(val)) {
+		if (FORBIDDEN_KEYS.has(k) || !k.trim() || typeof v !== 'string') continue;
+		const cleanVal = v.trim();
+		if (VALID_NOTE_COLOR_PRESETS.has(cleanVal) || HEX_COLOR_RE.test(cleanVal)) {
+			out[k] = cleanVal;
+			count++;
+		}
+	}
+	return count > 0 ? out : undefined;
 }
 
 function sanitizeFeatures(val: unknown): SpaceFeatures {
@@ -370,11 +497,16 @@ function sanitizeFeatures(val: unknown): SpaceFeatures {
 		notesHeadings: sanitizeStringArray(raw.notesHeadings),
 		notesProperty: typeof raw.notesProperty === 'string' ? raw.notesProperty : undefined,
 		notesLayout:
-			raw.notesLayout === 'feed' || raw.notesLayout === 'grid' ? raw.notesLayout : undefined,
+			raw.notesLayout === 'feed' || raw.notesLayout === 'grid' || raw.notesLayout === 'board'
+				? raw.notesLayout
+				: undefined,
 		notesPosterStyle: sanitizePosterStyle(raw.notesPosterStyle, 48, 220, 78),
+		notesDisplayByLayout: sanitizeNotesDisplayByLayout(raw.notesDisplayByLayout),
 		notesShowCovers: typeof raw.notesShowCovers === 'boolean' ? raw.notesShowCovers : undefined,
+		noteCardColors: sanitizeNoteCardColors(raw.noteCardColors),
 		tagsEnabled: typeof raw.tagsEnabled === 'boolean' ? raw.tagsEnabled : undefined,
 		tagsProperties: sanitizeStringArray(raw.tagsProperties),
+		tagsFieldOrder: sanitizeStringArray(raw.tagsFieldOrder),
 		tagsViewMode:
 			raw.tagsViewMode === 'dense' || raw.tagsViewMode === 'cards' ? raw.tagsViewMode : undefined,
 		ratingsEnabled: typeof raw.ratingsEnabled === 'boolean' ? raw.ratingsEnabled : undefined,
@@ -463,6 +595,38 @@ function sanitizeInspectorSections(val: unknown): InspectorSectionConfig[] | und
 		if (out.length >= 16) break;
 	}
 	return out.length ? out : undefined;
+}
+
+function sanitizeCoverStudio(val: unknown): CoverStudioConfig | undefined {
+	if (!isPlainObject(val)) return undefined;
+	const out: CoverStudioConfig = { ...(val as CoverStudioConfig) };
+	if (isPlainObject(val.valueStyles)) {
+		const cleanStyles: Record<string, CoverValueStyle> = {};
+		for (const [k, rawStyle] of Object.entries(val.valueStyles)) {
+			if (FORBIDDEN_KEYS.has(k) || !k.trim() || !isPlainObject(rawStyle)) continue;
+			const nextStyle: CoverValueStyle = {};
+			if (typeof rawStyle.icon === 'string' && rawStyle.icon.trim()) {
+				nextStyle.icon = rawStyle.icon.trim();
+			}
+			if (typeof rawStyle.image === 'string' && rawStyle.image.trim()) {
+				nextStyle.image = rawStyle.image.trim();
+			}
+			if (typeof rawStyle.color === 'string') {
+				const trimmedColor = rawStyle.color.trim();
+				if (trimmedColor.toLowerCase() === 'transparent') {
+					nextStyle.color = 'transparent';
+				} else if (HEX_COLOR_RE.test(trimmedColor)) {
+					nextStyle.color = trimmedColor;
+				}
+			}
+			if (typeof rawStyle.hidden === 'boolean') {
+				nextStyle.hidden = rawStyle.hidden;
+			}
+			cleanStyles[k] = nextStyle;
+		}
+		out.valueStyles = cleanStyles;
+	}
+	return out;
 }
 
 function sanitizePinnedLinkProperties(val: unknown): PinnedLinkConfig[] | undefined {
@@ -592,7 +756,7 @@ export function sanitizeImportedSettings(rawJson: string): CurioSettings {
 				sp.wikilinkModifierKey === 'ctrl' || sp.wikilinkModifierKey === 'alt' || sp.wikilinkModifierKey === 'shift'
 					? sp.wikilinkModifierKey
 					: undefined,
-			coverStudio: isPlainObject(sp.coverStudio) ? sp.coverStudio : undefined,
+			coverStudio: sanitizeCoverStudio(sp.coverStudio),
 			awardsByYear: isPlainObject(sp.awardsByYear) ? sp.awardsByYear : undefined,
 			lists: Array.isArray(sp.lists) ? sp.lists.filter(isPlainObject) : undefined,
 		});

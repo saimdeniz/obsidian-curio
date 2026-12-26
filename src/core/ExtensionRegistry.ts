@@ -8,6 +8,7 @@ import type {
 	ResolvedThemeMode,
 	SpaceConfig,
 	StudioViewMode,
+	ThemeMode,
 	TimeScope,
 	VaultRecord,
 	WidgetConfig,
@@ -19,16 +20,191 @@ import {
 	attachEditorialSuggester,
 	closePopoverForHost,
 	createAnchoredPopover,
+	createCompactUtilButton,
+	createCompactUtilMenuButton,
+	createCompactUtilRow,
+	createCompactUtilSearch,
 	createEditorialDropdown,
 	createEditorialSegmented,
 	createEditorialSlider,
 	createEditorialToggle,
 	createIcon,
+	createVirtualList,
+	openCompactUtilMenu,
+	openVaultMediaUpload,
+	renderCallout,
+	renderEmptyState,
+	renderKpiStrip,
 	renderPaginationBar,
+	renderStyledBadge,
+	renderValueVisualsEditor,
+	renderVirtualPosterGrid,
+	renderVisualStylePicker,
 	setButtonContent,
+	type CurioVisualStyle,
+	type StyledBadgeOptions,
+	type ValueVisualsEditorOptions,
+	type VisualStylePickerOptions,
 } from '../ui/primitives';
-import type { TFile } from 'obsidian';
+import { createEditorialModal } from '../ui/primitives/ModalShell';
+import { renderPageHeroBand } from '../ui/PageHeroBand';
+import { renderLucideIconPicker } from '../settings/spaces/CoverIconPicker';
+import { TFile, type App } from 'obsidian';
+import type { SpaceIndex } from './SpaceIndex';
 import type { SharedCollectionViewOptions } from '../views/records/CollectionViewHost';
+
+export type { CurioVisualStyle };
+
+export interface CurioSettingsRowOptions {
+	parent: HTMLElement;
+	icon: string;
+	activeIcon?: boolean;
+	title: string;
+	desc?: string;
+	anchor?: string;
+	withSubpanel?: boolean;
+	disabled?: boolean;
+}
+
+export interface CurioSettingsRowHandle {
+	root: HTMLElement;
+	row: HTMLElement;
+	iconTile: HTMLElement;
+	copy: HTMLElement;
+	titleEl: HTMLElement;
+	ctrl: HTMLElement;
+	subpanel: HTMLElement | null;
+}
+
+export interface CurioSettingsSubTabsOptions<T extends string = string> {
+	parent: HTMLElement;
+	activeId: T;
+	tabs: { id: T; label: string; count?: string }[];
+	onChange: (id: T) => void;
+	cls?: string;
+}
+
+export interface CurioSharedSettingsUI {
+	createSectionHead: (parent: HTMLElement, title: string, desc?: string) => { head: HTMLElement; right: HTMLElement };
+	createGroup: (parent: HTMLElement, opts?: { padded?: boolean; cls?: string }) => HTMLElement;
+	createRow: (opts: CurioSettingsRowOptions) => CurioSettingsRowHandle;
+	createSubTabs: <T extends string = string>(opts: CurioSettingsSubTabsOptions<T>) => HTMLElement;
+}
+
+export interface CurioSharedUtilBarUI {
+	createRow: typeof createCompactUtilRow;
+	createSearch: typeof createCompactUtilSearch;
+	createButton: typeof createCompactUtilButton;
+	createMenuButton: typeof createCompactUtilMenuButton;
+	openMenu: typeof openCompactUtilMenu;
+}
+
+export interface CurioSharedVisualsUI {
+	renderIconPicker: typeof renderLucideIconPicker;
+	renderVisualStylePicker: (
+		opts: Omit<VisualStylePickerOptions, 'app' | 'spaceIndex' | 'mediaFolder' | 'themeMode'> & {
+			app?: App;
+			spaceIndex?: SpaceIndex;
+			mediaFolder?: string;
+			themeMode?: ThemeMode;
+		},
+	) => void;
+	renderValueVisualsEditor: (
+		opts: Omit<ValueVisualsEditorOptions, 'app' | 'spaceIndex' | 'mediaFolder' | 'themeMode'> & {
+			app?: App;
+			spaceIndex?: SpaceIndex;
+			mediaFolder?: string;
+			themeMode?: ThemeMode;
+		},
+	) => void;
+	renderStyledBadge: (
+		parent: HTMLElement,
+		opts: Omit<StyledBadgeOptions, 'app' | 'spaceIndex'> & { app?: App; spaceIndex?: SpaceIndex },
+	) => HTMLElement;
+}
+
+export interface CurioSharedMediaUI {
+	resolveImageSrc: (raw: unknown) => string | null;
+	openImageUploader: (onUploaded: (vaultPath: string) => void | Promise<void>) => void;
+}
+
+function createAddonSettingsSectionHead(
+	parent: HTMLElement,
+	title: string,
+	desc?: string,
+): { head: HTMLElement; right: HTMLElement } {
+	const head = parent.createDiv('bc-trakt-sec-head');
+	const left = head.createDiv('bc-trakt-sec-head-l');
+	left.createDiv({ text: title, cls: 'bc-trakt-sec-title' });
+	if (desc) {
+		left.createDiv({ text: desc, cls: 'bc-trakt-sec-desc' });
+	}
+	const right = head.createDiv('bc-trakt-sec-head-r');
+	return { head, right };
+}
+
+function createAddonSettingsGroup(
+	parent: HTMLElement,
+	opts?: { padded?: boolean; cls?: string },
+): HTMLElement {
+	const classes = ['bc-trakt-group'];
+	if (opts?.padded) classes.push('bc-trakt-group-pad');
+	if (opts?.cls) classes.push(opts.cls);
+	return parent.createDiv(classes.join(' '));
+}
+
+function createAddonSettingsRow(opts: CurioSettingsRowOptions): CurioSettingsRowHandle {
+	const { parent, icon, activeIcon = false, title, desc, anchor, withSubpanel = false, disabled = false } = opts;
+	const root = withSubpanel ? parent.createDiv('bc-trakt-row-wrap') : parent;
+	const row = root.createDiv('bc-trakt-row');
+	if (disabled) (withSubpanel ? root : row).classList.add('is-disabled');
+	if (anchor) {
+		(withSubpanel ? root : row).dataset.setAnchor = anchor;
+	}
+
+	const left = row.createDiv('bc-trakt-row-l');
+	const iconTile = left.createSpan('bc-trakt-icon-tile');
+	iconTile.dataset.active = String(activeIcon);
+	createIcon(iconTile, icon, 15);
+
+	const copy = left.createDiv('bc-trakt-row-copy');
+	const titleEl = copy.createDiv({ text: title, cls: 'bc-trakt-row-title' });
+	if (desc) {
+		copy.createDiv({ text: desc, cls: 'bc-trakt-row-desc' });
+	}
+
+	const ctrl = row.createDiv('bc-trakt-row-ctrl');
+	const subpanel = withSubpanel ? root.createDiv('bc-trakt-subpanel') : null;
+
+	return {
+		root: withSubpanel ? root : row,
+		row,
+		iconTile,
+		copy,
+		titleEl,
+		ctrl,
+		subpanel,
+	};
+}
+
+function createAddonSettingsSubTabs<T extends string = string>(
+	opts: CurioSettingsSubTabsOptions<T>,
+): HTMLElement {
+	const bar = opts.parent.createDiv(opts.cls ? `bc-space-utabs ${opts.cls}` : 'bc-space-utabs');
+	for (const tab of opts.tabs) {
+		const btn = bar.createEl('button', { type: 'button', cls: 'bc-space-utab' });
+		btn.dataset.active = String(opts.activeId === tab.id);
+		btn.createSpan({ text: tab.label });
+		if (tab.count) {
+			btn.createSpan({ text: tab.count, cls: 'bc-space-utab-cnt bc-mono' });
+		}
+		btn.onclick = () => {
+			if (opts.activeId === tab.id) return;
+			opts.onChange(tab.id);
+		};
+	}
+	return bar;
+}
 
 export interface CurioThemeSnapshot {
 	mode: ResolvedThemeMode;
@@ -52,6 +228,19 @@ export interface CurioSharedUI {
 	renderPaginationBar: typeof renderPaginationBar;
 	attachBatchLoader: typeof attachBatchLoader;
 	getListPaginationConfig: () => { mode: 'scroll' | 'pagination'; pageSize: number };
+	renderCoverStudioOverlays: (mediaEl: HTMLElement, rec: VaultRecord, space: SpaceConfig) => void;
+	// Curio Public Addon API v2 Tier 1
+	renderPageHeroBand: typeof renderPageHeroBand;
+	utilBar: CurioSharedUtilBarUI;
+	renderKpiStrip: typeof renderKpiStrip;
+	renderCallout: typeof renderCallout;
+	renderEmptyState: typeof renderEmptyState;
+	settings: CurioSharedSettingsUI;
+	visuals: CurioSharedVisualsUI;
+	media: CurioSharedMediaUI;
+	createModal: typeof createEditorialModal;
+	createVirtualList: typeof createVirtualList;
+	renderVirtualPosterGrid: typeof renderVirtualPosterGrid;
 }
 
 export interface CurioAddonSettingsContext {
@@ -285,7 +474,26 @@ class CurioExtensionRegistry {
 	private openStatsTabHandler: (spaceId: string, dashboardTabId?: string) => void = () => {};
 	private collectionViewRenderer: (opts: SharedCollectionViewOptions) => () => void = () => () => {};
 	private listPaginationGetter: () => { mode: 'scroll' | 'pagination'; pageSize: number } = () => ({ mode: 'scroll', pageSize: 48 });
+	private coverOverlaysRenderer: (mediaEl: HTMLElement, rec: VaultRecord, space: SpaceConfig) => void = () => {};
+	private hostApp: App | undefined = undefined;
+	private hostSpaceIndex: SpaceIndex | undefined = undefined;
+	private mediaFolderGetter: () => string | undefined = () => undefined;
 	private inspectedFile: TFile | null = null;
+
+	private resolveHostImageSrc(raw: unknown): string | null {
+		if (this.hostSpaceIndex) return this.hostSpaceIndex.resolveImageSrc(raw);
+		if (typeof raw !== 'string') return null;
+		const s = raw.trim();
+		if (!s) return null;
+		if (/^https?:\/\//i.test(s) || /^data:image\/(png|jpe?g|webp|gif|avif);/i.test(s)) return s;
+		if (!this.hostApp || /^data:/i.test(s)) return null;
+		const wikiMatch = s.match(/^\[\[(.*?)(?:\]\]|\|)/);
+		const target = wikiMatch ? wikiMatch[1].trim() : s;
+		if (!/\.(jpg|jpeg|png|webp|gif|svg|avif)$/i.test(target)) return null;
+		const file = this.hostApp.metadataCache.getFirstLinkpathDest(target, '')
+			?? this.hostApp.vault.getAbstractFileByPath(target);
+		return file instanceof TFile ? this.hostApp.vault.getResourcePath(file) : null;
+	}
 
 	readonly sharedUI: CurioSharedUI = {
 		createDropdown: createEditorialDropdown,
@@ -301,9 +509,67 @@ class CurioExtensionRegistry {
 		renderPaginationBar,
 		attachBatchLoader,
 		getListPaginationConfig: () => this.listPaginationGetter(),
+		renderCoverStudioOverlays: (mediaEl, rec, space) => this.coverOverlaysRenderer(mediaEl, rec, space),
+		renderPageHeroBand,
+		utilBar: {
+			createRow: createCompactUtilRow,
+			createSearch: createCompactUtilSearch,
+			createButton: createCompactUtilButton,
+			createMenuButton: createCompactUtilMenuButton,
+			openMenu: openCompactUtilMenu,
+		},
+		renderKpiStrip,
+		renderCallout,
+		renderEmptyState,
+		settings: {
+			createSectionHead: createAddonSettingsSectionHead,
+			createGroup: createAddonSettingsGroup,
+			createRow: createAddonSettingsRow,
+			createSubTabs: createAddonSettingsSubTabs,
+		},
+		visuals: {
+			renderIconPicker: renderLucideIconPicker,
+			renderVisualStylePicker: (opts) => renderVisualStylePicker({
+				...opts,
+				app: opts.app ?? this.hostApp,
+				spaceIndex: opts.spaceIndex ?? this.hostSpaceIndex,
+				mediaFolder: opts.mediaFolder ?? this.mediaFolderGetter(),
+				themeMode: opts.themeMode ?? this.themeGetter().mode,
+			}),
+			renderValueVisualsEditor: (opts) => renderValueVisualsEditor({
+				...opts,
+				app: opts.app ?? this.hostApp,
+				spaceIndex: opts.spaceIndex ?? this.hostSpaceIndex,
+				mediaFolder: opts.mediaFolder ?? this.mediaFolderGetter(),
+				themeMode: opts.themeMode ?? this.themeGetter().mode,
+			}),
+			renderStyledBadge: (parent, opts) => renderStyledBadge(parent, {
+				...opts,
+				app: opts.app ?? this.hostApp,
+				spaceIndex: opts.spaceIndex ?? this.hostSpaceIndex,
+			}),
+		},
+		media: {
+			resolveImageSrc: (raw) => this.resolveHostImageSrc(raw),
+			openImageUploader: (onUploaded) => {
+				if (!this.hostApp) return;
+				openVaultMediaUpload({
+					app: this.hostApp,
+					mediaFolder: this.mediaFolderGetter(),
+					prefix: 'addon-logo',
+					onUploaded,
+				});
+			},
+		},
+		createModal: createEditorialModal,
+		createVirtualList,
+		renderVirtualPosterGrid,
 	};
 
 	configureHost(opts: {
+		app?: App;
+		spaceIndex?: SpaceIndex;
+		getMediaFolder?: () => string | undefined;
 		getTheme: () => CurioThemeSnapshot;
 		getAddonConfig: (addonId: string) => AddonUserConfig | undefined;
 		openAddonView: (addonViewId: string, params?: Record<string, string>, drilldownFilter?: DrilldownFilter | null) => void;
@@ -311,13 +577,18 @@ class CurioExtensionRegistry {
 		openStatsTab?: (spaceId: string, dashboardTabId?: string) => void;
 		renderCollectionView: (opts: SharedCollectionViewOptions) => () => void;
 		getListPaginationConfig?: () => { mode: 'scroll' | 'pagination'; pageSize: number };
+		renderCoverStudioOverlays?: (mediaEl: HTMLElement, rec: VaultRecord, space: SpaceConfig) => void;
 	}): void {
+		if (opts.app !== undefined) this.hostApp = opts.app;
+		if (opts.spaceIndex !== undefined) this.hostSpaceIndex = opts.spaceIndex;
+		if (opts.getMediaFolder) this.mediaFolderGetter = opts.getMediaFolder;
 		this.themeGetter = opts.getTheme;
 		this.addonConfigGetter = opts.getAddonConfig;
 		this.openAddonHandler = opts.openAddonView;
 		this.openAddonSettingsHandler = opts.openAddonSettings;
 		if (opts.getListPaginationConfig) this.listPaginationGetter = opts.getListPaginationConfig;
 		if (opts.openStatsTab) this.openStatsTabHandler = opts.openStatsTab;
+		if (opts.renderCoverStudioOverlays) this.coverOverlaysRenderer = opts.renderCoverStudioOverlays;
 		this.collectionViewRenderer = opts.renderCollectionView;
 	}
 
@@ -640,6 +911,9 @@ class CurioExtensionRegistry {
 	clearAll(): void {
 		this.inspectedFile = null;
 		this.activeSelectionProvider = null;
+		this.hostApp = undefined;
+		this.hostSpaceIndex = undefined;
+		this.mediaFolderGetter = () => undefined;
 		this.addons.clear();
 		this.spaceViews.clear();
 		this.topBarActions.clear();

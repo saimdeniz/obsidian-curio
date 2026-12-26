@@ -1,5 +1,6 @@
 import type { PropertyDescriptor, SpaceConfig } from '../../types';
 import { createEditorialDropdown, createEditorialToggle, createIcon } from '../../ui/primitives';
+import { createTraktRow, createTraktSectionHead } from '../SettingsRenderer';
 import { buildTypedPropertyOptions } from './SpacePropertyOptions';
 import { t } from '../../i18n';
 
@@ -33,41 +34,74 @@ function migrateAwardCategoryKey(space: SpaceConfig, oldName: string, newName: s
 }
 
 /**
- * Space Settings Sub-Tab: Zero-Hardcoded Awards Studio.
- * Lets each Space define its own eligibility Date property, Main Spotlight category title
- * (e.g. Overall Winner / Book of the Year / Album of the Year), and up to 12 custom sub-categories.
+ * Space Settings Sub-Tab: Trakt-style Minimal Editorial Awards Studio.
+ * 1) Top Configuration Card: Enable toggle (gold trophy badge), Eligibility Date, Main Spotlight Award (+ live gold preview pill).
+ * 2) Custom Categories Studio: Full-width responsive 2-column grid of inline-editable category cards (up to 12) + add footer bar.
  */
 export function renderSpaceAwardsSubTab(params: SpaceAwardsSubTabParams): void {
-	const { cardBody, activeSpace, schema, mkSubLabel, rerender, onSave } = params;
+	const { cardBody, activeSpace, schema, rerender, onSave } = params;
+	cardBody.classList.add('bc-aw-set-host');
+	cardBody.dataset.setAnchor = 'sp-awards';
+
 	const cats = ensureAwardCategories(activeSpace);
+	const isEnabled = activeSpace.features.awardsEnabled !== false;
+	const currentYear = new Date().getFullYear();
 	const awardDateOpts = buildTypedPropertyOptions(schema, 'date', {
 		includeFileProps: true,
 		currentValue: activeSpace.features.awardsDateField,
 	});
 
-	// 1. Enable Toggle + Eligibility Date Property
-	const genBlock = cardBody.createDiv('bc-set-block');
-	const enRow = genBlock.createDiv('bc-set-row-box');
-	const enLeft = enRow.createDiv();
-	enLeft.createDiv({ text: t('nav_awards'), cls: 'bc-set-row-title' });
-	enLeft.createDiv({ text: t('set_enable_awards_desc'), cls: 'bc-set-row-desc' });
+	// ── 1. Top Configuration Card ───────────────────────────────────────────
+	createTraktSectionHead(cardBody, t('nav_awards'));
+	const configGroup = cardBody.createDiv('bc-trakt-group bc-aw-set-config');
+
+	const enableRow = createTraktRow({
+		parent: configGroup,
+		icon: 'trophy',
+		activeIcon: isEnabled,
+		title: t('nav_awards'),
+		desc: t('set_enable_awards_desc'),
+		anchor: 'aw-enable',
+	});
+	enableRow.iconTile.classList.add('bc-aw-set-gold-tile');
+
+	const depRows = configGroup.createDiv('bc-aw-set-dep-rows');
+	depRows.dataset.disabled = String(!isEnabled);
+	if (!isEnabled) depRows.setAttribute('aria-disabled', 'true');
+
+	// Studio wrapper created early so the toggle immediately dims both sections smoothly
+	const studioWrap = cardBody.createDiv('bc-aw-set-studio');
+	studioWrap.dataset.disabled = String(!isEnabled);
+	if (!isEnabled) studioWrap.setAttribute('aria-disabled', 'true');
+
 	createEditorialToggle({
-		parent: enRow,
-		checked: activeSpace.features.awardsEnabled !== false,
+		parent: enableRow.ctrl,
+		checked: isEnabled,
 		onChange: async (on) => {
 			activeSpace.features.awardsEnabled = on;
+			enableRow.iconTile.dataset.active = String(on);
+			depRows.dataset.disabled = String(!on);
+			studioWrap.dataset.disabled = String(!on);
 			await onSave(true);
 			rerender();
 		},
 	});
 
-	const dateCol = genBlock.createDiv();
-	mkSubLabel(dateCol, t('aw_date_field'));
-	createEditorialDropdown({
-		parent: dateCol,
-		fullWidth: true,
+	// Row 2: Eligibility Date Property
+	const dateRow = createTraktRow({
+		parent: depRows,
+		icon: 'calendar',
+		activeIcon: isEnabled && Boolean(activeSpace.features.awardsDateField || activeSpace.roles.primaryDate),
+		title: t('aw_date_field'),
+		desc: t('prof_hero_date_field'),
+		anchor: 'aw-date',
+	});
+	const dateDropdown = createEditorialDropdown({
+		parent: dateRow.ctrl,
+		align: 'right',
+		minWidth: '196px',
 		mono: true,
-		searchable: true,
+		searchable: awardDateOpts.length > 6,
 		value: activeSpace.features.awardsDateField ?? '',
 		options: [
 			{
@@ -80,104 +114,242 @@ export function renderSpaceAwardsSubTab(params: SpaceAwardsSubTabParams): void {
 		],
 		onChange: async (val) => {
 			activeSpace.features.awardsDateField = val || undefined;
+			dateRow.iconTile.dataset.active = String(isEnabled && Boolean(val || activeSpace.roles.primaryDate));
 			await onSave(false);
 		},
 	});
+	dateDropdown.button.disabled = !isEnabled;
 
-	// 2. Main Spotlight Award Title (Category #0 — works for any domain!)
-	const mainBlock = cardBody.createDiv('bc-set-block');
-	mkSubLabel(mainBlock, t('aw_main_spotlight').toUpperCase());
-	const mainIn = mainBlock.createEl('input', {
+	// Row 3: Main Spotlight Award (Category #0 + live subtle gold preview pill)
+	const mainRow = createTraktRow({
+		parent: depRows,
+		icon: 'award',
+		activeIcon: isEnabled,
+		title: t('aw_main_spotlight'),
+		desc: t('aw_best_of', { year: currentYear }),
+		anchor: 'aw-spotlight',
+	});
+	mainRow.iconTile.classList.add('bc-aw-set-gold-tile');
+	mainRow.ctrl.classList.add('bc-aw-set-spotlight-ctrl');
+
+	const initialMain = cats[0] ?? t('aw_overall_winner');
+	const mainIn = mainRow.ctrl.createEl('input', {
 		type: 'text',
-		cls: 'bc-input bc-w-full',
+		cls: 'bc-input bc-aw-set-spotlight-in',
 		placeholder: t('aw_overall_winner'),
-		value: cats[0] ?? t('aw_overall_winner'),
+		value: initialMain,
+		attr: { 'aria-label': t('aw_main_spotlight') },
+	});
+	mainIn.disabled = !isEnabled;
+
+	const previewPill = mainRow.ctrl.createSpan('bc-aw-set-spotlight-pill');
+	createIcon(previewPill, 'trophy', 13, 'bc-aw-set-spotlight-pill-ico');
+	const previewText = previewPill.createSpan({
+		text: initialMain,
+		cls: 'bc-aw-set-spotlight-pill-txt',
+	});
+
+	mainIn.addEventListener('input', () => {
+		previewText.setText(mainIn.value.trim() || t('aw_overall_winner'));
+	});
+	mainIn.addEventListener('keydown', (e) => {
+		if (e.key === 'Enter') {
+			e.preventDefault();
+			mainIn.blur();
+		} else if (e.key === 'Escape') {
+			const cur = cats[0] ?? t('aw_overall_winner');
+			mainIn.value = cur;
+			previewText.setText(cur);
+			mainIn.blur();
+		}
 	});
 	mainIn.addEventListener('change', () => {
 		const prev = cats[0] ?? 'Overall Winner';
 		const next = mainIn.value.trim() || t('aw_overall_winner');
+		mainIn.value = next;
+		previewText.setText(next);
 		if (next === prev) return;
 		migrateAwardCategoryKey(activeSpace, prev, next);
 		cats[0] = next;
 		void onSave(true);
 	});
 
-	// 3. Custom Sub-Categories (up to 12, rename / reorder / delete / add)
-	const subBlock = cardBody.createDiv('bc-set-block');
-	const subHead = subBlock.createDiv('bc-set-sec-lbl');
-	subHead.createSpan({ text: t('aw_custom_cats').toUpperCase() });
-	subHead.createSpan({ text: `${Math.max(0, cats.length - 1)} / ${MAX_AWARD_SUBCATEGORIES}` });
-
-	const list = subBlock.createDiv('bc-cs-map-list');
+	// ── 2. Custom Categories Studio (up to 12, responsive 2-col grid) ───────
 	const subCats = cats.slice(1);
-	if (!subCats.length) {
-		list.createDiv({ text: t('aw_cat_name_ph'), cls: 'bc-set-row-desc' });
-	}
-	subCats.forEach((catName, idx) => {
-		const realIdx = idx + 1;
-		const row = list.createDiv('bc-cs-map-row');
-		row.createSpan({ text: `#${realIdx}`, cls: 'bc-mono bc-set-row-desc' });
+	const subCount = subCats.length;
+	const isFull = subCount >= MAX_AWARD_SUBCATEGORIES;
 
-		const inp = row.createEl('input', {
-			type: 'text',
-			cls: 'bc-input bc-u-flex-grow',
-			value: catName,
+	const { right: secRight } = createTraktSectionHead(
+		studioWrap,
+		t('aw_custom_cats'),
+		t('aw_your_pick_for', { cat: t('aw_best_of', { year: currentYear }) }),
+	);
+
+	const countCluster = secRight.createDiv('bc-aw-set-count-cluster');
+	const meter = countCluster.createEl('progress', {
+		cls: 'bc-aw-set-meter',
+		attr: {
+			max: String(MAX_AWARD_SUBCATEGORIES),
+			value: String(Math.min(subCount, MAX_AWARD_SUBCATEGORIES)),
+			'aria-label': `${subCount} / ${MAX_AWARD_SUBCATEGORIES}`,
+		},
+	});
+	meter.dataset.full = String(isFull);
+
+	const countPill = countCluster.createSpan({
+		text: `${subCount} / ${MAX_AWARD_SUBCATEGORIES}`,
+		cls: 'bc-aw-set-count-pill bc-mono',
+	});
+	countPill.dataset.full = String(isFull);
+
+	const catsCard = studioWrap.createDiv('bc-trakt-group bc-aw-set-cats-card');
+	const grid = catsCard.createDiv('bc-aw-set-grid');
+
+	if (!subCats.length) {
+		const empty = grid.createDiv('bc-aw-set-empty');
+		createIcon(empty, 'award', 15, 'bc-aw-set-empty-ico');
+		empty.createSpan({ text: t('aw_cat_name_ph'), cls: 'bc-aw-set-empty-txt' });
+	}
+
+	subCats.forEach((initialName, idx) => {
+		const realIdx = idx + 1;
+		let currentName = initialName;
+		const card = grid.createDiv('bc-aw-set-cat-card');
+
+		const rank = card.createSpan({
+			text: `#${String(realIdx).padStart(2, '0')}`,
+			cls: 'bc-aw-set-rank bc-mono',
 		});
+		rank.setAttribute('aria-hidden', 'true');
+
+		const inp = card.createEl('input', {
+			type: 'text',
+			cls: 'bc-aw-set-cat-in',
+			value: currentName,
+			attr: { 'aria-label': `${t('aw_custom_cats')} #${realIdx}` },
+		});
+		inp.disabled = !isEnabled;
+
+		inp.addEventListener('keydown', (e) => {
+			if (e.key === 'Enter') {
+				e.preventDefault();
+				inp.blur();
+			} else if (e.key === 'Escape') {
+				inp.value = currentName;
+				inp.blur();
+			}
+		});
+
 		inp.addEventListener('change', () => {
 			const clean = inp.value.trim();
-			if (!clean || clean === catName) { inp.value = catName; return; }
-			migrateAwardCategoryKey(activeSpace, catName, clean);
+			const isDup = cats.some(
+				(c, i) => i !== realIdx && c.trim().toLowerCase() === clean.toLowerCase(),
+			);
+			if (!clean || clean === currentName || isDup) {
+				inp.value = currentName;
+				return;
+			}
+			migrateAwardCategoryKey(activeSpace, currentName, clean);
 			cats[realIdx] = clean;
+			currentName = clean;
 			void onSave(true);
 		});
 
-		const upBtn = row.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-btn-icon', attr: { 'aria-label': t('edit_move_up') } });
-		createIcon(upBtn, 'arrow-up', 12);
-		upBtn.disabled = realIdx <= 1;
-		upBtn.onclick = async () => {
-			if (realIdx <= 1) return;
+		const acts = card.createDiv('bc-aw-set-cat-acts');
+
+		const upBtn = acts.createEl('button', {
+			type: 'button',
+			cls: 'bc-aw-set-act-btn',
+			attr: { 'aria-label': t('edit_move_up') },
+		});
+		createIcon(upBtn, 'arrow-up', 13);
+		upBtn.disabled = !isEnabled || realIdx <= 1;
+		upBtn.onclick = () => {
+			if (!isEnabled || realIdx <= 1) return;
 			[cats[realIdx - 1], cats[realIdx]] = [cats[realIdx], cats[realIdx - 1]];
-			await onSave(true);
-			rerender();
+			void (async () => {
+				await onSave(true);
+				rerender();
+			})();
 		};
 
-		const dnBtn = row.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-btn-icon', attr: { 'aria-label': t('edit_move_down') } });
-		createIcon(dnBtn, 'arrow-down', 12);
-		dnBtn.disabled = realIdx >= cats.length - 1;
-		dnBtn.onclick = async () => {
-			if (realIdx >= cats.length - 1) return;
+		const dnBtn = acts.createEl('button', {
+			type: 'button',
+			cls: 'bc-aw-set-act-btn',
+			attr: { 'aria-label': t('edit_move_down') },
+		});
+		createIcon(dnBtn, 'arrow-down', 13);
+		dnBtn.disabled = !isEnabled || realIdx >= cats.length - 1;
+		dnBtn.onclick = () => {
+			if (!isEnabled || realIdx >= cats.length - 1) return;
 			[cats[realIdx + 1], cats[realIdx]] = [cats[realIdx], cats[realIdx + 1]];
-			await onSave(true);
-			rerender();
+			void (async () => {
+				await onSave(true);
+				rerender();
+			})();
 		};
 
-		const delBtn = row.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-btn-danger bc-btn-icon', attr: { 'aria-label': t('remove_widget') } });
-		createIcon(delBtn, 'x', 12);
-		delBtn.onclick = async () => {
+		const delBtn = acts.createEl('button', {
+			type: 'button',
+			cls: 'bc-aw-set-act-btn is-danger',
+			attr: { 'aria-label': t('remove_btn') },
+		});
+		createIcon(delBtn, 'x', 13);
+		delBtn.disabled = !isEnabled;
+		delBtn.onclick = () => {
+			if (!isEnabled) return;
 			cats.splice(realIdx, 1);
-			await onSave(true);
-			rerender();
+			void (async () => {
+				await onSave(true);
+				rerender();
+			})();
 		};
 	});
 
-	if (subCats.length < MAX_AWARD_SUBCATEGORIES) {
-		const addRow = subBlock.createDiv('bc-cs-map-add');
-		const addIn = addRow.createEl('input', {
+	if (!isFull) {
+		const addBar = catsCard.createDiv('bc-aw-set-add-bar');
+		const inWrap = addBar.createDiv('bc-aw-set-add-in-wrap');
+		createIcon(inWrap, 'plus', 14, 'bc-aw-set-add-ico');
+
+		const addIn = inWrap.createEl('input', {
 			type: 'text',
-			cls: 'bc-input bc-u-flex-grow',
+			cls: 'bc-input bc-aw-set-add-in',
 			placeholder: t('aw_cat_name_ph'),
+			attr: { 'aria-label': t('aw_cat_name_ph') },
 		});
-		const addBtn = addRow.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-accent bc-mono' });
-		createIcon(addBtn, 'plus', 12);
-		addBtn.createSpan({ text: t('aw_add_cat') });
+		addIn.disabled = !isEnabled;
+
+		const addBtn = addBar.createEl('button', {
+			type: 'button',
+			cls: 'bc-btn bc-btn-accent bc-aw-set-add-btn',
+		});
+		createIcon(addBtn, 'plus', 13);
+		addBtn.createSpan({ text: t('add_btn') });
+		addBtn.disabled = !isEnabled;
+
 		const commitAdd = async () => {
+			if (!isEnabled) return;
 			const clean = addIn.value.trim();
-			if (!clean || cats.includes(clean) || cats.length > MAX_AWARD_SUBCATEGORIES) return;
+			if (!clean) {
+				addIn.focus();
+				return;
+			}
+			const isDup = cats.some((c) => c.trim().toLowerCase() === clean.toLowerCase());
+			if (isDup || cats.length > MAX_AWARD_SUBCATEGORIES) {
+				addIn.select();
+				return;
+			}
 			cats.push(clean);
 			await onSave(true);
 			rerender();
 		};
-		addBtn.onclick = () => void commitAdd();
-		addIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') void commitAdd(); });
+
+		addBtn.onclick = () => { void commitAdd(); };
+		addIn.addEventListener('keydown', (e) => {
+			if (e.key === 'Enter') {
+				e.preventDefault();
+				void commitAdd();
+			}
+		});
 	}
 }

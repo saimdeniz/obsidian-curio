@@ -133,7 +133,7 @@ export function renderInspectorReadoutsSection(params: InspectorReadoutsParams):
 
 	const sec = body.createDiv('bc-insp-readouts-sec');
 	const head = sec.createDiv('bc-insp-sec-head');
-	head.style.marginBottom = pinned.length > 0 ? '6px' : '0';
+	head.classList.toggle('bc-mb-6', pinned.length > 0);
 
 	const titleEl = head.createSpan({ text: t('insp_pinned_readouts'), cls: 'bc-mono' });
 	titleEl.classList.add('bc-s-117');

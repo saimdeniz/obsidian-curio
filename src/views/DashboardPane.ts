@@ -26,10 +26,11 @@ import {
 	applyStatsBandColor,
 	autoBandWidgets,
 	computeBalancedDisplaySpans,
+	createStatsUnifiedHeader,
 	groupWidgetsBySections,
 	openCreateSectionPopover,
 	renderStatsHeroBand,
-	renderStatsPeriodSelector,
+	renderStatsOverviewHeroBand,
 	renderStatsSectionHeader,
 } from './dashboard/StatsSectionBands';
 import {
@@ -335,19 +336,21 @@ export class DashboardPane {
 			subRight.createSpan({ text: srcSummary, cls: 'bc-subbar-meta' });
 		}
 
-		// Dedicated Tab Body Host so live Tab Filter changes update widgets in place WITHOUT closing open popovers!
-		const tabStripHost = container.createDiv();
-		const bodyHost = container.createDiv();
+		// Unified Stats Header Panel: shares one tonal surface for tabs + period/metrics hero,
+		// while keeping tabsHost mounted so live Tab Filter changes update in place without closing popovers.
+		const { tabsHost, heroHost } = createStatsUnifiedHeader(container);
+		const bodyHost = container.createDiv('bc-stats-body');
 
 		const renderTabBody = () => {
 			records = computeTabRecords();
 			const prevPeriod = computePreviousPeriod();
 			heroSubEl?.setText(t('notes_count', { count: records.length }));
+			heroHost.empty();
 			bodyHost.empty();
 
 			// ── Centered WeTrakr Stats Hero Band (Period Picker Popover + Customizable Insight Pill) ──
 			renderStatsHeroBand({
-				parent: bodyHost,
+				parent: heroHost,
 				settings,
 				spaceIndex,
 				space,
@@ -448,9 +451,9 @@ export class DashboardPane {
 			}
 		};
 
-		// ── Seamless Merged Stats Tab Strip (`Overview | Main | Sales`) ───
+		// ── Seamless Unified Stats Tab Strip (`Overview | Main | Sales`) ───
 		renderDashboardTabBar({
-			parent: tabStripHost,
+			parent: tabsHost,
 			space,
 			tabs,
 			activeTab,
@@ -622,13 +625,14 @@ export class DashboardPane {
 			doneBtn.onclick = () => this.cb.onToggleEdit(false);
 		}
 
-		// Keep the unified `Overview | Main | Sales` tab strip right below the hero band
+		// Unified Stats Header Panel: `Overview | Main | Sales` tabs + Cross-Space Period & Summary Metrics
+		const { tabsHost, heroHost } = createStatsUnifiedHeader(container, true);
 		const activeSpace = settings.spaces.find(s => s.id === settings.activeSpaceId) ?? settings.spaces[0];
 		if (activeSpace) {
 			const tabs = ensureDashboardTabs(activeSpace, t('dtab_default_name'));
 			const activeTab = getActiveDashboardTab(activeSpace, t('dtab_default_name'));
 			renderDashboardTabBar({
-				parent: container,
+				parent: tabsHost,
 				space: activeSpace,
 				tabs,
 				activeTab,
@@ -645,13 +649,10 @@ export class DashboardPane {
 			});
 		}
 
-		// Centered WeTrakr-style Period Selector for Cross-Space Overview (`All Time | Months | Years`)
-		const ovHeroBand = container.createEl('section', { cls: 'bc-stats-hero-band bc-stats-hero-band-ov bc-fullbleed-band' });
-		renderStatsPeriodSelector({
-			parent: ovHeroBand,
+		renderStatsOverviewHeroBand({
+			parent: heroHost,
 			settings,
 			spaceIndex,
-			spaces: settings.spaces,
 			onTimeChanged: this.cb.onTimeChanged,
 			onSave: this.cb.onSave,
 		});

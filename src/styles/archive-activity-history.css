@@ -5,6 +5,25 @@
 	gap: 10px;
 }
 
+.bc-act-hero-controls {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-act-hero-controls {
+	width: 100%;
+	justify-content: space-between;
+}
+
+.bc-diary-year-slot {
+	display: contents;
+}
+
+.bc-diary-year-slot:empty {
+	display: none;
+}
+
 .bc-act-yr-num {
 	font-size: 30px;
 	font-weight: 800;
@@ -405,56 +424,155 @@
 	color: var(--bc-ink);
 }
 
-/* ── Unified History Stats Heatmap + WeTrakr Month Strip & Vertical Day Rail ── */
+/* ── Unified History Hero Band Parity + Editorial Desktop Heatmap Card ── */
+.curio-studio:not([data-ui-mode="mobile"]):not(.bc-mobile-mode) .bc-diary-container > .bc-page-band {
+	padding-top: 18px;
+	padding-bottom: 18px;
+	min-height: 80px;
+	box-sizing: border-box;
+}
+
+.curio-studio:not([data-ui-mode="mobile"]):not(.bc-mobile-mode) .bc-diary-container > .bc-diary-subbar.bc-action-band {
+	padding-top: 9px;
+	padding-bottom: 9px;
+	min-height: 53px;
+	margin-top: -14px;
+	margin-bottom: 0;
+}
+
+.curio-studio:not([data-ui-mode="mobile"]):not(.bc-mobile-mode) .bc-diary-container > .bc-diary-hm-host.bc-stats-band {
+	padding-top: 16px;
+	padding-bottom: 18px;
+	border-top: none;
+}
+
+.curio-studio:not([data-ui-mode="mobile"]):not(.bc-mobile-mode) .bc-diary-container > .bc-diary-hm-host.bc-stats-band.is-collapsed {
+	padding-top: 10px;
+	padding-bottom: 10px;
+	gap: 0;
+}
+
 .bc-diary-hm-card {
 	position: relative;
-	isolation: isolate;
-	padding-top: 20px;
-	padding-bottom: 24px;
-	margin-top: -16px;
-	margin-bottom: 14px;
-	border: none;
-	border-radius: 0;
-	background: transparent;
+	width: 100%;
+	padding: 16px 20px;
+	margin: 0;
+	border: 1px solid var(--bc-border);
+	border-radius: var(--bc-radius-lg, 12px);
+	background: var(--bc-surface);
 	display: flex;
 	flex-direction: column;
 	gap: 12px;
+	transition: border-color 0.14s ease, background-color 0.14s ease;
 }
 
-.bc-diary-hm-card::before {
-	content: '';
-	position: absolute;
-	inset: -24px 0 -48px 0;
-	z-index: -1;
-	pointer-events: none;
-	background: radial-gradient(ellipse 76% 64% at 50% 42%, rgba(99, 102, 241, 0.18), transparent 72%);
+.curio-root[data-mode="light"]:not([data-ambient-scope="full"]):not([data-ui-mode="mobile"]):not(.bc-mobile-mode) .bc-diary-hm-card {
+	background: var(--bc-surface-elevated);
+}
+
+.bc-diary-hm-card.is-collapsed {
+	padding: 8px 16px;
+	border-radius: var(--bc-radius-md, 10px);
+	gap: 0;
+}
+
+.bc-diary-hm-card .bc-heat-wrap {
+	width: 100%;
+	margin: 0;
+}
+
+.bc-diary-hm-card .bc-heat-inner {
+	width: 100%;
+	padding: 2px 0;
+}
+
+.bc-diary-hm-card .bc-heat-cell {
+	border-radius: 2.5px;
+}
+
+.curio-studio[data-ambient-scope="full"] .bc-diary-hm-card .bc-heat-cell[data-lvl="0"],
+.curio-studio[data-ambient-scope="full"] .bc-diary-hm-leg-sq[data-lvl="0"] {
+	background: color-mix(in srgb, var(--bc-ink) 8%, transparent);
+}
+
+.curio-studio:not([data-ui-mode="mobile"]):not(.bc-mobile-mode) .bc-diary-hm-card .bc-heat-footer {
+	margin-top: 0;
+	padding-top: 8px;
+	height: auto;
+	border-top: 1px solid var(--bc-border);
 }
 
 .bc-diary-hm-head {
 	display: grid;
 	grid-template-columns: 1fr auto 1fr;
 	align-items: center;
-	gap: 10px;
+	gap: 12px;
+}
+
+.bc-diary-hm-card.is-collapsed .bc-diary-hm-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
 }
 
 .bc-diary-hm-head-l {
 	display: flex;
 	align-items: center;
 	gap: 6px;
+	min-width: 0;
+}
+
+.curio-root:not([data-ui-mode="mobile"]):not(.bc-mobile-mode) .bc-diary-hm-stepper button.bc-heat-yr-btn {
+	width: 26px;
+	height: 26px;
+	min-height: 26px;
+	border: 1px solid var(--bc-border);
+	border-radius: var(--bc-radius-sm, 5px);
+	background: var(--bc-surface-subtle);
+	color: var(--bc-ink-muted);
+	transition: border-color 0.14s ease, color 0.14s ease, background-color 0.14s ease;
+}
+
+.curio-root:not([data-ui-mode="mobile"]):not(.bc-mobile-mode) .bc-diary-hm-stepper button.bc-heat-yr-btn:hover:not(:disabled) {
+	border-color: var(--bc-border-strong);
+	background: var(--bc-surface-hover);
+	color: var(--bc-ink);
+}
+
+.curio-root:not([data-ui-mode="mobile"]):not(.bc-mobile-mode) .bc-diary-hm-stepper .bc-dropdown > button.bc-btn {
+	height: 26px;
+	min-height: 26px;
+	padding: 0 9px;
+	border: 1px solid var(--bc-border);
+	border-radius: var(--bc-radius-sm, 5px);
+	background: var(--bc-surface-subtle);
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--bc-ink);
+}
+
+.curio-root:not([data-ui-mode="mobile"]):not(.bc-mobile-mode) .bc-diary-hm-stepper .bc-dropdown > button.bc-btn:hover {
+	border-color: var(--bc-border-strong);
+	background: var(--bc-surface-hover);
 }
 
 .bc-diary-hm-stat {
 	font-size: 11px;
 	color: var(--bc-ink-muted);
-	margin-left: 6px;
+	margin-left: 4px;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 .bc-diary-hm-mid {
 	text-align: center;
+	line-height: 1.2;
 }
 
 .bc-diary-hm-mid-title {
-	font-size: 13px;
+	font-size: 13.5px;
 	font-weight: 700;
 	color: var(--bc-ink);
 }
@@ -462,6 +580,7 @@
 .bc-diary-hm-mid-sub {
 	font-size: 10.5px;
 	color: var(--bc-ink-faint);
+	margin-top: 2px;
 }
 
 .curio-root.curio-root button.bc-diary-hm-toggle {
@@ -469,8 +588,10 @@
 	height: 26px;
 	min-height: 26px;
 	padding: 0 9px;
+	border-radius: var(--bc-radius-sm, 5px);
 	font-size: 11px;
 	gap: 5px;
+	flex-shrink: 0;
 }
 
 .bc-diary-hm-mo-strip {
@@ -479,17 +600,40 @@
 	gap: 5px;
 }
 
+.curio-studio:not([data-ui-mode="mobile"]):not(.bc-mobile-mode) .bc-diary-hm-mo-strip {
+	padding-left: 26px;
+}
+
+@container curio (max-width: 720px) {
+	.curio-studio:not([data-ui-mode="mobile"]):not(.bc-mobile-mode) .bc-diary-hm-mo-strip {
+		padding-left: 0;
+	}
+}
+
 .curio-root.curio-root button.bc-diary-hm-mo-pill {
 	height: 26px;
 	min-height: 26px;
 	padding: 0 4px;
 	border: 1px solid var(--bc-border);
-	border-radius: 3px;
+	border-radius: var(--bc-radius-sm, 5px);
 	background: var(--bc-surface-subtle);
 	color: var(--bc-ink-muted);
 	font-size: 10.5px;
 	cursor: pointer;
 	box-shadow: none;
+	transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease, opacity 0.14s ease;
+}
+
+.curio-root.curio-root button.bc-diary-hm-mo-pill:not([data-active='true']):hover {
+	border-color: var(--bc-border-strong);
+	background: var(--bc-surface-hover);
+	color: var(--bc-ink);
+	opacity: 1;
+}
+
+.curio-studio[data-ambient-scope="full"]:not([data-ui-mode="mobile"]):not(.bc-mobile-mode) button.bc-diary-hm-mo-pill:not([data-active='true']):not(:hover) {
+	background: color-mix(in srgb, var(--bc-ink) 6%, transparent);
+	border-color: var(--bc-glass-border, var(--bc-border));
 }
 
 .curio-root.curio-root button.bc-diary-hm-mo-pill[data-empty='true'] {
@@ -508,7 +652,7 @@
 	display: inline-block;
 	width: 10px;
 	height: 10px;
-	border-radius: 1px;
+	border-radius: 2px;
 }
 
 /* WeTrakr Vertical Day Rail for History Poster View */

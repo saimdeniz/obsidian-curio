@@ -10,6 +10,7 @@ import type {
 	VaultRecord,
 } from '../types';
 import type { SpaceIndex } from './SpaceIndex';
+import { hslToHex } from './ColorEngine';
 import { FormulaEngine } from './FormulaEngine';
 import { toFiniteNumber } from './DateUtils';
 import { HEX_COLOR_RE, safeStr, stripWikilinkSyntax } from './utils';
@@ -162,6 +163,13 @@ export function resolveCoverLogo(
 
 const HEX_RE = HEX_COLOR_RE;
 
+export const TRANSPARENT_COLOR = 'transparent';
+
+/** Returns true when a badge color is explicitly set to literal `'transparent'`. */
+export function isTransparentColor(color: string | undefined | null): boolean {
+	return typeof color === 'string' && color.trim().toLowerCase() === TRANSPARENT_COLOR;
+}
+
 export const FILLABLE_LUCIDE_ICONS = new Set([
 	'heart', 'star', 'bookmark', 'flame', 'zap', 'flag', 'pin',
 	'bell', 'trophy', 'crown', 'award', 'gem', 'thumbs-up', 'shield', 'circle',
@@ -195,16 +203,17 @@ export function resolveStripeBrand(
 	studio: CoverStudioConfig | undefined,
 	spaceIndex: SpaceIndex,
 	property?: string,
-): { color: string; ink: string; logo: ResolvedCoverLogo | null; short: string } {
+): { color: string; ink: string; logo: ResolvedCoverLogo | null; short: string; transparent?: boolean } {
 	const logo = resolveCoverLogo(rawVal, studio, spaceIndex, property);
 	const lower = rawVal.trim().toLowerCase();
 	const scoped = getValueStyle(studio, property, rawVal);
 	const customColor = scoped?.color ?? studio?.valueColors?.[lower];
-	const validCustom = customColor && HEX_RE.test(customColor) ? customColor : null;
+	const transparent = isTransparentColor(customColor);
+	const validCustom = !transparent && customColor && HEX_RE.test(customColor) ? customColor : null;
 
 	if (logo?.kind === 'badge') {
 		const color = validCustom ?? logo.def.color;
-		return { color, ink: contrastInkForHex(color), logo, short: logo.def.abbr };
+		return { color, ink: contrastInkForHex(color), logo, short: logo.def.abbr, ...(transparent ? { transparent: true } : {}) };
 	}
 	if (validCustom) {
 		return { color: validCustom, ink: contrastInkForHex(validCustom), logo, short: rawVal.slice(0, 4).toUpperCase() };
@@ -214,14 +223,14 @@ export function resolveStripeBrand(
 	);
 	if (matchedBuiltin) {
 		const color = matchedBuiltin.color;
-		return { color, ink: contrastInkForHex(color), logo, short: matchedBuiltin.abbr };
+		return { color, ink: contrastInkForHex(color), logo, short: matchedBuiltin.abbr, ...(transparent ? { transparent: true } : {}) };
 	}
 	// Deterministic muted editorial color fallback from string hash
 	const PALETTE = ['#3b5998', '#2c6e49', '#8a3b4f', '#5a4a78', '#8c5a2b', '#2f6670', '#6b4c3b'];
 	let h = 0;
 	for (let i = 0; i < rawVal.length; i++) h = (h * 31 + rawVal.charCodeAt(i)) | 0;
 	const color = PALETTE[Math.abs(h) % PALETTE.length];
-	return { color, ink: contrastInkForHex(color), logo, short: rawVal.slice(0, 4).toUpperCase() };
+	return { color, ink: contrastInkForHex(color), logo, short: rawVal.slice(0, 4).toUpperCase(), ...(transparent ? { transparent: true } : {}) };
 }
 
 export interface ComputedCoverProgress {
@@ -449,35 +458,6 @@ function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
 	return [h * 360, s, l];
 }
 
-function hslToHex(hDeg: number, s: number, l: number): string {
-	const h = (((hDeg % 360) + 360) % 360) / 360;
-	const sc = Math.max(0, Math.min(1, s));
-	const lc = Math.max(0, Math.min(1, l));
-	const hue2rgb = (p: number, q: number, t: number): number => {
-		let tt = t;
-		if (tt < 0) tt += 1;
-		if (tt > 1) tt -= 1;
-		if (tt < 1 / 6) return p + (q - p) * 6 * tt;
-		if (tt < 1 / 2) return q;
-		if (tt < 2 / 3) return p + (q - p) * (2 / 3 - tt) * 6;
-		return p;
-	};
-	let r: number;
-	let g: number;
-	let b: number;
-	if (sc === 0) {
-		r = g = b = lc;
-	} else {
-		const q = lc < 0.5 ? lc * (1 + sc) : lc + sc - lc * sc;
-		const p = 2 * lc - q;
-		r = hue2rgb(p, q, h + 1 / 3);
-		g = hue2rgb(p, q, h);
-		b = hue2rgb(p, q, h - 1 / 3);
-	}
-	const toHex = (n: number) => Math.round(n * 255).toString(16).padStart(2, '0');
-	return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
-}
-
 /**
  * Normalizes a cover-sampled RGB average into a cohesive, readable editorial cloth tone
  * (avoids near-black mud, washed-out white, or neon spikes while preserving true cover hue).
@@ -487,7 +467,7 @@ export function normalizeCoverSampledHex(r: number, g: number, b: number): strin
 	// Low-chroma (grayscale) covers stay tasteful slate/charcoal; chromatic covers stay vibrant yet matte
 	const targetS = s < 0.08 ? Math.min(0.14, s + 0.04) : Math.max(0.22, Math.min(0.54, s * 0.88));
 	const targetL = Math.max(0.24, Math.min(0.47, l * 0.82 + 0.08));
-	return hslToHex(h, targetS, targetL);
+	return hslToHex(h, targetS * 100, targetL * 100);
 }
 
 /**
@@ -505,7 +485,7 @@ export function varyHexLightness(hex: string, seed: string, maxLightnessDelta = 
 	const hShift = (((hash >>> 8) % 9) - 4) * 1.1; // -4.4deg .. +4.4deg
 	const nextL = Math.max(0.20, Math.min(0.64, l + lFactor * maxLightnessDelta));
 	const nextS = s < 0.08 ? s : Math.max(0.16, Math.min(0.76, s + lFactor * 0.04));
-	return hslToHex(h + hShift, nextS, nextL);
+	return hslToHex(h + hShift, nextS * 100, nextL * 100);
 }
 
 export interface ResolveSpineColorInput {

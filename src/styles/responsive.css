@@ -99,7 +99,6 @@
 	.bc-aw-dir-grid-2,
 	.bc-act-top-split,
 	.bc-act-row2,
-	.bc-spaces-layout,
 	.bc-field-grid-2,
 	.bc-cs-slot-grid,
 	.bc-wt-tile-grid.is-cols-2 {
@@ -130,14 +129,6 @@
 	.bc-ytd-strip {
 		grid-template-columns: repeat(4, minmax(0, 1fr));
 	}
-
-	.bc-cs-map-add {
-		flex-wrap: wrap;
-	}
-
-	.bc-cs-map-add input:first-child {
-		width: 100%;
-	}
 }
 
 @container curio (max-width: 520px) {
@@ -148,12 +139,6 @@
 
 	.bc-u-toolbar-search {
 		width: 112px;
-	}
-
-	.bc-cs-global-row {
-		flex-direction: column;
-		align-items: flex-start;
-		gap: 6px;
 	}
 }
 

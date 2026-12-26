@@ -18,6 +18,8 @@ export interface VirtualListOptions {
 	overscanAfter?: number;
 	/** Optional CSS class added to the stage container. */
 	stageClass?: string;
+	/** Optional CSS custom properties applied to the stage BEFORE the initial synchronous render pass. */
+	stageVars?: Record<string, string>;
 	/** Optional scroll container override (defaults to closest `.bc-workspace, .modal-content` once connected). */
 	scrollContainer?: HTMLElement | null;
 }
@@ -57,7 +59,10 @@ export function computeVirtualRange(
 	if (count <= 0) return { start: 0, end: -1 };
 
 	const totalHeight = offsets[count];
-	const minY = Math.max(0, viewTop - overscanBefore);
+	const minY = Math.min(
+		Math.max(0, totalHeight - Math.max(1, viewHeight) - overscanBefore),
+		Math.max(0, viewTop - overscanBefore),
+	);
 	const maxY = Math.min(totalHeight, Math.max(minY, viewTop + Math.max(1, viewHeight) + overscanAfter));
 
 	// Binary search for first row whose bottom (`offsets[i + 1]`) > minY
@@ -135,6 +140,11 @@ export function createVirtualList(opts: VirtualListOptions): VirtualListHandle {
 	const explicitScroller = opts.scrollContainer !== undefined;
 
 	const stage = parent.createDiv(`bc-virt-stage${stageClass ? ` ${stageClass}` : ''}`);
+	if (opts.stageVars) {
+		for (const [k, v] of Object.entries(opts.stageVars)) {
+			stage.style.setProperty(k, v);
+		}
+	}
 	const topSpacer = stage.createDiv('bc-virt-spacer');
 	const itemsHost = stage.createDiv('bc-virt-items');
 	const bottomSpacer = stage.createDiv('bc-virt-spacer');
@@ -148,6 +158,7 @@ export function createVirtualList(opts: VirtualListOptions): VirtualListHandle {
 	const mounted = new Map<string, { idx: number; el: HTMLElement }>();
 	let lastStart = 0;
 	let lastEnd = -1;
+	let lastScrollTop = 0;
 	let scrollRaf: number | null = null;
 	let mountRaf: number | null = null;
 	let settleRaf: number | null = null;
@@ -191,10 +202,22 @@ export function createVirtualList(opts: VirtualListOptions): VirtualListHandle {
 		bindScrollTarget(scroller ?? win);
 	};
 
-	const renderWindow = (pass = 0) => {
+	const renderWindow = (
+		pass = 0,
+		prevScrollingUp = false,
+		forceCheck = false,
+		remeasureMounted = false,
+	) => {
 		if (destroyed) return;
 		ensureScrollBound();
 		if (!isStageVisible()) return;
+
+		const curScrollTop = scroller ? scroller.scrollTop : (win.scrollY || 0);
+		let scrollingUp = prevScrollingUp;
+		if (pass === 0) {
+			scrollingUp = curScrollTop < lastScrollTop;
+			lastScrollTop = curScrollTop;
+		}
 
 		if (!rows.length) {
 			itemsHost.empty();
@@ -234,7 +257,18 @@ export function createVirtualList(opts: VirtualListOptions): VirtualListHandle {
 			&& lastChildRect.bottom < viewportBottom + Math.min(240, overscanAfter),
 		);
 
-		if (!needsBottomFill && start === lastStart && end === lastEnd && mounted.size === (end - start + 1)) {
+		if (needsBottomFill || pass > 0) {
+			end = Math.min(rows.length - 1, Math.max(initialEnd, lastEnd));
+		}
+
+		if (
+			!forceCheck
+			&& !remeasureMounted
+			&& !needsBottomFill
+			&& start === lastStart
+			&& end === lastEnd
+			&& mounted.size === (end - start + 1)
+		) {
 			updateSpacers(start, end);
 			return;
 		}
@@ -299,13 +333,14 @@ export function createVirtualList(opts: VirtualListOptions): VirtualListHandle {
 		lastEnd = end;
 		updateSpacers(start, end);
 
-		// Measure ALL currently mounted unmeasured rows & propagate learned group heights to unmeasured peers
+		// Measure mounted rows & propagate learned group heights to unmeasured peers
 		let heightsChanged = false;
 		let aboveDelta = 0;
 		const newlyLearnedGroups = new Map<string, number>();
+		const groupSamples = new Map<string, number[]>();
 
 		for (const entry of mounted.values()) {
-			if (measured[entry.idx]) continue;
+			if (!remeasureMounted && measured[entry.idx]) continue;
 			const realH = entry.el.offsetHeight;
 			if (realH > 0) {
 				measured[entry.idx] = 1;
@@ -318,16 +353,27 @@ export function createVirtualList(opts: VirtualListOptions): VirtualListHandle {
 					heightsChanged = true;
 				}
 				const grp = rows[entry.idx]?.heightGroup;
-				if (grp && !learnedGroupHeight.has(grp)) {
-					learnedGroupHeight.set(grp, realH);
-					newlyLearnedGroups.set(grp, realH);
+				if (grp && (remeasureMounted || !learnedGroupHeight.has(grp))) {
+					const arr = groupSamples.get(grp);
+					if (arr) arr.push(realH);
+					else groupSamples.set(grp, [realH]);
 				}
 			}
 		}
 
+		for (const [grp, samples] of groupSamples) {
+			samples.sort((a, b) => a - b);
+			const representative = samples[samples.length >> 1];
+			const prevLearned = learnedGroupHeight.get(grp);
+			if (prevLearned === undefined || Math.abs(representative - prevLearned) >= 2) {
+				learnedGroupHeight.set(grp, representative);
+				newlyLearnedGroups.set(grp, representative);
+			}
+		}
+
 		if (newlyLearnedGroups.size > 0) {
-			for (let j = 0; j < rows.length; j++) {
-				if (measured[j]) continue;
+			for (let j = start; j < rows.length; j++) {
+				if (measured[j] || offsets[j + 1] <= viewTop) continue;
 				const grp = rows[j].heightGroup;
 				if (!grp) continue;
 				const learned = newlyLearnedGroups.get(grp);
@@ -341,16 +387,17 @@ export function createVirtualList(opts: VirtualListOptions): VirtualListHandle {
 		if (heightsChanged) {
 			offsets = buildPrefixOffsets(heights);
 			updateSpacers(start, end);
-			if (aboveDelta !== 0 && scroller && scroller.scrollTop > 0) {
-				scroller.scrollTop += aboveDelta;
+			if (scrollingUp && aboveDelta !== 0 && scroller && scroller.scrollTop > 0) {
+				scroller.scrollTop = Math.max(0, scroller.scrollTop + aboveDelta);
+				lastScrollTop = scroller.scrollTop;
 			}
 		}
 
 		// Final physical coverage check: if the rendered bottom is still above viewport + buffer, fill immediately
-		if (pass < 3 && end < rows.length - 1) {
+		if (pass < 4 && end < rows.length - 1) {
 			const postRect = itemsHost.lastElementChild?.getBoundingClientRect();
 			if (postRect && postRect.bottom < viewportBottom + Math.min(240, overscanAfter)) {
-				renderWindow(pass + 1);
+				renderWindow(pass + 1, scrollingUp, true, false);
 			}
 		}
 	};
@@ -418,17 +465,16 @@ export function createVirtualList(opts: VirtualListOptions): VirtualListHandle {
 					scroller.scrollTop = Math.round(prevScrollRatio * nextTotal);
 				}
 			}
+			lastScrollTop = scroller ? scroller.scrollTop : (win.scrollY || 0);
 			renderWindow();
 		},
 		refresh: () => {
 			if (destroyed) return;
-			lastStart = 0;
-			lastEnd = -1;
-			renderWindow();
+			renderWindow(0, false, true, true);
 			if (settleRaf !== null) win.cancelAnimationFrame(settleRaf);
 			settleRaf = win.requestAnimationFrame(() => {
 				settleRaf = null;
-				if (!destroyed && stage.isConnected) renderWindow();
+				if (!destroyed && stage.isConnected) renderWindow(0, false, true, true);
 			});
 		},
 		disconnect: () => {

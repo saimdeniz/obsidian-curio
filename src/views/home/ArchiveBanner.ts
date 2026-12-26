@@ -1,5 +1,6 @@
 import type { CurioSettings, SpaceConfig, StudioViewMode } from '../../types';
 import { DEFAULT_PROFILE } from '../../types';
+import type { ResolvedUiMode } from '../../core/UiMode';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { curioExtensions, type CurioSpaceViewExtension } from '../../core/ExtensionRegistry';
 import {
@@ -9,7 +10,7 @@ import {
 	resolveSeasonDecor,
 } from '../../core/SeasonalDecor';
 import { attachListDragReorder, closePopoverForHost, createAnchoredPopover, createIcon } from '../../ui/primitives';
-import { appendBannerSticker } from './BannerSticker';
+import { appendBannerSticker, applyBannerStickerVars } from './BannerSticker';
 import { t } from '../../i18n';
 
 export interface PersistentBannerSyncParams {
@@ -18,6 +19,7 @@ export interface PersistentBannerSyncParams {
 	spaceIndex: SpaceIndex;
 	activeView: StudioViewMode;
 	activeAddonViewId?: string | null;
+	uiMode?: ResolvedUiMode;
 	editMode?: boolean;
 	onSaveSticker?: () => void | Promise<void>;
 	onReorderProfileTabs?: (nextOrder: StudioViewMode[]) => void | Promise<void>;
@@ -63,6 +65,7 @@ const DEFAULT_PROFILE_TABS: readonly StudioViewMode[] = [
 export class PersistentArchiveBanner {
 	private hostEl: HTMLElement;
 	private bannerEl: HTMLElement | null = null;
+	private stickerEl: HTMLElement | null = null;
 	private avatarWrapEl: HTMLElement | null = null;
 	private avatarEl: HTMLElement | null = null;
 	private nameEl: HTMLElement | null = null;
@@ -115,6 +118,12 @@ export class PersistentArchiveBanner {
 		const recordCount = records.length;
 
 		const isAddonMode = activeView === 'addon';
+		this.hostEl.dataset.addonMode = String(isAddonMode);
+		if (params.uiMode) {
+			this.hostEl.dataset.uiMode = params.uiMode;
+		} else {
+			delete this.hostEl.dataset.uiMode;
+		}
 		let activeAddonId = '';
 		let activeAddonName = '';
 		let addonGroupViews: CurioSpaceViewExtension[] = [];
@@ -197,6 +206,12 @@ export class PersistentArchiveBanner {
 				this.nameEl.classList.toggle('is-lg', isExpanded);
 				this.nameEl.classList.toggle('is-sm', !isExpanded);
 			}
+			const activeSticker = settings.profile?.bannerSticker ?? profile.bannerSticker;
+			if (this.stickerEl && activeSticker?.enabled) {
+				const stickerMode = isExpanded ? 'profile' : 'slim';
+				this.stickerEl.dataset.viewMode = stickerMode;
+				applyBannerStickerVars(this.stickerEl, activeSticker, 1, stickerMode);
+			}
 
 			if (shouldSnap) {
 				// Force synchronous layout so subsequent scrollTop restoration uses final banner height
@@ -235,6 +250,7 @@ export class PersistentArchiveBanner {
 	): void {
 		this.hostEl.empty();
 		this.bannerEl = null;
+		this.stickerEl = null;
 		this.avatarWrapEl = null;
 		this.avatarEl = null;
 		this.nameEl = null;
@@ -273,7 +289,7 @@ export class PersistentArchiveBanner {
 				hasCustomSticker,
 			);
 
-			appendBannerSticker(
+			this.stickerEl = appendBannerSticker(
 				banner,
 				activeSticker,
 				spaceIndex,
@@ -282,6 +298,7 @@ export class PersistentArchiveBanner {
 						onCommit: () => this.onSaveSticker(),
 					}
 					: undefined,
+				isExpanded ? 'profile' : 'slim',
 			);
 
 			const inner = banner.createDiv('bc-profile-banner-inner');

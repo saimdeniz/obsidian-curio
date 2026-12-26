@@ -414,10 +414,6 @@
 	gap: 2px;
 }
 
-.bc-aw-pick-list {
-	max-height: 240px;
-}
-
 /* ── Shared Backloggd-Inspired 6-Column Visual Poster Picker Modal ── */
 .bc-rec-picker-backdrop {
 	position: fixed;

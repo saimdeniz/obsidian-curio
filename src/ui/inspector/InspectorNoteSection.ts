@@ -190,7 +190,7 @@ export function renderInspectorNoteSection(params: InspectorNoteSectionParams): 
 						const propKey = space.features.notesProperty.trim();
 						if (trimmed) rec.fields[propKey] = trimmed;
 						else delete rec.fields[propKey];
-						spaceIndex.invalidate(space.id);
+						spaceIndex.invalidateFile(file);
 					}
 					setEditing(false);
 					new Notice(t('notes_saved_notice'), 1400);

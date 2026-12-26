@@ -11,6 +11,7 @@ import {
 	createAnchoredPopover,
 	createEditorialDropdown,
 	createEditorialSegmented,
+	createEditorialToggle,
 } from '../../ui/primitives';
 import { t } from '../../i18n';
 import { collectDistinctPropValues, getEffectiveRuleMode } from './HomeHelpers';
@@ -335,4 +336,58 @@ export function openSpaceBlockConfigurePopover(params: {
 	};
 
 	renderDynamicFields();
+}
+
+/**
+ * Anchored Studio Popover for configuring the Home Dashboard YTD Tempo Strip
+ * (visibility toggle + date property selector) without cluttering the Edit Mode bar.
+ */
+export function openYtdConfigPopover(params: {
+	anchor: HTMLElement;
+	space: SpaceConfig;
+	primaryDateKey?: string;
+	dateProps: PropertyDescriptor[];
+	onSaveAndRerender: () => Promise<void>;
+}): void {
+	const { anchor, space, primaryDateKey, dateProps, onSaveAndRerender } = params;
+	if (closePopoverForHost(anchor)) return;
+	const { el: pop, close } = createAnchoredPopover({ host: anchor, align: 'right', width: '256px' });
+	const body = pop.createDiv('bc-ytd-pop');
+
+	const ytdEnabled = space.homeShowYtd !== false;
+	const toggleRow = body.createDiv('bc-ytd-pop-row');
+	toggleRow.createSpan({ text: t('edit_block_ytd'), cls: 'bc-ytd-pop-lbl' });
+	createEditorialToggle({
+		parent: toggleRow,
+		checked: ytdEnabled,
+		onChange: async (on) => {
+			space.homeShowYtd = on;
+			close();
+			await onSaveAndRerender();
+		},
+	});
+
+	if (dateProps.length > 0) {
+		const fieldWrap = body.createDiv(`bc-ytd-pop-field${ytdEnabled ? '' : ' is-disabled'}`);
+		fieldWrap.createDiv({ text: t('cal_date_field'), cls: 'bc-cal-side-lbl bc-mono' });
+		const autoLabel = primaryDateKey
+			? t('ov_date_auto', { field: primaryDateKey })
+			: t('ov_date_auto_none');
+		createEditorialDropdown({
+			parent: fieldWrap,
+			fullWidth: true,
+			mono: true,
+			align: 'right',
+			value: space.homeYtdDateField ?? '',
+			options: [
+				{ value: '', label: autoLabel },
+				...dateProps.map(p => ({ value: p.key, label: p.key })),
+			],
+			onChange: async (val) => {
+				space.homeYtdDateField = val || undefined;
+				close();
+				await onSaveAndRerender();
+			},
+		});
+	}
 }

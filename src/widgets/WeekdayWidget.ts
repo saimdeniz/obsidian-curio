@@ -3,10 +3,8 @@ import { bindChartTooltip } from '../ui/primitives';
 import { formatLocaleNumber, t, tList } from '../i18n';
 import type { WidgetRenderContext } from './MetricWidgets';
 import { renderWidgetSummaryStrip, shouldShowSummary } from './SummaryStrip';
-import { intensityBarColor, renderHorizontalBars, type ChartDatum } from './ChartPrimitives';
+import { intensityBarColor, renderHorizontalBars, STACK_VARS, type ChartDatum } from './ChartPrimitives';
 import { renderEditorialDonut } from './EditorialDonut';
-
-const STACK_VARS = ['--bc-s2', '--bc-s3', '--bc-s4', '--bc-s5', '--bc-s1'] as const;
 
 /** 11. Weekday Pattern (Mon–Sun) + Optional Stack By toggle */
 export function renderWeekdayWidget(ctx: WidgetRenderContext): number {
@@ -118,7 +116,7 @@ export function renderWeekdayWidget(ctx: WidgetRenderContext): number {
 					seg.classList.add('bc-w-full');
 					seg.style.height = `${Math.max(4, Math.round((sv / max) * 100))}%`;
 					seg.style.background = `var(${STACK_VARS[sIdx % STACK_VARS.length]})`;
-					seg.style.cursor = canDrill ? 'pointer' : 'default';
+					seg.classList.add(canDrill ? 'bc-cursor-pointer' : 'bc-cursor-default');
 					if (onDrillRules && config.stackByField) {
 						seg.onclick = () => onDrillRules({
 							rules: [
@@ -140,7 +138,7 @@ export function renderWeekdayWidget(ctx: WidgetRenderContext): number {
 				});
 			} else {
 				const canClickDay = total > 0 && canDrill;
-				col.style.cursor = canClickDay ? 'pointer' : 'default';
+				col.classList.add(canClickDay ? 'bc-cursor-pointer' : 'bc-cursor-default');
 				if (total > 0) {
 					const bar = stackWrap.createDiv('bc-hist-bar');
 					bar.style.height = `${Math.max(5, Math.round((total / max) * 100))}%`;

@@ -19,9 +19,17 @@ interface DocListenerRecord {
 	onScroll: (e: Event) => void;
 }
 
+export type PopoverLifecycleEvent = 'open' | 'close';
+export type PopoverLifecycleListener = (
+	event: PopoverLifecycleEvent,
+	el: HTMLElement,
+	host: HTMLElement,
+) => void;
+
 const popoverStack: PopoverEntry[] = [];
 const docListeners = new Map<Document, DocListenerRecord>();
 const drainedListeners = new Set<() => void>();
+const lifecycleListeners = new Set<PopoverLifecycleListener>();
 
 export function hasOpenPopovers(root?: HTMLElement | null): boolean {
 	if (popoverStack.length === 0) return false;
@@ -32,6 +40,18 @@ export function hasOpenPopovers(root?: HTMLElement | null): boolean {
 export function onPopoversDrained(cb: () => void): () => void {
 	drainedListeners.add(cb);
 	return () => { drainedListeners.delete(cb); };
+}
+
+export function registerPopoverLifecycleListener(cb: PopoverLifecycleListener): () => void {
+	lifecycleListeners.add(cb);
+	return () => { lifecycleListeners.delete(cb); };
+}
+
+function notifyPopoverLifecycle(event: PopoverLifecycleEvent, el: HTMLElement, host: HTMLElement): void {
+	if (lifecycleListeners.size === 0) return;
+	for (const cb of [...lifecycleListeners]) {
+		try { cb(event, el, host); } catch { /* isolate lifecycle listener failure */ }
+	}
 }
 
 function notifyPopoversDrained(): void {
@@ -288,10 +308,12 @@ export function createAnchoredPopover(params: {
 		el.remove();
 		releaseDocListeners(doc);
 		onClose?.();
+		notifyPopoverLifecycle('close', el, host);
 		notifyPopoversDrained();
 	};
 
 	retainDocListeners(doc);
 	popoverStack.push({ el, host, doc, key, close });
+	notifyPopoverLifecycle('open', el, host);
 	return { el, close };
 }

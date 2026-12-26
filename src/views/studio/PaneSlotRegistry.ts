@@ -1,4 +1,5 @@
 import type { CurioSettings, DrilldownFilter, StudioViewMode } from '../../types';
+import type { ResolvedUiMode } from '../../core/UiMode';
 
 export interface PaneSlot {
 	el: HTMLElement;
@@ -17,6 +18,7 @@ export interface PaneCacheKeyParams {
 	activeAddonViewId?: string | null;
 	addonViewParams?: Record<string, string>;
 	addonDrilldownFilter?: DrilldownFilter | null;
+	uiMode?: ResolvedUiMode;
 }
 
 /**
@@ -25,27 +27,28 @@ export interface PaneCacheKeyParams {
 export function computePaneCacheKey(params: PaneCacheKeyParams): string {
 	const {
 		settings: s, view, statsOverviewMode, editMode, dataVersion, spaceIndexVersion, drilldownFilter,
-		activeAddonViewId, addonViewParams, addonDrilldownFilter,
+		activeAddonViewId, addonViewParams, addonDrilldownFilter, uiMode,
 	} = params;
+	const mode = uiMode ?? 'desktop';
 	const ver = `${dataVersion}:${spaceIndexVersion ?? 0}`;
 	if (view === 'dashboard') {
 		const sp = s.spaces.find(x => x.id === s.activeSpaceId);
-		return `${s.locale}|${s.activeSpaceId}|${statsOverviewMode}|${sp?.activeDashboardTabId ?? ''}|${s.activeTimeScope}|${s.activeYear}|${s.activeMonth}|${editMode}|${ver}`;
+		return `${mode}|${s.locale}|${s.activeSpaceId}|${statsOverviewMode}|${sp?.activeDashboardTabId ?? ''}|${s.activeTimeScope}|${s.activeYear}|${s.activeMonth}|${editMode}|${ver}`;
 	}
 	if (view === 'home' || view === 'profile') {
-		return `${s.locale}|${s.activeSpaceId}|${editMode}|${ver}`;
+		return `${mode}|${s.locale}|${s.activeSpaceId}|${editMode}|${ver}`;
 	}
 	if (view === 'records') {
 		const sp = s.spaces.find(x => x.id === s.activeSpaceId);
-		return `${s.locale}|${s.activeSpaceId}|${sp?.activeBaseViewId ?? ''}|${s.listNavigationMode ?? 'scroll'}|${s.listPageSize ?? 48}|${JSON.stringify(drilldownFilter)}|${ver}`;
+		return `${mode}|${s.locale}|${s.activeSpaceId}|${sp?.activeBaseViewId ?? ''}|${s.listNavigationMode ?? 'scroll'}|${s.listPageSize ?? 48}|${JSON.stringify(drilldownFilter)}|${ver}`;
 	}
 	if (view === 'diary' || view === 'notes' || view === 'tags' || view === 'collection' || view === 'ratings' || view === 'lists') {
-		return `${s.locale}|${s.activeSpaceId}|${s.listNavigationMode ?? 'scroll'}|${s.listPageSize ?? 48}|${ver}`;
+		return `${mode}|${s.locale}|${s.activeSpaceId}|${s.listNavigationMode ?? 'scroll'}|${s.listPageSize ?? 48}|${ver}`;
 	}
 	if (view === 'addon') {
-		return `${s.locale}|${s.activeSpaceId}|${activeAddonViewId ?? ''}|${s.listNavigationMode ?? 'scroll'}|${s.listPageSize ?? 48}|${JSON.stringify(addonViewParams ?? null)}|${JSON.stringify(addonDrilldownFilter ?? null)}|${ver}`;
+		return `${mode}|${s.locale}|${s.activeSpaceId}|${activeAddonViewId ?? ''}|${s.listNavigationMode ?? 'scroll'}|${s.listPageSize ?? 48}|${JSON.stringify(addonViewParams ?? null)}|${JSON.stringify(addonDrilldownFilter ?? null)}|${ver}`;
 	}
-	return `${s.locale}|${s.activeSpaceId}|${ver}`;
+	return `${mode}|${s.locale}|${s.activeSpaceId}|${ver}`;
 }
 
 export interface ActivatePaneSlotParams {
@@ -118,7 +121,9 @@ export class PaneSlotRegistry {
 
 	/**
 	 * Activates `targetView`, reusing its cached DOM if `expectedKey` matches,
-	 * or rendering into a detached slot and swapping it cleanly into `workspace`.
+	 * or attaching a fresh slot into `workspace` before rendering into it so
+	 * panes can resolve connected ancestors (such as `.curio-studio[data-ui-mode]`)
+	 * during initial render.
 	 * Returns `true` when the pane was re-rendered, or `false` on a cache hit.
 	 */
 	activateAndRender(params: ActivatePaneSlotParams): boolean {
@@ -164,10 +169,12 @@ export class PaneSlotRegistry {
 		freshEl.className = 'bc-pane-slot';
 		freshEl.dataset.active = 'true';
 
-		renderInto(freshEl);
-
 		slot.el.replaceWith(freshEl);
 		slot.el = freshEl;
+		slot.cacheKey = '';
+
+		renderInto(freshEl);
+
 		slot.cacheKey = expectedKey;
 		slot.scrollTop = keepScroll;
 		this.savedScrolls.set(targetView, keepScroll);

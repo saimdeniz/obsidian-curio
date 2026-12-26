@@ -13,8 +13,10 @@ import {
 	resolveStripeBrand,
 } from '../../core/CoverStudio';
 import { extractCoverDominantColor, getCachedCoverColor } from '../../core/CoverColorExtractor';
+import { isRecordFavorite } from '../../core/FavoritesUtils';
 import { renderCoverStudioOverlays } from '../../ui/CoverStudioRenderer';
 import { createEditorialSegmented, createIcon } from '../../ui/primitives';
+import { normalizeShelfMaterial, normalizeShelfSpineFinish } from '../../views/records/ShelfRenderer';
 import { t } from '../../i18n';
 
 export type CoverPreviewMode = 'card' | 'books' | 'spine' | 'box';
@@ -50,7 +52,9 @@ function firstValStr(raw: unknown): string {
  * Sticky 0ms WYSIWYG Live Preview panel for Cover & Shelf settings
  * (Card | Books | Spines | Box modes, S/M/L card width toggle, real Space sample cycling).
  */
-export function renderCoverPreviewPanel(params: CoverPreviewPanelParams): { redraw: () => void } {
+export function renderCoverPreviewPanel(
+	params: CoverPreviewPanelParams,
+): { redraw: () => void; setMode: (mode: CoverPreviewMode) => void } {
 	const { parent, activeSpace, studio, spaceIndex, baseRecords, propByKey, state } = params;
 
 	const samplePoolForProp = (prop: string): string[] => {
@@ -196,8 +200,37 @@ export function renderCoverPreviewPanel(params: CoverPreviewPanelParams): { redr
 		prevCaption.setText(stripeSample ? `${mainTitle} · ${stripeSample}` : mainTitle);
 
 		if (state.previewMode === 'books' || state.previewMode === 'spine') {
-			const shelfWrap = prevStage.createDiv('bc-cs-prev-spines');
-			const samples = sampleShelfRecords(4);
+			const material = normalizeShelfMaterial(studio.shelf?.material);
+			const spineFinish = normalizeShelfSpineFinish(studio.shelf?.spineFinish);
+			const leanEndBook = Boolean(studio.shelf?.leanEndBook);
+			const shelfGlow = Boolean(studio.shelf?.shelfGlow);
+			const faceOutFavorites = Boolean(studio.shelf?.faceOutFavorites);
+
+			const shelfUnit = prevStage.createDiv('bc-cs-prev-shelf');
+			shelfUnit.dataset.shelfMat = material;
+			if (state.previewMode === 'books') {
+				shelfUnit.dataset.shelfFin = spineFinish;
+			}
+			if (shelfGlow) shelfUnit.classList.add('is-shelf-glow');
+			if (state.previewMode === 'books' && leanEndBook) shelfUnit.classList.add('is-shelf-lean');
+
+			const shelfWrap = shelfUnit.createDiv('bc-cs-prev-spines');
+			const showPreviewFaceOut = state.previewMode === 'books' && faceOutFavorites;
+			const samples = sampleShelfRecords(showPreviewFaceOut ? 3 : 4);
+
+			// If Face-Out Favorites is active, prefer a real favorited cover (or any cover) for slot 0
+			if (showPreviewFaceOut && samples.length > 0 && !samples[0].coverSrc) {
+				const imgProp = activeSpace.roles.coverImage || '';
+				if (imgProp) {
+					const favWithCover = baseRecords.find(r => isRecordFavorite(activeSpace, r) && r.fields[imgProp]);
+					const anyWithCover = favWithCover ?? baseRecords.find(r => Boolean(r.fields[imgProp]));
+					const resolvedSrc = anyWithCover ? spaceIndex.resolveImageSrc(anyWithCover.fields[imgProp]) : null;
+					if (anyWithCover && resolvedSrc) {
+						samples[0] = { title: anyWithCover.title, rec: anyWithCover, coverSrc: resolvedSrc };
+					}
+				}
+			}
+
 			for (let i = 0; i < samples.length; i++) {
 				const sample = samples[i];
 				const sVal = stripeProp
@@ -223,9 +256,21 @@ export function renderCoverPreviewPanel(params: CoverPreviewPanelParams): { redr
 					coverColor,
 				});
 
-				if (state.previewMode === 'books') {
-					const bSpine = shelfWrap.createDiv('bc-cs-prev-book-el');
-					const hPx = 194 + ((i * 7 + state.sampleCycle * 3) % 4) * 6;
+				if (showPreviewFaceOut && i === 0) {
+					const faceOut = shelfWrap.createDiv('bc-book-faceout is-prev');
+					if (sample.coverSrc) {
+						const img = faceOut.createEl('img', {
+							cls: 'bc-book-faceout-img',
+							attr: { loading: 'lazy', decoding: 'async', alt: sample.title },
+						});
+						img.src = sample.coverSrc;
+					} else {
+						renderSyntheticArt(faceOut, sample.title, state.sampleCycle + 1);
+					}
+				} else if (state.previewMode === 'books') {
+					const isLeaningEnd = leanEndBook && i === samples.length - 1;
+					const bSpine = shelfWrap.createDiv(isLeaningEnd ? 'bc-cs-prev-book-el is-leaning-end' : 'bc-cs-prev-book-el');
+					const hPx = 178 + ((i * 7 + state.sampleCycle * 3) % 4) * 6;
 					bSpine.style.setProperty('--bc-spine-h', `${hPx}px`);
 					bSpine.style.setProperty('--bc-spine-bg', resolved.bg);
 					bSpine.style.setProperty('--bc-spine-ink', resolved.ink);
@@ -272,6 +317,7 @@ export function renderCoverPreviewPanel(params: CoverPreviewPanelParams): { redr
 					}
 				}
 			}
+			shelfUnit.createDiv('bc-shelf-ledge bc-cs-prev-ledge');
 			return;
 		}
 
@@ -327,21 +373,35 @@ export function renderCoverPreviewPanel(params: CoverPreviewPanelParams): { redr
 		redraw();
 	};
 
-	createEditorialSegmented<CoverPreviewMode>({
-		parent: prevModeHost,
-		fullWidth: true,
-		value: state.previewMode,
-		options: [
-			{ value: 'card', label: t('cs_prev_card') },
-			{ value: 'books', label: t('cs_shelf_bookshelf_short') },
-			{ value: 'spine', label: t('cs_shelf_spine_short') },
-			{ value: 'box', label: t('cs_shelf_box_short') },
-		],
-		onChange: (next) => {
-			state.previewMode = next;
-			redraw();
-		},
-	});
+	const renderPrevModeBar = () => {
+		prevModeHost.empty();
+		createEditorialSegmented<CoverPreviewMode>({
+			parent: prevModeHost,
+			fullWidth: true,
+			value: state.previewMode,
+			options: [
+				{ value: 'card', label: t('cs_prev_card') },
+				{ value: 'books', label: t('cs_shelf_bookshelf_short') },
+				{ value: 'spine', label: t('cs_shelf_spine_short') },
+				{ value: 'box', label: t('cs_shelf_box_short') },
+			],
+			onChange: (next) => {
+				state.previewMode = next;
+				redraw();
+			},
+		});
+	};
+	renderPrevModeBar();
 
-	return { redraw };
+	const setMode = (next: CoverPreviewMode) => {
+		if (state.previewMode === next) {
+			redraw();
+			return;
+		}
+		state.previewMode = next;
+		renderPrevModeBar();
+		redraw();
+	};
+
+	return { redraw, setMode };
 }

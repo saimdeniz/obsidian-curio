@@ -11,19 +11,19 @@ import type { SpaceIndex } from '../../core/SpaceIndex';
 import {
 	collectCoverPropertyValues,
 	contrastInkForHex,
+	isTransparentColor,
 	makeValueStyleKey,
 	resolveCoverLogo,
 	resolveStripeBrand,
+	TRANSPARENT_COLOR,
 } from '../../core/CoverStudio';
-import { openLocalImageUploader, resolveDefaultMediaFolder } from '../ProfileMediaUpload';
 import { getVaultImages } from '../VaultSuggester';
 import {
 	attachEditorialSuggester,
-	closePopoverForHost,
-	createAnchoredPopover,
-	createEditorialColorPicker,
 	createEditorialDropdown,
 	createIcon,
+	openColorPickerPopover,
+	openVaultMediaUpload,
 } from '../../ui/primitives';
 import { renderLucideIconPicker } from './CoverIconPicker';
 import { t } from '../../i18n';
@@ -124,10 +124,11 @@ export function renderCoverValueVisualsPanel(params: CoverValueVisualsParams): {
 	const patchStyle = (prop: string, rawVal: string, patch: Partial<CoverValueStyle>) => {
 		const key = makeValueStyleKey(prop, rawVal);
 		const cur = { ...getEffectiveStyle(prop, rawVal), ...patch };
+		if ('color' in patch && !patch.color) delete cur.color;
 		studio.valueStyles![key] = cur;
 		// Keep legacy valueColors / logoMappings in sync if key already existed there
 		const low = rawVal.trim().toLowerCase();
-		if (patch.color !== undefined && studio.valueColors && low in studio.valueColors) {
+		if ('color' in patch && studio.valueColors && low in studio.valueColors) {
 			if (patch.color) studio.valueColors[low] = patch.color;
 			else delete studio.valueColors[low];
 		}
@@ -224,9 +225,9 @@ export function renderCoverValueVisualsPanel(params: CoverValueVisualsParams): {
 		createIcon(upBtn, 'upload', 12);
 		upBtn.createSpan({ text: t('cs_upload_logo') });
 		upBtn.onclick = () => {
-			openLocalImageUploader({
+			openVaultMediaUpload({
 				app,
-				folder: resolveDefaultMediaFolder(app, settings.profile?.mediaFolder),
+				mediaFolder: settings.profile?.mediaFolder,
 				prefix: 'logo',
 				onUploaded: (savedPath) => {
 					patchStyle(activeProp, rawVal, { image: savedPath, icon: '' });
@@ -268,6 +269,7 @@ export function renderCoverValueVisualsPanel(params: CoverValueVisualsParams): {
 
 		for (const item of filtered.slice(0, 80)) {
 			const eff = getEffectiveStyle(activeProp, item.value);
+			const isTrans = isTransparentColor(eff.color);
 			const resolvedBrand = resolveStripeBrand(item.value, studio, spaceIndex, activeProp);
 			const resolvedLogo = resolveCoverLogo(item.value, studio, spaceIndex, activeProp);
 			const isExpanded = expandedValKey === item.value;
@@ -275,11 +277,19 @@ export function renderCoverValueVisualsPanel(params: CoverValueVisualsParams): {
 			const tile = grid.createDiv(`bc-cs-vv-tile${eff.hidden ? ' is-hidden-val' : ''}${isExpanded ? ' is-selected' : ''}`);
 
 			// Preview badge
-			const prev = tile.createDiv('bc-cs-vv-prev');
-			prev.style.setProperty('--bc-brand-bg', resolvedBrand.color);
-			prev.style.setProperty('--bc-brand-ink', resolvedBrand.ink);
+			const prev = tile.createDiv(`bc-cs-vv-prev${isTrans ? ' is-transparent-bg' : ''}`);
+			if (isTrans) {
+				prev.dataset.transparent = 'true';
+			} else {
+				prev.style.setProperty('--bc-brand-bg', resolvedBrand.color);
+				prev.style.setProperty('--bc-brand-ink', resolvedBrand.ink);
+			}
 			if (resolvedLogo?.kind === 'image') {
-				prev.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: item.value, src: resolvedLogo.src } });
+				const img = prev.createEl('img');
+				img.loading = 'lazy';
+				img.decoding = 'async';
+				img.alt = item.value;
+				img.src = resolvedLogo.src;
 			} else if (resolvedLogo?.kind === 'icon') {
 				createIcon(prev, resolvedLogo.icon, 13);
 			} else {
@@ -315,55 +325,60 @@ export function renderCoverValueVisualsPanel(params: CoverValueVisualsParams): {
 			// 2D Editorial ColorPicker trigger
 			const colorBtn = acts.createEl('button', {
 				type: 'button',
-				cls: 'bc-cs-val-color-btn',
-				attr: { title: `${t('cs_band_color')}: ${resolvedBrand.color.toUpperCase()}`, 'aria-label': t('cs_band_color') },
+				cls: `bc-cs-val-color-btn${isTrans ? ' is-transparent' : ''}`,
+				attr: {
+					title: isTrans
+						? `${t('cs_band_color')}: ${t('color_transparent')}`
+						: `${t('cs_band_color')}: ${resolvedBrand.color.toUpperCase()}`,
+					'aria-label': t('cs_band_color'),
+				},
 			});
-			colorBtn.style.setProperty('--bc-val-swatch', resolvedBrand.color);
+			if (isTrans) {
+				colorBtn.dataset.transparent = 'true';
+			} else {
+				colorBtn.style.setProperty('--bc-val-swatch', resolvedBrand.color);
+			}
 			colorBtn.dataset.custom = String(Boolean(eff.color));
 			colorBtn.onclick = (ev) => {
 				ev.stopPropagation();
-				const popKey = `cs-vv-color-${activeProp}-${item.lower}`;
-				if (closePopoverForHost(colorBtn, popKey)) return;
-				const { el: pop, close } = createAnchoredPopover({
+				openColorPickerPopover({
 					host: colorBtn,
-					key: popKey,
-					align: 'right',
-					width: '280px',
-				});
-				pop.addClass('bc-sec-color-pop');
-
-				createEditorialColorPicker({
-					parent: pop,
-					hex: eff.color ?? resolvedBrand.color,
+					key: `cs-vv-color-${activeProp}-${item.lower}`,
+					hex: !isTrans && eff.color ? eff.color : resolvedBrand.color,
 					themeMode: settings.themeMode,
+					align: 'right',
+					isTransparent: isTrans,
 					onLiveChange: (hex) => {
 						patchStyle(activeProp, item.value, { color: hex });
+						colorBtn.classList.remove('is-transparent');
+						delete colorBtn.dataset.transparent;
 						colorBtn.style.setProperty('--bc-val-swatch', hex);
 						colorBtn.dataset.custom = 'true';
+						prev.classList.remove('is-transparent-bg');
+						delete prev.dataset.transparent;
 						prev.style.setProperty('--bc-brand-bg', hex);
 						prev.style.setProperty('--bc-brand-ink', contrastInkForHex(hex));
 						onChanged();
 					},
 					onCommit: (hex) => {
 						patchStyle(activeProp, item.value, { color: hex });
+						colorBtn.classList.remove('is-transparent');
+						delete colorBtn.dataset.transparent;
 						colorBtn.style.setProperty('--bc-val-swatch', hex);
 						colorBtn.dataset.custom = 'true';
 						onChanged();
 					},
+					onTransparent: () => {
+						patchStyle(activeProp, item.value, { color: TRANSPARENT_COLOR });
+						renderValues();
+						onChanged();
+					},
+					onReset: () => {
+						patchStyle(activeProp, item.value, { color: undefined });
+						renderValues();
+						onChanged();
+					},
 				});
-
-				const foot = pop.createDiv('bc-sec-color-foot');
-				const resetBtn = foot.createEl('button', {
-					type: 'button',
-					text: t('cs_color_auto'),
-					cls: 'bc-btn bc-btn-ghost bc-mono',
-				});
-				resetBtn.onclick = () => {
-					patchStyle(activeProp, item.value, { color: undefined });
-					close();
-					renderValues();
-					onChanged();
-				};
 			};
 
 			// Visibility toggle (hide noisy values like Standalone/None on covers)

@@ -116,9 +116,10 @@ export function renderFilterGroupEditor(params: {
 	const sec = host.createDiv(depth === 0 ? 'bc-pop-section' : 'bc-filter-subgroup');
 	const head = sec.createDiv();
 	head.classList.add('bc-s-48');
-	head.createSpan({ text: title, cls: 'bc-mono' }).style.cssText = depth === 0
-		? 'font-size:12px;'
-		: 'font-size:11px;color:var(--bc-ink-faint);text-transform:uppercase;';
+	head.createSpan({
+		text: title,
+		cls: depth === 0 ? 'bc-mono bc-filter-head-title' : 'bc-mono bc-filter-head-title is-sub',
+	});
 
 	const headRight = head.createDiv();
 	headRight.classList.add('bc-s-49');

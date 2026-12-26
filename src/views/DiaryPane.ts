@@ -2,7 +2,10 @@ import type { CurioSettings, DiaryLayoutMode, SpaceConfig, VaultRecord } from '.
 import type { SpaceIndex } from '../core/SpaceIndex';
 import {
 	closePopoverForHost,
-	createEditorialDropdown,
+	createCompactUtilButton,
+	createCompactUtilMenuButton,
+	createCompactUtilRow,
+	createCompactUtilSearch,
 	createEditorialSegmented,
 	createIcon,
 	openPropertyPickerPopover,
@@ -62,8 +65,7 @@ export class DiaryPane {
 	private inProgressCollapsed = false;
 	private heatmapCollapsed = false;
 	private observers: IntersectionObserver[] = [];
-	private searchRaf: number | null = null;
-	private rafWin: Window | null = null;
+	private cancelSearch: (() => void) | null = null;
 	private currentPage = 1;
 	private lastSpaceId = '';
 
@@ -86,11 +88,8 @@ export class DiaryPane {
 
 	public destroy(): void {
 		this.clearObservers();
-		if (this.searchRaf !== null) {
-			(this.rafWin ?? window).cancelAnimationFrame(this.searchRaf);
-			this.searchRaf = null;
-		}
-		this.rafWin = null;
+		this.cancelSearch?.();
+		this.cancelSearch = null;
 	}
 
 	private clearObservers(): void {
@@ -122,9 +121,12 @@ export class DiaryPane {
 
 	render(container: HTMLElement): void {
 		this.clearObservers();
-		if (this.searchRaf !== null) { (this.rafWin ?? window).cancelAnimationFrame(this.searchRaf); this.searchRaf = null; }
-		const doc = container.ownerDocument;
-		this.rafWin = doc.defaultView ?? window;
+		this.cancelSearch?.();
+		this.cancelSearch = null;
+		const studioRoot = container.closest<HTMLElement>('.curio-studio');
+		const isMobileMode = (): boolean =>
+			(studioRoot ?? container.closest<HTMLElement>('.curio-studio'))?.dataset.uiMode === 'mobile'
+			|| Boolean(container.closest('.bc-mobile-mode'));
 
 		const { settings, spaceIndex } = this.cb;
 		const space = settings.spaces.find(s => s.id === settings.activeSpaceId);
@@ -155,7 +157,7 @@ export class DiaryPane {
 			subtitle: datePairSub,
 			renderRight: (r) => {
 				heroRightEl = r;
-				pillHost = r.createDiv('bc-s-49');
+				pillHost = r.createDiv('bc-s-49 bc-diary-filter-pill-host');
 			},
 		});
 
@@ -205,42 +207,42 @@ export class DiaryPane {
 			this.sortMode = 'date-desc';
 		}
 
-		createEditorialDropdown({
-			parent: subRight,
-			align: 'right',
-			minWidth: '132px',
+		const utilRow = createCompactUtilRow(subRight, 'is-end');
+
+		createCompactUtilMenuButton<DiarySortMode>({
+			parent: utilRow,
+			key: 'diary-sort',
+			icon: 'arrow-up-down',
+			label: t('base_sort'),
+			menuTitle: t('base_sort'),
+			width: '216px',
 			mono: true,
-			value: this.sortMode,
 			options: sortOptions,
-			onChange: (val) => {
+			getValue: () => this.sortMode,
+			defaultValue: 'date-desc',
+			onSelect: (val) => {
 				this.sortMode = val;
 				this.currentPage = 1;
 				renderBody();
 			},
 		});
 
-		const yearHost = subRight.createDiv();
-		const searchInput = heroRightEl.createEl('input', {
-			type: 'text',
-			cls: 'bc-input bc-u-toolbar-search',
+		const yearHost = utilRow.createDiv('bc-diary-year-slot');
+
+		createCompactUtilSearch({
+			parent: heroRightEl,
+			cls: 'bc-diary-search bc-mobile-search-slot',
 			placeholder: t('base_search'),
 			value: this.searchQuery,
-		});
-		searchInput.addEventListener('input', () => {
-			this.searchQuery = searchInput.value;
-			this.currentPage = 1;
-			const win = this.rafWin ?? window;
-			if (this.searchRaf !== null) win.cancelAnimationFrame(this.searchRaf);
-			this.searchRaf = win.requestAnimationFrame(() => { this.searchRaf = null; renderBody(); });
-		});
-		searchInput.addEventListener('keydown', (e) => {
-			if (e.key !== 'Escape' || searchInput.value.length === 0) return;
-			e.preventDefault();
-			e.stopPropagation();
-			searchInput.value = '';
-			this.searchQuery = '';
-			this.currentPage = 1;
-			renderBody();
+			debounceMs: 0,
+			onInput: (val) => {
+				this.searchQuery = val;
+				this.currentPage = 1;
+				renderBody();
+			},
+			registerCleanup: (fn) => {
+				this.cancelSearch = fn;
+			},
 		});
 
 		const heatmapHost = wrap.createEl('section', { cls: 'bc-diary-hm-host bc-stats-band bc-fullbleed-band bc-diary-band' });
@@ -258,113 +260,128 @@ export class DiaryPane {
 				p.key !== coverKey &&
 				p.key !== 'title',
 			);
-			const colsBtn = subRight.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-tb-signal-btn' });
-			colsBtn.dataset.signal = String(Array.isArray(space.features.diaryDisplayFields) && space.features.diaryDisplayFields.length > 0);
-			createIcon(colsBtn, 'columns-3', 13);
-			colsBtn.createSpan({ text: t('hist_columns_btn') });
-			colsBtn.onclick = (e) => {
-				e.stopPropagation();
-				const popKey = `diary-cols-${space.id}`;
-				if (closePopoverForHost(colsBtn, popKey)) return;
-				openPropertyPickerPopover({
-					host: colsBtn,
-					key: popKey,
-					title: `${t('set_diary_columns')} (${MAX_DIARY_COLUMNS})`,
-					align: 'right',
-					width: '268px',
-					maxSelected: MAX_DIARY_COLUMNS,
-					items: () => candidateCols.map(p => ({ key: p.key, label: p.key, type: p.type })),
-					getSelected: () => activeColumns.map(c => c.key),
-					onToggle: async (key, checked) => {
-						const cur = activeColumns.map(c => c.key);
-						if (checked) {
-							if (!cur.includes(key)) {
-								if (cur.length >= MAX_DIARY_COLUMNS) return;
-								cur.push(key);
+			createCompactUtilButton({
+				parent: utilRow,
+				icon: 'columns-3',
+				label: t('hist_columns_btn'),
+				active: Array.isArray(space.features.diaryDisplayFields) && space.features.diaryDisplayFields.length > 0,
+				hasMenu: true,
+				onClick: (e, handle) => {
+					e.stopPropagation();
+					const popKey = `diary-cols-${space.id}`;
+					if (closePopoverForHost(handle.el, popKey)) return;
+					openPropertyPickerPopover({
+						host: handle.el,
+						key: popKey,
+						title: `${t('set_diary_columns')} (${MAX_DIARY_COLUMNS})`,
+						align: 'right',
+						width: '268px',
+						maxSelected: MAX_DIARY_COLUMNS,
+						items: () => candidateCols.map(p => ({ key: p.key, label: p.key, type: p.type })),
+						getSelected: () => activeColumns.map(c => c.key),
+						onToggle: async (key, checked) => {
+							const cur = activeColumns.map(c => c.key);
+							if (checked) {
+								if (!cur.includes(key)) {
+									if (cur.length >= MAX_DIARY_COLUMNS) return;
+									cur.push(key);
+								}
+							} else {
+								const idx = cur.indexOf(key);
+								if (idx >= 0) cur.splice(idx, 1);
 							}
-						} else {
-							const idx = cur.indexOf(key);
-							if (idx >= 0) cur.splice(idx, 1);
-						}
-						space.features.diaryDisplayFields = cur;
-						colsBtn.dataset.signal = String(cur.length > 0);
-						this.cacheKey = '';
-						const next = this.ensureIndex(space, records, startKey, endKey);
-						activeParsed = next.parsed;
-						activeColumns = next.columns;
-						cachedStream = null;
-						renderBody();
-						await this.cb.onSave?.(false);
-					},
-					onReset: async () => {
-						space.features.diaryDisplayFields = undefined;
-						colsBtn.dataset.signal = 'false';
-						this.cacheKey = '';
-						const next = this.ensureIndex(space, records, startKey, endKey);
-						activeParsed = next.parsed;
-						activeColumns = next.columns;
-						cachedStream = null;
-						renderBody();
-						await this.cb.onSave?.(false);
-					},
-					isResetDisabled: () => space.features.diaryDisplayFields === undefined,
-				});
-			};
+							space.features.diaryDisplayFields = cur;
+							handle.setActive(cur.length > 0);
+							this.cacheKey = '';
+							const next = this.ensureIndex(space, records, startKey, endKey);
+							activeParsed = next.parsed;
+							activeColumns = next.columns;
+							cachedStream = null;
+							renderBody();
+							await this.cb.onSave?.(false);
+						},
+						onReset: async () => {
+							space.features.diaryDisplayFields = undefined;
+							handle.setActive(false);
+							this.cacheKey = '';
+							const next = this.ensureIndex(space, records, startKey, endKey);
+							activeParsed = next.parsed;
+							activeColumns = next.columns;
+							cachedStream = null;
+							renderBody();
+							await this.cb.onSave?.(false);
+						},
+						isResetDisabled: () => space.features.diaryDisplayFields === undefined,
+					});
+				},
+			});
 		}
 
 		// Unified Display Popover (Ledger <-> Poster History + live Card Size, Cover/Contain, Aspect Ratio!)
-		const dispBtn = subRight.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost' });
-		createIcon(dispBtn, 'sliders-horizontal', 13);
-		dispBtn.createSpan({ text: t('hist_display_btn') });
-		dispBtn.onclick = () => {
-			const curLayout: DiaryLayoutMode = space.features.diaryLayout ?? 'ledger';
-			const cur = resolveSpacePosterStyle(space, space.features.diaryPosterStyle);
-			const applyLive = (st: typeof cur) => {
-				applyPosterDisplayVars(ledgerHost, 'hist', st);
-			};
-			openPosterDisplayPopover<DiaryLayoutMode>({
-				host: dispBtn,
-				align: 'right',
-				width: '258px',
-				value: cur,
-				layoutMode: {
-					label: t('set_diary_layout'),
-					value: curLayout,
-					closeOnChange: true,
-					options: [
-						{ value: 'ledger',  label: t('hist_layout_ledger') },
-						{ value: 'posters', label: t('hist_layout_posters') },
-					],
-					onChange: async (nextLay) => {
-						space.features.diaryLayout = nextLay;
-						await this.cb.onSave?.(false);
-						container.empty();
-						this.render(container);
+		const isDisplayCustomized = () =>
+			(space.features.diaryLayout ?? 'ledger') !== 'ledger' || Boolean(space.features.diaryPosterStyle);
+		const dispTooltip = `${t('hist_display_btn')}: ${layout === 'posters' ? t('hist_layout_posters') : t('hist_layout_ledger')}`;
+		createCompactUtilButton({
+			parent: utilRow,
+			icon: 'sliders-horizontal',
+			label: t('hist_display_btn'),
+			tooltip: dispTooltip,
+			active: isDisplayCustomized(),
+			hasMenu: true,
+			onClick: (e, handle) => {
+				e.stopPropagation();
+				const curLayout: DiaryLayoutMode = space.features.diaryLayout ?? 'ledger';
+				const cur = resolveSpacePosterStyle(space, space.features.diaryPosterStyle);
+				const applyLive = (st: typeof cur) => {
+					applyPosterDisplayVars(ledgerHost, 'hist', st);
+				};
+				openPosterDisplayPopover<DiaryLayoutMode>({
+					host: handle.el,
+					align: 'right',
+					width: '258px',
+					value: cur,
+					layoutMode: {
+						label: t('set_diary_layout'),
+						value: curLayout,
+						closeOnChange: true,
+						options: [
+							{ value: 'ledger',  label: t('hist_layout_ledger') },
+							{ value: 'posters', label: t('hist_layout_posters') },
+						],
+						onChange: async (nextLay) => {
+							space.features.diaryLayout = nextLay;
+							await this.cb.onSave?.(false);
+							container.empty();
+							this.render(container);
+						},
 					},
-				},
-				showPosterControls: curLayout === 'posters',
-				cardSize: { min: 100, max: 220, step: 4 },
-				aspectRatio: { min: 0.6, max: 2.0, step: 0.05 },
-				onInput: (next) => {
-					space.features.diaryPosterStyle = { ...next };
-					applyLive(next);
-				},
-				onChange: async (next) => {
-					space.features.diaryPosterStyle = { ...next };
-					applyLive(next);
-					await this.cb.onSave?.(false);
-				},
-				resetToDefault: curLayout === 'posters' ? {
-					label: t('hist_display_reset'),
-					visible: Boolean(space.features.diaryPosterStyle),
-					onReset: async () => {
-						space.features.diaryPosterStyle = undefined;
-						applyLive(resolveSpacePosterStyle(space));
+					showPosterControls: curLayout === 'posters',
+					cardSize: { min: 100, max: 220, step: 4 },
+					aspectRatio: { min: 0.6, max: 2.0, step: 0.05 },
+					onInput: (next) => {
+						space.features.diaryPosterStyle = { ...next };
+						applyLive(next);
+						handle.setActive(isDisplayCustomized());
+					},
+					onChange: async (next) => {
+						space.features.diaryPosterStyle = { ...next };
+						applyLive(next);
+						handle.setActive(isDisplayCustomized());
 						await this.cb.onSave?.(false);
 					},
-				} : undefined,
-			});
-		};
+					resetToDefault: curLayout === 'posters' ? {
+						label: t('hist_display_reset'),
+						visible: Boolean(space.features.diaryPosterStyle),
+						onReset: async () => {
+							space.features.diaryPosterStyle = undefined;
+							applyLive(resolveSpacePosterStyle(space));
+							handle.setActive(isDisplayCustomized());
+							await this.cb.onSave?.(false);
+						},
+					} : undefined,
+				});
+			},
+		});
 
 		const monthsShort = tList('months_short');
 		const fmtShort = (d: Date) => `${monthsShort[d.getUTCMonth()]} ${String(d.getUTCDate()).padStart(2, '0')}`;
@@ -427,17 +444,21 @@ export class DiaryPane {
 			}
 			if (years.length <= 1) return;
 
-			createEditorialDropdown({
+			createCompactUtilMenuButton({
 				parent: yearHost,
-				align: 'right',
-				minWidth: '108px',
+				key: 'diary-year',
+				icon: 'calendar',
+				label: t('diary_all_years'),
+				menuTitle: t('diary_all_years'),
+				width: '188px',
 				mono: true,
-				value: String(this.selectedYear),
 				options: [
 					{ value: 'all', label: t('diary_all_years'), meta: String(events.length) },
 					...years.map(y => ({ value: String(y), label: String(y), meta: String(yearCounts.get(y) ?? 0) })),
 				],
-				onChange: (val) => {
+				getValue: () => String(this.selectedYear),
+				defaultValue: 'all',
+				onSelect: (val) => {
 					this.selectedYear = val === 'all' ? 'all' : Number(val);
 					this.selectedMonth = null;
 					this.currentPage = 1;
@@ -515,6 +536,7 @@ export class DiaryPane {
 					hasSpanCol,
 					hasRatingCol,
 					columns: activeColumns,
+					isMobileMode: isMobileMode(),
 					showAllOnThisDay: this.showAllOnThisDay,
 					onExpandAllOnThisDay: () => {
 						this.showAllOnThisDay = true;
@@ -560,6 +582,7 @@ export class DiaryPane {
 					hasSpanCol,
 					hasRatingCol,
 					columns: activeColumns,
+					isMobileMode: isMobileMode(),
 					onOpenInspector: this.cb.onOpenInspector,
 					onConfigureRule: (anchor) => openDiaryInProgressConfigPopover({
 						anchor,
@@ -643,6 +666,7 @@ export class DiaryPane {
 				selectedYear: this.selectedYear,
 				selectedMonth: this.selectedMonth,
 				isPaginated,
+				isMobileMode: isMobileMode(),
 				today,
 				fmtShort,
 				registerObserver: (obs) => this.observers.push(obs),

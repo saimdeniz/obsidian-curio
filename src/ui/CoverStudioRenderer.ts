@@ -13,6 +13,7 @@ import {
 	contrastInkForHex,
 	FILLABLE_LUCIDE_ICONS,
 	getValueStyle,
+	isTransparentColor,
 	normalizeCoverBadgeSize,
 	normalizeCoverMultiValueStyle,
 	resolveActiveBoolBg,
@@ -51,6 +52,11 @@ function createBadgeHost(
 	return host.createSpan({ cls, text, attr: { title: tooltip } });
 }
 
+function applyTransparentBadge(el: HTMLElement): void {
+	el.classList.add('is-transparent-bg');
+	el.dataset.transparent = 'true';
+}
+
 function renderMiniVisualToken(
 	parent: HTMLElement,
 	val: string,
@@ -62,12 +68,14 @@ function renderMiniVisualToken(
 	const lower = val.trim().toLowerCase();
 	const scoped = getValueStyle(studio, slot.property, val);
 	const rawColor = scoped?.color ?? studio.valueColors?.[lower] ?? slot.color;
-	const validCustom = rawColor && HEX_COLOR_RE.test(rawColor) ? rawColor : null;
+	const isTrans = isTransparentColor(rawColor);
+	const validCustom = !isTrans && rawColor && HEX_COLOR_RE.test(rawColor) ? rawColor : null;
 	const resolved = slot.mode !== 'text' ? resolveCoverLogo(val, studio, spaceIndex, slot.property) : null;
 
 	const item = parent.createSpan(compactGrid ? 'bc-cs-mv-cell' : 'bc-cs-mv-item');
 	if (resolved?.kind === 'image') {
-		if (validCustom) item.style.setProperty('--bc-logo-bg', validCustom);
+		if (isTrans) applyTransparentBadge(item);
+		else if (validCustom) item.style.setProperty('--bc-logo-bg', validCustom);
 		item.classList.add('is-img');
 		item.createEl('img', {
 			cls: 'bc-cs-mv-img',
@@ -79,16 +87,21 @@ function renderMiniVisualToken(
 	const activeIcon = resolved?.kind === 'icon' ? resolved.icon : (slot.mode !== 'text' ? (slot.icon?.trim() || '') : '');
 	if (activeIcon) {
 		item.classList.add('is-ico');
-		if (validCustom) item.style.color = validCustom;
+		if (isTrans) applyTransparentBadge(item);
+		else if (validCustom) item.style.color = validCustom;
 		createIcon(item, activeIcon, compactGrid ? 9 : 11);
 		return true;
 	}
 
 	if (resolved?.kind === 'badge') {
-		const bg = validCustom ?? resolved.def.color;
 		item.classList.add('is-abbr', 'bc-mono');
-		item.style.setProperty('--bc-brand-bg', bg);
-		item.style.setProperty('--bc-brand-ink', contrastInkForHex(bg));
+		if (isTrans) {
+			applyTransparentBadge(item);
+		} else {
+			const bg = validCustom ?? resolved.def.color;
+			item.style.setProperty('--bc-brand-bg', bg);
+			item.style.setProperty('--bc-brand-ink', contrastInkForHex(bg));
+		}
 		item.setText(compactGrid ? resolved.def.abbr.slice(0, 2) : resolved.def.abbr);
 		return true;
 	}
@@ -99,7 +112,9 @@ function renderMiniVisualToken(
 	}
 
 	item.classList.add('is-txt', 'bc-mono');
-	if (validCustom) {
+	if (isTrans) {
+		applyTransparentBadge(item);
+	} else if (validCustom) {
 		item.style.setProperty('--bc-brand-bg', validCustom);
 		item.style.setProperty('--bc-brand-ink', contrastInkForHex(validCustom));
 		item.classList.add('has-custom-bg');
@@ -128,7 +143,8 @@ function renderSlotBadge(
 	if (scoped?.hidden) return;
 
 	const rawColor = scoped?.color ?? studio.valueColors?.[lower] ?? slot.color;
-	const validCustom = rawColor && HEX_COLOR_RE.test(rawColor) ? rawColor : null;
+	const isTrans = isTransparentColor(rawColor);
+	const validCustom = !isTrans && rawColor && HEX_COLOR_RE.test(rawColor) ? rawColor : null;
 	const resolved = slot.mode !== 'text' ? resolveCoverLogo(val, studio, spaceIndex, slot.property) : null;
 	const fallbackIcon = slot.icon?.trim() || (isBool && lower === 'true' ? 'check' : '');
 	const displayLabel = isBool && lower === 'true'
@@ -150,9 +166,11 @@ function renderSlotBadge(
 	if (slot.mode === 'icon_text') {
 		const activeIconName = resolved?.kind === 'icon' ? resolved.icon : fallbackIcon;
 		const fillCls = isInteractive && isBoolTrue && FILLABLE_LUCIDE_ICONS.has(activeIconName) ? ' is-icon-filled' : '';
-		const activeCls = isInteractive && isBoolTrue ? ' is-bool-active' : '';
+		const activeCls = isInteractive && isBoolTrue && !isTrans ? ' is-bool-active' : '';
 		const pill = createBadgeHost(host, `bc-cs-text-pill bc-cs-ico-txt-pill bc-mono${activeCls}${fillCls}${counterCls}${pulseCls}`, tooltip, onClick);
-		if (isInteractive && isBoolTrue) {
+		if (isTrans) {
+			applyTransparentBadge(pill);
+		} else if (isInteractive && isBoolTrue) {
 			const bg = resolveActiveBoolBg(activeIconName, validCustom);
 			pill.style.setProperty('--bc-inter-active-bg', bg);
 			pill.style.setProperty('--bc-inter-active-ink', contrastInkForHex(bg));
@@ -179,7 +197,8 @@ function renderSlotBadge(
 	// Uploaded image logo (Auto or Icon/Logo mode)
 	if (resolved?.kind === 'image') {
 		const pill = createBadgeHost(host, `bc-cs-logo-pill bc-cs-has-img${counterCls}${pulseCls}`, tooltip, onClick);
-		if (validCustom) pill.style.setProperty('--bc-logo-bg', validCustom);
+		if (isTrans) applyTransparentBadge(pill);
+		else if (validCustom) pill.style.setProperty('--bc-logo-bg', validCustom);
 		const frame = pill.createSpan('bc-cs-logo-frame');
 		frame.createEl('img', {
 			cls: 'bc-cs-logo-img',
@@ -193,9 +212,11 @@ function renderSlotBadge(
 	const activeIcon = resolved?.kind === 'icon' ? resolved.icon : (slot.mode !== 'text' ? fallbackIcon : '');
 	if (activeIcon) {
 		const fillCls = isInteractive && isBoolTrue && FILLABLE_LUCIDE_ICONS.has(activeIcon) ? ' is-icon-filled' : '';
-		const activeCls = isInteractive && isBoolTrue ? ' is-bool-active' : '';
+		const activeCls = isInteractive && isBoolTrue && !isTrans ? ' is-bool-active' : '';
 		const pill = createBadgeHost(host, `bc-cs-logo-pill bc-cs-icon-pill${activeCls}${fillCls}${counterCls}${pulseCls}`, tooltip, onClick);
-		if (isInteractive && isBoolTrue) {
+		if (isTrans) {
+			applyTransparentBadge(pill);
+		} else if (isInteractive && isBoolTrue) {
 			const bg = resolveActiveBoolBg(activeIcon, validCustom);
 			pill.style.setProperty('--bc-inter-active-bg', bg);
 			pill.style.setProperty('--bc-inter-active-ink', contrastInkForHex(bg));
@@ -210,10 +231,14 @@ function renderSlotBadge(
 
 	// Legacy built-in monogram badge
 	if (resolved?.kind === 'badge') {
-		const bg = validCustom ?? resolved.def.color;
 		const pill = createBadgeHost(host, `bc-cs-brand-pill bc-mono${counterCls}${pulseCls}`, tooltip, onClick, resolved.def.abbr);
-		pill.style.setProperty('--bc-brand-bg', bg);
-		pill.style.setProperty('--bc-brand-ink', contrastInkForHex(bg));
+		if (isTrans) {
+			applyTransparentBadge(pill);
+		} else {
+			const bg = validCustom ?? resolved.def.color;
+			pill.style.setProperty('--bc-brand-bg', bg);
+			pill.style.setProperty('--bc-brand-ink', contrastInkForHex(bg));
+		}
 		attachCounterSup(pill);
 		return;
 	}
@@ -221,7 +246,9 @@ function renderSlotBadge(
 	if (slot.mode === 'logo') return;
 
 	const textPill = createBadgeHost(host, `bc-cs-text-pill bc-mono${counterCls}${pulseCls}`, tooltip, onClick, displayLabel);
-	if (validCustom) {
+	if (isTrans) {
+		applyTransparentBadge(textPill);
+	} else if (validCustom) {
 		textPill.style.setProperty('--bc-brand-bg', validCustom);
 		textPill.style.setProperty('--bc-brand-ink', contrastInkForHex(validCustom));
 		textPill.classList.add('has-custom-bg');
@@ -259,9 +286,16 @@ function renderMultiValueBadge(
 		return;
 	}
 
+	const allVisibleTransparent = resolvedVals.visible.length > 0 && resolvedVals.visible.every((v) => {
+		const sc = getValueStyle(studio, slot.property, v);
+		const rc = sc?.color ?? studio.valueColors?.[v.trim().toLowerCase()] ?? slot.color;
+		return isTransparentColor(rc);
+	});
+
 	// Mode B: 2x2 Mosaic Grid inside ONE single badge
 	if (style === 'grid') {
 		const badge = createBadgeHost(host, `bc-cs-mv-grid${pulseCls}`, tooltip, onClick);
+		if (allVisibleTransparent) applyTransparentBadge(badge);
 		const totalCells = resolvedVals.visible.length + (resolvedVals.overflowCount > 0 ? 1 : 0);
 		badge.dataset.cells = String(Math.min(4, Math.max(2, totalCells)));
 		let rendered = 0;
@@ -278,6 +312,7 @@ function renderMultiValueBadge(
 
 	// Mode A (Default): Unified Capsule Pill containing horizontal mini visuals + optional +N
 	const capsule = createBadgeHost(host, `bc-cs-mv-capsule${pulseCls}`, tooltip, onClick);
+	if (allVisibleTransparent) applyTransparentBadge(capsule);
 	let rendered = 0;
 	for (const v of resolvedVals.visible) {
 		if (renderMiniVisualToken(capsule, v, slot, studio, spaceIndex, false)) rendered++;
@@ -350,7 +385,7 @@ export function renderCoverStudioOverlays(
 	let propByKey: Map<string, PropertyDescriptor> | null = null;
 	const hasAnyInteractiveSlot = Boolean((rec || previewInteractive) && slots.some(s => s.interactive));
 	if (hasAnyInteractiveSlot) {
-		propByKey = new Map(spaceIndex.getSchema(space).map(p => [p.key, p]));
+		propByKey = spaceIndex.getSchemaMap(space);
 	}
 	mediaEl.classList.toggle('has-cs-interactive', hasAnyInteractiveSlot);
 

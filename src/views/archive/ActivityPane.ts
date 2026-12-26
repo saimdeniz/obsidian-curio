@@ -7,7 +7,12 @@ import { extractRecordRating, getSpaceRatingConfig } from '../../core/RatingUtil
 import { isRecordFavorite } from '../../core/FavoritesUtils';
 import { hasHeadingContentInCache } from '../../core/NotesExtractor';
 import { renderPageHeroBand } from '../../ui/PageHeroBand';
-import { bindChartTooltip, createEditorialDropdown, createIcon } from '../../ui/primitives';
+import {
+	bindChartTooltip,
+	createCompactUtilMenuButton,
+	createCompactUtilRow,
+	createIcon,
+} from '../../ui/primitives';
 import { formatLocaleNumber, t, tList } from '../../i18n';
 
 export interface ActivityPaneCallbacks {
@@ -122,7 +127,8 @@ export class ActivityPane {
 		const recByPath = new Map<string, VaultRecord>(records.map(r => [r.filePath, r]));
 		const schema = spaceIndex.getSchema(space);
 		const dateProps = schema.filter(p => p.type === 'date');
-		const dateField = this.dateFieldOverride || space.features.diaryEndDate || space.roles.primaryDate || dateProps[0]?.key || '';
+		const defaultDateField = space.features.diaryEndDate || space.roles.primaryDate || dateProps[0]?.key || '';
+		const dateField = this.dateFieldOverride || defaultDateField;
 		const monthsShort = tList('months_short');
 		const monthsFull = tList('months_full');
 		const daysShort = tList('days_short');
@@ -297,21 +303,28 @@ export class ActivityPane {
 				: `${filterTitleMap[this.filter]} · ${dateField || 'file.mtime'}`,
 			accentColor: activeHue,
 			renderRight: (r) => {
+				const controls = r.createDiv('bc-act-hero-controls');
 				if (dateProps.length > 1) {
-					createEditorialDropdown({
-						parent: r,
-						align: 'right',
+					const utilRow = createCompactUtilRow(controls, 'is-inline');
+					createCompactUtilMenuButton({
+						parent: utilRow,
+						key: 'act-date-field',
+						icon: 'calendar',
+						label: t('aw_date_field'),
+						menuTitle: t('aw_date_field'),
+						width: '216px',
 						mono: true,
-						value: dateField,
 						options: dateProps.map(p => ({ value: p.key, label: p.key })),
-						onChange: (next) => {
+						getValue: () => dateField,
+						defaultValue: defaultDateField,
+						onSelect: (next) => {
 							this.dateFieldOverride = next;
 							this.drill = null;
 							rerender();
 						},
 					});
 				}
-				const yrWrap = r.createDiv('bc-act-yr-big');
+				const yrWrap = controls.createDiv('bc-act-yr-big');
 				const prevBtn = yrWrap.createEl('button', { type: 'button', cls: 'bc-act-yr-step', attr: { 'aria-label': t('cmd_period_prev') } });
 				createIcon(prevBtn, 'chevron-left', 14);
 				prevBtn.onclick = () => { this.year--; this.drill = null; rerender(); };

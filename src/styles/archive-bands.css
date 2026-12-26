@@ -17,6 +17,7 @@
 .bc-fullbleed-band,
 .bc-page-band,
 .bc-sub-pill-bar {
+	width: auto;
 	margin-inline: -24px;
 	padding-inline: 24px;
 }
@@ -24,8 +25,18 @@
 .curio-studio[data-page-width="centered"] .bc-workspace:not([data-view="calendar"]) .bc-fullbleed-band,
 .curio-studio[data-page-width="centered"] .bc-workspace:not([data-view="calendar"]):not([data-view="home"]) .bc-page-band,
 .curio-studio[data-page-width="centered"] .bc-workspace:not([data-view="calendar"]):not([data-view="home"]) .bc-sub-pill-bar {
+	width: auto;
 	margin-inline: calc(50% - 50cqi);
 	padding-inline: max(24px, calc(50cqi - 50%));
+}
+
+@container curio (max-width: 720px) {
+	.curio-studio[data-page-width="centered"] .bc-workspace:not([data-view="calendar"]) .bc-fullbleed-band,
+	.curio-studio[data-page-width="centered"] .bc-workspace:not([data-view="calendar"]):not([data-view="home"]) .bc-page-band,
+	.curio-studio[data-page-width="centered"] .bc-workspace:not([data-view="calendar"]):not([data-view="home"]) .bc-sub-pill-bar {
+		margin-inline: -12px;
+		padding-inline: 12px;
+	}
 }
 
 /* ── Shared Editorial Page Hero Band (Full-Bleed WeTrakr Surface, Zero Box Border!) ── */
@@ -48,9 +59,19 @@
 	gap: 14px;
 }
 
+.curio-root[data-mode='light'] .bc-page-band {
+	background:
+		radial-gradient(ellipse 46% 120% at 10% 0%, color-mix(in srgb, var(--bc-band-accent, var(--bc-accent)) 10%, transparent), transparent 72%),
+		radial-gradient(color-mix(in srgb, var(--bc-ink) 4%, transparent) 1px, transparent 1px),
+		color-mix(in srgb, var(--bc-surface-elevated) 86%, var(--bc-bg));
+	background-size: 100% 100%, 16px 16px, 100% 100%;
+}
+
 .bc-pane-slot > .bc-page-band:first-child,
 .bc-pane-slot > .bc-arch-page:first-child > .bc-page-band:first-child,
 .bc-pane-slot > .bc-arch-page:first-child > .bc-sub-pill-bar:first-child,
+.bc-pane-slot > .bc-addon-page:first-child > .bc-page-band:first-child,
+.bc-pane-slot > .bc-addon-page:first-child > .bc-sub-pill-bar:first-child,
 .bc-pane-slot > .bc-diary-container:first-child > .bc-page-band:first-child,
 .bc-pane-slot > .bc-notes-container:first-child > .bc-page-band:first-child,
 .bc-pane-slot > .bc-tags-container:first-child > .bc-page-band:first-child {
@@ -59,6 +80,7 @@
 
 .bc-col-body > .bc-page-band:first-child,
 .bc-col-body > .bc-arch-page:first-child > .bc-page-band:first-child,
+.bc-col-body > .bc-addon-page:first-child > .bc-page-band:first-child,
 .bc-col-body > .bc-notes-container:first-child > .bc-page-band:first-child,
 .bc-col-body > .bc-tags-container:first-child > .bc-page-band:first-child {
 	margin-top: -18px;
@@ -207,7 +229,7 @@
 	margin-top: -18px;
 }
 
-/* Unified Layer 4 Full-Bleed Action / Toolbar Strip (Library, History, Stats, Deals) */
+/* Unified Layer 4 Full-Bleed Action / Toolbar Strip (Library, History, Deals) */
 .bc-action-band {
 	min-height: 53px;
 	box-sizing: border-box;
@@ -219,31 +241,18 @@
 	border-bottom: 1px solid var(--bc-border);
 }
 
-.bc-dash-tab-strip.bc-action-band {
+.bc-action-band:has(+ .bc-stats-kpi-band) {
 	margin-bottom: 0;
-}
-
-.bc-dash-tab-strip.bc-dash-tab-merged {
-	min-height: 0;
 	border-bottom: none;
-	padding-bottom: 6px;
-	background: transparent;
 }
 
-.curio-root.curio-root button.bc-dash-tab-ov {
-	margin-left: 0;
-	display: inline-flex;
-	align-items: center;
-	gap: 5px;
+.bc-action-band + .bc-stats-kpi-band {
+	margin-top: 0;
 }
 
-.bc-dash-tab-sep {
-	width: 1px;
-	height: 15px;
-	background: var(--bc-border-strong);
-	margin: 0 6px;
-	align-self: center;
-	flex-shrink: 0;
+.bc-addon-page > .bc-page-band + .bc-action-band,
+.bc-addon-page > .bc-page-band + .bc-stats-kpi-band {
+	margin-top: -14px;
 }
 
 .bc-diary-container > .bc-diary-subbar.bc-action-band {
@@ -289,7 +298,7 @@
 	min-height: 92px;
 	padding: 15px 18px;
 	border: 1px solid rgba(255, 255, 255, 0.12);
-	border-radius: 5px;
+	border-radius: var(--bc-radius-md, 10px);
 	background: linear-gradient(
 		135deg,
 		color-mix(in srgb, var(--bc-tile-c, var(--bc-accent)) 68%, #101014),
@@ -303,7 +312,7 @@
 	text-align: left;
 	cursor: pointer;
 	box-shadow: none;
-	transition: transform 0.14s ease, filter 0.14s ease, border-color 0.14s ease;
+	transition: transform 0.14s ease, filter 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
 }
 
 .curio-root[data-mode='light'] button.bc-wt-tile {
@@ -321,7 +330,8 @@
 }
 
 .curio-root.curio-root button.bc-wt-tile[data-active='true'] {
-	border-color: #fff;
+	border-color: rgba(255, 255, 255, 0.72);
+	box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.32);
 }
 
 .bc-wt-tile-top {
@@ -417,8 +427,8 @@
 	min-height: 0;
 	padding: 10px 12px;
 	border: 1px solid var(--bc-border);
-	border-radius: var(--bc-radius);
-	background: var(--bc-surface);
+	border-radius: var(--bc-radius-md, 10px);
+	background: color-mix(in srgb, var(--bc-surface-elevated) 78%, var(--bc-bg));
 	display: flex;
 	align-items: flex-start;
 	gap: 11px;
@@ -437,7 +447,7 @@
 .bc-col-note-thumb {
 	width: 44px;
 	aspect-ratio: 2 / 3;
-	border-radius: 3px;
+	border-radius: var(--bc-radius-sm, 5px);
 	overflow: hidden;
 	background: var(--bc-surface-subtle);
 	border: 1px solid var(--bc-border);
@@ -515,8 +525,8 @@
 .bc-rat-glass-card {
 	padding: 16px 18px;
 	border: 1px solid var(--bc-border);
-	border-radius: var(--bc-radius);
-	background: color-mix(in srgb, var(--bc-surface) 86%, transparent);
+	border-radius: var(--bc-radius-md, 10px);
+	background: color-mix(in srgb, var(--bc-surface-elevated) 78%, var(--bc-bg));
 	display: flex;
 	flex-direction: column;
 	justify-content: space-between;
@@ -553,8 +563,9 @@
 	padding: 7px 6px;
 	border: 1px solid var(--bc-border);
 	border-top: 2px solid var(--bc-rk-c, var(--bc-accent));
-	border-radius: var(--bc-radius);
+	border-radius: var(--bc-radius, 7px);
 	background: color-mix(in srgb, var(--bc-surface-subtle) 82%, transparent);
+	overflow: hidden;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
@@ -627,10 +638,10 @@
 .curio-root.curio-root button.bc-rat-clear-pill {
 	height: 22px;
 	min-height: 22px;
-	padding: 0 8px;
-	border-radius: var(--bc-radius);
-	border: 1px solid var(--bc-rk-c, var(--bc-accent));
-	background: color-mix(in srgb, var(--bc-rk-c, var(--bc-accent)) 20%, transparent);
+	padding: 0 9px;
+	border-radius: var(--bc-radius, 7px);
+	border: 1px solid color-mix(in srgb, var(--bc-rk-c, var(--bc-accent)) 45%, transparent);
+	background: color-mix(in srgb, var(--bc-rk-c, var(--bc-accent)) 18%, transparent);
 	color: var(--bc-ink);
 	font-size: 10.5px;
 	font-weight: 700;
@@ -682,7 +693,7 @@
 	display: flex;
 	align-items: flex-end;
 	background: color-mix(in srgb, var(--bc-ink) 5%, transparent);
-	border-radius: 2px;
+	border-radius: 4px;
 	overflow: hidden;
 }
 
@@ -690,7 +701,7 @@
 	width: 100%;
 	height: var(--bc-bar-pct, 0%);
 	background: linear-gradient(180deg, var(--bc-bar-c, var(--bc-accent)) 0%, color-mix(in srgb, var(--bc-bar-c, var(--bc-accent)) 68%, transparent) 100%);
-	border-radius: 2px 2px 0 0;
+	border-radius: 4px 4px 0 0;
 	transition: height 0.2s ease, filter 0.14s ease;
 }
 
@@ -717,13 +728,13 @@
 
 .bc-rat-card {
 	border: 1px solid var(--bc-border);
-	border-radius: var(--bc-radius);
-	background: var(--bc-surface);
+	border-radius: var(--bc-radius-md, 10px);
+	background: color-mix(in srgb, var(--bc-surface-elevated) 78%, var(--bc-bg));
 	overflow: hidden;
 	cursor: pointer;
 	display: flex;
 	flex-direction: column;
-	transition: border-color 0.14s ease, transform 0.14s ease;
+	transition: border-color 0.14s ease, transform 0.14s ease, background-color 0.14s ease;
 }
 
 .bc-rat-card:hover {
@@ -797,4 +808,48 @@
 .bc-rat-kpi-sub {
 	font-size: 10.5px;
 	color: var(--bc-ink-muted);
+}
+
+/* ── Shelves (`TagsPane`) Draggable Property Pill Reordering ── */
+.curio-root.curio-root button.bc-tax-chip.is-draggable {
+	position: relative;
+	cursor: grab;
+	user-select: none;
+	-webkit-user-select: none;
+	transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease, opacity 0.14s ease;
+}
+
+.curio-root.curio-root button.bc-tax-chip.is-draggable:active {
+	cursor: grabbing;
+}
+
+.curio-root.curio-root button.bc-tax-chip.is-dragging {
+	opacity: 0.4;
+}
+
+.curio-root.curio-root button.bc-tax-chip.is-drop-before::before,
+.curio-root.curio-root button.bc-tax-chip.is-drop-after::after {
+	content: '';
+	position: absolute;
+	top: -2px;
+	bottom: -2px;
+	width: 2.5px;
+	border-radius: 2px;
+	background: var(--bc-accent);
+	box-shadow: 0 0 0 1px color-mix(in srgb, var(--bc-accent) 28%, transparent);
+	pointer-events: none;
+	z-index: 2;
+}
+
+.curio-root.curio-root button.bc-tax-chip.is-drop-before::before {
+	left: -5px;
+}
+
+.curio-root.curio-root button.bc-tax-chip.is-drop-after::after {
+	right: -5px;
+}
+
+.curio-root[data-mode='light'] button.bc-tax-chip.is-drop-before::before,
+.curio-root[data-mode='light'] button.bc-tax-chip.is-drop-after::after {
+	box-shadow: 0 0 0 1px color-mix(in srgb, var(--bc-accent) 22%, transparent);
 }

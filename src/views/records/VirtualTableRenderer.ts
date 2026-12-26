@@ -19,11 +19,12 @@ import {
 	createIcon,
 	createVirtualList,
 	getPropertyTypeIcon,
+	observeVirtualKeepAlive,
 	openEditorialDatePicker,
 	type VirtualListHandle,
 	type VirtualListRow,
 } from '../../ui/primitives';
-import { isWritableField, parseCellInput } from './RecordsRenderer';
+import { isWritableField, parseCellInput, type RecordsSelectionContext } from './RecordsRenderer';
 import { t, type I18nKey } from '../../i18n';
 
 export interface VirtualTableGroup {
@@ -49,6 +50,12 @@ export interface VirtualTableRenderParams {
 	onUpdateSummary?: (prop: string, type: TableSummaryType | 'none') => void;
 	onToggleColumnSort?: (prop: string) => void;
 	onResizeColumn?: (colKey: string, widthPx: number | undefined) => void;
+	selection?: RecordsSelectionContext;
+}
+
+export interface VirtualTableController {
+	/** Syncs row/header/group checkbox & `[data-selected]` DOM states in-place without rebuilding virtual rows. */
+	syncSelection: () => void;
 }
 
 const SUMMARY_OPTIONS: readonly { type: TableSummaryType; key: I18nKey }[] = [
@@ -67,6 +74,7 @@ const TABLE_ROW_HEIGHT = 34;
 const TABLE_GROUP_HEIGHT = 36;
 const MIN_COL_WIDTH = 76;
 const MAX_COL_WIDTH = 640;
+const SELECT_COL_WIDTH = 32;
 
 /** Pure column width resolver (px defaults by property type + user-resized overrides). */
 export function resolveTableColumnWidth(
@@ -74,6 +82,7 @@ export function resolveTableColumnWidth(
 	propType: PropertyType | 'unknown',
 	savedWidths?: Record<string, number>,
 ): { minPx: number; track: string } {
+	if (colKey === '__select__') return { minPx: SELECT_COL_WIDTH, track: `${SELECT_COL_WIDTH}px` };
 	const custom = savedWidths?.[colKey];
 	if (typeof custom === 'number' && Number.isFinite(custom) && custom >= MIN_COL_WIDTH) {
 		const clamped = Math.round(Math.min(MAX_COL_WIDTH, custom));
@@ -94,10 +103,14 @@ export function buildTableGridTemplate(
 	cols: readonly string[],
 	schemaTypes: Map<string, PropertyType>,
 	savedWidths?: Record<string, number>,
+	selectionEnabled = false,
 ): { gridTemplate: string; minWidthPx: number } {
+	const effectiveCols = selectionEnabled && cols[0] !== '__select__'
+		? ['__select__', ...cols]
+		: cols;
 	const tracks: string[] = [];
 	let minWidthPx = 0;
-	for (const c of cols) {
+	for (const c of effectiveCols) {
 		const pType: PropertyType | 'unknown' = c === '__title__' ? 'text' : (schemaTypes.get(c) ?? 'unknown');
 		const spec = resolveTableColumnWidth(c, pType, savedWidths);
 		tracks.push(spec.track);
@@ -163,15 +176,38 @@ function extractListTokens(raw: unknown): string[] {
 	return single ? [single] : [];
 }
 
+type CheckState = 'none' | 'some' | 'all';
+
+function computeCheckState(paths: readonly string[], selected: ReadonlySet<string>): CheckState {
+	if (paths.length === 0 || selected.size === 0) return 'none';
+	let hits = 0;
+	for (let i = 0; i < paths.length; i++) {
+		if (selected.has(paths[i])) hits++;
+	}
+	if (hits === 0) return 'none';
+	return hits === paths.length ? 'all' : 'some';
+}
+
+function applyCheckButtonState(btn: HTMLButtonElement, state: CheckState): void {
+	const prev = btn.dataset.state;
+	btn.dataset.state = state;
+	btn.dataset.selected = String(state !== 'none');
+	btn.setAttribute('aria-checked', state === 'all' ? 'true' : state === 'some' ? 'mixed' : 'false');
+	if (prev === state) return;
+	btn.empty();
+	if (state === 'all') createIcon(btn, 'check', 11);
+	else if (state === 'some') createIcon(btn, 'minus', 11);
+}
+
 /**
  * Obsidian Bases-grade Unified Virtual Table View:
- * - Single sticky column header with property-type icons, sort indicators, and live drag-resize handles
+ * - Single sticky column header with optional 32px select column, property-type icons, sort indicators, and live drag-resize handles
  * - Pixel-aligned unified CSS Grid across ALL groups (zero repeating headers or drifting column edges)
- * - Compact Bases-style inline group dividers, list tag chips, 1-click boolean checkboxes, inline editing
- * - Windowed VirtualList rendering (3,000+ rows at 60fps with zero "Scroll for more")
+ * - Compact Bases-style inline group dividers with subtle Select Group checkbox, list tag chips, 1-click boolean checkboxes, inline editing
+ * - Windowed VirtualList rendering (3,000+ rows at 60fps with 0ms in-place selection sync)
  * - Single unified bottom Summaries bar across the entire filtered view
  */
-export function renderVirtualTableView(params: VirtualTableRenderParams): void {
+export function renderVirtualTableView(params: VirtualTableRenderParams): VirtualTableController {
 	const {
 		parent,
 		space,
@@ -189,12 +225,17 @@ export function renderVirtualTableView(params: VirtualTableRenderParams): void {
 		onUpdateSummary,
 		onToggleColumnSort,
 		onResizeColumn,
+		selection,
 	} = params;
 
 	const win = parent.ownerDocument.defaultView ?? window;
 	const isGrouped = Boolean(effectiveGroupBy?.property);
-	const cols = ['__title__', ...view.visibleProperties.filter(p => p !== 'title')];
+	const hasSelection = Boolean(selection);
+	const dataCols = ['__title__', ...view.visibleProperties.filter(p => p !== 'title')];
+	const cols = hasSelection ? ['__select__', ...dataCols] : dataCols;
 	const descByKey = new Map<string, PropertyDescriptor>(schema.map(d => [d.key, d]));
+	const allItemPaths = items.map(r => r.filePath);
+	const groupPathsList = groups.map(g => g.records.map(r => r.filePath));
 
 	const schemaTypeLookup = (field: string): PropertyType =>
 		schemaTypes.get(field) ?? descByKey.get(field)?.type ?? 'text';
@@ -210,6 +251,7 @@ export function renderVirtualTableView(params: VirtualTableRenderParams): void {
 	};
 
 	const shell = parent.createDiv('bc-bt-shell');
+	shell.dataset.selecting = String(Boolean(selection && selection.selectedPaths.size > 0));
 	const scrollWrap = shell.createDiv('bc-bt-scroll bc-scroll');
 	const inner = scrollWrap.createDiv('bc-bt-inner');
 
@@ -223,11 +265,38 @@ export function renderVirtualTableView(params: VirtualTableRenderParams): void {
 	applyGridVars();
 
 	// ── 1. Single Sticky Column Header Row ──
+	let activeDragCleanup: (() => void) | null = null;
+	const cancelActiveDrag = () => {
+		activeDragCleanup?.();
+		activeDragCleanup = null;
+	};
 	const primarySort = view.sorts[0];
 	const headRow = inner.createDiv('bc-bt-head');
 	headRow.setAttribute('role', 'row');
+	let headChkBtn: HTMLButtonElement | null = null;
 
 	for (const c of cols) {
+		if (c === '__select__' && selection) {
+			const th = headRow.createDiv('bc-bt-th is-select');
+			th.setAttribute('role', 'columnheader');
+			headChkBtn = th.createEl('button', {
+				type: 'button',
+				cls: 'bc-bt-chk bc-bt-head-chk',
+				attr: {
+					role: 'checkbox',
+					'aria-label': t('bulk_select_all'),
+					title: t('bulk_select_all'),
+				},
+			});
+			applyCheckButtonState(headChkBtn, computeCheckState(allItemPaths, selection.selectedPaths));
+			headChkBtn.onclick = (e: MouseEvent) => {
+				e.stopPropagation();
+				const curState = computeCheckState(allItemPaths, selection.selectedPaths);
+				selection.onToggleMany(allItemPaths, curState !== 'all');
+			};
+			continue;
+		}
+
 		const isTitle = c === '__title__';
 		const desc = isTitle ? { type: 'text' as const, kind: 'note' as const } : descByKey.get(c);
 		const colLabel = isTitle ? t('rec_col_title') : c;
@@ -276,6 +345,7 @@ export function renderVirtualTableView(params: VirtualTableRenderParams): void {
 		resizer.addEventListener('mousedown', (e) => {
 			e.preventDefault();
 			e.stopPropagation();
+			cancelActiveDrag();
 			const startX = e.clientX;
 			const startW = Math.max(MIN_COL_WIDTH, Math.round(th.getBoundingClientRect().width));
 			resizer.classList.add('is-resizing');
@@ -287,14 +357,20 @@ export function renderVirtualTableView(params: VirtualTableRenderParams): void {
 				view.columnWidths![c] = latestW;
 				applyGridVars();
 			};
-			const onUp = () => {
+			const finishDrag = (commit: boolean) => {
 				resizer.classList.remove('is-resizing');
 				win.removeEventListener('mousemove', onMove);
 				win.removeEventListener('mouseup', onUp);
-				onResizeColumn?.(c, latestW);
+				win.removeEventListener('blur', onBlur);
+				activeDragCleanup = null;
+				if (commit) onResizeColumn?.(c, latestW);
 			};
+			const onUp = () => finishDrag(true);
+			const onBlur = () => finishDrag(true);
+			activeDragCleanup = () => finishDrag(false);
 			win.addEventListener('mousemove', onMove);
 			win.addEventListener('mouseup', onUp);
+			win.addEventListener('blur', onBlur);
 		});
 	}
 
@@ -340,8 +416,11 @@ export function renderVirtualTableView(params: VirtualTableRenderParams): void {
 	};
 
 	const renderRecordRow = (rec: VaultRecord): HTMLElement => {
+		const isSelected = Boolean(selection?.selectedPaths.has(rec.filePath));
 		const row = createDiv('bc-bt-row');
 		row.setAttribute('role', 'row');
+		row.dataset.filePath = rec.filePath;
+		row.dataset.selected = String(isSelected);
 
 		let openTimer: number | null = null;
 		const cancelPendingOpen = () => {
@@ -354,7 +433,19 @@ export function renderVirtualTableView(params: VirtualTableRenderParams): void {
 		row.addEventListener('dblclick', cancelPendingOpen);
 		row.onclick = (e) => {
 			const target = e.target as HTMLElement | null;
-			if (target?.closest('input, button, .is-editing')) return;
+			if (target?.closest('input, button, .is-editing, .bc-bt-cell.is-select')) return;
+
+			if (selection && (e.ctrlKey || e.metaKey || e.shiftKey)) {
+				e.preventDefault();
+				cancelPendingOpen();
+				if (e.shiftKey) win.getSelection()?.removeAllRanges();
+				selection.onTogglePath(rec.filePath, {
+					shiftKey: e.shiftKey,
+					ctrlOrMetaKey: e.ctrlKey || e.metaKey,
+				});
+				return;
+			}
+
 			const editableCell = target?.closest('.bc-bt-cell.is-editable');
 			if (editableCell && onInlineEdit) {
 				cancelPendingOpen();
@@ -372,6 +463,35 @@ export function renderVirtualTableView(params: VirtualTableRenderParams): void {
 		};
 
 		for (const c of cols) {
+			if (c === '__select__' && selection) {
+				const cell = row.createDiv('bc-bt-cell is-select');
+				cell.setAttribute('role', 'cell');
+				const chk = cell.createEl('button', {
+					type: 'button',
+					cls: 'bc-bt-chk bc-bt-row-chk',
+					attr: {
+						role: 'checkbox',
+						'aria-label': rec.title,
+						title: t('bulk_hint'),
+					},
+				});
+				applyCheckButtonState(chk, isSelected ? 'all' : 'none');
+				const handleSelectClick = (ev: MouseEvent) => {
+					ev.stopPropagation();
+					ev.preventDefault();
+					cancelPendingOpen();
+					if (ev.shiftKey) win.getSelection()?.removeAllRanges();
+					selection.onTogglePath(rec.filePath, {
+						shiftKey: ev.shiftKey,
+						ctrlOrMetaKey: ev.ctrlKey || ev.metaKey,
+						fromCheckbox: true,
+					});
+				};
+				chk.onclick = handleSelectClick;
+				cell.onclick = handleSelectClick;
+				continue;
+			}
+
 			const cell = row.createDiv('bc-bt-cell');
 			cell.setAttribute('role', 'cell');
 
@@ -398,6 +518,7 @@ export function renderVirtualTableView(params: VirtualTableRenderParams): void {
 				if (propType === 'boolean') {
 					let boolState = Boolean(raw);
 					cell.onclick = (e) => {
+						if (selection && (e.ctrlKey || e.metaKey || e.shiftKey)) return;
 						e.stopPropagation();
 						cancelPendingOpen();
 						boolState = !boolState;
@@ -531,22 +652,45 @@ export function renderVirtualTableView(params: VirtualTableRenderParams): void {
 				const countLbl = grp.totalInGroup && grp.totalInGroup > grp.records.length
 					? `${grp.records.length} / ${grp.totalInGroup}`
 					: String(grp.records.length);
+				const grpPaths = groupPathsList[gIdx];
 
 				out.push({
 					key: `tgh:${gIdx}:${grp.key}:${isCollapsed ? 'c' : 'o'}`,
 					estimatedHeight: TABLE_GROUP_HEIGHT,
 					heightGroup: 'tgh',
 					render: () => {
-						const gRow = createEl('button', {
-							type: 'button',
-							cls: `bc-bt-group-row${gIdx === 0 ? ' is-first' : ''}`,
-						});
+						const gRow = createDiv(`bc-bt-group-row${gIdx === 0 ? ' is-first' : ''}`);
 						gRow.dataset.collapsed = String(isCollapsed);
-						createIcon(gRow, isCollapsed ? 'chevron-right' : 'chevron-down', 13, 'bc-bt-group-chev');
-						gRow.createSpan({ text: propName, cls: 'bc-bt-group-prop' });
-						gRow.createSpan({ text: grp.key, cls: 'bc-bt-group-val' });
-						gRow.createSpan({ text: countLbl, cls: 'bc-bt-group-cnt bc-mono' });
-						gRow.onclick = () => {
+
+						if (selection) {
+							const chkSlot = gRow.createDiv('bc-bt-group-chk-slot');
+							const gChk = chkSlot.createEl('button', {
+								type: 'button',
+								cls: 'bc-bt-chk bc-bt-group-chk',
+								attr: {
+									role: 'checkbox',
+									'aria-label': `${t('bulk_select_group')}: ${grp.key}`,
+									title: t('bulk_select_group'),
+								},
+							});
+							gChk.dataset.groupIdx = String(gIdx);
+							applyCheckButtonState(gChk, computeCheckState(grpPaths, selection.selectedPaths));
+							gChk.onclick = (e: MouseEvent) => {
+								e.stopPropagation();
+								const st = computeCheckState(grpPaths, selection.selectedPaths);
+								selection.onToggleMany(grpPaths, st !== 'all');
+							};
+						}
+
+						const toggleBtn = gRow.createEl('button', {
+							type: 'button',
+							cls: 'bc-bt-group-toggle',
+						});
+						createIcon(toggleBtn, isCollapsed ? 'chevron-right' : 'chevron-down', 13, 'bc-bt-group-chev');
+						toggleBtn.createSpan({ text: propName, cls: 'bc-bt-group-prop' });
+						toggleBtn.createSpan({ text: grp.key, cls: 'bc-bt-group-val' });
+						toggleBtn.createSpan({ text: countLbl, cls: 'bc-bt-group-cnt bc-mono' });
+						toggleBtn.onclick = () => {
 							if (collapsedGroups.has(groupKey)) collapsedGroups.delete(groupKey);
 							else collapsedGroups.add(groupKey);
 							virt?.setRows(buildVirtualRows(), true);
@@ -580,30 +724,12 @@ export function renderVirtualTableView(params: VirtualTableRenderParams): void {
 	});
 
 	// Refresh virtual window & horizontal overflow state on resize or keep-alive tab return
-	let wasHidden = !shell.isConnected || shell.clientWidth === 0;
-	let ro: ResizeObserver | null = null;
-	if (typeof win.ResizeObserver === 'function') {
-		ro = new win.ResizeObserver(() => {
-			if (!virt || !virt.stage.isConnected) return;
-			const liveW = shell.clientWidth;
-			if (liveW === 0) {
-				wasHidden = true;
-				return;
-			}
-			applyGridVars();
-			if (wasHidden) {
-				wasHidden = false;
-				virt.refresh();
-			}
-		});
-		ro.observe(shell);
-	}
+	const keepAliveObs = observeVirtualKeepAlive(shell, virt, () => applyGridVars());
 
 	registerObserver({
 		disconnect: () => {
-			ro?.disconnect();
-			ro = null;
-			virt?.disconnect();
+			cancelActiveDrag();
+			keepAliveObs.disconnect();
 			virt = null;
 		},
 	});
@@ -612,6 +738,10 @@ export function renderVirtualTableView(params: VirtualTableRenderParams): void {
 	const footRow = inner.createDiv('bc-bt-foot');
 	footRow.setAttribute('role', 'row');
 	for (const c of cols) {
+		if (c === '__select__') {
+			footRow.createDiv('bc-bt-fcell is-select');
+			continue;
+		}
 		const fCell = footRow.createDiv('bc-bt-fcell');
 		if (c === '__title__') {
 			fCell.createSpan({ text: t('sum_rows', { count: items.length }), cls: 'bc-bt-fcount bc-mono' });
@@ -662,4 +792,33 @@ export function renderVirtualTableView(params: VirtualTableRenderParams): void {
 			}
 		};
 	}
+
+	const syncSelection = () => {
+		if (!selection) return;
+		const sel = selection.selectedPaths;
+		shell.dataset.selecting = String(sel.size > 0);
+		if (headChkBtn) {
+			applyCheckButtonState(headChkBtn, computeCheckState(allItemPaths, sel));
+		}
+		const mountedRows = bodyHost.querySelectorAll<HTMLElement>('.bc-bt-row[data-file-path]');
+		for (let i = 0; i < mountedRows.length; i++) {
+			const rowEl = mountedRows[i];
+			const fp = rowEl.dataset.filePath ?? '';
+			const isSel = sel.has(fp);
+			rowEl.dataset.selected = String(isSel);
+			const chk = rowEl.querySelector<HTMLButtonElement>('.bc-bt-row-chk');
+			if (chk) applyCheckButtonState(chk, isSel ? 'all' : 'none');
+		}
+		const mountedGroupChks = bodyHost.querySelectorAll<HTMLButtonElement>('.bc-bt-group-chk[data-group-idx]');
+		for (let i = 0; i < mountedGroupChks.length; i++) {
+			const gChk = mountedGroupChks[i];
+			const idx = Number(gChk.dataset.groupIdx);
+			const gPaths = groupPathsList[idx];
+			if (gPaths) {
+				applyCheckButtonState(gChk, computeCheckState(gPaths, sel));
+			}
+		}
+	};
+
+	return { syncSelection };
 }

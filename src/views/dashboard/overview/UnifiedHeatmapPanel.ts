@@ -129,8 +129,8 @@ export function renderUnifiedHeatmapPanel(params: UnifiedHeatmapPanelParams): vo
 	heatLegend.classList.add('bc-u-flex-row-tight');
 	heatLegend.createSpan({ text: t('heat_less') });
 	for (let lvl = 0; lvl <= 4; lvl++) {
-		const sw = heatLegend.createSpan();
-		sw.style.cssText = `width:10px;height:10px;border-radius:1px;background:var(--bc-heat-${lvl});`;
+		const sw = heatLegend.createSpan('bc-heat-legend-swatch');
+		sw.style.setProperty('--bc-heat-swatch-bg', `var(--bc-heat-${lvl})`);
 	}
 	heatLegend.createSpan({ text: t('heat_more') });
 }

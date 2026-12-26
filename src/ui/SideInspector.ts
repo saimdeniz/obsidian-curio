@@ -5,6 +5,7 @@ import { extractDate } from '../core/DateUtils';
 import { clamp, isEditableFocused } from '../core/utils';
 import { closeAllPopovers, createIcon } from './primitives';
 import { renderInspectorHeader, renderInspectorHero } from './inspector/InspectorHeroSection';
+import { mountInspectorSheetDragZone } from './inspector/InspectorSheetDrag';
 import { renderInspectorReadoutsSection } from './inspector/InspectorReadoutsSection';
 import { renderInspectorNoteSection } from './inspector/InspectorNoteSection';
 import { buildSpaceValuePool, renderInspectorFieldSections } from './inspector/InspectorFieldOrganizer';
@@ -58,8 +59,11 @@ interface InspectorBackEntry {
  * 3. Clean Details (Note/Type/A–Z + `+ Property` + Formulas) + Collapsible `Technical & Links (N)` Accordion
  * 4. Bottom Note Section (Async Read via `MarkdownRenderer` + Inline Edit via `writeNoteContent`)
  */
+const SHEET_CLOSE_DURATION_MS = 240;
+
 export class SideInspector {
 	private overlayEl: HTMLElement | null = null;
+	private drawerEl: HTMLElement | null = null;
 	private escHandler: ((e: KeyboardEvent) => void) | null = null;
 	private boundDoc: Document | null = null;
 	private previousFocus: HTMLElement | null = null;
@@ -72,6 +76,11 @@ export class SideInspector {
 	private restoringBack = false;
 	private addonCleanups: (() => void)[] = [];
 	private valuePoolCache = new WeakMap<VaultRecord[], Map<string, string[]>>();
+	private isMobileSheet = false;
+	private isClosing = false;
+	private closeTimer: number | null = null;
+	private openRaf: number | null = null;
+	private openRafInner: number | null = null;
 
 	constructor(private app: App, private spaceIndex: SpaceIndex) {}
 
@@ -102,12 +111,13 @@ export class SideInspector {
 	}
 
 	isOpen(): boolean {
-		return Boolean(this.overlayEl && this.overlayEl.isConnected);
+		return Boolean(this.overlayEl && this.overlayEl.isConnected && !this.isClosing);
 	}
 
 	open(params: SideInspectorCallbacks): void {
 		const doc = params.studioRoot.ownerDocument ?? (typeof activeDocument !== 'undefined' ? activeDocument : document);
-		const preservedFocus = this.isOpen() ? this.previousFocus : null;
+		const wasAlreadyOpen = this.isOpen();
+		const preservedFocus = wasAlreadyOpen ? this.previousFocus : null;
 		const pushed = this.pendingPush;
 		const keepStack = this.restoringBack;
 		this.pendingPush = null;
@@ -162,6 +172,7 @@ export class SideInspector {
 		let curSortMode: InspectorSortMode = params.sortMode || 'note';
 		let curViewMode: InspectorViewMode = params.viewMode ?? 'studio';
 		let curDossierTab: InspectorDossierTab = 'overview';
+		let animateNextTabContent = false;
 		let curNoteHeading: string | undefined;
 		let propertySearch = '';
 		const collapsedAddonIds = new Set<string>();
@@ -182,9 +193,16 @@ export class SideInspector {
 		}
 		const draftKeysByFile = new Map<string, Set<string>>();
 
+		const isMobileMode = studioRoot.dataset.uiMode === 'mobile';
+		this.isMobileSheet = isMobileMode;
+		this.isClosing = false;
+
 		const overlay = studioRoot.createDiv('bc-inspector-overlay');
+		overlay.dataset.sheetMode = isMobileMode ? 'bottom-sheet' : 'drawer';
+		overlay.dataset.sheetOpen = isMobileMode && !wasAlreadyOpen ? 'false' : 'true';
 		this.overlayEl = overlay;
 		const drawer = overlay.createDiv('bc-inspector-drawer');
+		this.drawerEl = drawer;
 
 		overlay.addEventListener('click', (e) => {
 			if (e.target === overlay) this.close();
@@ -225,6 +243,14 @@ export class SideInspector {
 
 			drawer.empty();
 
+			// ── Mobile Bottom-Sheet Drag Zone (Grab Handle + Fixed Header) ──
+			const dragZone = mountInspectorSheetDragZone({
+				drawer,
+				overlay,
+				isClosing: () => this.isClosing,
+				onClose: () => this.close(),
+			});
+
 			// ── Fixed Header (0px shift across Studio <-> YAML) ────────────
 			const hasHistoryEntry = Boolean(
 				params.onOpenHistory &&
@@ -235,7 +261,7 @@ export class SideInspector {
 				),
 			);
 			renderInspectorHeader({
-				drawer,
+				drawer: dragZone,
 				rec,
 				space,
 				viewMode: curViewMode,
@@ -246,12 +272,15 @@ export class SideInspector {
 					renderDrawer();
 				},
 				onOpenNote: () => {
-					this.close();
+					this.close(true);
 					void this.app.workspace.openLinkText(rec.filePath, '', true);
 				},
 				onPickAnother: params.onPickAnother,
 				onClose: () => this.close(),
 			});
+
+			const headEl = dragZone.querySelector<HTMLElement>('.bc-inspector-head');
+			if (headEl) headEl.classList.add('bc-insp-topbar');
 
 			// ── Shared Frontmatter Writer (Routed via SpaceIndex Per-File Queue) ──
 			const writeProp = async (key: string, nextValue: unknown, rerenderSelf = true): Promise<void> => {
@@ -317,6 +346,7 @@ export class SideInspector {
 			const heroEl = renderInspectorHero({
 				body,
 				rec,
+				file: inspectedTFile,
 				space,
 				spaceIndex: this.spaceIndex,
 				writeProp,
@@ -331,7 +361,8 @@ export class SideInspector {
 					void executeSpaceQuickAction(this.app, action, {
 						file: inspectedTFile,
 						onAfterRun: () => {
-							this.spaceIndex.invalidate(space.id);
+							if (inspectedTFile) this.spaceIndex.invalidateFile(inspectedTFile);
+							else this.spaceIndex.invalidate(space.id);
 							onRecordMutated();
 						},
 					});
@@ -490,6 +521,7 @@ export class SideInspector {
 					btn.onclick = () => {
 						if (curDossierTab === id) return;
 						curDossierTab = id;
+						animateNextTabContent = true;
 						if (id !== 'notes') editingNoteForPath = null;
 						renderDrawer();
 					};
@@ -545,11 +577,16 @@ export class SideInspector {
 					});
 				}
 
+				const tabPanel = body.createDiv(
+					`bc-insp-tab-panel${curDossierTab === 'notes' ? ' is-full-tab' : ''}${animateNextTabContent ? ' is-tab-entering' : ''}`,
+				);
+				animateNextTabContent = false;
+
 				if (curDossierTab === 'notes') {
 					renderInspectorNoteSection({
 						app: this.app,
 						spaceIndex: this.spaceIndex,
-						parent: body,
+						parent: tabPanel,
 						rec,
 						space,
 						fullHeight: true,
@@ -567,7 +604,7 @@ export class SideInspector {
 				} else {
 					const loadTok = this.noteLoadToken;
 					renderInspectorStudioView({
-						body,
+						body: tabPanel,
 						app: this.app,
 						rec,
 						space,
@@ -608,6 +645,7 @@ export class SideInspector {
 								jumpBtn.onclick = () => {
 									curNoteHeading = undefined;
 									curDossierTab = 'notes';
+									animateNextTabContent = true;
 									editingNoteForPath = rec.filePath;
 									renderDrawer();
 								};
@@ -743,15 +781,71 @@ export class SideInspector {
 		doc.addEventListener('keydown', this.escHandler);
 
 		renderDrawer();
+
+		if (isMobileMode && !wasAlreadyOpen) {
+			const win = doc.defaultView ?? window;
+			this.openRaf = win.requestAnimationFrame(() => {
+				this.openRaf = null;
+				if (this.overlayEl !== overlay || !overlay.isConnected || this.isClosing) return;
+				this.openRafInner = win.requestAnimationFrame(() => {
+					this.openRafInner = null;
+					if (this.overlayEl === overlay && overlay.isConnected && !this.isClosing) {
+						overlay.dataset.sheetOpen = 'true';
+					}
+				});
+			});
+		}
 	}
 
-	close(): void {
+	close(immediate = false): void {
 		this.backStack = [];
 		this.pendingPush = null;
+		const overlay = this.overlayEl;
+		const drawer = this.drawerEl;
+		if (!immediate && this.isMobileSheet && overlay && overlay.isConnected && drawer) {
+			if (this.isClosing) return;
+			this.isClosing = true;
+			this.cancelOpenRafs();
+			closeAllPopovers();
+			drawer.classList.remove('is-dragging');
+			overlay.classList.remove('is-dragging');
+			drawer.style.removeProperty('--bc-sheet-drag-y');
+			overlay.style.removeProperty('--bc-sheet-scrim-alpha');
+			overlay.classList.add('is-closing');
+			drawer.classList.add('is-closing');
+			overlay.dataset.sheetOpen = 'false';
+
+			const win = overlay.ownerDocument?.defaultView ?? window;
+			this.closeTimer = win.setTimeout(() => {
+				this.closeTimer = null;
+				this.teardown();
+			}, SHEET_CLOSE_DURATION_MS);
+			return;
+		}
 		this.teardown();
 	}
 
+	private cancelOpenRafs(): void {
+		const win = this.boundDoc?.defaultView ?? window;
+		if (this.openRaf !== null) {
+			win.cancelAnimationFrame(this.openRaf);
+			this.openRaf = null;
+		}
+		if (this.openRafInner !== null) {
+			win.cancelAnimationFrame(this.openRafInner);
+			this.openRafInner = null;
+		}
+	}
+
 	private teardown(): void {
+		this.cancelOpenRafs();
+		if (this.closeTimer !== null) {
+			const win = this.boundDoc?.defaultView ?? window;
+			win.clearTimeout(this.closeTimer);
+			this.closeTimer = null;
+		}
+		this.isClosing = false;
+		this.isMobileSheet = false;
 		curioExtensions.setInspectedFile(null);
 		closeAllPopovers();
 		this.runAddonCleanups();
@@ -766,6 +860,7 @@ export class SideInspector {
 			this.overlayEl.remove();
 			this.overlayEl = null;
 		}
+		this.drawerEl = null;
 		const toFocus = this.previousFocus;
 		this.previousFocus = null;
 		if (toFocus && toFocus.isConnected) {

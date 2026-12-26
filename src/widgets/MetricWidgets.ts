@@ -4,6 +4,7 @@ import { FormulaEngine } from '../core/FormulaEngine';
 import { formatScaledNumber, resolvePropertyFormat } from '../core/NumberFormat';
 import { isValueEmpty } from '../core/QueryEngine';
 import { formatNumberCompact } from '../core/DateUtils';
+import { SVG_NS } from '../core/utils';
 import { bindChartTooltip, createIcon } from '../ui/primitives';
 import { openCategoryDirectoryModal } from '../ui/CategoryDirectoryModal';
 import { formatLocaleNumber, t } from '../i18n';
@@ -11,13 +12,10 @@ import { renderWidgetSummaryStrip, shouldShowSummary, type SummaryStripItem } fr
 import {
 	renderPillCloud,
 	renderVerticalBars,
+	SERIES_VARS,
 	type ChartDatum,
 } from './ChartPrimitives';
 import { renderEditorialDonut } from './EditorialDonut';
-
-const SERIES_VARS = ['--bc-s1', '--bc-s2', '--bc-s3', '--bc-s4', '--bc-s5', '--bc-s6'] as const;
-
-const SVG_NS = 'http://www.w3.org/2000/svg';
 
 export interface WidgetRenderContext {
 	container: HTMLElement;
@@ -693,7 +691,7 @@ export function renderFunnelWidget(ctx: WidgetRenderContext): number {
 			const colorVar = idx === stages.length - 1 ? '--bc-accent' : palette[idx % palette.length];
 			const row = list.createDiv('bc-funnel-step');
 			row.style.setProperty('--st-c', `var(${colorVar})`);
-			row.style.cursor = onDrillFilter ? 'pointer' : 'default';
+			row.classList.add(onDrillFilter ? 'bc-cursor-pointer' : 'bc-cursor-default');
 			if (onDrillFilter) row.onclick = () => onDrillFilter(config.field, st.label);
 
 			const head = row.createDiv('bc-funnel-head');

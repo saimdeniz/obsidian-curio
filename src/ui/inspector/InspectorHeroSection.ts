@@ -1,3 +1,4 @@
+import type { TFile } from 'obsidian';
 import type { InspectorViewMode, SpaceConfig, SpaceListConfig, SpaceQuickAction, VaultRecord } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { isRecordFavorite, isYamlFavorite } from '../../core/FavoritesUtils';
@@ -94,6 +95,7 @@ export function renderInspectorHeader(params: InspectorHeaderParams): void {
 export interface InspectorHeroParams {
 	body: HTMLElement;
 	rec: VaultRecord;
+	file?: TFile | null;
 	space: SpaceConfig;
 	spaceIndex: SpaceIndex;
 	writeProp: (key: string, nextValue: unknown, rerenderSelf?: boolean) => Promise<void>;
@@ -110,7 +112,7 @@ export interface InspectorHeroParams {
 /** Renders Layer 1: Atmospheric Mini-Hero (cover with corner favorite badge, title, top-right List + History actions, path, 5★ rating) + Pinned Quick-Link Strip. */
 export function renderInspectorHero(params: InspectorHeroParams): HTMLElement {
 	const {
-		body, rec, space, spaceIndex, writeProp, onToggleFavorite,
+		body, rec, file, space, spaceIndex, writeProp, onToggleFavorite,
 		onLinksChanged, onListsChanged, onOpenHistory, quickActions, onRunQuickAction,
 	} = params;
 
@@ -156,7 +158,8 @@ export function renderInspectorHero(params: InspectorHeroParams): HTMLElement {
 				rec.fields[favProp] = writeVal;
 				space.pinnedFavorites = (space.pinnedFavorites ?? []).filter(fp => fp !== rec.filePath);
 				rec.fileFields['file.favorite'] = nextFav;
-				spaceIndex.invalidate(space.id);
+				if (file) spaceIndex.invalidateFile(file);
+				else spaceIndex.invalidate(space.id);
 				syncFavState(nextFav);
 				void writeProp(favProp, writeVal, false).then(() => onToggleFavorite());
 				return;

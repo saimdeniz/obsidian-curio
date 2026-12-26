@@ -3,6 +3,7 @@ import type { SpaceIndex } from '../core/SpaceIndex';
 import { FormulaEngine } from '../core/FormulaEngine';
 import { appendStarRating, extractRecordRating, getSpaceRatingConfig } from '../core/RatingUtils';
 import { resolvePropertyFormat } from '../core/NumberFormat';
+import { SVG_NS } from '../core/utils';
 import { formatRecordCellValue } from '../views/records/RecordsRenderer';
 import { createEditorialModal } from './primitives/ModalShell';
 import { closeAllPopovers, closePopoverForHost, createAnchoredPopover } from './primitives/Popover';
@@ -41,7 +42,6 @@ interface SparkParticle {
 }
 
 const MODE_STORAGE_KEY = 'curio-random-picker-mode';
-const SVG_NS = 'http://www.w3.org/2000/svg';
 const MAX_HISTORY = 12;
 const MAX_TRAIT_CARDS = 4;
 
@@ -370,7 +370,7 @@ export function openRandomPickerModal(params: RandomPickerModalParams): void {
 		if (!rec) return;
 		const src = resolveCover(rec);
 		if (src) {
-			bgLayer.createEl('img', { cls: 'bc-rand-bg-img', attr: { decoding: 'async', alt: '', src } });
+			bgLayer.createEl('img', { cls: 'bc-rand-bg-img', attr: { loading: 'lazy', decoding: 'async', alt: '', src } });
 			bgLayer.classList.add('is-visible');
 		}
 	};
@@ -536,7 +536,7 @@ export function openRandomPickerModal(params: RandomPickerModalParams): void {
 		if (src) {
 			poster.createEl('img', {
 				cls: 'bc-rand-winner-img',
-				attr: { decoding: 'async', alt: rec.title, src },
+				attr: { loading: 'lazy', decoding: 'async', alt: rec.title, src },
 			});
 		} else {
 			poster.createDiv({
@@ -659,7 +659,7 @@ export function openRandomPickerModal(params: RandomPickerModalParams): void {
 		const src = resolveCover(rec);
 		if (src) {
 			tile.createEl('img', {
-				attr: { decoding: 'async', alt: rec.title, src },
+				attr: { loading: 'lazy', decoding: 'async', alt: rec.title, src },
 			});
 		} else {
 			tile.createDiv({

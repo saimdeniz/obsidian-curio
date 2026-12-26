@@ -10,10 +10,11 @@
 }
 
 .bc-l30-kpi {
-	padding: 8px 11px;
-	background: var(--bc-surface-subtle);
+	padding: 9px 12px;
+	background: color-mix(in srgb, var(--bc-surface-subtle) 78%, var(--bc-bg));
 	border: 1px solid var(--bc-border);
-	border-radius: var(--bc-radius);
+	border-radius: var(--bc-radius, 7px);
+	overflow: hidden;
 }
 
 .bc-l30-kpi-lbl { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--bc-ink-faint); }
@@ -27,7 +28,7 @@
 	gap: 4px;
 	align-items: end;
 	padding-top: 6px;
-	border-bottom: 1px solid var(--bc-border-strong);
+	border-bottom: 1px solid var(--bc-border);
 }
 
 .curio-root.curio-root button.bc-l30-col {
@@ -58,7 +59,7 @@
 	position: relative;
 	width: 100%;
 	background: var(--bc-border);
-	border-radius: 1px 1px 0 0;
+	border-radius: 3px 3px 0 0;
 	transform-origin: bottom center;
 	transition: filter 0.14s ease, transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.14s ease;
 	animation: bc-bar-enter-y 280ms cubic-bezier(0.22, 1, 0.36, 1) backwards;

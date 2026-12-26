@@ -3,14 +3,12 @@ import { Aggregator, isoWeekDateRange } from '../core/Aggregator';
 import { extractDate, formatNumberCompact, getISOWeek } from '../core/DateUtils';
 import { FormulaEngine } from '../core/FormulaEngine';
 import { formatScaledNumber, resolvePropertyFormat } from '../core/NumberFormat';
+import { SVG_NS } from '../core/utils';
 import { bindChartTooltip } from '../ui/primitives';
 import { formatLocaleNumber, t, tList } from '../i18n';
 import type { WidgetRenderContext } from './MetricWidgets';
-import { intensityBarColor } from './ChartPrimitives';
+import { intensityBarColor, STACK_VARS } from './ChartPrimitives';
 import { renderWidgetSummaryStrip, shouldShowSummary } from './SummaryStrip';
-
-const SVG_NS = 'http://www.w3.org/2000/svg';
-const STACK_VARS = ['--bc-s2', '--bc-s3', '--bc-s4', '--bc-s5', '--bc-s1'] as const;
 
 interface TrackedAreaObserver {
 	host: HTMLElement;
@@ -315,7 +313,7 @@ export function renderActivityWidget(ctx: WidgetRenderContext): number {
 					dot.setAttribute('cy', p[1].toFixed(1));
 					dot.setAttribute('r', '4');
 					dot.setAttribute('fill', 'var(--bc-accent)');
-					dot.style.cursor = canDrill ? 'pointer' : 'default';
+					dot.classList.add(canDrill ? 'bc-cursor-pointer' : 'bc-cursor-default');
 					if (canDrill) {
 						dot.addEventListener('click', () => triggerBucketDrill(i));
 					}
@@ -413,7 +411,7 @@ export function renderActivityWidget(ctx: WidgetRenderContext): number {
 					const seg = stackEl.createDiv('bc-act-seg');
 					seg.style.height = `${((sv / barTotal) * 100).toFixed(2)}%`;
 					seg.style.background = `var(${STACK_VARS[sIdx % STACK_VARS.length]})`;
-					seg.style.cursor = canDrill ? 'pointer' : 'default';
+					seg.classList.add(canDrill ? 'bc-cursor-pointer' : 'bc-cursor-default');
 					if (canDrill) {
 						seg.addEventListener('click', (e) => {
 							e.stopPropagation();

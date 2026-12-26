@@ -11,6 +11,7 @@ import {
 	openPropertyPickerPopover,
 } from '../../ui/primitives';
 import { t } from '../../i18n';
+import { createTraktRow, createTraktSectionHead } from '../SettingsRenderer';
 import { getCommonHeadings } from '../VaultSuggester';
 import { buildTypedPropertyOptions } from './SpacePropertyOptions';
 
@@ -26,48 +27,68 @@ export interface SpaceModulesSubTabContext {
 	onSave: (fullRefresh?: boolean) => Promise<void>;
 }
 
-/** Renders the Modules sub-tab (Calendar, History, Notes, and Shelves toggles & pickers). */
+/**
+ * Renders the Modules sub-tab as a calm Trakt-style icon-row list for all 8 Space modules
+ * (Calendar, History, Notes, Shelves, Ratings, Awards, Lists, Activity).
+ * Modules with extra options (History, Notes, Awards) reveal clean indented sub-fields directly beneath.
+ */
 export function renderSpaceModulesSubTab(ctx: SpaceModulesSubTabContext): void {
 	const { cardBody, app, activeSpace, spaceIndex, schema, noteProps, mkSubLabel, rerender, onSave } = ctx;
 
-	const mkModCard = (
-		title: string,
-		desc: string,
-		enabled: boolean,
-		onToggle: (on: boolean) => Promise<void>,
-	): HTMLElement | null => {
-		const card = cardBody.createDiv('bc-mod-card');
-		card.dataset.enabled = String(enabled);
-		const head = card.createDiv('bc-mod-head');
-		const left = head.createDiv('bc-set-card-title-group');
-		left.createDiv({ text: title, cls: 'bc-set-card-title' });
-		left.createDiv({ text: desc, cls: 'bc-set-card-desc' });
+	createTraktSectionHead(cardBody, t('set_subtab_modules'));
+	const group = cardBody.createDiv('bc-trakt-group');
+
+	const addModuleRow = (opts: {
+		anchor: string;
+		icon: string;
+		title: string;
+		desc: string;
+		enabled: boolean;
+		hasOptionsWhenEnabled?: boolean;
+		onToggle: (on: boolean) => Promise<void>;
+	}): HTMLElement | null => {
+		const { anchor, icon, title, desc, enabled, hasOptionsWhenEnabled = false, onToggle } = opts;
+		const showSub = enabled && hasOptionsWhenEnabled;
+		const handle = createTraktRow({
+			parent: group,
+			icon,
+			activeIcon: enabled,
+			title,
+			desc,
+			anchor,
+			withSubpanel: showSub,
+		});
 		createEditorialToggle({
-			parent: head,
+			parent: handle.ctrl,
 			checked: enabled,
 			onChange: onToggle,
 		});
-		return enabled ? card.createDiv('bc-mod-body') : null;
+		return handle.subpanel;
 	};
 
-	// 1. Calendar Module
-	mkModCard(
-		t('nav_calendar'),
-		t('set_cal_mod_desc'),
-		activeSpace.features.calendarEnabled,
-		async (on) => { activeSpace.features.calendarEnabled = on; await onSave(true); rerender(); },
-	);
+	// 1. Calendar
+	addModuleRow({
+		anchor: 'mod-calendar',
+		icon: 'calendar',
+		title: t('nav_calendar'),
+		desc: t('set_cal_mod_desc'),
+		enabled: activeSpace.features.calendarEnabled,
+		onToggle: async (on) => { activeSpace.features.calendarEnabled = on; await onSave(true); rerender(); },
+	});
 
-	// 2. History Module (uses History labels + searchable PropertyPickerPopover for Ledger Columns)
-	const histBody = mkModCard(
-		t('set_history_view'),
-		t('set_history_desc'),
-		activeSpace.features.diaryEnabled,
-		async (on) => { activeSpace.features.diaryEnabled = on; await onSave(true); rerender(); },
-	);
+	// 2. History (inline indented sub-fields when ON)
+	const histSub = addModuleRow({
+		anchor: 'mod-history',
+		icon: 'clock',
+		title: t('set_history_view'),
+		desc: t('set_history_desc'),
+		enabled: activeSpace.features.diaryEnabled,
+		hasOptionsWhenEnabled: true,
+		onToggle: async (on) => { activeSpace.features.diaryEnabled = on; await onSave(true); rerender(); },
+	});
 
-	if (histBody) {
-		const diaryDatesGrid = histBody.createDiv('bc-field-grid-2');
+	if (histSub) {
+		const diaryDatesGrid = histSub.createDiv('bc-field-grid-2');
 		const startDateOpts = buildTypedPropertyOptions(schema, 'date', {
 			includeFileProps: true,
 			currentValue: activeSpace.features.diaryStartDate,
@@ -101,10 +122,9 @@ export function renderSpaceModulesSubTab(ctx: SpaceModulesSubTabContext): void {
 			onChange: async (v) => { activeSpace.features.diaryEndDate = v || undefined; await onSave(false); rerender(); },
 		});
 
-		const histRow2 = histBody.createDiv('bc-field-grid-2');
-		histRow2.classList.add('bc-s-37');
+		const histRow2 = histSub.createDiv('bc-field-grid-2 bc-s-37');
 
-		// Searchable Ledger Columns Picker (up to 4) via shared openPropertyPickerPopover
+		// Searchable Ledger Columns Picker (up to 4)
 		const metaCol = histRow2.createDiv();
 		mkSubLabel(metaCol, t('set_diary_columns'));
 		const candidateMeta = noteProps.filter(p =>
@@ -114,8 +134,7 @@ export function renderSpaceModulesSubTab(ctx: SpaceModulesSubTabContext): void {
 			p.key !== 'title',
 		);
 
-		const pickerBtn = metaCol.createEl('button', { type: 'button', cls: 'bc-btn bc-mono' });
-		pickerBtn.classList.add('bc-s-38');
+		const pickerBtn = metaCol.createEl('button', { type: 'button', cls: 'bc-btn bc-mono bc-s-38' });
 		const updatePickerLabel = () => {
 			const sel = activeSpace.features.diaryDisplayFields ?? [];
 			pickerBtn.empty();
@@ -124,8 +143,8 @@ export function renderSpaceModulesSubTab(ctx: SpaceModulesSubTabContext): void {
 				cls: sel.length ? 'bc-ellipsis' : 'bc-ellipsis bc-ink-faint',
 			});
 			txt.title = sel.join(', ');
-			const badge = pickerBtn.createSpan({ text: `${sel.length}/4 ▾`, cls: 'bc-set-pill' });
-			badge.classList.add('bc-s-41');
+			const badge = pickerBtn.createSpan({ text: `${sel.length}/4 ▾`, cls: 'bc-set-pill bc-s-41' });
+			badge.dataset.count = String(sel.length);
 		};
 		updatePickerLabel();
 
@@ -166,24 +185,25 @@ export function renderSpaceModulesSubTab(ctx: SpaceModulesSubTabContext): void {
 			});
 		};
 
-		// Show "In Progress" section toggle
-		const inProgBox = histRow2.createDiv('bc-set-row-box');
-		inProgBox.classList.add('bc-s-39');
-		const ipLbl = inProgBox.createSpan({ text: t('set_diary_show_in_progress') });
-		ipLbl.classList.add('bc-s-40');
+		// Inline "In Progress" section toggle
+		const inProgRow = histRow2.createDiv('bc-trakt-subrow');
+		inProgRow.createSpan({ text: t('set_diary_show_in_progress'), cls: 'bc-trakt-subrow-lbl' });
 		createEditorialToggle({
-			parent: inProgBox,
+			parent: inProgRow,
 			checked: activeSpace.features.diaryShowInProgress ?? true,
 			onChange: async (on) => { activeSpace.features.diaryShowInProgress = on; await onSave(false); },
 		});
 	}
 
-	// 3. Notes Module
-	const notesBody = mkModCard(
-		t('set_enable_notes'),
-		t('set_enable_notes_desc'),
-		Boolean(activeSpace.features.notesEnabled),
-		async (on) => {
+	// 3. Notes (inline indented sub-fields when ON)
+	const notesSub = addModuleRow({
+		anchor: 'mod-notes',
+		icon: 'file-text',
+		title: t('set_enable_notes'),
+		desc: t('set_enable_notes_desc'),
+		enabled: Boolean(activeSpace.features.notesEnabled),
+		hasOptionsWhenEnabled: true,
+		onToggle: async (on) => {
 			activeSpace.features.notesEnabled = on;
 			if (on && !activeSpace.features.notesSourceMode) {
 				activeSpace.features.notesSourceMode = 'heading';
@@ -192,15 +212,14 @@ export function renderSpaceModulesSubTab(ctx: SpaceModulesSubTabContext): void {
 			await onSave(true);
 			rerender();
 		},
-	);
+	});
 
-	if (notesBody) {
+	if (notesSub) {
 		const mode = activeSpace.features.notesSourceMode ?? 'heading';
-		const modeCol = notesBody.createDiv();
-		mkSubLabel(modeCol, t('set_notes_source'));
+		const modeRow = notesSub.createDiv('bc-trakt-subrow');
+		modeRow.createSpan({ text: t('set_notes_source'), cls: 'bc-trakt-subrow-lbl' });
 		createEditorialSegmented<NotesSourceMode>({
-			parent: modeCol,
-			fullWidth: true,
+			parent: modeRow,
 			value: mode,
 			options: [
 				{ value: 'heading',  label: t('set_notes_src_heading') },
@@ -215,15 +234,15 @@ export function renderSpaceModulesSubTab(ctx: SpaceModulesSubTabContext): void {
 		});
 
 		if (mode === 'heading') {
-			const hCol = notesBody.createDiv();
+			const hGrid = notesSub.createDiv('bc-field-grid-2');
+			const hCol = hGrid.createDiv();
 			mkSubLabel(hCol, t('set_notes_heading_name'));
 			const hInput = hCol.createEl('input', {
 				type: 'text',
-				cls: 'bc-input bc-mono',
+				cls: 'bc-input bc-mono bc-w-full',
 				placeholder: t('set_notes_heading_ph'),
 				value: activeSpace.features.notesHeading ?? 'Notes',
 			});
-			hInput.classList.add('bc-w-full');
 			const commitHeading = async (val: string) => {
 				activeSpace.features.notesHeading = val.trim() || 'Notes';
 				await onSave(false);
@@ -236,7 +255,7 @@ export function renderSpaceModulesSubTab(ctx: SpaceModulesSubTabContext): void {
 				onSelect: (v) => { hInput.value = v; void commitHeading(v); },
 			});
 
-			const extraCol = notesBody.createDiv();
+			const extraCol = hGrid.createDiv();
 			mkSubLabel(extraCol, t('set_notes_extra_headings'));
 			const box = extraCol.createDiv('bc-multi-val-box bc-w-full');
 			const extraIn = box.createEl('input', {
@@ -324,12 +343,13 @@ export function renderSpaceModulesSubTab(ctx: SpaceModulesSubTabContext): void {
 				},
 			});
 		} else if (mode === 'property') {
-			const pCol = notesBody.createDiv();
-			mkSubLabel(pCol, t('set_notes_prop_name'));
+			const pRow = notesSub.createDiv('bc-trakt-subrow');
+			pRow.createSpan({ text: t('set_notes_prop_name'), cls: 'bc-trakt-subrow-lbl' });
 			const textProps = noteProps.filter(p => p.type === 'text' || p.type === 'list');
 			createEditorialDropdown({
-				parent: pCol,
-				fullWidth: true,
+				parent: pRow,
+				align: 'right',
+				minWidth: '180px',
 				mono: true,
 				searchable: textProps.length > 6,
 				value: activeSpace.features.notesProperty ?? '',
@@ -339,39 +359,47 @@ export function renderSpaceModulesSubTab(ctx: SpaceModulesSubTabContext): void {
 		}
 	}
 
-	// 4. Shelves Module
-	mkModCard(
-		t('set_enable_tags'),
-		t('set_enable_tags_desc'),
-		activeSpace.features.tagsEnabled !== false,
-		async (on) => { activeSpace.features.tagsEnabled = on; await onSave(true); rerender(); },
-	);
+	// 4. Shelves
+	addModuleRow({
+		anchor: 'mod-shelves',
+		icon: 'tags',
+		title: t('set_enable_tags'),
+		desc: t('set_enable_tags_desc'),
+		enabled: activeSpace.features.tagsEnabled !== false,
+		onToggle: async (on) => { activeSpace.features.tagsEnabled = on; await onSave(true); rerender(); },
+	});
 
-	// 5. Ratings & Favorites Module
-	mkModCard(
-		t('nav_ratings'),
-		t('set_enable_ratings_desc'),
-		activeSpace.features.ratingsEnabled !== false,
-		async (on) => { activeSpace.features.ratingsEnabled = on; await onSave(true); rerender(); },
-	);
+	// 5. Ratings
+	addModuleRow({
+		anchor: 'mod-ratings',
+		icon: 'star',
+		title: t('nav_ratings'),
+		desc: t('set_enable_ratings_desc'),
+		enabled: activeSpace.features.ratingsEnabled !== false,
+		onToggle: async (on) => { activeSpace.features.ratingsEnabled = on; await onSave(true); rerender(); },
+	});
 
-	// 6. Awards Module
-	const awardsBody = mkModCard(
-		t('nav_awards'),
-		t('set_enable_awards_desc'),
-		activeSpace.features.awardsEnabled !== false,
-		async (on) => { activeSpace.features.awardsEnabled = on; await onSave(true); rerender(); },
-	);
+	// 6. Awards (inline eligibility date property when ON)
 	const awardDateOpts = buildTypedPropertyOptions(schema, 'date', {
 		includeFileProps: true,
 		currentValue: activeSpace.features.awardsDateField ?? activeSpace.roles.primaryDate,
 	});
-	if (awardsBody && awardDateOpts.length) {
-		const awCol = awardsBody.createDiv();
-		mkSubLabel(awCol, t('aw_date_field'));
+	const awardsSub = addModuleRow({
+		anchor: 'mod-awards',
+		icon: 'trophy',
+		title: t('nav_awards'),
+		desc: t('set_enable_awards_desc'),
+		enabled: activeSpace.features.awardsEnabled !== false,
+		hasOptionsWhenEnabled: awardDateOpts.length > 0,
+		onToggle: async (on) => { activeSpace.features.awardsEnabled = on; await onSave(true); rerender(); },
+	});
+	if (awardsSub && awardDateOpts.length) {
+		const awRow = awardsSub.createDiv('bc-trakt-subrow');
+		awRow.createSpan({ text: t('aw_date_field'), cls: 'bc-trakt-subrow-lbl' });
 		createEditorialDropdown({
-			parent: awCol,
-			fullWidth: true,
+			parent: awRow,
+			align: 'right',
+			minWidth: '180px',
 			mono: true,
 			searchable: awardDateOpts.length > 6,
 			value: activeSpace.features.awardsDateField ?? activeSpace.roles.primaryDate ?? '',
@@ -380,19 +408,23 @@ export function renderSpaceModulesSubTab(ctx: SpaceModulesSubTabContext): void {
 		});
 	}
 
-	// 7. Lists Module
-	mkModCard(
-		t('nav_lists'),
-		t('set_enable_lists_desc'),
-		activeSpace.features.listsEnabled !== false,
-		async (on) => { activeSpace.features.listsEnabled = on; await onSave(true); rerender(); },
-	);
+	// 7. Lists
+	addModuleRow({
+		anchor: 'mod-lists',
+		icon: 'list-ordered',
+		title: t('nav_lists'),
+		desc: t('set_enable_lists_desc'),
+		enabled: activeSpace.features.listsEnabled !== false,
+		onToggle: async (on) => { activeSpace.features.listsEnabled = on; await onSave(true); rerender(); },
+	});
 
-	// 8. Activity Module
-	mkModCard(
-		t('nav_activity'),
-		t('set_enable_activity_desc'),
-		activeSpace.features.activityEnabled !== false,
-		async (on) => { activeSpace.features.activityEnabled = on; await onSave(true); rerender(); },
-	);
+	// 8. Activity
+	addModuleRow({
+		anchor: 'mod-activity',
+		icon: 'activity',
+		title: t('nav_activity'),
+		desc: t('set_enable_activity_desc'),
+		enabled: activeSpace.features.activityEnabled !== false,
+		onToggle: async (on) => { activeSpace.features.activityEnabled = on; await onSave(true); rerender(); },
+	});
 }

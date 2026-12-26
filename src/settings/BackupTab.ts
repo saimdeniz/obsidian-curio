@@ -5,6 +5,7 @@ import { downloadJsonFile, pickJsonFileText } from '../core/ExportUtils';
 import { formatLocaleNumber, setLocale, t } from '../i18n';
 import { createIcon, setButtonContent } from '../ui/primitives';
 import { exportSettingsToClipboard, importSettingsFromClipboard, sanitizeImportedSettings } from './backupUtils';
+import { createTraktRow, createTraktSectionHead } from './SettingsRenderer';
 
 export interface BackupTabParams {
 	parent: HTMLElement;
@@ -15,21 +16,21 @@ export interface BackupTabParams {
 }
 
 /**
- * Settings -> Backup & Restore tab (Unified Settings Studio v2):
- * Card 1: Live Included-in-Snapshot overview
- * Row 2: Dedicated 2-col File (.json) vs Quick Clipboard Transfer cards
- * Footer: Vault-safe guarantee strip
+ * Settings -> Backup & Restore (Trakt Calm Grouped Row-List):
+ * - Flat hairline-divided Snapshot Overview strip
+ * - Backup File (.json) flat action rows
+ * - Quick Clipboard Transfer flat action rows
+ * - Vault-safe guarantee strip
  */
 export function renderBackupTab(params: BackupTabParams): void {
 	const { parent, settings, spaceIndex, rerender, onSave } = params;
 
 	const sec = parent.createDiv('bc-settings-section');
 
-	// Page Header
+	// Page Header + Lossless Schema Badge
 	const head = sec.createDiv('bc-settings-head');
 	const headLeft = head.createDiv('bc-settings-head-left');
-	const h2 = headLeft.createDiv({ text: t('set_backup'), cls: 'bc-display' });
-	h2.classList.add('bc-u-page-title');
+	headLeft.createDiv({ text: t('set_backup'), cls: 'bc-display bc-u-page-title' });
 	headLeft.createDiv({ text: t('set_backup_sub'), cls: 'bc-settings-sub' });
 
 	const badge = head.createSpan({ cls: 'bc-set-pill bc-set-pill-green' });
@@ -59,15 +60,10 @@ export function renderBackupTab(params: BackupTabParams): void {
 						: 'set_theme_dark',
 			);
 
-	// ── Card 1: Archive Snapshot Summary ────────────────────────────────────
-	const snapCard = sec.createDiv('bc-set-card');
-	const snapHead = snapCard.createDiv('bc-set-card-head');
-	const snapGrp = snapHead.createDiv('bc-set-card-title-group');
-	snapGrp.createDiv({ text: t('set_backup_snapshot'), cls: 'bc-set-card-title' });
-	snapGrp.createDiv({ text: t('set_backup_snapshot_desc'), cls: 'bc-set-card-desc' });
-
-	const snapBody = snapCard.createDiv('bc-set-card-body');
-	const snapGrid = snapBody.createDiv('bc-snap-grid');
+	// ── Group 1: Snapshot Summary Strip (Zero Nested Boxes) ─────────────────
+	createTraktSectionHead(sec, t('set_backup_snapshot'), t('set_backup_snapshot_desc'));
+	const snapGroup = sec.createDiv('bc-trakt-group');
+	const snapGrid = snapGroup.createDiv('bc-snap-strip');
 	const snapItems = [
 		{ k: t('set_tab_spaces'), v: formatLocaleNumber(totalSpaces), s: t('bak_snap_spaces_sub') },
 		{ k: t('add_widget').replace(/^\+\s*/, ''), v: formatLocaleNumber(totalWidgets), s: t('bak_snap_widgets_sub') },
@@ -76,39 +72,42 @@ export function renderBackupTab(params: BackupTabParams): void {
 		{ k: t('set_backup_snap_theme'), v: themeSummary, s: t('bak_snap_theme_sub') },
 	];
 	for (const it of snapItems) {
-		const tile = snapGrid.createDiv('bc-snap-tile');
-		tile.createSpan({ text: it.k, cls: 'bc-snap-k' });
-		tile.createSpan({ text: it.v, cls: 'bc-snap-v' });
-		tile.createSpan({ text: it.s, cls: 'bc-snap-s' });
+		const cell = snapGrid.createDiv('bc-snap-cell');
+		cell.createSpan({ text: it.k, cls: 'bc-snap-k' });
+		cell.createSpan({ text: it.v, cls: 'bc-snap-v' });
+		cell.createSpan({ text: it.s, cls: 'bc-snap-s' });
 	}
 
-	// ── Row 2: File (.json) vs Clipboard Cards ──────────────────────────────
-	const actionGrid = sec.createDiv('bc-field-grid-2');
 	const notify = (message: string) => { new Notice(message); };
 
-	// Left Card: Backup File (.json)
-	const fileCard = actionGrid.createDiv('bc-set-card');
-	const fileHead = fileCard.createDiv('bc-set-card-head');
-	const fileGrp = fileHead.createDiv('bc-set-card-title-group');
-	fileGrp.createDiv({ text: t('set_backup_file_title'), cls: 'bc-set-card-title' });
-	fileGrp.createDiv({ text: t('set_backup_file_desc'), cls: 'bc-set-card-desc' });
-	fileHead.createSpan({ text: t('set_backup_recommended'), cls: 'bc-set-pill' });
+	// ── Group 2: Backup File (.json) ────────────────────────────────────────
+	const { right: fileHeadR } = createTraktSectionHead(sec, t('set_backup_file_title'), t('set_backup_file_desc'));
+	fileHeadR.createSpan({ text: t('set_backup_recommended'), cls: 'bc-set-pill' });
 
-	const fileBody = fileCard.createDiv('bc-set-card-body');
-	const fileDesc = fileBody.createDiv({ text: t('set_backup_file_body') });
-	fileDesc.classList.add('bc-s-16');
+	const fileGroup = sec.createDiv('bc-trakt-group');
+	fileGroup.dataset.setAnchor = 'bak-file';
 
-	const fileBtns = fileBody.createDiv();
-	fileBtns.classList.add('bc-s-17');
-
-	const dlBtn = fileBtns.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-accent bc-mono' });
+	const dlRow = createTraktRow({
+		parent: fileGroup,
+		icon: 'download',
+		activeIcon: true,
+		title: t('set_backup_download'),
+		desc: t('set_backup_file_body'),
+	});
+	const dlBtn = dlRow.ctrl.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-accent bc-mono' });
 	setButtonContent(dlBtn, 'download', t('set_backup_download'), 13);
 	dlBtn.onclick = () => {
 		const today = new Date().toISOString().slice(0, 10);
 		downloadJsonFile(`curio-backup-${today}.json`, settings);
 	};
 
-	const ulBtn = fileBtns.createEl('button', { type: 'button', cls: 'bc-btn bc-mono' });
+	const ulRow = createTraktRow({
+		parent: fileGroup,
+		icon: 'upload',
+		title: t('set_backup_upload'),
+		desc: t('set_backup_file_desc'),
+	});
+	const ulBtn = ulRow.ctrl.createEl('button', { type: 'button', cls: 'bc-btn bc-mono' });
 	setButtonContent(ulBtn, 'upload', t('set_backup_upload'), 13);
 	ulBtn.onclick = async () => {
 		const raw = await pickJsonFileText();
@@ -128,27 +127,29 @@ export function renderBackupTab(params: BackupTabParams): void {
 		rerender();
 	};
 
-	// Right Card: Quick Clipboard Transfer
-	const clipCard = actionGrid.createDiv('bc-set-card');
-	const clipHead = clipCard.createDiv('bc-set-card-head');
-	const clipGrp = clipHead.createDiv('bc-set-card-title-group');
-	clipGrp.createDiv({ text: t('set_backup_clip_title'), cls: 'bc-set-card-title' });
-	clipGrp.createDiv({ text: t('set_backup_clip_desc'), cls: 'bc-set-card-desc' });
+	// ── Group 3: Quick Clipboard Transfer ───────────────────────────────────
+	createTraktSectionHead(sec, t('set_backup_clip_title'), t('set_backup_clip_desc'));
+	const clipGroup = sec.createDiv('bc-trakt-group');
 
-	const clipBody = clipCard.createDiv('bc-set-card-body');
-	const clipDesc = clipBody.createDiv({ text: t('set_backup_clip_body') });
-	clipDesc.classList.add('bc-s-16');
-
-	const clipBtns = clipBody.createDiv();
-	clipBtns.classList.add('bc-s-17');
-
-	const expBtn = clipBtns.createEl('button', { type: 'button', cls: 'bc-btn bc-mono' });
+	const expRow = createTraktRow({
+		parent: clipGroup,
+		icon: 'copy',
+		title: t('set_export_json'),
+		desc: t('set_backup_clip_body'),
+	});
+	const expBtn = expRow.ctrl.createEl('button', { type: 'button', cls: 'bc-btn bc-mono' });
 	setButtonContent(expBtn, 'copy', t('set_export_json'), 13);
 	expBtn.onclick = async () => {
 		await exportSettingsToClipboard(settings, notify);
 	};
 
-	const impBtn = clipBtns.createEl('button', { type: 'button', cls: 'bc-btn bc-mono' });
+	const impRow = createTraktRow({
+		parent: clipGroup,
+		icon: 'clipboard',
+		title: t('set_import_json'),
+		desc: t('set_backup_clip_desc'),
+	});
+	const impBtn = impRow.ctrl.createEl('button', { type: 'button', cls: 'bc-btn bc-mono' });
 	setButtonContent(impBtn, 'clipboard', t('set_import_json'), 13);
 	impBtn.onclick = async () => {
 		await importSettingsFromClipboard({
@@ -162,10 +163,8 @@ export function renderBackupTab(params: BackupTabParams): void {
 
 	// Footer Safety Notice
 	const safety = sec.createDiv('bc-set-safety');
-	const safetyLeft = safety.createDiv();
-	safetyLeft.classList.add('bc-s-18');
+	const safetyLeft = safety.createDiv('bc-s-18');
 	createIcon(safetyLeft, 'shield', 14);
 	safetyLeft.createSpan({ text: t('set_backup_safety') });
-	const metaRight = safety.createSpan({ text: t('bak_local_state_meta'), cls: 'bc-mono' });
-	metaRight.classList.add('bc-u-faint-xxs');
+	safety.createSpan({ text: t('bak_local_state_meta'), cls: 'bc-mono bc-u-faint-xxs' });
 }

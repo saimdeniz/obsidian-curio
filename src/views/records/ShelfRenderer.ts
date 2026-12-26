@@ -1,7 +1,16 @@
-import type { SavedBaseView, ShelfSpineColorMode, ShelfViewMode, SpaceConfig, VaultRecord } from '../../types';
+import type {
+	SavedBaseView,
+	ShelfMaterial,
+	ShelfSpineColorMode,
+	ShelfSpineFinish,
+	ShelfViewMode,
+	SpaceConfig,
+	VaultRecord,
+} from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { FormulaEngine } from '../../core/FormulaEngine';
 import { toFiniteNumber } from '../../core/DateUtils';
+import { isRecordFavorite } from '../../core/FavoritesUtils';
 import {
 	contrastInkForHex,
 	getValueStyle,
@@ -38,8 +47,29 @@ export interface ShelfRowRenderContext {
 	spineColorMode: ShelfSpineColorMode;
 	showTitle: boolean;
 	imgProp: string;
+	material: ShelfMaterial;
+	spineFinish: ShelfSpineFinish;
+	leanEndBook: boolean;
+	shelfGlow: boolean;
+	faceOutFavorites: boolean;
 	thickByPath: Map<string, number | null>;
 	widthByPath: Map<string, number>;
+	faceOutByPath: Map<string, string>;
+	lastAvailRowWidth: number;
+}
+
+const SHELF_FACEOUT_WIDTH_PX = 116;
+const SHELF_GAP_PX = 4;
+const SHELF_LEAN_MIN_FREE_PX = 24;
+
+export function normalizeShelfMaterial(raw?: string): ShelfMaterial {
+	if (raw === 'walnut' || raw === 'oak' || raw === 'slate' || raw === 'alcove') return raw;
+	return 'hairline';
+}
+
+export function normalizeShelfSpineFinish(raw?: string): ShelfSpineFinish {
+	if (raw === 'ribbed' || raw === 'foil' || raw === 'linen') return raw;
+	return 'matte';
 }
 
 function extractFirstString(raw: unknown): string {
@@ -96,6 +126,11 @@ export function createShelfRowContext(params: {
 	const spineColorMode = normalizeShelfSpineColorMode(shelfCfg?.spineColorMode);
 	const showTitle = shelfCfg?.showTitleOnSpine !== false;
 	const imgProp = view.imageProperty || space.roles.coverImage || '';
+	const material = normalizeShelfMaterial(shelfCfg?.material);
+	const spineFinish = normalizeShelfSpineFinish(shelfCfg?.spineFinish);
+	const leanEndBook = Boolean(shelfCfg?.leanEndBook);
+	const shelfGlow = Boolean(shelfCfg?.shelfGlow);
+	const faceOutFavorites = Boolean(shelfCfg?.faceOutFavorites);
 
 	let minThick = Infinity;
 	let maxThick = -Infinity;
@@ -113,8 +148,18 @@ export function createShelfRowContext(params: {
 	const hasThickRange = Number.isFinite(minThick) && Number.isFinite(maxThick) && maxThick > minThick;
 
 	const widthByPath = new Map<string, number>();
+	const faceOutByPath = new Map<string, string>();
 	if (mode === 'bookshelf') {
 		for (const r of items) {
+			if (faceOutFavorites && imgProp && isRecordFavorite(space, r)) {
+				const rawImg = FormulaEngine.getRecordValue(r, imgProp, space.formulas);
+				const coverSrc = rawImg ? spaceIndex.resolveImageSrc(rawImg) : null;
+				if (coverSrc) {
+					faceOutByPath.set(r.filePath, coverSrc);
+					widthByPath.set(r.filePath, SHELF_FACEOUT_WIDTH_PX);
+					continue;
+				}
+			}
 			const tNum = thickByPath.get(r.filePath) ?? null;
 			widthByPath.set(r.filePath, computeBookSpineWidth(r, tNum, hasThickRange, minThick, maxThick));
 		}
@@ -133,8 +178,15 @@ export function createShelfRowContext(params: {
 		spineColorMode,
 		showTitle,
 		imgProp,
+		material,
+		spineFinish,
+		leanEndBook,
+		shelfGlow,
+		faceOutFavorites,
 		thickByPath,
 		widthByPath,
+		faceOutByPath,
+		lastAvailRowWidth: 0,
 	};
 }
 
@@ -144,6 +196,7 @@ export function packRecordsForShelfMode(
 	items: VaultRecord[],
 	availRowWidth: number,
 ): VaultRecord[][] {
+	ctx.lastAvailRowWidth = availRowWidth;
 	if (ctx.mode === 'gameshelf_box') {
 		const boxW = Math.max(120, ctx.view.cardSize || 168);
 		const boxPerRow = Math.max(3, Math.min(12, Math.floor((availRowWidth + 14) / (boxW + 14))));
@@ -154,9 +207,9 @@ export function packRecordsForShelfMode(
 		return rows;
 	}
 	if (ctx.mode === 'bookshelf') {
-		return packShelfRows(items, availRowWidth, r => ctx.widthByPath.get(r.filePath) ?? 38, 4);
+		return packShelfRows(items, availRowWidth, r => ctx.widthByPath.get(r.filePath) ?? 38, SHELF_GAP_PX);
 	}
-	return packShelfRows(items, availRowWidth, () => 34, 4);
+	return packShelfRows(items, availRowWidth, () => 34, SHELF_GAP_PX);
 }
 
 /** Builds a single physical `.bc-shelf-row-wrap` DOM element (shared by Virtual & Paginated Shelf). */
@@ -172,8 +225,15 @@ export function renderShelfRowElement(ctx: ShelfRowRenderContext, rowItems: Vaul
 		spineColorMode,
 		showTitle,
 		imgProp,
+		material,
+		spineFinish,
+		leanEndBook,
+		shelfGlow,
+		faceOutFavorites,
 		thickByPath,
 		widthByPath,
+		faceOutByPath,
+		lastAvailRowWidth,
 	} = ctx;
 
 	const resolveRecordSpineColor = (
@@ -203,21 +263,60 @@ export function renderShelfRowElement(ctx: ShelfRowRenderContext, rowItems: Vaul
 	};
 
 	const rowWrap = createDiv('bc-shelf-row-wrap');
+	rowWrap.dataset.shelfMat = material;
+	if (mode === 'bookshelf') {
+		rowWrap.dataset.shelfFin = spineFinish;
+	}
+	if (shelfGlow) {
+		rowWrap.classList.add('is-shelf-glow');
+	}
+	if (mode === 'bookshelf' && leanEndBook) {
+		rowWrap.classList.add('is-shelf-lean');
+	}
+
+	let shouldLeanLastSpine = false;
+	if (mode === 'bookshelf' && leanEndBook && rowItems.length >= 2) {
+		const lastRec = rowItems[rowItems.length - 1];
+		if (!faceOutByPath.has(lastRec.filePath)) {
+			let usedWidth = Math.max(0, rowItems.length - 1) * SHELF_GAP_PX;
+			for (let j = 0; j < rowItems.length; j++) {
+				usedWidth += widthByPath.get(rowItems[j].filePath) ?? 38;
+			}
+			shouldLeanLastSpine = lastAvailRowWidth <= 0 || (lastAvailRowWidth - usedWidth) >= SHELF_LEAN_MIN_FREE_PX;
+		}
+	}
+
 	const rowEl = rowWrap.createDiv('bc-shelf-row');
 
 	for (let i = 0; i < rowItems.length; i++) {
 		const rec = rowItems[i];
 		const stripeRaw = stripeProp ? extractFirstString(FormulaEngine.getRecordValue(rec, stripeProp, space.formulas)) : '';
 		const brand = stripeRaw ? resolveStripeBrand(stripeRaw, space.coverStudio, spaceIndex, stripeProp) : null;
-		const rawImg = imgProp && (mode === 'gameshelf_box' || spineColorMode === 'cover')
+		const faceOutCoverSrc = mode === 'bookshelf' && faceOutFavorites
+			? (faceOutByPath.get(rec.filePath) ?? null)
+			: null;
+		const rawImg = !faceOutCoverSrc && imgProp && (mode === 'gameshelf_box' || spineColorMode === 'cover')
 			? FormulaEngine.getRecordValue(rec, imgProp, space.formulas)
 			: null;
-		const coverSrc = rawImg ? spaceIndex.resolveImageSrc(rawImg) : null;
+		const coverSrc = faceOutCoverSrc ?? (rawImg ? spaceIndex.resolveImageSrc(rawImg) : null);
 
-		if (mode === 'bookshelf') {
+		if (mode === 'bookshelf' && faceOutCoverSrc) {
+			const faceOut = rowEl.createEl('button', {
+				type: 'button',
+				cls: 'bc-book-faceout',
+				attr: { title: stripeRaw ? `${rec.title} · ${stripeRaw}` : rec.title },
+			});
+			const img = faceOut.createEl('img', {
+				cls: 'bc-book-faceout-img',
+				attr: { loading: 'lazy', decoding: 'async', alt: rec.title },
+			});
+			img.src = faceOutCoverSrc;
+			faceOut.onclick = () => onOpenInspector(space, allSorted, rec.filePath);
+		} else if (mode === 'bookshelf') {
+			const isLeaningEnd = shouldLeanLastSpine && i === rowItems.length - 1;
 			const spine = rowEl.createEl('button', {
 				type: 'button',
-				cls: 'bc-book-spine',
+				cls: isLeaningEnd ? 'bc-book-spine is-leaning-end' : 'bc-book-spine',
 				attr: { title: stripeRaw ? `${rec.title} · ${stripeRaw}` : rec.title },
 			});
 			const thickNum = thickByPath.get(rec.filePath) ?? null;
@@ -353,6 +452,12 @@ export function renderShelfView(params: ShelfRenderParams): void {
 
 	const ctx = createShelfRowContext({ space, view, items, allSorted, spaceIndex, onOpenInspector });
 	const shelfRoot = parent.createDiv(`bc-shelf-stage bc-shelf-mode-${ctx.mode}`);
+	shelfRoot.dataset.shelfMat = ctx.material;
+	if (ctx.mode === 'bookshelf') {
+		shelfRoot.dataset.shelfFin = ctx.spineFinish;
+	}
+	if (ctx.shelfGlow) shelfRoot.classList.add('is-shelf-glow');
+	if (ctx.mode === 'bookshelf' && ctx.leanEndBook) shelfRoot.classList.add('is-shelf-lean');
 	let innerObservers: IntersectionObserver[] = [];
 
 	const clearInnerObservers = () => {

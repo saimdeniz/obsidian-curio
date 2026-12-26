@@ -1,15 +1,14 @@
 /* ═══════════════════════════════════════════════════════════════════════════
-   Curio — Unified Settings Studio v2 (Obsidian Tab & Embedded Studio View)
+   Curio — Trakt.tv-Inspired Minimal Editorial Settings Studio
+   Zero ancestor overflow traps (100% genuinely sticky left rail & Cover preview)
    ═══════════════════════════════════════════════════════════════════════════ */
 
 .bc-settings-wrap {
 	width: 100%;
-	max-width: 1020px;
+	max-width: 1280px;
 	margin: 0 auto;
-	display: flex;
-	flex-direction: column;
-	gap: 20px;
-	container-type: inline-size;
+	padding: 6px 4px 40px;
+	overflow: visible;
 }
 
 /* When mounted inside Obsidian's native PluginSettingTab */
@@ -17,8 +16,9 @@
 	width: 100%;
 	max-width: 100%;
 	padding: 20px;
-	border-radius: var(--bc-radius);
+	border-radius: 12px;
 	border: 1px solid var(--bc-border);
+	overflow: visible;
 }
 
 .bc-settings-banner {
@@ -35,75 +35,300 @@
 	color: var(--bc-ink-muted);
 }
 
-/* Top Settings Tabs (Spaces | Profile | Appearance | Backup) */
-.bc-settings-tabs {
+/* ── 1. Calm Borderless 2-Column Settings Shell ─────────────────────────── */
+.bc-settings-shell {
+	display: grid;
+	grid-template-columns: 204px minmax(0, 1fr);
+	gap: 36px;
+	align-items: start;
+	width: 100%;
+	overflow: visible;
+}
+
+.bc-settings-rail {
+	position: sticky;
+	top: 18px;
+	align-self: start;
 	display: flex;
-	flex-wrap: wrap;
+	flex-direction: column;
+	gap: 14px;
+	min-width: 0;
+	overflow: visible;
+}
+
+.bc-rail-head {
+	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 12px;
-	row-gap: 6px;
-	border-bottom: 1.5px solid var(--bc-border-strong);
+	gap: 8px;
+	padding: 0 4px;
 }
 
-.bc-settings-tab-list {
+.bc-rail-title {
+	font-size: 19px;
+	font-weight: 500;
+	color: var(--bc-ink);
+	letter-spacing: -0.01em;
+	line-height: 1.2;
+}
+
+.curio-root.curio-root button.bc-rail-back-btn {
+	height: 28px;
+	min-height: 28px;
+	padding: 0 8px;
+	border-radius: 8px;
+	font-size: 12px;
+	color: var(--bc-ink-muted);
+	flex-shrink: 0;
+}
+
+.curio-root.curio-root button.bc-rail-back-btn:hover {
+	background-color: var(--bc-surface-hover);
+	border-color: transparent;
+	color: var(--bc-ink);
+}
+
+/* Sleek Inline Cross-Section Search & Jump Popover */
+.bc-set-search-wrap {
+	position: relative;
 	display: flex;
 	align-items: center;
-	gap: 4px;
-	overflow-x: auto;
-	scrollbar-width: none;
-	min-width: 0;
-	max-width: 100%;
+	width: 100%;
 }
 
-.bc-settings-tab-list::-webkit-scrollbar {
-	display: none;
-}
-
-.curio-root.curio-root .bc-settings-tab-list button.bc-settings-tab {
-	height: 38px;
-	min-height: 38px;
-	padding: 0 14px;
+.bc-set-search-ico {
+	position: absolute;
+	left: 10px;
 	display: inline-flex;
 	align-items: center;
-	flex-shrink: 0;
-	white-space: nowrap;
+	color: var(--bc-ink-faint);
+	pointer-events: none;
+}
+
+.curio-root input.bc-input.bc-set-search-in {
+	width: 100%;
+	height: 34px;
+	min-height: 34px;
+	padding: 0 28px 0 30px;
 	font-size: 12.5px;
-	font-family: var(--bc-font-ui);
-	color: var(--bc-ink-muted);
-	background: transparent;
-	background-color: transparent;
+	border-radius: 10px;
+	background: color-mix(in srgb, var(--bc-ink) 4%, transparent);
+	border: 1px solid color-mix(in srgb, var(--bc-border) 78%, transparent);
+	transition: border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.curio-root input.bc-input.bc-set-search-in:focus {
+	border-color: var(--bc-accent);
+	background: var(--bc-surface-elevated);
+	box-shadow: 0 0 0 3px var(--bc-accent-soft);
+}
+
+.curio-root.curio-root button.bc-set-search-clear {
+	position: absolute;
+	right: 7px;
+	width: 20px;
+	height: 20px;
+	min-height: 20px;
+	padding: 0;
 	border: none;
-	border-bottom: 2px solid transparent;
-	border-radius: 0;
-	margin-bottom: -1.5px;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--bc-ink-faint);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
 	cursor: pointer;
 	box-shadow: none;
-	transition: color 0.14s ease, border-color 0.14s ease;
 }
 
-.curio-root.curio-root .bc-settings-tab-list button.bc-settings-tab:hover {
+.curio-root.curio-root button.bc-set-search-clear:hover {
 	color: var(--bc-ink);
-	background-color: transparent;
+	background: var(--bc-surface-hover);
 }
 
-.curio-root.curio-root .bc-settings-tab-list button.bc-settings-tab[data-active="true"] {
+.bc-set-jump-menu {
+	position: absolute;
+	top: calc(100% + 6px);
+	left: 0;
+	width: min(340px, 84vw);
+	max-height: 320px;
+	overflow-y: auto;
+	padding: 6px;
+	background: var(--bc-panel-solid);
+	border: 1px solid color-mix(in srgb, var(--bc-border-strong) 45%, var(--bc-border));
+	border-radius: 12px;
+	box-shadow: 0 16px 36px rgba(0, 0, 0, 0.32);
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	z-index: 40;
+}
+
+.curio-root.curio-root button.bc-set-jump-opt {
+	width: 100%;
+	height: auto;
+	min-height: 38px;
+	padding: 7px 10px;
+	border: 1px solid transparent;
+	border-radius: 9px;
+	background: transparent;
 	color: var(--bc-ink);
-	background-color: transparent;
-	border-bottom-color: var(--bc-accent);
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	text-align: left;
+	cursor: pointer;
+	box-shadow: none;
 }
 
-/* Shared Section & Page Header */
-.bc-settings-section {
+.curio-root.curio-root button.bc-set-jump-opt[data-active="true"],
+.curio-root.curio-root button.bc-set-jump-opt:hover {
+	background: var(--bc-accent-soft);
+	border-color: color-mix(in srgb, var(--bc-accent) 36%, transparent);
+}
+
+.bc-set-jump-opt-l {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+
+.bc-set-jump-title {
+	font-size: 12.5px;
+	font-weight: 600;
+	color: var(--bc-ink);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.bc-set-jump-crumb {
+	font-size: 10.5px;
+	color: var(--bc-ink-faint);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.bc-set-jump-arrow {
+	color: var(--bc-ink-faint);
+	display: inline-flex;
+	flex-shrink: 0;
+	opacity: 0.65;
+}
+
+.curio-root.curio-root button.bc-set-jump-opt[data-active="true"] .bc-set-jump-arrow {
+	color: var(--bc-accent);
+	opacity: 1;
+}
+
+.bc-set-jump-empty {
+	padding: 12px 10px;
+	font-size: 11px;
+	color: var(--bc-ink-faint);
+	text-align: center;
+}
+
+/* Borderless Left Rail Navigation Pills (Trakt Solid-Accent Active Pill) */
+.bc-rail-nav {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+}
+
+.curio-root.curio-root button.bc-rail-item {
+	width: 100%;
+	height: 36px;
+	min-height: 36px;
+	padding: 0 12px;
+	border: none;
+	border-radius: 10px;
+	background: transparent;
+	color: var(--bc-ink-muted);
+	font-size: 13px;
+	font-weight: 500;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	text-align: left;
+	cursor: pointer;
+	box-shadow: none;
+	transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.curio-root.curio-root button.bc-rail-item:hover {
+	background: var(--bc-surface-hover);
+	color: var(--bc-ink);
+}
+
+.curio-root.curio-root button.bc-rail-item[data-active="true"] {
+	background: var(--bc-accent);
+	color: var(--bc-accent-fg);
+	font-weight: 600;
+}
+
+.bc-rail-item-ico {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	opacity: 0.86;
+}
+
+.curio-root.curio-root button.bc-rail-item[data-active="true"] .bc-rail-item-ico {
+	opacity: 1;
+}
+
+.bc-rail-item-lbl {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.bc-rail-item-cnt {
+	font-size: 10.5px;
+	line-height: 1;
+	padding: 3px 7px;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--bc-ink) 7%, transparent);
+	color: var(--bc-ink-faint);
+	flex-shrink: 0;
+}
+
+.curio-root.curio-root button.bc-rail-item[data-active="true"] .bc-rail-item-cnt {
+	background: color-mix(in srgb, var(--bc-accent-fg) 20%, transparent);
+	color: var(--bc-accent-fg);
+}
+
+/* Right Wide Airy Content Canvas (overflow: visible for 100% Sticky Children) */
+.bc-settings-main {
+	min-width: 0;
+	overflow: visible;
+}
+
+.bc-settings-body {
 	display: flex;
 	flex-direction: column;
 	gap: 16px;
 	min-width: 0;
+	overflow: visible;
 }
 
+.bc-settings-section {
+	display: flex;
+	flex-direction: column;
+	gap: 0;
+	min-width: 0;
+	overflow: visible;
+}
+
+/* Clean Borderless Page Header */
 .bc-settings-head {
-	padding-bottom: 12px;
-	border-bottom: 1.5px solid var(--bc-border-strong);
+	padding-bottom: 18px;
 	display: flex;
 	align-items: flex-end;
 	justify-content: space-between;
@@ -114,69 +339,652 @@
 .bc-settings-head-left {
 	display: flex;
 	flex-direction: column;
-	gap: 3px;
+	gap: 4px;
 	min-width: 0;
 }
 
 .bc-settings-sub {
-	font-size: 12px;
+	font-size: 12.5px;
 	color: var(--bc-ink-faint);
-	line-height: 1.4;
+	line-height: 1.45;
 }
 
-/* Shared Unified Studio Card */
-.bc-set-card {
-	background: var(--bc-surface);
-	border: 1px solid var(--bc-border-strong);
-	border-radius: var(--bc-radius);
-	overflow: hidden;
-	min-width: 0;
+/* Search Highlight & Quick-Jump Flash */
+.bc-settings-body .is-search-hit {
+	background: color-mix(in srgb, var(--bc-accent) 7%, transparent);
+	box-shadow: inset 2px 0 0 0 var(--bc-accent);
 }
 
-.bc-set-card-head {
-	padding: 13px 18px;
-	background: var(--bc-surface-elevated);
-	border-bottom: 1px solid var(--bc-border);
+.bc-settings-body .is-search-dim {
+	opacity: 0.34;
+}
+
+@keyframes bcJumpFlash {
+	0% {
+		box-shadow: 0 0 0 2px var(--bc-accent);
+		background: var(--bc-accent-soft);
+	}
+	100% {
+		box-shadow: 0 0 0 0 transparent;
+	}
+}
+
+.bc-settings-body .is-jump-flash {
+	animation: bcJumpFlash 1.35s ease-out;
+	border-radius: 10px;
+}
+
+/* ── 2. Trakt Flat Grouped Row-List Primitives ──────────────────────────── */
+.bc-trakt-sec-head {
 	display: flex;
-	align-items: center;
+	align-items: flex-end;
 	justify-content: space-between;
 	gap: 12px;
-	flex-wrap: wrap;
+	margin-top: 24px;
+	margin-bottom: 10px;
+	padding: 0 2px;
 }
 
-.bc-set-card-head-col {
-	flex-direction: column;
-	align-items: stretch;
-	gap: 12px;
+.bc-settings-section > .bc-trakt-sec-head:first-child,
+.bc-space-tab-body > .bc-trakt-sec-head:first-child,
+.bc-addon-settings-body > .bc-trakt-sec-head:first-child,
+.bc-cs-section-pane > .bc-trakt-sec-head:first-child,
+.bc-cs-studio-controls > .bc-trakt-sec-head:first-child {
+	margin-top: 4px;
 }
 
-.bc-set-card-title-group {
+.bc-trakt-sec-head-l {
 	display: flex;
 	flex-direction: column;
 	gap: 2px;
 	min-width: 0;
 }
 
-.bc-set-card-title {
+.bc-trakt-sec-title {
 	font-size: 13.5px;
 	font-weight: 600;
+	letter-spacing: -0.01em;
 	color: var(--bc-ink);
 }
 
-.bc-set-card-desc {
+.bc-trakt-sec-desc {
 	font-size: 11.5px;
 	color: var(--bc-ink-faint);
-	line-height: 1.35;
+	line-height: 1.38;
 }
 
-.bc-set-card-body {
-	padding: 18px;
-	display: flex;
-	flex-direction: column;
-	gap: 16px;
+.bc-trakt-sec-head-r {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	flex-shrink: 0;
+}
+
+/* Single Calm Rounded Surface Group (ZERO nested boxes, overflow: visible) */
+.bc-trakt-group {
+	background: color-mix(in srgb, var(--bc-surface-elevated) 78%, var(--bc-bg));
+	border: 1px solid color-mix(in srgb, var(--bc-border) 76%, transparent);
+	border-radius: 14px;
+	overflow: visible;
 	min-width: 0;
 }
 
+.bc-trakt-group-pad {
+	padding: 16px;
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+
+.bc-trakt-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	padding: 13px 16px;
+	min-width: 0;
+	transition: background-color 0.14s ease;
+}
+
+.bc-trakt-row + .bc-trakt-row,
+.bc-trakt-row-wrap + .bc-trakt-row-wrap,
+.bc-trakt-row + .bc-trakt-row-wrap,
+.bc-trakt-row-wrap + .bc-trakt-row {
+	border-top: 1px solid color-mix(in srgb, var(--bc-border) 62%, transparent);
+}
+
+.bc-trakt-row.is-disabled,
+.bc-trakt-row-wrap.is-disabled {
+	opacity: 0.46;
+	pointer-events: none;
+}
+
+.bc-trakt-row-l {
+	display: flex;
+	align-items: center;
+	gap: 13px;
+	min-width: 0;
+	flex: 1 1 auto;
+}
+
+/* 32x32 Accent-Harmonized Lucide Icon Tile (Consistent --bc-accent Across All Tabs & Themes) */
+.bc-trakt-icon-tile {
+	width: 32px;
+	height: 32px;
+	border-radius: 9px;
+	border: 1px solid color-mix(in srgb, var(--bc-accent) 24%, transparent);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	background: color-mix(in srgb, var(--bc-accent) 12%, transparent);
+	color: var(--bc-accent);
+	transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.bc-trakt-icon-tile[data-active="true"] {
+	background: color-mix(in srgb, var(--bc-accent) 15%, transparent);
+	border-color: color-mix(in srgb, var(--bc-accent) 28%, transparent);
+	color: var(--bc-accent);
+}
+
+.bc-trakt-row-copy {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+	flex: 1 1 auto;
+}
+
+.bc-trakt-row-title {
+	font-size: 13px;
+	font-weight: 500;
+	color: var(--bc-ink);
+	line-height: 1.3;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+.bc-trakt-row-desc {
+	font-size: 11.5px;
+	color: var(--bc-ink-faint);
+	line-height: 1.4;
+}
+
+.bc-trakt-row-ctrl {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 8px;
+	flex-shrink: 0;
+	max-width: 100%;
+}
+
+/* Indented Inline Sub-Panel Directly Beneath Parent Row */
+.bc-trakt-subpanel {
+	padding: 2px 16px 15px 61px;
+	display: flex;
+	flex-direction: column;
+	gap: 11px;
+	min-width: 0;
+}
+
+.bc-trakt-subrow {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	flex-wrap: wrap;
+	min-height: 30px;
+}
+
+.bc-trakt-subrow-lbl {
+	font-size: 12px;
+	color: var(--bc-ink-muted);
+}
+
+.bc-trakt-inline-pair {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+}
+
+.curio-root input.bc-input.bc-trakt-num-sm {
+	width: 68px;
+	text-align: center;
+}
+
+.curio-root input.bc-input.bc-trakt-val-in {
+	width: 132px;
+}
+
+.curio-root input.bc-input.bc-trakt-field-in {
+	width: 248px;
+	max-width: 100%;
+}
+
+.bc-trakt-media-ctrl {
+	width: 312px;
+	max-width: 100%;
+}
+
+.bc-trakt-media-ctrl > input.bc-input {
+	flex: 1 1 auto;
+	min-width: 0;
+	width: auto;
+}
+
+.bc-trakt-slider-host {
+	width: 228px;
+	max-width: 100%;
+}
+
+.bc-trakt-slider-host .bc-slider-head > span:first-child {
+	display: none;
+}
+
+.bc-trakt-slider-host .bc-slider-head {
+	justify-content: flex-end;
+}
+
+.bc-trakt-counter {
+	font-size: 10.5px;
+	font-weight: 400;
+}
+
+.bc-trakt-color-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	padding: 4px 10px;
+	border-radius: 999px;
+	border: 1px solid var(--bc-border);
+	background: var(--bc-bg);
+	font-size: 11px;
+	color: var(--bc-ink-muted);
+}
+
+.bc-trakt-color-dot {
+	width: 11px;
+	height: 11px;
+	border-radius: 999px;
+	border: 1px solid rgba(255, 255, 255, 0.25);
+	flex-shrink: 0;
+}
+
+.curio-root.curio-root button.bc-trakt-expand-btn {
+	height: 28px;
+	min-height: 28px;
+	padding: 0 10px;
+	border-radius: 8px;
+	font-size: 11.5px;
+}
+
+.bc-trakt-expand-ico {
+	display: inline-flex;
+	align-items: center;
+	color: var(--bc-ink-faint);
+}
+
+/* ── 3. Spaces Context Header & Single Flat Underline Tab Bar ──────────── */
+.bc-space-ctx-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	flex-wrap: wrap;
+	margin-bottom: 12px;
+}
+
+.bc-space-ctx-left {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	flex: 1 1 260px;
+}
+
+.curio-root.curio-root button.bc-space-picker-btn {
+	height: 40px;
+	min-height: 40px;
+	max-width: 100%;
+	padding: 0 14px;
+	border-radius: 12px;
+	border: 1px solid color-mix(in srgb, var(--bc-border) 84%, transparent);
+	background: color-mix(in srgb, var(--bc-surface-elevated) 82%, var(--bc-bg));
+	color: var(--bc-ink);
+	display: inline-flex;
+	align-items: center;
+	gap: 9px;
+	cursor: pointer;
+	box-shadow: none;
+	transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.curio-root.curio-root button.bc-space-picker-btn:hover:not(:disabled) {
+	border-color: var(--bc-border-strong);
+	background: var(--bc-surface-elevated);
+}
+
+.curio-root.curio-root button.bc-space-picker-btn:disabled,
+.curio-root.curio-root button.bc-space-picker-btn[data-single="true"] {
+	cursor: default;
+	opacity: 1;
+}
+
+.bc-space-picker-ico {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	color: var(--bc-accent);
+	flex-shrink: 0;
+}
+
+.bc-space-picker-dot {
+	width: 9px;
+	height: 9px;
+	border-radius: 999px;
+	background: var(--bc-accent);
+	flex-shrink: 0;
+}
+
+.bc-space-picker-name {
+	font-size: 15px;
+	font-weight: 600;
+	color: var(--bc-ink);
+	letter-spacing: -0.01em;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	max-width: 220px;
+}
+
+.bc-space-picker-chev {
+	display: inline-flex;
+	align-items: center;
+	color: var(--bc-ink-faint);
+	flex-shrink: 0;
+}
+
+.bc-space-picker-meta {
+	font-size: 11px;
+	color: var(--bc-ink-faint);
+	padding-left: 10px;
+	border-left: 1px solid var(--bc-border);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	min-width: 0;
+}
+
+.bc-space-rename-wrap {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	max-width: 100%;
+}
+
+.curio-root input.bc-input.bc-space-rename-in {
+	height: 38px;
+	min-height: 38px;
+	width: 240px;
+	font-size: 14px;
+	font-weight: 600;
+	border-radius: 10px;
+}
+
+.curio-root.curio-root button.bc-space-rename-ok,
+.curio-root.curio-root button.bc-space-rename-cancel {
+	width: 34px;
+	height: 34px;
+	min-height: 34px;
+	padding: 0;
+	border-radius: 9px;
+}
+
+.bc-space-ctx-right {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	flex-shrink: 0;
+}
+
+.curio-root.curio-root button.bc-space-new-btn {
+	height: 36px;
+	min-height: 36px;
+	padding: 0 13px;
+	border-radius: 10px;
+	font-size: 12.5px;
+	font-weight: 600;
+}
+
+.curio-root.curio-root button.bc-space-more-btn {
+	width: 36px;
+	height: 36px;
+	min-height: 36px;
+	padding: 0;
+	border-radius: 10px;
+	background: color-mix(in srgb, var(--bc-surface-elevated) 82%, var(--bc-bg));
+	border-color: color-mix(in srgb, var(--bc-border) 84%, transparent);
+}
+
+/* Searchable Space Selector Popover */
+.bc-space-picker-pop {
+	padding: 8px;
+	border-radius: 14px;
+	gap: 6px;
+}
+
+.bc-space-pop-search {
+	position: relative;
+	display: flex;
+	align-items: center;
+}
+
+.curio-root input.bc-input.bc-space-pop-search-in {
+	width: 100%;
+	height: 32px;
+	min-height: 32px;
+	padding: 0 10px 0 28px;
+	border-radius: 9px;
+	font-size: 12px;
+}
+
+.bc-space-pop-list {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	max-height: 280px;
+	overflow-y: auto;
+}
+
+.curio-root.curio-root button.bc-space-pop-item {
+	width: 100%;
+	padding: 8px 10px;
+	border: none;
+	border-radius: 9px;
+	background: transparent;
+	color: var(--bc-ink);
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	text-align: left;
+	cursor: pointer;
+	box-shadow: none;
+	transition: background-color 0.12s ease;
+}
+
+.curio-root.curio-root button.bc-space-pop-item:hover {
+	background: var(--bc-surface-hover);
+}
+
+.curio-root.curio-root button.bc-space-pop-item[data-active="true"] {
+	background: var(--bc-accent-soft);
+	color: var(--bc-accent);
+}
+
+.bc-space-pop-item-l {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+
+.bc-space-pop-name {
+	font-size: 13px;
+	font-weight: 500;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.curio-root.curio-root button.bc-space-pop-item[data-active="true"] .bc-space-pop-name {
+	font-weight: 600;
+}
+
+.bc-space-pop-src {
+	font-size: 10.5px;
+	color: var(--bc-ink-faint);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.bc-space-pop-cnt {
+	font-size: 11px;
+	color: var(--bc-ink-faint);
+	flex-shrink: 0;
+}
+
+/* Overflow `⋯` Space Actions Popover */
+.bc-space-more-pop {
+	padding: 6px;
+	border-radius: 12px;
+	gap: 2px;
+}
+
+.curio-root.curio-root button.bc-space-more-item {
+	width: 100%;
+	height: 34px;
+	min-height: 34px;
+	padding: 0 10px;
+	border: none;
+	border-radius: 8px;
+	background: transparent;
+	color: var(--bc-ink);
+	font-size: 12.5px;
+	display: flex;
+	align-items: center;
+	justify-content: flex-start;
+	gap: 8px;
+	cursor: pointer;
+	box-shadow: none;
+}
+
+.curio-root.curio-root button.bc-space-more-item:hover {
+	background: var(--bc-surface-hover);
+}
+
+.curio-root.curio-root button.bc-space-more-item.is-danger {
+	color: var(--bc-danger);
+}
+
+.bc-space-more-sep {
+	height: 1px;
+	margin: 4px 2px;
+	background: var(--bc-border);
+}
+
+.bc-space-more-confirm {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 2px;
+}
+
+/* ONE Single Flat Underline Tab Bar (Shared by Spaces & Addon Sub-Tabs) */
+.bc-space-utabs,
+.bc-trakt-subtabs {
+	display: flex;
+	align-items: center;
+	gap: 20px;
+	border-bottom: 1px solid color-mix(in srgb, var(--bc-border) 78%, transparent);
+	margin-bottom: 18px;
+	overflow-x: auto;
+	overflow-y: hidden;
+	scrollbar-width: none;
+	min-width: 0;
+}
+
+.bc-space-utabs::-webkit-scrollbar,
+.bc-trakt-subtabs::-webkit-scrollbar {
+	display: none;
+}
+
+.curio-root.curio-root button.bc-space-utab,
+.curio-root.curio-root button.bc-trakt-subtab {
+	position: relative;
+	height: 38px;
+	min-height: 38px;
+	padding: 0 2px;
+	border: none;
+	border-radius: 0;
+	background: transparent;
+	color: var(--bc-ink-muted);
+	font-size: 13px;
+	font-weight: 500;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	white-space: nowrap;
+	flex-shrink: 0;
+	cursor: pointer;
+	box-shadow: none;
+	transition: color 0.14s ease;
+}
+
+.curio-root.curio-root button.bc-space-utab:hover,
+.curio-root.curio-root button.bc-trakt-subtab:hover {
+	color: var(--bc-ink);
+}
+
+.curio-root.curio-root button.bc-space-utab[data-active="true"],
+.curio-root.curio-root button.bc-trakt-subtab[data-active="true"] {
+	color: var(--bc-ink);
+	font-weight: 600;
+}
+
+.curio-root.curio-root button.bc-space-utab[data-active="true"]::after,
+.curio-root.curio-root button.bc-trakt-subtab[data-active="true"]::after {
+	content: "";
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	height: 2px;
+	border-radius: 2px;
+	background: var(--bc-accent);
+}
+
+.bc-space-utab-cnt,
+.bc-trakt-subtab-cnt {
+	font-size: 10.5px;
+	color: var(--bc-ink-faint);
+}
+
+.bc-space-tab-body {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	overflow: visible;
+}
+
+/* ── 4. Shared Settings Controls & Sub-Tab Helpers (Backwards-Compatible) ── */
 .bc-set-sec-block {
 	display: flex;
 	flex-direction: column;
@@ -199,24 +1007,24 @@
 
 .bc-set-divider {
 	height: 1px;
-	background: var(--bc-border);
+	background: color-mix(in srgb, var(--bc-border) 68%, transparent);
 }
 
 .bc-set-pill {
 	font-family: var(--bc-font-mono);
 	font-size: 10.5px;
 	color: var(--bc-accent);
-	padding: 3px 8px;
+	padding: 3px 9px;
 	background: var(--bc-accent-soft);
-	border: 1px solid color-mix(in srgb, var(--bc-accent) 38%, transparent);
-	border-radius: 2px;
+	border: 1px solid color-mix(in srgb, var(--bc-accent) 32%, transparent);
+	border-radius: 999px;
 	white-space: nowrap;
 }
 
 .bc-set-pill-green {
 	color: var(--bc-s4);
 	background: color-mix(in srgb, var(--bc-s4) 14%, transparent);
-	border-color: color-mix(in srgb, var(--bc-s4) 35%, transparent);
+	border-color: color-mix(in srgb, var(--bc-s4) 32%, transparent);
 }
 
 .bc-set-row-box {
@@ -227,16 +1035,9 @@
 	gap: 8px;
 	padding: 10px 12px;
 	background: var(--bc-bg);
-	border: 1px solid var(--bc-border);
-	border-radius: var(--bc-radius);
+	border: 1px solid color-mix(in srgb, var(--bc-border) 74%, transparent);
+	border-radius: 10px;
 	min-width: 0;
-}
-
-.bc-set-row-stack {
-	flex-direction: column;
-	align-items: stretch;
-	justify-content: space-between;
-	gap: 10px;
 }
 
 .bc-set-row-box.is-disabled {
@@ -244,35 +1045,29 @@
 	pointer-events: none;
 }
 
-.bc-set-row-title {
-	font-size: 12.5px;
-	font-weight: 500;
-	color: var(--bc-ink);
-}
-
 .bc-set-row-desc {
-	font-size: 11px;
+	font-size: 11.5px;
 	color: var(--bc-ink-faint);
 	margin-top: 2px;
-	line-height: 1.35;
+	line-height: 1.38;
 }
 
 .bc-field-grid-2 {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-	gap: 14px;
+	gap: 12px;
 }
 
 .bc-field-grid-2 > * {
 	min-width: 0;
 }
 
-/* Collapsible Accordion inside Settings Cards */
+/* Collapsible Accordion inside Formulas & Schema */
 .bc-set-accordion {
-	border: 1px solid var(--bc-border);
-	border-radius: var(--bc-radius);
+	border: 1px solid color-mix(in srgb, var(--bc-border) 76%, transparent);
+	border-radius: 10px;
 	background: var(--bc-bg);
-	overflow: hidden;
+	overflow: visible;
 }
 
 .curio-root.curio-root button.bc-set-acc-head {
@@ -280,9 +1075,8 @@
 	min-height: 36px;
 	padding: 8px 12px;
 	background: transparent;
-	background-color: transparent;
 	border: none;
-	border-radius: 0;
+	border-radius: 10px;
 	color: var(--bc-ink-muted);
 	font-family: var(--bc-font-mono);
 	font-size: 11.5px;
@@ -295,145 +1089,16 @@
 }
 
 .curio-root.curio-root button.bc-set-acc-head:hover {
-	background-color: var(--bc-surface-elevated);
+	background-color: var(--bc-surface-hover);
 	color: var(--bc-ink);
 }
 
 .bc-set-acc-body {
 	padding: 12px;
-	border-top: 1px solid var(--bc-border);
+	border-top: 1px solid color-mix(in srgb, var(--bc-border) 64%, transparent);
 	display: flex;
 	flex-direction: column;
 	gap: 10px;
-}
-
-/* ── Spaces Master-Detail & Sub-tabs ────────────────────────────────────── */
-.bc-spaces-layout {
-	display: grid;
-	grid-template-columns: 232px minmax(0, 1fr);
-	gap: 18px;
-	width: 100%;
-	align-items: start;
-}
-
-.bc-spaces-layout > * {
-	min-width: 0;
-	max-width: 100%;
-}
-
-.bc-spaces-list {
-	position: sticky;
-	top: 12px;
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
-}
-
-.bc-space-item {
-	padding: 10px 12px;
-	border: 1px solid var(--bc-border);
-	border-left: 2px solid var(--bc-border);
-	border-radius: var(--bc-radius);
-	cursor: pointer;
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 8px;
-	min-width: 0;
-	background: var(--bc-surface);
-	transition: border-color 0.14s ease, background-color 0.14s ease;
-}
-
-.bc-space-item:hover {
-	border-color: var(--bc-border-strong);
-	background: var(--bc-surface-elevated);
-}
-
-.bc-space-item[data-active="true"] {
-	background: var(--bc-surface-elevated);
-	border-color: var(--bc-accent);
-	border-left: 3px solid var(--bc-accent);
-}
-
-.bc-space-item-cnt {
-	font-family: var(--bc-font-mono);
-	font-size: 11px;
-	color: var(--bc-ink-muted);
-	padding: 2px 6px;
-	background: var(--bc-bg);
-	border: 1px solid var(--bc-border);
-	border-radius: 2px;
-	flex-shrink: 0;
-}
-
-.bc-set-subtabs {
-	display: inline-flex;
-	flex-wrap: wrap;
-	gap: 3px;
-	background: var(--bc-bg);
-	padding: 3px;
-	border: 1px solid var(--bc-border);
-	border-radius: var(--bc-radius);
-	width: fit-content;
-}
-
-.curio-root.curio-root button.bc-set-subtab {
-	height: 28px;
-	min-height: 28px;
-	padding: 0 12px;
-	background: transparent;
-	background-color: transparent;
-	border: none;
-	border-radius: 2px;
-	color: var(--bc-ink-muted);
-	font-family: var(--bc-font-mono);
-	font-size: 11.5px;
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	cursor: pointer;
-	box-shadow: none;
-}
-
-.curio-root.curio-root button.bc-set-subtab:hover {
-	color: var(--bc-ink);
-	background-color: transparent;
-}
-
-.curio-root.curio-root button.bc-set-subtab[data-active="true"] {
-	background-color: var(--bc-accent-soft);
-	color: var(--bc-accent);
-	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bc-accent) 40%, transparent);
-	font-weight: 600;
-}
-
-/* Module Cards inside Spaces -> Modules */
-.bc-mod-card {
-	border: 1px solid var(--bc-border);
-	border-radius: var(--bc-radius);
-	background: var(--bc-bg);
-	overflow: hidden;
-}
-
-.bc-mod-card[data-enabled="true"] {
-	border-color: var(--bc-border-strong);
-}
-
-.bc-mod-head {
-	padding: 12px 14px;
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 12px;
-}
-
-.bc-mod-body {
-	padding: 14px;
-	border-top: 1px solid var(--bc-border);
-	background: color-mix(in srgb, var(--bc-surface-elevated) 45%, transparent);
-	display: flex;
-	flex-direction: column;
-	gap: 12px;
 }
 
 .bc-schema-chips {
@@ -443,19 +1108,33 @@
 }
 
 .bc-schema-chip {
-	padding: 3px 7px;
-	background: var(--bc-surface);
+	padding: 4px 8px;
+	background: var(--bc-surface-elevated);
 	border: 1px solid var(--bc-border);
-	border-radius: 2px;
+	border-radius: 7px;
 	font-family: var(--bc-font-mono);
 	font-size: 10.5px;
 	color: var(--bc-ink-muted);
 }
 
-/* ── Profile Live Banner Preview ────────────────────────────────────────── */
+/* ── 5. Profile Live Banner Hero Card ───────────────────────────────────── */
+.bc-prof-hero-group {
+	margin-bottom: 4px;
+}
+
+.bc-prof-hero-bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	flex-wrap: wrap;
+	padding: 12px 16px;
+	border-bottom: 1px solid color-mix(in srgb, var(--bc-border) 62%, transparent);
+}
+
 .bc-prof-preview {
 	position: relative;
-	border-radius: var(--bc-radius);
+	border-radius: 12px;
 	overflow: hidden;
 	border: 1px solid var(--bc-border-strong);
 	background-color: var(--bc-surface-elevated);
@@ -466,9 +1145,19 @@
 	transition: height 0.2s ease, opacity 0.18s ease, filter 0.18s ease;
 }
 
-.bc-prof-preview[data-mode="expanded"] { height: 204px; }
-.bc-prof-preview[data-mode="slim"] { height: 104px; }
+.bc-prof-preview.bc-prof-preview-flush {
+	border: none;
+	border-radius: 0 0 13px 13px;
+}
+
+.bc-prof-preview[data-mode="expanded"] { height: 172px; }
+.bc-prof-preview[data-mode="slim"] { height: 92px; }
 .bc-prof-preview[data-hidden="true"] { opacity: 0.38; filter: grayscale(0.65); }
+
+.bc-sticker-sliders {
+	gap: 12px;
+	align-items: end;
+}
 
 .bc-prof-preview-fallback {
 	background-image: linear-gradient(
@@ -564,26 +1253,12 @@
 	color: #FAF8F3;
 	background: rgba(20, 19, 17, 0.72);
 	border: 1px solid rgba(255, 250, 240, 0.22);
-	padding: 3px 7px;
-	border-radius: 2px;
+	padding: 3px 8px;
+	border-radius: 999px;
 	backdrop-filter: blur(4px);
 }
 
-/* ── Appearance Studio Color Grid & Seasonal Cards ──────────────────────── */
-.bc-set-color-grid {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 16px;
-}
-
-.bc-set-color-grid > * {
-	min-width: 0;
-}
-
-.bc-set-color-grid .bc-color-picker {
-	grid-template-columns: minmax(0, 1fr);
-}
-
+/* ── 6. Appearance Color Tone Tabs & Seasonal Grid ──────────────────────── */
 .bc-tone-tabs {
 	display: flex;
 	align-items: center;
@@ -595,6 +1270,7 @@
 	flex: 1 1 130px;
 	min-width: 0;
 	justify-content: flex-start;
+	border-radius: 9px;
 }
 
 .bc-tone-label {
@@ -608,95 +1284,157 @@
 	width: 12px;
 	height: 12px;
 	border: 1px solid var(--bc-border-strong);
-	border-radius: 1px;
+	border-radius: 3px;
 	flex-shrink: 0;
 }
 
-.bc-set-empty-box {
-	min-height: 136px;
+.bc-season-group {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.bc-season-group + .bc-season-group {
+	margin-top: 8px;
+	padding-top: 12px;
+	border-top: 1px solid color-mix(in srgb, var(--bc-border) 62%, transparent);
+}
+
+.bc-season-group-head {
 	display: flex;
 	align-items: center;
-	justify-content: center;
-	text-align: center;
-	padding: 18px;
-	border: 1px dashed var(--bc-border-strong);
-	border-radius: var(--bc-radius);
-	font-size: 12px;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.bc-season-group-lbl {
+	font-family: var(--bc-font-mono);
+	font-size: 10.5px;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
 	color: var(--bc-ink-faint);
-	line-height: 1.5;
+}
+
+.bc-season-group-cnt {
+	font-family: var(--bc-font-mono);
+	font-size: 10.5px;
+	color: var(--bc-ink-faint);
 }
 
 .bc-season-grid {
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
-	gap: 8px;
+	gap: 10px;
 }
 
 .curio-root.curio-root button.bc-season-tile {
-	padding: 10px 11px;
-	border: 1px solid var(--bc-border);
-	border-radius: var(--bc-radius);
+	position: relative;
+	padding: 0;
+	border: 1.5px solid color-mix(in srgb, var(--bc-border) 86%, transparent);
+	border-radius: 12px;
 	background: var(--bc-bg);
-	background-color: var(--bc-bg);
-	color: var(--bc-ink-muted);
+	color: var(--bc-ink);
 	display: flex;
 	flex-direction: column;
-	align-items: flex-start;
-	gap: 5px;
+	align-items: stretch;
+	gap: 0;
 	text-align: left;
 	font-size: 12px;
 	cursor: pointer;
 	box-shadow: none;
+	overflow: hidden;
 	height: auto;
-	min-height: 62px;
-	transition: border-color 0.14s ease, background-color 0.14s ease;
+	min-height: 0;
+	transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
 }
 
 .curio-root.curio-root button.bc-season-tile:hover {
-	border-color: var(--bc-border-strong);
+	transform: translateY(-1px);
+	border-color: color-mix(in srgb, var(--bc-accent) 55%, var(--bc-border));
 	background-color: var(--bc-surface-elevated);
-	color: var(--bc-ink);
 }
 
 .curio-root.curio-root button.bc-season-tile[data-active="true"] {
 	border-color: var(--bc-accent);
-	background-color: var(--bc-accent-soft);
-	box-shadow: inset 0 2px 0 0 var(--bc-accent);
-	color: var(--bc-ink);
+	background-color: color-mix(in srgb, var(--bc-accent) 7%, var(--bc-surface));
+	box-shadow: 0 0 0 2px color-mix(in srgb, var(--bc-accent) 26%, transparent);
+}
+
+.bc-theme-card-preview {
+	position: relative;
+	width: 100%;
+	height: 60px;
+	overflow: hidden;
+	border-bottom: 1px solid color-mix(in srgb, var(--bc-border) 56%, transparent);
+	flex-shrink: 0;
+}
+
+.bc-theme-thumb-svg {
+	width: 100%;
+	height: 100%;
+	display: block;
+}
+
+.bc-theme-card-check {
+	position: absolute;
+	top: 6px;
+	right: 6px;
+	width: 20px;
+	height: 20px;
+	border-radius: 999px;
+	background: var(--bc-accent);
+	color: var(--bc-accent-fg);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.bc-theme-card-body {
+	padding: 8px 10px 9px;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
 }
 
 .bc-season-tile-top {
 	display: flex;
 	align-items: center;
-	gap: 7px;
+	gap: 6px;
 	font-weight: 600;
 	font-size: 12px;
+	color: var(--bc-ink);
+	min-width: 0;
+}
+
+.bc-season-tile-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .bc-season-tile-sub {
 	font-size: 10.5px;
 	color: var(--bc-ink-faint);
 	line-height: 1.3;
-	white-space: normal;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
-
-.bc-season-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--bc-ink-faint); }
-.bc-season-tile[data-season="auto"] .bc-season-dot { background: conic-gradient(#7cc4fa 0deg 90deg, #f48fb1 90deg 180deg, #f2c95e 180deg 270deg, #d97a41 270deg 360deg); }
-.bc-season-tile[data-season="winter"] .bc-season-dot { background: #7cc4fa; }
-.bc-season-tile[data-season="autumn"] .bc-season-dot { background: #d97a41; }
-.bc-season-tile[data-season="spring"] .bc-season-dot { background: #f48fb1; }
-.bc-season-tile[data-season="summer"] .bc-season-dot { background: #f2c95e; }
 
 .bc-season-decor-row {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	gap: 14px;
-	margin-top: 12px;
+	margin-top: 6px;
 	padding-top: 12px;
-	border-top: 1px solid var(--bc-border);
+	border-top: 1px solid color-mix(in srgb, var(--bc-border) 62%, transparent);
 	flex-wrap: wrap;
 }
+
 .bc-season-decor-info {
 	display: flex;
 	flex-direction: column;
@@ -712,27 +1450,28 @@
 	padding: 9px 12px;
 	background: var(--bc-accent-soft);
 	border: 1px solid color-mix(in srgb, var(--bc-accent) 28%, transparent);
-	border-radius: var(--bc-radius);
+	border-radius: 10px;
 	font-size: 11.5px;
 	color: var(--bc-ink-muted);
 }
 
-/* ── Backup Snapshot & Safety Strip ─────────────────────────────────────── */
-.bc-snap-grid {
+/* ── 7. Backup Snapshot Strip & Safety Notice ───────────────────────────── */
+.bc-snap-strip {
 	display: grid;
 	grid-template-columns: repeat(5, minmax(0, 1fr));
-	gap: 10px;
 }
 
-.bc-snap-tile {
-	padding: 11px 12px;
-	background: var(--bc-bg);
-	border: 1px solid var(--bc-border);
-	border-radius: var(--bc-radius);
+.bc-snap-cell {
+	padding: 14px 16px;
 	display: flex;
 	flex-direction: column;
 	gap: 3px;
 	min-width: 0;
+	border-right: 1px solid color-mix(in srgb, var(--bc-border) 62%, transparent);
+}
+
+.bc-snap-cell:last-child {
+	border-right: none;
 }
 
 .bc-snap-k {
@@ -745,9 +1484,12 @@
 
 .bc-snap-v {
 	font-family: var(--bc-font-mono);
-	font-size: 15px;
+	font-size: 16px;
 	font-weight: 600;
 	color: var(--bc-ink);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .bc-snap-s {
@@ -759,24 +1501,150 @@
 }
 
 .bc-set-safety {
+	margin-top: 20px;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	gap: 12px;
 	flex-wrap: wrap;
-	padding: 11px 14px;
-	background: var(--bc-surface);
-	border: 1px dashed var(--bc-border-strong);
-	border-radius: var(--bc-radius);
+	padding: 12px 16px;
+	background: color-mix(in srgb, var(--bc-surface-elevated) 60%, var(--bc-bg));
+	border: 1px solid color-mix(in srgb, var(--bc-border) 72%, transparent);
+	border-radius: 12px;
 	font-size: 11.5px;
 	color: var(--bc-ink-muted);
 	line-height: 1.45;
 }
 
-/* Property Formats Editor (Responsive Wrapping Row) */
+/* ── 8. Addons Flat Rows & Linked Space Chips ───────────────────────────── */
+.bc-addon-dot {
+	width: 7px;
+	height: 7px;
+	border-radius: 999px;
+	flex-shrink: 0;
+	background: var(--bc-s4, #58b87d);
+}
+
+.bc-addon-dot[data-enabled="false"] {
+	background: var(--bc-ink-faint);
+	opacity: 0.55;
+}
+
+.bc-addon-inline-pill {
+	font-size: 10px;
+	padding: 2px 8px;
+}
+
+.bc-addon-space-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.curio-root.curio-root button.bc-addon-space-chip {
+	height: 30px;
+	min-height: 30px;
+	padding: 0 11px;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 12px;
+	background: var(--bc-bg);
+	border: 1px solid var(--bc-border);
+	border-radius: 9px;
+	color: var(--bc-ink-muted);
+	box-shadow: none;
+	cursor: pointer;
+	transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+}
+
+.curio-root.curio-root button.bc-addon-space-chip:hover {
+	border-color: var(--bc-border-strong);
+	color: var(--bc-ink);
+}
+
+.curio-root.curio-root button.bc-addon-space-chip[data-active="true"] {
+	background: var(--bc-accent-soft);
+	border-color: var(--bc-accent);
+	color: var(--bc-ink);
+}
+
+.bc-addon-space-cnt {
+	font-size: 10.5px;
+	opacity: 0.65;
+}
+
+.bc-addon-settings-wrap {
+	min-width: 0;
+	overflow: visible;
+}
+
+.bc-trakt-group > .bc-addon-settings-wrap {
+	border-top: 1px solid color-mix(in srgb, var(--bc-border) 62%, transparent);
+	padding: 16px;
+}
+
+.bc-addon-settings-body {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	min-width: 0;
+	overflow: visible;
+}
+
+/* Sticky 2-Column Studio Grid (Shared by Addon Card Studios & Cover & Shelf) */
+.bc-cs-studio-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 264px;
+	gap: 20px;
+	align-items: start;
+	min-width: 0;
+	overflow: visible;
+}
+
+/* Native Obsidian SecretComponent buttons inside Curio Addon Settings inherit .bc-btn chrome */
+.bc-addon-settings-body .secret-component,
+.bc-addon-settings-body .bc-secret-host {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.curio-root.curio-root .bc-addon-settings-body button:not([class*="bc-"]):not([class*="lr-"]):not(.clickable-icon) {
+	height: 30px;
+	min-height: 30px;
+	padding: 0 11px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	font-family: var(--bc-font-ui);
+	font-size: 12px;
+	font-weight: 500;
+	color: var(--bc-ink);
+	background: var(--bc-surface-subtle);
+	border: 1px solid var(--bc-border-strong);
+	border-radius: var(--bc-radius);
+	cursor: pointer;
+	box-shadow: none;
+	white-space: nowrap;
+	transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.curio-root.curio-root .bc-addon-settings-body button:not([class*="bc-"]):not([class*="lr-"]):not(.clickable-icon):hover {
+	background: var(--bc-surface-elevated);
+	border-color: var(--bc-accent);
+}
+
+.bc-card[data-highlighted="true"] {
+	border-color: var(--bc-accent);
+	box-shadow: 0 0 0 1px var(--bc-accent);
+}
+
+/* ── 9. Property Formats & Quick Actions (Unowned Sub-Tabs Compatibility) ── */
 .bc-fmt-block {
 	padding-top: 14px;
-	border-top: 1px solid var(--bc-border);
+	border-top: 1px solid color-mix(in srgb, var(--bc-border) 64%, transparent);
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
@@ -820,7 +1688,7 @@
 	padding: 6px 8px;
 	background: var(--bc-bg);
 	border: 1px solid var(--bc-border);
-	border-radius: var(--bc-radius);
+	border-radius: 9px;
 }
 
 .bc-fmt-key {
@@ -862,200 +1730,7 @@
 	margin-left: auto;
 }
 
-/* Container-Aware Responsive Breakpoints */
-@container (max-width: 900px) {
-	.bc-season-grid,
-	.bc-snap-grid {
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-	}
-}
-
-@container (max-width: 780px) {
-	.bc-spaces-layout {
-		grid-template-columns: minmax(0, 1fr);
-	}
-	.bc-spaces-list {
-		position: static;
-		flex-direction: row;
-		flex-wrap: wrap;
-		gap: 8px;
-	}
-	.bc-space-item {
-		flex: 1 1 170px;
-		max-width: 260px;
-	}
-	.bc-set-color-grid {
-		grid-template-columns: minmax(0, 1fr);
-	}
-}
-
-@container (max-width: 600px) {
-	.bc-season-grid,
-	.bc-snap-grid {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-	}
-}
-
-@container (max-width: 560px) {
-	.bc-field-grid-2 {
-		grid-template-columns: minmax(0, 1fr);
-	}
-}
-
-@container (max-width: 380px) {
-	.bc-season-grid,
-	.bc-snap-grid {
-		grid-template-columns: minmax(0, 1fr);
-	}
-}
-
-/* ── Settings -> Addons Master-Detail & Shared Collection Highlight ───────── */
-.bc-addon-rail-name {
-	display: flex;
-	align-items: center;
-	gap: 7px;
-	min-width: 0;
-}
-
-.bc-addon-dot {
-	width: 7px;
-	height: 7px;
-	border-radius: 999px;
-	flex-shrink: 0;
-	background: var(--bc-s4, #58b87d);
-}
-
-.bc-addon-dot[data-enabled="false"] {
-	background: var(--bc-ink-faint);
-	opacity: 0.55;
-}
-
-.bc-addon-detail-head {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	flex-wrap: wrap;
-	gap: 10px;
-	padding-bottom: 12px;
-	border-bottom: 1px solid var(--bc-border);
-}
-
-.bc-addon-detail-id {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	min-width: 0;
-}
-
-.bc-addon-detail-title {
-	font-size: 16px;
-	font-weight: 600;
-	color: var(--bc-ink);
-}
-
-.bc-addon-detail-toggle {
-	display: inline-flex;
-	align-items: center;
-	gap: 10px;
-}
-
-.bc-addon-link-sec {
-	padding: 12px 0;
-	border-bottom: 1px solid var(--bc-border);
-}
-
-.bc-addon-sec-lbl {
-	font-size: 10.5px;
-	text-transform: uppercase;
-	letter-spacing: 0.07em;
-	color: var(--bc-ink-faint);
-}
-
-.bc-addon-space-chips {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6px;
-}
-
-.curio-root.curio-root button.bc-addon-space-chip {
-	height: 28px;
-	min-height: 28px;
-	padding: 0 10px;
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	font-size: 12px;
-	background: var(--bc-bg);
-	border: 1px solid var(--bc-border);
-	border-radius: var(--bc-radius);
-	color: var(--bc-ink-muted);
-	box-shadow: none;
-	cursor: pointer;
-	transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease;
-}
-
-.curio-root.curio-root button.bc-addon-space-chip:hover {
-	border-color: var(--bc-border-strong);
-	color: var(--bc-ink);
-}
-
-.curio-root.curio-root button.bc-addon-space-chip[data-active="true"] {
-	background: var(--bc-accent-soft);
-	border-color: var(--bc-accent);
-	color: var(--bc-ink);
-}
-
-.bc-addon-space-cnt {
-	font-size: 10.5px;
-	opacity: 0.65;
-}
-
-.bc-addon-settings-body {
-	display: flex;
-	flex-direction: column;
-	gap: 10px;
-}
-
-/* Native Obsidian SecretComponent buttons inside Curio Addon Settings inherit .bc-btn chrome */
-.bc-addon-settings-body .secret-component,
-.bc-addon-settings-body .bc-secret-host {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-}
-
-.curio-root.curio-root .bc-addon-settings-body button:not([class*="bc-"]):not([class*="lr-"]):not(.clickable-icon) {
-	height: 30px;
-	min-height: 30px;
-	padding: 0 11px;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	gap: 6px;
-	font-family: var(--bc-font-ui);
-	font-size: 12px;
-	font-weight: 500;
-	color: var(--bc-ink);
-	background: var(--bc-surface-subtle);
-	border: 1px solid var(--bc-border-strong);
-	border-radius: var(--bc-radius);
-	cursor: pointer;
-	box-shadow: none;
-	white-space: nowrap;
-	transition: background-color 0.12s ease, border-color 0.12s ease;
-}
-
-.curio-root.curio-root .bc-addon-settings-body button:not([class*="bc-"]):not([class*="lr-"]):not(.clickable-icon):hover {
-	background: var(--bc-surface-elevated);
-	border-color: var(--bc-accent);
-}
-
-.bc-card[data-highlighted="true"] {
-	border-color: var(--bc-accent);
-	box-shadow: 0 0 0 1px var(--bc-accent);
-}
-
-/* ── Space Quick Actions Sub-Tab (Clean Single-Line Rows) ───────────────── */
+/* Space Quick Actions Sub-Tab */
 .bc-qa-section {
 	display: flex;
 	flex-direction: column;
@@ -1065,7 +1740,7 @@
 .bc-qa-section + .bc-qa-section {
 	margin-top: 14px;
 	padding-top: 16px;
-	border-top: 1px solid var(--bc-border);
+	border-top: 1px solid color-mix(in srgb, var(--bc-border) 64%, transparent);
 }
 
 .bc-qa-sec-head {
@@ -1090,16 +1765,16 @@
 }
 
 .bc-qa-sec-title {
-	font-size: 12.5px;
-	font-weight: 700;
+	font-size: 13px;
+	font-weight: 600;
 	color: var(--bc-ink);
 }
 
 .bc-qa-sec-cnt {
 	font-size: 10px;
 	color: var(--bc-ink-faint);
-	padding: 1px 6px;
-	border-radius: var(--bc-radius);
+	padding: 1px 7px;
+	border-radius: 999px;
 	background: var(--bc-surface-subtle);
 	border: 1px solid var(--bc-border);
 }
@@ -1111,10 +1786,10 @@
 .bc-qa-table {
 	display: flex;
 	flex-direction: column;
-	border: 1px solid var(--bc-border);
-	border-radius: var(--bc-radius);
-	background: var(--bc-surface-subtle);
-	overflow: hidden;
+	border: 1px solid color-mix(in srgb, var(--bc-border) 74%, transparent);
+	border-radius: 10px;
+	background: var(--bc-bg);
+	overflow: visible;
 }
 
 .bc-qa-empty {
@@ -1128,7 +1803,7 @@
 	align-items: center;
 	gap: 8px;
 	padding: 7px 10px;
-	border-bottom: 1px solid var(--bc-border);
+	border-bottom: 1px solid color-mix(in srgb, var(--bc-border) 62%, transparent);
 	transition: background-color 0.12s ease;
 }
 
@@ -1137,7 +1812,7 @@
 }
 
 .bc-qa-line:hover {
-	background: var(--bc-surface-elevated);
+	background: var(--bc-surface-hover);
 }
 
 .curio-root.curio-root button.bc-qa-line-icon {
@@ -1149,7 +1824,7 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	border-radius: var(--bc-radius);
+	border-radius: 8px;
 	border: 1px solid var(--bc-border);
 	background: var(--bc-surface);
 	color: var(--bc-ink);
@@ -1170,7 +1845,7 @@
 	height: 28px;
 	padding: 0 7px;
 	border: 1px solid transparent;
-	border-radius: var(--bc-radius);
+	border-radius: 7px;
 	background: transparent;
 	color: var(--bc-ink);
 	font-size: 12.5px;
@@ -1193,8 +1868,8 @@
 .bc-qa-line-src {
 	font-size: 10px;
 	color: var(--bc-ink-faint);
-	padding: 2px 6px;
-	border-radius: var(--bc-radius);
+	padding: 2px 7px;
+	border-radius: 6px;
 	background: var(--bc-surface);
 	border: 1px solid var(--bc-border);
 	white-space: nowrap;
@@ -1215,7 +1890,7 @@
 	gap: 4px;
 	display: inline-flex;
 	align-items: center;
-	border-radius: var(--bc-radius);
+	border-radius: 7px;
 	border: 1px solid var(--bc-border);
 	background: transparent;
 	color: var(--bc-ink-faint);
@@ -1246,7 +1921,7 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	border-radius: var(--bc-radius);
+	border-radius: 6px;
 	border: 1px solid transparent;
 	background: transparent;
 	color: var(--bc-ink-faint);
@@ -1311,7 +1986,7 @@
 	justify-content: space-between;
 	gap: 8px;
 	border: 1px solid transparent;
-	border-radius: var(--bc-radius);
+	border-radius: 8px;
 	background: transparent;
 	color: var(--bc-ink);
 	font-size: 12px;
@@ -1344,7 +2019,7 @@
 	font-size: 9px;
 	letter-spacing: 0.06em;
 	padding: 1px 4px;
-	border-radius: 2px;
+	border-radius: 3px;
 	border: 1px solid var(--bc-border);
 	background: var(--bc-surface-subtle);
 	color: var(--bc-ink-muted);
@@ -1354,4 +2029,622 @@
 	font-size: 10px;
 	color: var(--bc-ink-faint);
 	flex-shrink: 0;
+}
+
+/* ── 10. Responsive Breakpoints (Uses .curio-studio Container — ZERO Sticky Traps!) ── */
+@container curio (max-width: 1080px) {
+	.bc-settings-shell {
+		grid-template-columns: 186px minmax(0, 1fr);
+		gap: 24px;
+	}
+	.bc-cs-studio-grid {
+		grid-template-columns: minmax(0, 1fr) 244px;
+		gap: 16px;
+	}
+}
+
+@container curio (max-width: 880px) {
+	.bc-snap-strip {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+	.bc-snap-cell {
+		border-bottom: 1px solid color-mix(in srgb, var(--bc-border) 62%, transparent);
+	}
+	.bc-cs-studio-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+@container curio (max-width: 720px) {
+	.bc-settings-shell {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 16px;
+	}
+	.bc-settings-rail {
+		position: static;
+		gap: 10px;
+	}
+	.bc-rail-nav {
+		flex-direction: row;
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		overflow-y: hidden;
+		scrollbar-width: none;
+		gap: 6px;
+		padding-bottom: 2px;
+	}
+	.bc-rail-nav::-webkit-scrollbar {
+		display: none;
+	}
+	.curio-root.curio-root button.bc-rail-item {
+		width: auto;
+		flex: 0 0 auto;
+		white-space: nowrap;
+		padding: 0 13px;
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--bc-surface-elevated) 78%, var(--bc-bg));
+		border: 1px solid color-mix(in srgb, var(--bc-border) 72%, transparent);
+	}
+	.curio-root.curio-root button.bc-rail-item[data-active="true"] {
+		background: var(--bc-accent);
+		border-color: var(--bc-accent);
+		color: var(--bc-accent-fg);
+	}
+	.bc-space-picker-meta {
+		display: none;
+	}
+	.bc-trakt-row {
+		flex-wrap: wrap;
+		gap: 10px;
+		padding: 12px 14px;
+	}
+	.bc-trakt-row-ctrl {
+		width: 100%;
+		justify-content: flex-end;
+	}
+	.bc-trakt-subpanel {
+		padding: 2px 14px 14px 14px;
+	}
+	.bc-trakt-media-ctrl,
+	.curio-root input.bc-input.bc-trakt-field-in,
+	.bc-trakt-slider-host {
+		width: 100%;
+	}
+}
+
+@container curio (max-width: 560px) {
+	.bc-field-grid-2 {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.bc-season-grid,
+	.bc-snap-strip {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+/* Mobile App Mode ([data-ui-mode="mobile"]) — Effortless Top Category Pill Strip & Touch Rows */
+.curio-studio[data-ui-mode="mobile"] .bc-settings-shell {
+	grid-template-columns: minmax(0, 1fr);
+	gap: 14px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-settings-rail {
+	position: static;
+	gap: 10px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-rail-nav {
+	flex-direction: row;
+	flex-wrap: nowrap;
+	overflow-x: auto;
+	overflow-y: hidden;
+	scrollbar-width: none;
+	-webkit-overflow-scrolling: touch;
+	gap: 6px;
+	padding-bottom: 2px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-rail-nav::-webkit-scrollbar {
+	display: none;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] button.bc-rail-item {
+	width: auto;
+	height: 38px;
+	min-height: 38px;
+	flex: 0 0 auto;
+	white-space: nowrap;
+	padding: 0 14px;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--bc-surface-elevated) 82%, var(--bc-bg));
+	border: 1px solid color-mix(in srgb, var(--bc-border) 74%, transparent);
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] button.bc-rail-item[data-active="true"] {
+	background: var(--bc-accent);
+	border-color: var(--bc-accent);
+	color: var(--bc-accent-fg);
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-space-picker-meta {
+	display: none;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-trakt-row {
+	flex-wrap: wrap;
+	gap: 10px;
+	padding: 12px 14px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-trakt-row-ctrl {
+	width: 100%;
+	justify-content: flex-end;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-trakt-subpanel {
+	padding: 2px 14px 14px 14px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-trakt-inline-pair {
+	width: 100%;
+	justify-content: stretch;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-trakt-media-ctrl,
+.curio-studio[data-ui-mode="mobile"] .bc-trakt-slider-host {
+	width: 100%;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-season-grid {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 8px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-snap-strip {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-snap-cell {
+	border-bottom: 1px solid color-mix(in srgb, var(--bc-border) 62%, transparent);
+}
+
+/* ── 11. Space Awards Sub-Tab (Minimal Editorial Studio) ────────────────── */
+.bc-aw-set-host {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+/* Neutralize SpacesTab's generic flatHost wrapper so Awards matches General & Modules directly */
+.bc-trakt-group.bc-aw-set-host {
+	background: transparent;
+	border: none;
+	border-radius: 0;
+	padding: 0;
+	gap: 0;
+}
+
+.bc-aw-set-host > .bc-trakt-sec-head:first-child {
+	margin-top: 4px;
+}
+
+/* Trophy / Award Icon Tile Harmonized with Active Studio Accent (Dark & Light Themes) */
+.bc-trakt-icon-tile.bc-aw-set-gold-tile,
+.bc-trakt-icon-tile.bc-aw-set-gold-tile[data-active="true"],
+.curio-root[data-mode="light"] .bc-trakt-icon-tile.bc-aw-set-gold-tile,
+.curio-root[data-mode="light"] .bc-trakt-icon-tile.bc-aw-set-gold-tile[data-active="true"] {
+	background: color-mix(in srgb, var(--bc-accent) 12%, transparent);
+	border: 1px solid color-mix(in srgb, var(--bc-accent) 24%, transparent);
+	color: var(--bc-accent);
+}
+
+/* Dependent Config Rows & Categories Studio — Smooth Dim When Toggled OFF */
+.bc-aw-set-dep-rows {
+	border-top: 1px solid color-mix(in srgb, var(--bc-border) 62%, transparent);
+	transition: opacity 0.2s ease, filter 0.2s ease;
+}
+
+.bc-aw-set-dep-rows[data-disabled="true"],
+.bc-aw-set-studio[data-disabled="true"] {
+	opacity: 0.42;
+	filter: saturate(0.5);
+	pointer-events: none;
+}
+
+.bc-aw-set-studio {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	transition: opacity 0.2s ease, filter 0.2s ease;
+}
+
+/* Main Spotlight Row: Clean Input + Live Subtle Gold Preview Pill */
+.bc-aw-set-spotlight-ctrl {
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.curio-root input.bc-input.bc-aw-set-spotlight-in {
+	width: 196px;
+	max-width: 100%;
+	height: 32px;
+	min-height: 32px;
+	border-radius: 9px;
+}
+
+.bc-aw-set-spotlight-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 28px;
+	max-width: 184px;
+	padding: 0 10px;
+	border-radius: 999px;
+	font-size: 11.5px;
+	font-weight: 600;
+	letter-spacing: -0.005em;
+	background: rgba(229, 196, 112, 0.12);
+	border: 1px solid rgba(229, 196, 112, 0.28);
+	color: #e5c470;
+	flex-shrink: 0;
+	user-select: none;
+}
+
+.curio-root[data-mode="light"] .bc-aw-set-spotlight-pill {
+	background: rgba(168, 118, 22, 0.10);
+	border-color: rgba(168, 118, 22, 0.26);
+	color: #8c6210;
+}
+
+.bc-aw-set-spotlight-pill-ico {
+	flex-shrink: 0;
+	opacity: 0.92;
+}
+
+.bc-aw-set-spotlight-pill-txt {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	min-width: 0;
+}
+
+/* Custom Categories Studio Header Counter + Micro Progress Bar */
+.bc-aw-set-count-cluster {
+	display: inline-flex;
+	align-items: center;
+	gap: 9px;
+}
+
+.bc-aw-set-meter {
+	appearance: none;
+	-webkit-appearance: none;
+	width: 56px;
+	height: 5px;
+	border: none;
+	border-radius: 999px;
+	overflow: hidden;
+	background: color-mix(in srgb, var(--bc-ink) 9%, transparent);
+}
+
+.bc-aw-set-meter::-webkit-progress-bar {
+	background: color-mix(in srgb, var(--bc-ink) 9%, transparent);
+	border-radius: 999px;
+}
+
+.bc-aw-set-meter::-webkit-progress-value {
+	background: #e5c470;
+	border-radius: 999px;
+	transition: width 0.2s ease, background-color 0.2s ease;
+}
+
+.bc-aw-set-meter::-moz-progress-bar {
+	background: #e5c470;
+	border-radius: 999px;
+}
+
+.curio-root[data-mode="light"] .bc-aw-set-meter::-webkit-progress-value {
+	background: #b5821c;
+}
+
+.curio-root[data-mode="light"] .bc-aw-set-meter::-moz-progress-bar {
+	background: #b5821c;
+}
+
+.bc-aw-set-meter[data-full="true"]::-webkit-progress-value {
+	background: var(--bc-accent);
+}
+
+.bc-aw-set-meter[data-full="true"]::-moz-progress-bar {
+	background: var(--bc-accent);
+}
+
+.bc-aw-set-count-pill {
+	font-size: 11px;
+	font-weight: 500;
+	line-height: 1;
+	padding: 4px 9px;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--bc-ink) 6%, transparent);
+	border: 1px solid color-mix(in srgb, var(--bc-border) 82%, transparent);
+	color: var(--bc-ink-muted);
+	white-space: nowrap;
+}
+
+.bc-aw-set-count-pill[data-full="true"] {
+	background: var(--bc-accent-soft);
+	border-color: color-mix(in srgb, var(--bc-accent) 34%, transparent);
+	color: var(--bc-accent);
+}
+
+/* Responsive 2-Column Category Grid (ZERO Dead Empty Space) */
+.bc-aw-set-cats-card {
+	overflow: hidden;
+}
+
+.bc-aw-set-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 8px;
+	padding: 14px;
+	min-width: 0;
+}
+
+.bc-aw-set-empty {
+	grid-column: 1 / -1;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	padding: 20px 14px;
+	border-radius: 10px;
+	border: 1px dashed color-mix(in srgb, var(--bc-border-strong) 65%, transparent);
+	color: var(--bc-ink-faint);
+	font-size: 12px;
+}
+
+.bc-aw-set-empty-ico {
+	opacity: 0.72;
+}
+
+/* Sleek Flat Category Card Row (Single Clean Focus Ring, Zero Double Borders) */
+.bc-aw-set-cat-card {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 42px;
+	min-width: 0;
+	padding: 6px 8px 6px 10px;
+	border-radius: 10px;
+	background: var(--bc-bg);
+	border: 1px solid color-mix(in srgb, var(--bc-border) 76%, transparent);
+	transition: border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.bc-aw-set-cat-card:hover {
+	border-color: color-mix(in srgb, var(--bc-border-strong) 82%, transparent);
+	background: color-mix(in srgb, var(--bc-surface-elevated) 72%, var(--bc-bg));
+}
+
+.bc-aw-set-cat-card:focus-within {
+	border-color: var(--bc-accent);
+	background: var(--bc-surface-elevated);
+	box-shadow: 0 0 0 3px var(--bc-accent-soft);
+}
+
+.bc-aw-set-rank {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 30px;
+	height: 22px;
+	padding: 0 6px;
+	border-radius: 6px;
+	font-size: 10.5px;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+	color: var(--bc-ink-faint);
+	background: color-mix(in srgb, var(--bc-ink) 5%, transparent);
+	flex-shrink: 0;
+	user-select: none;
+	transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.bc-aw-set-cat-card:hover .bc-aw-set-rank,
+.bc-aw-set-cat-card:focus-within .bc-aw-set-rank {
+	background: rgba(229, 196, 112, 0.14);
+	color: #e5c470;
+}
+
+.curio-root[data-mode="light"] .bc-aw-set-cat-card:hover .bc-aw-set-rank,
+.curio-root[data-mode="light"] .bc-aw-set-cat-card:focus-within .bc-aw-set-rank {
+	background: rgba(168, 118, 22, 0.12);
+	color: #8c6210;
+}
+
+.curio-root.curio-root input.bc-aw-set-cat-in {
+	flex: 1 1 auto;
+	min-width: 0;
+	width: 100%;
+	height: 28px;
+	min-height: 28px;
+	padding: 0 4px;
+	border: none;
+	border-radius: 0;
+	background: transparent;
+	box-shadow: none;
+	font-family: var(--bc-font-ui);
+	font-size: 13px;
+	font-weight: 500;
+	color: var(--bc-ink);
+}
+
+.curio-root.curio-root input.bc-aw-set-cat-in:hover,
+.curio-root.curio-root input.bc-aw-set-cat-in:focus,
+.curio-root.curio-root input.bc-aw-set-cat-in:focus-visible {
+	outline: none;
+	border: none;
+	background: transparent;
+	box-shadow: none;
+}
+
+/* Compact Hover-Revealed Action Cluster (Always Visible on Focus/Touch/Mobile) */
+.bc-aw-set-cat-acts {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+	flex-shrink: 0;
+	opacity: 0;
+	transition: opacity 0.14s ease;
+}
+
+.bc-aw-set-cat-card:hover .bc-aw-set-cat-acts,
+.bc-aw-set-cat-card:focus-within .bc-aw-set-cat-acts {
+	opacity: 1;
+}
+
+.curio-root.curio-root button.bc-aw-set-act-btn {
+	width: 24px;
+	height: 24px;
+	min-height: 24px;
+	padding: 0;
+	border: 1px solid transparent;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--bc-ink-faint);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
+	box-shadow: none;
+	transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.curio-root.curio-root button.bc-aw-set-act-btn:hover:not(:disabled) {
+	color: var(--bc-ink);
+	background: var(--bc-surface-hover);
+	border-color: color-mix(in srgb, var(--bc-border) 85%, transparent);
+}
+
+.curio-root.curio-root button.bc-aw-set-act-btn.is-danger:hover:not(:disabled) {
+	color: var(--bc-danger);
+	background: color-mix(in srgb, var(--bc-danger) 10%, transparent);
+	border-color: color-mix(in srgb, var(--bc-danger) 30%, transparent);
+}
+
+.curio-root.curio-root button.bc-aw-set-act-btn:focus-visible {
+	outline: none;
+	border-color: var(--bc-accent);
+	box-shadow: 0 0 0 2px var(--bc-accent-soft);
+}
+
+.curio-root.curio-root button.bc-aw-set-act-btn:disabled {
+	opacity: 0.26;
+	cursor: default;
+}
+
+/* Full-Width Add Category Footer Bar */
+.bc-aw-set-add-bar {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 11px 14px;
+	border-top: 1px solid color-mix(in srgb, var(--bc-border) 62%, transparent);
+	background: color-mix(in srgb, var(--bc-surface-subtle) 42%, transparent);
+}
+
+.bc-aw-set-add-in-wrap {
+	position: relative;
+	display: flex;
+	align-items: center;
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.bc-aw-set-add-ico {
+	position: absolute;
+	left: 11px;
+	color: var(--bc-ink-faint);
+	pointer-events: none;
+}
+
+.curio-root input.bc-input.bc-aw-set-add-in {
+	width: 100%;
+	height: 34px;
+	min-height: 34px;
+	padding: 0 12px 0 32px;
+	border-radius: 9px;
+	font-size: 13px;
+	background: var(--bc-bg);
+	border: 1px solid color-mix(in srgb, var(--bc-border) 82%, transparent);
+	transition: border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.curio-root input.bc-input.bc-aw-set-add-in:focus {
+	border-color: var(--bc-accent);
+	background: var(--bc-surface-elevated);
+	box-shadow: 0 0 0 3px var(--bc-accent-soft);
+}
+
+.curio-root.curio-root button.bc-aw-set-add-btn {
+	height: 34px;
+	min-height: 34px;
+	padding: 0 14px;
+	border-radius: 9px;
+	font-size: 12.5px;
+	font-weight: 600;
+	flex-shrink: 0;
+}
+
+/* Touch Devices & Narrow / Mobile Widths */
+@media (hover: none), (pointer: coarse) {
+	.bc-aw-set-cat-acts {
+		opacity: 1;
+	}
+}
+
+@container curio (max-width: 680px) {
+	.bc-aw-set-grid {
+		grid-template-columns: minmax(0, 1fr);
+		padding: 12px;
+	}
+	.bc-aw-set-spotlight-ctrl {
+		width: 100%;
+		justify-content: flex-start;
+	}
+	.curio-root input.bc-input.bc-aw-set-spotlight-in {
+		flex: 1 1 160px;
+		width: auto;
+	}
+	.bc-aw-set-add-bar {
+		padding: 10px 12px;
+	}
+}
+
+@media (max-width: 680px) {
+	.bc-aw-set-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-aw-set-grid {
+	grid-template-columns: minmax(0, 1fr);
+	padding: 12px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-aw-set-cat-acts {
+	opacity: 1;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-aw-set-spotlight-ctrl {
+	width: 100%;
+	justify-content: flex-start;
+}
+
+.curio-studio[data-ui-mode="mobile"] input.bc-input.bc-aw-set-spotlight-in {
+	flex: 1 1 160px;
+	width: auto;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-aw-set-add-bar {
+	padding: 10px 12px;
 }

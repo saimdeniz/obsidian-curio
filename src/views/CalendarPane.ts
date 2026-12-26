@@ -4,7 +4,8 @@ import type { SpaceIndex } from '../core/SpaceIndex';
 import type { CurioActiveSelectionSource } from '../core/ExtensionRegistry';
 import { FormulaEngine } from '../core/FormulaEngine';
 import { extractDate, formatDateUTC } from '../core/DateUtils';
-import { closeAllPopovers, createEditorialSegmented, createIcon } from '../ui/primitives';
+import { scrollElementInsideContainer } from '../core/utils';
+import { closeAllPopovers, createCompactUtilButton, createEditorialSegmented } from '../ui/primitives';
 import { t, tList } from '../i18n';
 import { matchesDimRule, resolveSpacePosterStyle } from './calendar/CalendarHelpers';
 import { openHomeDisplayPopover } from './home/HomeHelpers';
@@ -18,6 +19,11 @@ import {
 } from './calendar/CalendarGridView';
 import { renderCalendarAgendaListView } from './calendar/CalendarAgendaListView';
 import { renderCalendarYearView } from './calendar/CalendarYearView';
+import {
+	renderCalendarMobileView,
+	type CalendarMobileGridMode,
+	type CalendarMobileViewHandle,
+} from './calendar/CalendarMobileView';
 
 export type CalendarViewMode = 'week' | 'month' | 'year';
 
@@ -56,6 +62,8 @@ export class CalendarPane {
 	private navAnim: 'prev' | 'next' | 'rise' | null = null;
 	private containerEl: HTMLElement | null = null;
 	private lastSelection: { spaceId: string; label: string; records: VaultRecord[] } | null = null;
+	private mobileGridMode: CalendarMobileGridMode = 'week';
+	private mobileViewHandle: CalendarMobileViewHandle | null = null;
 
 	constructor(private cb: CalendarPaneCallbacks) {
 		const now = new Date();
@@ -93,6 +101,10 @@ export class CalendarPane {
 	stepPeriod(delta: -1 | 1): void {
 		const container = this.liveContainer();
 		if (!container) return;
+		if (this.mobileViewHandle) {
+			this.mobileViewHandle.stepPeriod(delta);
+			return;
+		}
 		const y = this.anchorDate.getUTCFullYear();
 		const m = this.anchorDate.getUTCMonth() + 1;
 		this.navAnim = delta < 0 ? 'prev' : 'next';
@@ -110,6 +122,10 @@ export class CalendarPane {
 	jumpToToday(): void {
 		const container = this.liveContainer();
 		if (!container) return;
+		if (this.mobileViewHandle) {
+			this.mobileViewHandle.jumpToToday();
+			return;
+		}
 		const win = this.hostWin ?? window;
 		const now = new Date();
 		const todayIso = formatDateUTC(now);
@@ -203,6 +219,17 @@ export class CalendarPane {
 			this.scrollCleanup();
 			this.scrollCleanup = null;
 		}
+		if (this.mobileViewHandle) {
+			this.mobileViewHandle.destroy();
+			this.mobileViewHandle = null;
+		}
+	}
+
+	private isMobileMode(container: HTMLElement): boolean {
+		const studioRoot = container.closest<HTMLElement>('.curio-studio');
+		if (studioRoot?.dataset.uiMode === 'mobile') return true;
+		if (container.closest('.bc-mobile-mode')) return true;
+		return false;
 	}
 
 	private resolveApp(): App | null {
@@ -230,7 +257,8 @@ export class CalendarPane {
 
 		const schema = spaceIndex.getSchema(space);
 		const dateProps = schema.filter(p => p.type === 'date').map(p => p.key);
-		const activeDateField = space.calendarDateField ?? space.roles.primaryDate ?? dateProps[0] ?? 'file.mtime';
+		const defaultDateField = space.roles.primaryDate ?? dateProps[0] ?? 'file.mtime';
+		const activeDateField = space.calendarDateField ?? defaultDateField;
 		const secondaryField = space.secondaryDateField && space.secondaryDateField !== activeDateField
 			? space.secondaryDateField
 			: '';
@@ -242,11 +270,141 @@ export class CalendarPane {
 		let sidebarCollapsed = space.calendarSidebarCollapsed ?? false;
 
 		const singleRecords = spaceIndex.getBaseRecords(space);
-		const buildActiveIndex = (): Map<string, VaultRecord[]> => this.buildDateIndex(singleRecords, space, activeDateField);
+		const resolveActiveDateField = () => space.calendarDateField ?? defaultDateField;
+		const resolveSecondaryField = () => {
+			const af = resolveActiveDateField();
+			return space.secondaryDateField && space.secondaryDateField !== af ? space.secondaryDateField : '';
+		};
+		const buildActiveIndex = (): Map<string, VaultRecord[]> =>
+			this.buildDateIndex(singleRecords, space, resolveActiveDateField());
 
-		const buildSecondaryLayer = (): CalendarSecondaryLayer | undefined => secondaryField
-			? { fieldName: secondaryField, byIso: this.buildSecondaryIndex(singleRecords, space, activeDateField, secondaryField) }
-			: undefined;
+		const buildSecondaryLayer = (): CalendarSecondaryLayer | undefined => {
+			const sf = resolveSecondaryField();
+			return sf
+				? { fieldName: sf, byIso: this.buildSecondaryIndex(singleRecords, space, resolveActiveDateField(), sf) }
+				: undefined;
+		};
+
+		const studioRoot = container.closest<HTMLElement>('.curio-studio');
+		const isMobile = this.isMobileMode(container);
+
+		// Trakt.tv-Inspired Mobile Calendar (Desktop path below stays 100% untouched)
+		if (isMobile) {
+			this.mobileViewHandle = renderCalendarMobileView({
+				container,
+				studioRoot,
+				space,
+				spaceIndex,
+				anchorDate: this.anchorDate,
+				gridMode: this.mobileGridMode,
+				dateProps,
+				defaultDateField,
+				schema,
+				activeDateField,
+				secondaryDateField: secondaryField,
+				layout,
+				searchQuery: this.searchQuery,
+				showCovers,
+				hasCoverRole,
+				hideEmptyDays,
+				buildActiveIndex,
+				buildSecondaryLayer,
+				onAnchorDateChange: (nextDate) => {
+					this.anchorDate = nextDate;
+				},
+				onGridModeChange: (nextMode) => {
+					this.mobileGridMode = nextMode;
+				},
+				onChangeLayout: async (nextLayout) => {
+					space.calendarLayout = nextLayout;
+					await this.cb.onSave(false);
+				},
+				onChangeDateField: async (prop) => {
+					space.calendarDateField = prop;
+					if (space.secondaryDateField === prop) space.secondaryDateField = undefined;
+					await this.cb.onSave(false);
+				},
+				onChangeSecondaryDateField: async (val) => {
+					space.secondaryDateField = val || undefined;
+					await this.cb.onSave(false);
+				},
+				onSearchChange: (q) => {
+					this.searchQuery = q;
+				},
+				onToggleCovers: async (show) => {
+					space.calendarShowCovers = show;
+					await this.cb.onSave(false);
+				},
+				onToggleHideEmpty: async (hide) => {
+					space.calendarHideEmptyDays = hide;
+					await this.cb.onSave(false);
+				},
+				onChangeDimRule: async (property, value, mode: CalendarDimMode) => {
+					space.calendarDimRule = property ? { property, value, mode } : undefined;
+					await this.cb.onSave(false);
+				},
+				onToggleMetaField: (field) => {
+					const cur = [...(space.calendarMetaFields ?? [])];
+					const idx = cur.indexOf(field);
+					if (idx >= 0) cur.splice(idx, 1);
+					else { if (cur.length >= 2) cur.shift(); cur.push(field); }
+					space.calendarMetaFields = cur;
+					void this.cb.onSave(false);
+				},
+				onApplyPreset: async (preset) => {
+					space.calendarDateField = preset.dateField;
+					space.secondaryDateField = preset.secondaryDateField && preset.secondaryDateField !== preset.dateField
+						? preset.secondaryDateField
+						: undefined;
+					if (preset.layout) space.calendarLayout = preset.layout;
+					if (preset.showCovers !== undefined) space.calendarShowCovers = preset.showCovers;
+					if (preset.hideEmptyDays !== undefined) space.calendarHideEmptyDays = preset.hideEmptyDays;
+					space.calendarDimRule = preset.dimRule ? { ...preset.dimRule } : undefined;
+					await this.cb.onSave(false);
+				},
+				onSavePreset: async (name) => {
+					const curActive = resolveActiveDateField();
+					const curSec = resolveSecondaryField();
+					const presets = [...(space.calendarPresets ?? [])];
+					const existingIdx = presets.findIndex(p => p.name.toLowerCase() === name.toLowerCase());
+					const entry = {
+						id: existingIdx >= 0 ? presets[existingIdx].id : `cp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+						name,
+						dateField: curActive,
+						secondaryDateField: curSec || undefined,
+						layout: space.calendarLayout ?? 'grid',
+						showCovers: space.calendarShowCovers ?? hasCoverRole,
+						hideEmptyDays: space.calendarHideEmptyDays ?? false,
+						dimRule: space.calendarDimRule ? { ...space.calendarDimRule } : undefined,
+					};
+					if (existingIdx >= 0) presets[existingIdx] = entry;
+					else presets.push(entry);
+					space.calendarPresets = presets.slice(0, 16);
+					await this.cb.onSave(false);
+				},
+				onDeletePreset: async (presetId) => {
+					space.calendarPresets = (space.calendarPresets ?? []).filter(p => p.id !== presetId);
+					if (!space.calendarPresets.length) space.calendarPresets = undefined;
+					await this.cb.onSave(false);
+				},
+				onResetFilters: async () => {
+					this.searchQuery = '';
+					space.calendarDateField = defaultDateField;
+					space.secondaryDateField = undefined;
+					space.calendarDimRule = undefined;
+					space.calendarHideEmptyDays = false;
+					space.calendarShowCovers = hasCoverRole;
+					space.calendarMetaFields = undefined;
+					await this.cb.onSave(false);
+				},
+				onOpenInspector: this.cb.onOpenInspector,
+				onDrillToRecords: this.cb.onDrillToRecords,
+				onUpdateSelection: (records, label) => {
+					this.lastSelection = { spaceId: space.id, label, records };
+				},
+			});
+			return;
+		}
 
 		const byIso = buildActiveIndex();
 		const y = this.anchorDate.getUTCFullYear();
@@ -465,22 +623,29 @@ export class CalendarPane {
 
 		const right = subbar.createDiv('bc-cal-subbar-right');
 		if (this.mode !== 'year' && showCovers && layout !== 'agenda') {
-			const dispBtn = right.createEl('button', { type: 'button', cls: 'bc-btn' });
-			createIcon(dispBtn, 'sliders-horizontal', 13);
-			dispBtn.createSpan({ text: t('hist_display_btn') });
-			dispBtn.onclick = () => {
-				openHomeDisplayPopover({
-					host: dispBtn,
-					space,
-					showCardSize: layout === 'list',
-					getOverride: () => space.calendarPosterStyle,
-					setOverride: (next) => {
-						space.calendarPosterStyle = next;
-					},
-					onApplyLive: applyCalPosterStyle,
-					onSave: () => this.cb.onSave(false),
-				});
-			};
+			const layoutLbl = layout === 'list' ? t('cal_layout_list') : t('cal_layout_grid');
+			createCompactUtilButton({
+				parent: right,
+				icon: 'sliders-horizontal',
+				label: t('hist_display_btn'),
+				tooltip: `${t('hist_display_btn')}: ${layoutLbl}`,
+				active: Boolean(space.calendarPosterStyle),
+				hasMenu: true,
+				onClick: (_e, handle) => {
+					openHomeDisplayPopover({
+						host: handle.el,
+						space,
+						showCardSize: layout === 'list',
+						getOverride: () => space.calendarPosterStyle,
+						setOverride: (next) => {
+							space.calendarPosterStyle = next;
+							handle.setActive(Boolean(next));
+						},
+						onApplyLive: applyCalPosterStyle,
+						onSave: () => this.cb.onSave(false),
+					});
+				},
+			});
 		}
 		createEditorialSegmented<CalendarViewMode>({
 			parent: right,
@@ -736,7 +901,6 @@ export class CalendarPane {
 		}
 
 		this.cb.spaceIndex.invalidateFile(abstract);
-		this.cb.spaceIndex.invalidate(payload.spaceId);
 
 		const doc = container.ownerDocument;
 		const win = doc.defaultView ?? window;
@@ -781,7 +945,6 @@ export class CalendarPane {
 					}
 				});
 				this.cb.spaceIndex.invalidateFile(abstract);
-				this.cb.spaceIndex.invalidate(payload.spaceId);
 				notice.hide();
 				if (!this.destroyed && container.isConnected) {
 					const curScroll = container.querySelector<HTMLElement>('.bc-cal-canvas')?.scrollTop ?? savedScroll;
@@ -852,7 +1015,11 @@ export class CalendarPane {
 	private scrollToIso(scope: HTMLElement, iso: string): void {
 		const target = scope.querySelector<HTMLElement>(`[data-cal-iso="${iso}"]`);
 		if (!target) return;
-		target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+		const scrollHost = scope.classList.contains('bc-cal-canvas')
+			? scope
+			: (scope.querySelector<HTMLElement>('.bc-cal-canvas')
+				?? scope.closest<HTMLElement>('.bc-cal-canvas, .bc-workspace'));
+		scrollElementInsideContainer(scrollHost, target, { behavior: 'smooth', block: 'center' });
 		this.applyDayPulse(target);
 	}
 

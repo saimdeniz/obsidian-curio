@@ -14,6 +14,7 @@ import { Aggregator } from '../../core/Aggregator';
 import { extractDate } from '../../core/DateUtils';
 import { FormulaEngine } from '../../core/FormulaEngine';
 import { extractRecordRating, getSpaceRatingConfig } from '../../core/RatingUtils';
+import { HEX_COLOR_RE } from '../../core/utils';
 import {
 	closePopoverForHost,
 	createAnchoredPopover,
@@ -25,7 +26,6 @@ import {
 import { formatLocaleNumber, t, tList } from '../../i18n';
 
 const TECHNICAL_KEY_RE = /^(datasource|source|url|uri|link|slug|id|uuid|imdb|igdb|steam|hltb|isbn|goodreads|cover|image|poster|banner|icon|thumb|englishtitle|originaltitle|title|aliases|cssclasses|tags|ownership|playstate|status)$/i;
-const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
 const TINT_DEFAULT_HEX: Record<StatsSectionTint, string> = {
 	charcoal: '#475569',
@@ -430,6 +430,86 @@ export function renderStatsPeriodSelector(params: {
 }
 
 /**
+ * Creates the shared full-bleed Unified Stats Header Panel (`.bc-stats-unified-header`)
+ * that wraps BOTH the tab strip (`Overview | Main | Sales | ...`) and the period/metrics hero
+ * inside one continuous tonal gradient surface with zero two-tone seam.
+ */
+export function createStatsUnifiedHeader(
+	parent: HTMLElement,
+	isOverview = false,
+): { headerEl: HTMLElement; tabsHost: HTMLElement; heroHost: HTMLElement } {
+	const headerEl = parent.createEl('section', {
+		cls: isOverview
+			? 'bc-stats-unified-header bc-stats-unified-header-ov bc-fullbleed-band'
+			: 'bc-stats-unified-header bc-fullbleed-band',
+	});
+	const tabsHost = headerEl.createDiv('bc-stats-unified-tabs');
+	const heroHost = headerEl.createDiv('bc-stats-unified-hero');
+	return { headerEl, tabsHost, heroHost };
+}
+
+/**
+ * Renders the Cross-Space Overview period selector & summary figures inside the shared
+ * Unified Stats Header surface (`All Time ⌄` / `< December 2029 ⌄ >` + cross-space metrics).
+ */
+export function renderStatsOverviewHeroBand(params: {
+	parent: HTMLElement;
+	settings: CurioSettings;
+	spaceIndex: SpaceIndex;
+	onTimeChanged?: () => void;
+	onSave: (fullRefresh?: boolean) => Promise<void>;
+}): void {
+	const { parent, settings, spaceIndex, onTimeChanged, onSave } = params;
+	const band = parent.createDiv('bc-stats-hero-band bc-stats-hero-band-ov');
+
+	renderStatsPeriodSelector({
+		parent: band,
+		settings,
+		spaceIndex,
+		spaces: settings.spaces,
+		onTimeChanged,
+		onSave,
+	});
+
+	let totalRecords = 0;
+	let activeSpacesCount = 0;
+	let topSpace: { name: string; count: number } | null = null;
+
+	for (const sp of settings.spaces) {
+		const count = spaceIndex.getScopedRecords(
+			sp,
+			settings.activeTimeScope,
+			settings.activeYear,
+			settings.activeMonth,
+		).length;
+		totalRecords += count;
+		if (count > 0) activeSpacesCount++;
+		if (!topSpace || count > topSpace.count) {
+			topSpace = { name: sp.name, count };
+		}
+	}
+
+	const figs = band.createDiv('bc-stats-hero-figs');
+
+	const totalFig = figs.createDiv('bc-stats-hero-fig');
+	totalFig.createSpan({ text: formatLocaleNumber(totalRecords), cls: 'bc-stats-hero-num bc-display' });
+	totalFig.createSpan({ text: t('home_total_records'), cls: 'bc-stats-hero-lbl bc-mono' });
+
+	const spacesFig = figs.createDiv('bc-stats-hero-fig');
+	const spacesVal = settings.activeTimeScope === 'library'
+		? formatLocaleNumber(settings.spaces.length)
+		: `${formatLocaleNumber(activeSpacesCount)} / ${formatLocaleNumber(settings.spaces.length)}`;
+	spacesFig.createSpan({ text: spacesVal, cls: 'bc-stats-hero-num bc-display' });
+	spacesFig.createSpan({ text: t('set_spaces_heading'), cls: 'bc-stats-hero-lbl bc-mono' });
+
+	if (topSpace && topSpace.count > 0) {
+		const topFig = figs.createDiv('bc-stats-hero-fig');
+		topFig.createSpan({ text: formatLocaleNumber(topSpace.count), cls: 'bc-stats-hero-num bc-display' });
+		topFig.createSpan({ text: topSpace.name, cls: 'bc-stats-hero-lbl bc-mono' });
+	}
+}
+
+/**
  * Renders the WeTrakr-inspired Centered Editorial Stats Hero Band (Zero-Hardcoded & Instant):
  * - Interactive `< 2026 ⌄ >` / `< August 2026 ⌄ >` / `All Time ⌄` picker using fast `onTimeChanged`
  * - Smart schema-driven insight pill (skips technical metadata keys like `dataSource` / `url` / `id`)
@@ -449,7 +529,7 @@ export function renderStatsHeroBand(params: {
 	onSave: (fullRefresh?: boolean) => Promise<void>;
 }): void {
 	const { parent, settings, spaceIndex, space, tab, records, schema, editMode, onTimeChanged, onInsightChanged, onSave } = params;
-	const band = parent.createEl('section', { cls: 'bc-stats-hero-band bc-fullbleed-band' });
+	const band = parent.createDiv('bc-stats-hero-band');
 
 	const commitStep = () => {
 		if (onTimeChanged) onTimeChanged();

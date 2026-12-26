@@ -9,7 +9,9 @@ import type {
 	CoverStudioConfig,
 	CurioSettings,
 	PropertyDescriptor,
+	ShelfMaterial,
 	ShelfSpineColorMode,
+	ShelfSpineFinish,
 	SpaceConfig,
 	VaultRecord,
 } from '../../types';
@@ -21,17 +23,21 @@ import {
 	normalizeCoverMultiValueStyle,
 	normalizeShelfSpineColorMode,
 } from '../../core/CoverStudio';
+import { normalizeShelfMaterial, normalizeShelfSpineFinish } from '../../views/records/ShelfRenderer';
 import {
 	createEditorialDropdown,
 	createEditorialSegmented,
 	createEditorialToggle,
 	createIcon,
 } from '../../ui/primitives';
+import { createTraktRow, createTraktSectionHead } from '../SettingsRenderer';
 import { renderCoverPreviewPanel, type CoverPreviewState } from './CoverPreviewPanel';
 import { renderCoverSlotEditorDrawer } from './CoverSlotEditorDrawer';
 import { renderCoverValueVisualsPanel } from './CoverValueVisualsPanel';
 import { buildTypedPropertyOptions } from './SpacePropertyOptions';
 import { t } from '../../i18n';
+
+export type CoverStudioSection = 'badges' | 'visuals' | 'shelf';
 
 export interface SpaceAppearanceSubTabParams {
 	cardBody: HTMLElement;
@@ -45,6 +51,7 @@ export interface SpaceAppearanceSubTabParams {
 	mkSubLabel: (parent: HTMLElement, text: string) => void;
 	rerender: () => void;
 	onSave: (fullRefresh?: boolean) => Promise<void>;
+	initialSection?: CoverStudioSection;
 }
 
 const POSITIONS: { pos: CoverSlotPosition; labelKey: 'cs_pos_tl' | 'cs_pos_tr' | 'cs_pos_bl' | 'cs_pos_br' }[] = [
@@ -59,9 +66,10 @@ const MAX_BADGES_PER_CORNER = 4;
 interface AppearanceUIState extends CoverPreviewState {
 	selectedSlotIdx: number | null;
 	vvProp: string;
+	activeSection: CoverStudioSection;
 }
 
-/** Preserves preview tab, selected slot & property across re-entries so Cover & Shelf never jumps/resets. */
+/** Preserves preview tab, inner section, selected slot & property across re-entries so Cover & Shelf never jumps/resets. */
 const uiStateBySpace = new Map<string, AppearanceUIState>();
 
 function ensureCoverStudio(space: SpaceConfig): CoverStudioConfig {
@@ -95,14 +103,12 @@ function modeIconName(mode: CoverSlotDisplayMode): string {
 }
 
 /**
- * Cover & Shelf Studio v2 (100% Zero-Hardcoded, Property-First, Stateful 0ms Live Preview):
- * 1. Draggable Cover Corner Badges + click-to-configure inline Badge Settings (CoverSlotEditorDrawer)
- * 2. Property-First Value Visuals (CoverValueVisualsPanel)
- * 3. Dynamic Cover Progress Bar (local DOM toggle, zero page reload)
- * 4. Clean Shelf Property Bindings + sticky 0ms Live Preview (CoverPreviewPanel)
+ * Cover & Shelf Studio (Trakt Calm Editorial + 100% Genuinely Sticky Live Preview):
+ * - Left: Compact 3-way pill switcher (Cover Badges | Value Visuals | Shelf & Spines) keeping every pane short
+ * - Right: 100% genuinely sticky 0ms Live Preview pinned directly against `.bc-workspace`
  */
 export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams): void {
-	const { cardBody, app, settings, activeSpace, spaceIndex, schema, baseRecords, noteProps, mkSubLabel, onSave } = params;
+	const { cardBody, app, settings, activeSpace, spaceIndex, schema, baseRecords, noteProps, mkSubLabel, onSave, initialSection } = params;
 	const studio = ensureCoverStudio(activeSpace);
 
 	const propByKey = new Map<string, PropertyDescriptor>(schema.map(p => [p.key, p]));
@@ -117,13 +123,18 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 	let existingUi = uiStateBySpace.get(activeSpace.id);
 	if (!existingUi) {
 		existingUi = {
-			previewMode: 'card',
+			previewMode: initialSection === 'shelf' ? 'books' : 'card',
 			previewWidth: 'default',
 			sampleCycle: 0,
 			selectedSlotIdx: null,
 			vvProp: studio.shelf?.stripeProperty || studio.slots?.[0]?.property || '',
+			activeSection: initialSection ?? 'badges',
 		};
 		uiStateBySpace.set(activeSpace.id, existingUi);
+	} else if (initialSection) {
+		existingUi.activeSection = initialSection;
+		if (initialSection === 'shelf') existingUi.previewMode = 'books';
+		else if (initialSection === 'badges') existingUi.previewMode = 'card';
 	}
 	const uiState: AppearanceUIState = existingUi;
 	if (uiState.selectedSlotIdx !== null && uiState.selectedSlotIdx >= (studio.slots?.length ?? 0)) {
@@ -135,12 +146,12 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 		void onSave(false);
 	};
 
-	// ── 2-Column Studio Layout: Left = Controls, Right = Sticky 0ms Live Preview ──
+	// ── 2-Column Studio Layout: Left = 3-Way Tabbed Controls, Right = 100% Sticky 0ms Live Preview ──
 	const layout = cardBody.createDiv('bc-cs-studio-layout');
 	const controlsCol = layout.createDiv('bc-cs-studio-controls');
 	const previewAside = layout.createDiv('bc-cs-studio-preview');
 
-	const { redraw: redrawPreview } = renderCoverPreviewPanel({
+	const { redraw: redrawPreview, setMode: setPreviewMode } = renderCoverPreviewPanel({
 		parent: previewAside,
 		activeSpace,
 		studio,
@@ -152,17 +163,66 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 
 	let vvHandle: { setProperty: (propKey: string) => void } | null = null;
 
-	// ── 1. Multi-Badge Draggable Cover Corner Composer + Click-to-Configure Drawer ──
-	const slotsBox = controlsCol.createDiv('bc-set-block');
-	mkSubLabel(slotsBox, t('cs_slots_heading'));
-	slotsBox.createDiv({ text: t('cs_slots_desc'), cls: 'bc-set-row-desc' });
+	// ── Compact 3-Way Inner Pill Switcher (Cover Badges | Value Visuals | Shelf & Spines) ──
+	const innerNav = controlsCol.createDiv('bc-cs-inner-tabs');
+	const sectionBtns = new Map<CoverStudioSection, HTMLButtonElement>();
+	let badgesCountEl: HTMLSpanElement | null = null;
+	const innerDefs: { id: CoverStudioSection; icon: string; label: string }[] = [
+		{ id: 'badges',  icon: 'layout-grid', label: t('cs_slots_heading') },
+		{ id: 'visuals', icon: 'palette',     label: t('cs_vv_heading') },
+		{ id: 'shelf',   icon: 'book-open',   label: `${t('base_layout_shelf')} & ${t('cs_shelf_spine_short')}` },
+	];
 
-	// Global Badge Size (Auto / XS / S / M / L) & Multi-Value Display Style (Capsule / 2x2 Grid / Counter +N)
-	const globalBar = slotsBox.createDiv('bc-cs-global-bar');
-	const sizeRow = globalBar.createDiv('bc-cs-global-row');
-	sizeRow.createSpan({ text: t('cs_badge_size'), cls: 'bc-cs-global-lbl' });
+	const badgesPane = controlsCol.createDiv('bc-cs-section-pane');
+	badgesPane.dataset.setAnchor = 'cs-badges';
+	const visualsPane = controlsCol.createDiv('bc-cs-section-pane');
+	visualsPane.dataset.setAnchor = 'cs-visuals';
+	const shelfPane = controlsCol.createDiv('bc-cs-section-pane');
+	shelfPane.dataset.setAnchor = 'cs-shelf';
+
+	const setActiveSection = (next: CoverStudioSection, autoSyncPreview = true) => {
+		uiState.activeSection = next;
+		for (const [id, btn] of sectionBtns) {
+			btn.dataset.active = String(id === next);
+		}
+		badgesPane.classList.toggle('bc-hidden', next !== 'badges');
+		visualsPane.classList.toggle('bc-hidden', next !== 'visuals');
+		shelfPane.classList.toggle('bc-hidden', next !== 'shelf');
+
+		if (autoSyncPreview) {
+			if (next === 'shelf') {
+				setPreviewMode('books');
+			} else if (next === 'badges' && (uiState.previewMode === 'books' || uiState.previewMode === 'spine')) {
+				setPreviewMode('card');
+			}
+		}
+	};
+
+	for (const def of innerDefs) {
+		const btn = innerNav.createEl('button', { type: 'button', cls: 'bc-cs-inner-tab' });
+		btn.dataset.active = String(uiState.activeSection === def.id);
+		createIcon(btn, def.icon, 13);
+		btn.createSpan({ text: def.label });
+		if (def.id === 'badges') {
+			badgesCountEl = btn.createSpan({ text: String(studio.slots?.length ?? 0), cls: 'bc-cs-inner-cnt bc-mono' });
+		}
+		btn.onclick = () => setActiveSection(def.id, true);
+		sectionBtns.set(def.id, btn);
+	}
+
+	// ── Pane 1: Cover Badges + Progress Bar ─────────────────────────────────
+	createTraktSectionHead(badgesPane, t('cs_slots_heading'), t('cs_slots_desc'));
+	const badgesGroup = badgesPane.createDiv('bc-trakt-group');
+
+	// Badge Size Row
+	const sizeRow = createTraktRow({
+		parent: badgesGroup,
+		icon: 'layout-grid',
+		activeIcon: true,
+		title: t('cs_badge_size'),
+	});
 	createEditorialSegmented<CoverBadgeSize>({
-		parent: sizeRow,
+		parent: sizeRow.ctrl,
 		value: normalizeCoverBadgeSize(studio.badgeSize),
 		options: [
 			{ value: 'auto', label: t('cs_size_auto') },
@@ -178,14 +238,21 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 		},
 	});
 
-	const mvRow = globalBar.createDiv('bc-cs-global-row');
-	mvRow.createSpan({ text: t('cs_mv_style'), cls: 'bc-cs-global-lbl' });
-	const mvMaxHost = globalBar.createDiv();
+	// Multi-Value Display Style + Inline Max Visible (when Capsule)
+	const mvRow = createTraktRow({
+		parent: badgesGroup,
+		icon: 'layers',
+		title: t('cs_mv_style'),
+		withSubpanel: true,
+	});
+	const mvMaxHost = mvRow.subpanel!;
 	const renderMvMaxRow = () => {
 		mvMaxHost.empty();
-		if (normalizeCoverMultiValueStyle(studio.multiValueStyle) !== 'capsule') return;
-		const maxRow = mvMaxHost.createDiv('bc-cs-global-row');
-		maxRow.createSpan({ text: t('cs_mv_max'), cls: 'bc-cs-global-lbl' });
+		const isCapsule = normalizeCoverMultiValueStyle(studio.multiValueStyle) === 'capsule';
+		mvMaxHost.classList.toggle('bc-hidden', !isCapsule);
+		if (!isCapsule) return;
+		const maxRow = mvMaxHost.createDiv('bc-trakt-subrow');
+		maxRow.createSpan({ text: t('cs_mv_max'), cls: 'bc-trakt-subrow-lbl' });
 		const curMax = String(normalizeCoverMultiValueMax(studio.multiValueMax));
 		createEditorialSegmented<string>({
 			parent: maxRow,
@@ -206,7 +273,7 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 		});
 	};
 	createEditorialSegmented<CoverMultiValueStyle>({
-		parent: mvRow,
+		parent: mvRow.ctrl,
 		value: normalizeCoverMultiValueStyle(studio.multiValueStyle),
 		options: [
 			{ value: 'capsule', label: t('cs_mv_capsule') },
@@ -222,9 +289,11 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 	});
 	renderMvMaxRow();
 
+	// 4 Corner Slots inside flat group
+	const cornersWrap = badgesGroup.createDiv('bc-cs-corners-section');
 	let draggedSlotIdx: number | null = null;
-	const slotGrid = slotsBox.createDiv('bc-cs-slot-grid');
-	const slotEditorHost = slotsBox.createDiv();
+	const slotGrid = cornersWrap.createDiv('bc-cs-slot-grid');
+	const slotEditorHost = cornersWrap.createDiv();
 
 	const renderSlotEditor = () => {
 		slotEditorHost.empty();
@@ -247,13 +316,17 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 			onRefreshEditor: renderSlotEditor,
 			onRedrawPreview: redrawPreview,
 			onSaveSilently: saveSilently,
-			onJumpToValueVisuals: (propKey) => vvHandle?.setProperty(propKey),
+			onJumpToValueVisuals: (propKey) => {
+				setActiveSection('visuals', false);
+				vvHandle?.setProperty(propKey);
+			},
 		});
 	};
 
 	const renderCorners = () => {
 		slotGrid.empty();
 		const slots = studio.slots ?? [];
+		if (badgesCountEl) badgesCountEl.setText(String(slots.length));
 
 		for (const { pos, labelKey } of POSITIONS) {
 			const cornerSlots = slots
@@ -419,38 +492,27 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 	renderCorners();
 	renderSlotEditor();
 
-	// ── 2. Property-First Value Visuals (Icons · Uploaded Logos · Brand Colors · Hide) ──
-	const vvBox = controlsCol.createDiv('bc-set-block');
-	mkSubLabel(vvBox, t('cs_vv_heading'));
-	vvBox.createDiv({ text: t('cs_vv_desc'), cls: 'bc-set-row-desc' });
-	vvHandle = renderCoverValueVisualsPanel({
-		parent: vvBox,
-		app,
-		settings,
-		space: activeSpace,
-		studio,
-		spaceIndex,
-		schema,
-		baseRecords,
-		selectedProperty: uiState.vvProp,
-		onSelectProperty: (p) => { uiState.vvProp = p; },
-		onChanged: () => {
-			redrawPreview();
-			saveSilently();
-		},
+	// Dynamic 2-Property Cover Progress Bar (inside Cover Badges pane, local 0ms DOM toggle)
+	createTraktSectionHead(badgesPane, t('cs_prog_heading'));
+	const progGroup = badgesPane.createDiv('bc-trakt-group');
+	const progRow = createTraktRow({
+		parent: progGroup,
+		icon: 'activity',
+		activeIcon: Boolean(studio.progress?.enabled),
+		title: t('cs_prog_heading'),
+		desc: t('cs_prog_desc'),
+		anchor: 'cs-progress',
+		withSubpanel: true,
 	});
 
-	// ── 3. Dynamic 2-Property Cover Progress Bar (Local DOM toggle — zero reload!) ──
-	const progBox = controlsCol.createDiv('bc-set-block');
-	const progHeadRow = progBox.createDiv('bc-set-row-box');
-	const progLeft = progHeadRow.createDiv();
-	progLeft.createDiv({ text: t('cs_prog_heading'), cls: 'bc-set-row-title' });
-	progLeft.createDiv({ text: t('cs_prog_desc'), cls: 'bc-set-row-desc' });
-
-	const progFieldsHost = progBox.createDiv();
+	const progFieldsHost = progRow.subpanel!;
 	const renderProgFields = () => {
 		progFieldsHost.empty();
-		if (!studio.progress?.enabled) return;
+		const isOn = Boolean(studio.progress?.enabled);
+		progFieldsHost.classList.toggle('bc-hidden', !isOn);
+		progRow.iconTile.dataset.active = String(isOn);
+		if (!isOn || !studio.progress) return;
+
 		const pGrid = progFieldsHost.createDiv('bc-field-grid-2');
 		const curCol = pGrid.createDiv();
 		mkSubLabel(curCol, t('cs_prog_current'));
@@ -476,8 +538,8 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 			onChange: (v) => { studio.progress!.totalProperty = v; redrawPreview(); saveSilently(); },
 		});
 
-		const lblRow = progFieldsHost.createDiv('bc-set-row-box');
-		lblRow.createDiv({ text: t('cs_prog_show_lbl'), cls: 'bc-set-row-title' });
+		const lblRow = progFieldsHost.createDiv('bc-trakt-subrow');
+		lblRow.createSpan({ text: t('cs_prog_show_lbl'), cls: 'bc-trakt-subrow-lbl' });
 		createEditorialToggle({
 			parent: lblRow,
 			checked: studio.progress.showLabel !== false,
@@ -486,7 +548,7 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 	};
 
 	createEditorialToggle({
-		parent: progHeadRow,
+		parent: progRow.ctrl,
 		checked: Boolean(studio.progress?.enabled),
 		onChange: (on) => {
 			studio.progress!.enabled = on;
@@ -497,12 +559,39 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 	});
 	renderProgFields();
 
-	// ── 4. Shelf Property Bindings (Mode switcher removed — lives per-view in Library toolbar!) ──
-	const shelfBox = controlsCol.createDiv('bc-set-block');
-	mkSubLabel(shelfBox, t('cs_shelf_bindings_heading'));
-	shelfBox.createDiv({ text: t('cs_shelf_bindings_desc'), cls: 'bc-set-row-desc' });
+	// ── Pane 2: Property-First Value Visuals ────────────────────────────────
+	createTraktSectionHead(visualsPane, t('cs_vv_heading'), t('cs_vv_desc'));
+	const vvGroup = visualsPane.createDiv('bc-trakt-group bc-trakt-group-pad');
+	vvHandle = renderCoverValueVisualsPanel({
+		parent: vvGroup,
+		app,
+		settings,
+		space: activeSpace,
+		studio,
+		spaceIndex,
+		schema,
+		baseRecords,
+		selectedProperty: uiState.vvProp,
+		onSelectProperty: (p) => { uiState.vvProp = p; },
+		onChanged: () => {
+			redrawPreview();
+			saveSilently();
+		},
+	});
 
-	const shGrid = shelfBox.createDiv('bc-field-grid-2');
+	// ── Pane 3: Shelf & Spines (Bindings + Color Mode + Material + Finish + 3-Col Toggles) ──
+	createTraktSectionHead(shelfPane, t('cs_shelf_bindings_heading'), t('cs_shelf_bindings_desc'));
+	const shelfGroup = shelfPane.createDiv('bc-trakt-group');
+
+	// Shelf Property Bindings Row
+	const bindRow = createTraktRow({
+		parent: shelfGroup,
+		icon: 'book-open',
+		activeIcon: true,
+		title: t('cs_shelf_bindings_heading'),
+		withSubpanel: true,
+	});
+	const shGrid = bindRow.subpanel!.createDiv('bc-field-grid-2');
 	const thCol = shGrid.createDiv();
 	mkSubLabel(thCol, t('cs_shelf_thickness'));
 	createEditorialDropdown({
@@ -531,13 +620,15 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 		onChange: (v) => { studio.shelf!.stripeProperty = v || undefined; redrawPreview(); saveSilently(); },
 	});
 
-	// Spine Color Mode (Editorial Palette | Cover Dominant Color | Top Band with subtle tone variation)
-	const spineColorBar = shelfBox.createDiv('bc-cs-global-bar');
-	const spineColorRow = spineColorBar.createDiv('bc-cs-global-row');
-	spineColorRow.createSpan({ text: t('cs_shelf_color_mode'), cls: 'bc-cs-global-lbl' });
-
-	const spineColorDesc = spineColorBar.createDiv('bc-set-row-desc');
-	const spineColorPropHost = shelfBox.createDiv();
+	// Spine Color Mode Row
+	const colorModeRow = createTraktRow({
+		parent: shelfGroup,
+		icon: 'palette',
+		title: t('cs_shelf_color_mode'),
+		withSubpanel: true,
+	});
+	const spineColorDesc = colorModeRow.copy.createDiv('bc-trakt-row-desc');
+	const spineColorPropHost = colorModeRow.subpanel!;
 	const colorProps = [
 		{ value: '', label: t('cs_shelf_color_prop_auto') },
 		...noteProps.filter(p => p.type === 'text' || p.type === 'list').map(p => ({ value: p.key, label: p.key })),
@@ -553,11 +644,14 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 					: t('cs_shelf_color_desc_palette'),
 		);
 		spineColorPropHost.empty();
+		spineColorPropHost.classList.toggle('bc-hidden', curMode !== 'palette');
 		if (curMode !== 'palette') return;
-		mkSubLabel(spineColorPropHost, t('cs_shelf_color_prop'));
+		const cRow = spineColorPropHost.createDiv('bc-trakt-subrow');
+		cRow.createSpan({ text: t('cs_shelf_color_prop'), cls: 'bc-trakt-subrow-lbl' });
 		createEditorialDropdown({
-			parent: spineColorPropHost,
-			fullWidth: true,
+			parent: cRow,
+			align: 'right',
+			minWidth: '170px',
 			searchable: true,
 			mono: true,
 			value: studio.shelf?.colorProperty ?? '',
@@ -571,7 +665,7 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 	};
 
 	createEditorialSegmented<ShelfSpineColorMode>({
-		parent: spineColorRow,
+		parent: colorModeRow.ctrl,
 		value: normalizeShelfSpineColorMode(studio.shelf?.spineColorMode),
 		options: [
 			{ value: 'palette', label: t('cs_shelf_color_palette') },
@@ -587,5 +681,92 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 	});
 	renderSpineColorDetails();
 
+	// Bookshelf Studio: Material · Spine Finish · Aligned 3-Column Toggle Bar
+	const syncBookshelfPreview = (booksOnly: boolean) => {
+		if (booksOnly && uiState.previewMode !== 'books') {
+			setPreviewMode('books');
+		} else if (!booksOnly && uiState.previewMode === 'card') {
+			setPreviewMode('books');
+		} else {
+			redrawPreview();
+		}
+	};
+
+	const matRow = createTraktRow({
+		parent: shelfGroup,
+		icon: 'layers',
+		title: t('cs_shelf_material'),
+	});
+	createEditorialSegmented<ShelfMaterial>({
+		parent: matRow.ctrl,
+		value: normalizeShelfMaterial(studio.shelf?.material),
+		options: [
+			{ value: 'hairline', label: t('cs_shelf_mat_hairline') },
+			{ value: 'walnut', label: t('cs_shelf_mat_walnut') },
+			{ value: 'oak', label: t('cs_shelf_mat_oak') },
+			{ value: 'slate', label: t('cs_shelf_mat_slate') },
+			{ value: 'alcove', label: t('cs_shelf_mat_alcove') },
+		],
+		onChange: (nextMat) => {
+			studio.shelf!.material = nextMat === 'hairline' ? undefined : nextMat;
+			syncBookshelfPreview(false);
+			saveSilently();
+		},
+	});
+
+	const finRow = createTraktRow({
+		parent: shelfGroup,
+		icon: 'sparkles',
+		title: t('cs_shelf_finish'),
+	});
+	createEditorialSegmented<ShelfSpineFinish>({
+		parent: finRow.ctrl,
+		value: normalizeShelfSpineFinish(studio.shelf?.spineFinish),
+		options: [
+			{ value: 'matte', label: t('cs_shelf_fin_matte') },
+			{ value: 'ribbed', label: t('cs_shelf_fin_ribbed') },
+			{ value: 'foil', label: t('cs_shelf_fin_foil') },
+			{ value: 'linen', label: t('cs_shelf_fin_linen') },
+		],
+		onChange: (nextFin) => {
+			studio.shelf!.spineFinish = nextFin === 'matte' ? undefined : nextFin;
+			syncBookshelfPreview(true);
+			saveSilently();
+		},
+	});
+
+	// Aligned 3-Column Toggle Bar (Lean End Book | Shelf Glow | Face-Out Favorites)
+	const togglesHost = shelfGroup.createDiv('bc-cs-shelf-toggles-wrap');
+	const togglesWrap = togglesHost.createDiv('bc-cs-shelf-toggles');
+	const addShelfToggle = (
+		labelKey: 'cs_shelf_lean' | 'cs_shelf_glow' | 'cs_shelf_faceout',
+		checked: boolean,
+		booksOnly: boolean,
+		onToggle: (on: boolean) => void,
+	) => {
+		const row = togglesWrap.createDiv('bc-cs-shelf-toggle-row');
+		row.createSpan({ text: t(labelKey), cls: 'bc-cs-global-lbl' });
+		createEditorialToggle({
+			parent: row,
+			checked,
+			onChange: (on) => {
+				onToggle(on);
+				syncBookshelfPreview(booksOnly);
+				saveSilently();
+			},
+		});
+	};
+
+	addShelfToggle('cs_shelf_lean', Boolean(studio.shelf?.leanEndBook), true, (on) => {
+		studio.shelf!.leanEndBook = on ? true : undefined;
+	});
+	addShelfToggle('cs_shelf_glow', Boolean(studio.shelf?.shelfGlow), false, (on) => {
+		studio.shelf!.shelfGlow = on ? true : undefined;
+	});
+	addShelfToggle('cs_shelf_faceout', Boolean(studio.shelf?.faceOutFavorites), true, (on) => {
+		studio.shelf!.faceOutFavorites = on ? true : undefined;
+	});
+
+	setActiveSection(uiState.activeSection, uiState.activeSection === 'shelf' && uiState.previewMode === 'card');
 	redrawPreview();
 }

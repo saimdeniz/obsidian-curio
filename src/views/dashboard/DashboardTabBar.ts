@@ -63,7 +63,7 @@ export function renderDashboardTabBar(params: {
 
 	const doc = parent.ownerDocument;
 	const win = doc.defaultView ?? window;
-	const strip = parent.createDiv('bc-dash-tab-strip bc-action-band bc-fullbleed-band bc-dash-tab-merged');
+	const strip = parent.createDiv('bc-dash-tab-strip');
 	const leftList = strip.createDiv('bc-dash-tab-list');
 	let draggedTabId: string | null = null;
 
@@ -181,13 +181,12 @@ export function renderDashboardTabBar(params: {
 		cls: 'bc-btn bc-btn-ghost bc-dash-tab-tool',
 		attr: { title: t('dtab_filter_title') },
 	});
-	const fCountEl = createSpan();
-	fCountEl.className = 'bc-mono';
+	const fCountEl = createSpan({ cls: 'bc-mono bc-dash-tab-count' });
 	const syncFilterBtn = () => {
 		const cnt = countFilterRules(activeTab.filter);
 		fBtn.dataset.signal = String(cnt > 0);
 		fCountEl.textContent = cnt > 0 ? String(cnt) : '';
-		fCountEl.style.display = cnt > 0 ? '' : 'none';
+		fCountEl.classList.toggle('is-empty', cnt <= 0);
 	};
 	setButtonContent(fBtn, 'list-filter', t('base_filter'), 14);
 	fBtn.appendChild(fCountEl);

@@ -8,7 +8,9 @@ import { openRecordPickerModal } from '../../ui/RecordPickerModal';
 import {
 	closePopoverForHost,
 	createAnchoredPopover,
-	createEditorialDropdown,
+	createCompactUtilButton,
+	createCompactUtilMenuButton,
+	createCompactUtilRow,
 	createIcon,
 } from '../../ui/primitives';
 import { t } from '../../i18n';
@@ -67,7 +69,8 @@ export class AwardsPane {
 		const records = spaceIndex.getBaseRecords(space);
 		const schema = spaceIndex.getSchema(space);
 		const dateProps = schema.filter(p => p.type === 'date');
-		const dateField = space.features.awardsDateField || space.roles.primaryDate || dateProps[0]?.key || '';
+		const defaultDateField = space.roles.primaryDate || dateProps[0]?.key || '';
+		const dateField = space.features.awardsDateField || defaultDateField;
 		const coverKey = space.roles.coverImage;
 		const recByPath = new Map<string, VaultRecord>(records.map(r => [r.filePath, r]));
 		const curYrStr = String(new Date().getUTCFullYear());
@@ -128,41 +131,46 @@ export class AwardsPane {
 			subtitle: dateField ? `${t('aw_date_field')}: ${dateField}` : t('set_enable_awards_desc'),
 			accentColor: 'var(--bc-hue-2)',
 			renderRight: (r) => {
+				const utilRow = createCompactUtilRow(r, 'is-end');
 				if (dateProps.length) {
-					createEditorialDropdown({
-						parent: r,
-						align: 'right',
+					createCompactUtilMenuButton({
+						parent: utilRow,
+						key: 'aw-date-field',
+						icon: 'calendar',
+						label: t('aw_date_field'),
+						menuTitle: t('aw_date_field'),
+						width: '216px',
 						mono: true,
-						value: dateField,
 						options: dateProps.map(p => ({ value: p.key, label: p.key })),
-						onChange: async (next) => {
+						getValue: () => dateField,
+						defaultValue: defaultDateField,
+						onSelect: (next) => {
 							space.features.awardsDateField = next;
-							await this.cb.onSave(false);
-							container.empty();
-							this.render(container);
+							void this.cb.onSave(false).then(() => {
+								container.empty();
+								this.render(container);
+							});
 						},
 					});
 				}
-				const addYrBtn = r.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-accent bc-mono' });
-				createIcon(addYrBtn, 'plus', 12);
-				addYrBtn.createSpan({ text: t('aw_add_year') });
-				addYrBtn.onclick = (e) => {
-					e.stopPropagation();
-					if (closePopoverForHost(addYrBtn, 'aw-add-yr')) return;
-					const pop = createAnchoredPopover({ host: addYrBtn, key: 'aw-add-yr', align: 'right', width: '180px' });
-					const list = pop.el.createDiv('bc-dropdown-list bc-scroll bc-aw-pick-list');
-					for (const yr of allAddableYears) {
-						const item = list.createEl('button', { type: 'button', cls: 'bc-dropdown-item bc-mono', text: yr });
-						item.onclick = () => {
-							pop.close();
-							this.activeYear = yr;
-							this.editPicks = true;
-							this.cb.onSubNavChanged?.();
-							container.empty();
-							this.render(container);
-						};
-					}
-				};
+				createCompactUtilMenuButton({
+					parent: utilRow,
+					key: 'aw-add-yr',
+					icon: 'plus',
+					accent: true,
+					label: t('aw_add_year'),
+					menuTitle: t('aw_add_year'),
+					width: '180px',
+					mono: true,
+					options: allAddableYears.map(yr => ({ value: yr, label: yr })),
+					onSelect: (yr) => {
+						this.activeYear = yr;
+						this.editPicks = true;
+						this.cb.onSubNavChanged?.();
+						container.empty();
+						this.render(container);
+					},
+				});
 			},
 		});
 
@@ -293,41 +301,54 @@ export class AwardsPane {
 			redraw();
 		};
 
-		const topR = topBar.createDiv('bc-aw-stage-bar-r');
-		const addCatBtn = topR.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-mono' });
-		createIcon(addCatBtn, 'plus', 12);
-		addCatBtn.createSpan({ text: t('aw_add_cat') });
-		addCatBtn.onclick = (e) => {
-			e.stopPropagation();
-			if (closePopoverForHost(addCatBtn, 'aw-add-cat-st')) return;
-			const pop = createAnchoredPopover({ host: addCatBtn, key: 'aw-add-cat-st', align: 'right', width: '240px' });
-			const sec = pop.el.createDiv('bc-pop-section');
-			const inp = sec.createEl('input', { type: 'text', cls: 'bc-input bc-w-full', placeholder: t('aw_cat_name_ph') });
-			const ok = sec.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-accent bc-mono bc-w-full', text: t('save') });
-			const commit = async () => {
-				const name = inp.value.trim();
-				if (!name) return;
-				const next = [...allCats];
-				if (!next.includes(name)) next.push(name);
-				space.features.awardsCategories = next;
-				pop.close();
-				await this.cb.onSave(false);
+		const topR = createCompactUtilRow(topBar, 'bc-aw-stage-bar-r is-inline');
+		createCompactUtilButton({
+			parent: topR,
+			icon: 'pencil',
+			label: t('notes_edit_btn'),
+			active: this.editPicks,
+			pressed: this.editPicks,
+			onClick: () => {
+				this.editPicks = !this.editPicks;
 				redraw();
-			};
-			ok.onclick = () => void commit();
-			inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') void commit(); });
-			inp.focus();
-		};
-
-		const editBtn = topR.createEl('button', {
-			type: 'button',
-			cls: 'bc-btn bc-btn-ghost bc-mono bc-tb-signal-btn',
+			},
 		});
-		editBtn.dataset.signal = String(this.editPicks);
-		editBtn.dataset.active = String(this.editPicks);
-		createIcon(editBtn, 'pencil', 12);
-		editBtn.createSpan({ text: t('notes_edit_btn') });
-		editBtn.onclick = () => { this.editPicks = !this.editPicks; redraw(); };
+
+		createCompactUtilButton({
+			parent: topR,
+			icon: 'plus',
+			accent: true,
+			label: t('aw_add_cat'),
+			hasMenu: true,
+			onClick: (e, handle) => {
+				e.stopPropagation();
+				if (closePopoverForHost(handle.el, 'aw-add-cat-st')) return;
+				handle.setOpen(true);
+				const pop = createAnchoredPopover({
+					host: handle.el,
+					key: 'aw-add-cat-st',
+					align: 'right',
+					width: '240px',
+					onClose: () => handle.setOpen(false),
+				});
+				const sec = pop.el.createDiv('bc-pop-section');
+				const inp = sec.createEl('input', { type: 'text', cls: 'bc-input bc-w-full', placeholder: t('aw_cat_name_ph') });
+				const ok = sec.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-accent bc-mono bc-w-full', text: t('save') });
+				const commit = async () => {
+					const name = inp.value.trim();
+					if (!name) return;
+					const next = [...allCats];
+					if (!next.includes(name)) next.push(name);
+					space.features.awardsCategories = next;
+					pop.close();
+					await this.cb.onSave(false);
+					redraw();
+				};
+				ok.onclick = () => void commit();
+				inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') void commit(); });
+				inp.focus();
+			},
+		});
 
 		// Centered User Avatar + Gold "Best of YYYY"
 		const profile = { ...DEFAULT_PROFILE, ...(settings.profile ?? {}) };

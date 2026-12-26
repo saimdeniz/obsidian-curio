@@ -11,12 +11,15 @@ import { renderFilterGroupEditor } from '../../ui/FilterGroupEditor';
 import { renderPageHeroBand } from '../../ui/PageHeroBand';
 import { openRecordPickerModal } from '../../ui/RecordPickerModal';
 import {
-	attachBatchLoader,
 	attachEditorialSuggester,
+	createCompactUtilButton,
+	createCompactUtilMenuButton,
+	createCompactUtilRow,
+	createCompactUtilSearch,
 	createEditorialDropdown,
-	createEditorialSegmented,
 	createIcon,
 	renderPaginationBar,
+	renderVirtualPosterGrid,
 } from '../../ui/primitives';
 import type { CurioActiveSelectionSource } from '../../core/ExtensionRegistry';
 import { formatLocaleNumber, t } from '../../i18n';
@@ -92,8 +95,8 @@ export class ListsPane {
 	private lastSpaceId = '';
 	private lastDetailSelection: { spaceId: string; listId: string; listName: string; records: VaultRecord[] } | null = null;
 	private lastHeroRightHost?: HTMLElement;
-	private observers: IntersectionObserver[] = [];
-	private searchRaf: number | null = null;
+	private observers: { disconnect(): void }[] = [];
+	private searchCleanups: (() => void)[] = [];
 
 	constructor(private cb: ListsPaneCallbacks) {}
 
@@ -104,10 +107,8 @@ export class ListsPane {
 	public destroy(): void {
 		for (const obs of this.observers) obs.disconnect();
 		this.observers = [];
-		if (this.searchRaf !== null) {
-			window.cancelAnimationFrame(this.searchRaf);
-			this.searchRaf = null;
-		}
+		for (const cleanup of this.searchCleanups) cleanup();
+		this.searchCleanups = [];
 	}
 
 	public getActiveListId(): string | null {
@@ -193,42 +194,44 @@ export class ListsPane {
 		// ── Full-Bleed Hero Band / Embedded Collection Hero Right Controls ──
 		const mountHeaderControls = (r: HTMLElement) => {
 			r.empty();
-			createEditorialSegmented<ListsViewMode>({
-				parent: r,
-				value: this.viewMode,
-				options: [
-					{ value: 'showcase', label: t('lst_view_showcase'), icon: 'rows-3' },
-					{ value: 'cards', label: t('lst_view_cards'), icon: 'layout-grid' },
-				],
-				onChange: (next) => {
-					this.viewMode = next;
+			const utilRow = createCompactUtilRow(r);
+
+			createCompactUtilSearch({
+				parent: utilRow,
+				placeholder: t('base_search'),
+				value: this.listSearch,
+				debounceMs: 0,
+				onInput: (val) => {
+					this.listSearch = val;
+					paintListsBody();
+				},
+				registerCleanup: (fn) => this.searchCleanups.push(fn),
+			});
+
+			const viewTip = `${t('base_layout')}: ${this.viewMode === 'showcase' ? t('lst_view_showcase') : t('lst_view_cards')}`;
+			createCompactUtilButton({
+				parent: utilRow,
+				icon: this.viewMode === 'showcase' ? 'rows-3' : 'layout-grid',
+				label: t('base_layout'),
+				tooltip: viewTip,
+				onClick: () => {
+					this.viewMode = this.viewMode === 'showcase' ? 'cards' : 'showcase';
 					rerender();
 				},
 			});
 
-			const newStaticBtn = r.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-accent bc-mono' });
-			createIcon(newStaticBtn, 'plus', 12);
-			newStaticBtn.createSpan({ text: t('lst_new_static') });
-			newStaticBtn.onclick = () => void createList('static');
-
-			const newDynBtn = r.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-mono' });
-			createIcon(newDynBtn, 'sparkles', 12);
-			newDynBtn.createSpan({ text: t('lst_new_dynamic') });
-			newDynBtn.onclick = () => void createList('dynamic');
-
-			const sIn = r.createEl('input', {
-				type: 'text',
-				cls: 'bc-input bc-u-toolbar-search',
-				placeholder: t('base_search'),
-				value: this.listSearch,
-			});
-			sIn.addEventListener('input', () => {
-				this.listSearch = sIn.value;
-				if (this.searchRaf !== null) window.cancelAnimationFrame(this.searchRaf);
-				this.searchRaf = window.requestAnimationFrame(() => {
-					this.searchRaf = null;
-					paintListsBody();
-				});
+			createCompactUtilMenuButton<'static' | 'dynamic'>({
+				parent: utilRow,
+				key: 'lists-create',
+				icon: 'plus',
+				accent: true,
+				label: `${t('lst_new_static')} / ${t('lst_new_dynamic')}`,
+				width: '204px',
+				options: [
+					{ value: 'static', label: t('lst_new_static'), icon: 'list' },
+					{ value: 'dynamic', label: t('lst_new_dynamic'), icon: 'sparkles' },
+				],
+				onSelect: (kind) => void createList(kind),
 			});
 		};
 
@@ -530,69 +533,88 @@ export class ListsPane {
 			fill.style.setProperty('--bc-prog-pct', `${prog.pct}%`);
 		}
 
-		// ── Unified Top Hero Controls (Same exact pattern as Shelves / Ratings / Notes — Search far-right, fixed Edit toggle!) ──
-		let searchIn!: HTMLInputElement;
+		// ── Unified Compact Icon-Button Toolbar (Desktop & Mobile) ──
+		const detailSortOptions: { value: ListDetailSort; label: string }[] = [
+			{ value: 'rank', label: t('lst_sort_rank') },
+			{ value: 'title', label: t('notes_sort_title') },
+			{ value: 'rating', label: t('notes_sort_rating') },
+		];
+		const openAddItemModal = () => {
+			openRecordPickerModal({
+				studioRoot,
+				space,
+				spaceIndex,
+				title: `${t('lst_add_item')} · ${list.name}`,
+				subtitle: t('results_count', { count: allRecords.length }),
+				records: allRecords,
+				excludePaths: new Set(list.itemPaths ?? []),
+				onSelect: async (rec) => {
+					if (!list.itemPaths) list.itemPaths = [];
+					if (!list.itemPaths.includes(rec.filePath)) {
+						list.itemPaths.push(rec.filePath);
+					}
+					await this.cb.onSave(false);
+					redraw();
+				},
+			});
+		};
+
 		const mountDetailControls = (target: HTMLElement) => {
 			target.empty();
-			createEditorialDropdown<ListDetailSort>({
-				parent: target,
-				align: 'right',
+			const utilRow = createCompactUtilRow(target);
+
+			createCompactUtilSearch({
+				parent: utilRow,
+				placeholder: t('base_search'),
+				value: this.detailSearch,
+				debounceMs: 0,
+				onInput: (val) => {
+					this.detailSearch = val;
+					this.detailPage = 1;
+					paintGrid();
+				},
+				registerCleanup: (fn) => this.searchCleanups.push(fn),
+			});
+
+			createCompactUtilMenuButton<ListDetailSort>({
+				parent: utilRow,
+				key: 'lists-detail-sort',
+				icon: 'arrow-up-down',
+				label: t('base_sort'),
+				menuTitle: t('base_sort'),
+				width: '204px',
 				mono: true,
-				value: this.detailSort,
-				options: [
-					{ value: 'rank', label: t('lst_sort_rank') },
-					{ value: 'title', label: t('notes_sort_title') },
-					{ value: 'rating', label: t('notes_sort_rating') },
-				],
-				onChange: (v) => {
-					this.detailSort = v;
+				options: detailSortOptions,
+				getValue: () => this.detailSort,
+				defaultValue: 'rank',
+				onSelect: (val) => {
+					this.detailSort = val;
 					this.detailPage = 1;
 					paintGrid();
 				},
 			});
 
-			if (list.kind === 'static') {
-				const addRecBtn = target.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-accent bc-mono' });
-				createIcon(addRecBtn, 'plus', 12);
-				addRecBtn.createSpan({ text: t('lst_add_item') });
-				addRecBtn.onclick = () => {
-					openRecordPickerModal({
-						studioRoot,
-						space,
-						spaceIndex,
-						title: `${t('lst_add_item')} · ${list.name}`,
-						subtitle: t('results_count', { count: allRecords.length }),
-						records: allRecords,
-						excludePaths: new Set(list.itemPaths ?? []),
-						onSelect: async (rec) => {
-							if (!list.itemPaths) list.itemPaths = [];
-							if (!list.itemPaths.includes(rec.filePath)) {
-								list.itemPaths.push(rec.filePath);
-							}
-							await this.cb.onSave(false);
-							redraw();
-						},
-					});
-				};
-			}
-
-			// Fixed-label Edit toggle button (zero text change -> zero margin shift!)
-			const editBtn = target.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-mono bc-tb-signal-btn' });
-			editBtn.dataset.signal = String(this.detailEditOpen);
-			editBtn.dataset.active = String(this.detailEditOpen);
-			createIcon(editBtn, 'pencil', 12);
-			editBtn.createSpan({ text: t('notes_edit_btn') });
-			editBtn.onclick = () => {
-				this.detailEditOpen = !this.detailEditOpen;
-				redraw();
-			};
-
-			searchIn = target.createEl('input', {
-				type: 'text',
-				cls: 'bc-input bc-u-toolbar-search',
-				placeholder: t('base_search'),
-				value: this.detailSearch,
+			createCompactUtilButton({
+				parent: utilRow,
+				icon: 'pencil',
+				label: t('notes_edit_btn'),
+				active: this.detailEditOpen,
+				pressed: this.detailEditOpen,
+				onClick: () => {
+					this.detailEditOpen = !this.detailEditOpen;
+					redraw();
+				},
 			});
+
+			if (list.kind === 'static') {
+				createCompactUtilButton({
+					parent: utilRow,
+					icon: 'plus',
+					accent: true,
+					label: t('lst_add_item'),
+					onClick: openAddItemModal,
+				});
+			}
 		};
 
 		if (heroRightHost) {
@@ -806,13 +828,13 @@ export class ListsPane {
 				});
 			};
 
-			const grid = gridHost.createDiv('bc-rat-grid');
 			const usePagination = this.cb.settings.listNavigationMode === 'pagination';
 			const pageSize = Math.max(12, this.cb.settings.listPageSize ?? 48);
 			const totalPages = Math.max(1, Math.ceil(listPool.length / pageSize));
 			if (this.detailPage > totalPages) this.detailPage = totalPages;
 
 			if (usePagination) {
+				const grid = gridHost.createDiv('bc-rat-grid');
 				const start = (this.detailPage - 1) * pageSize;
 				const end = Math.min(listPool.length, start + pageSize);
 				const frag = createFragment();
@@ -833,30 +855,21 @@ export class ListsPane {
 					});
 				}
 			} else {
-				attachBatchLoader({
+				renderVirtualPosterGrid({
 					parent: gridHost,
-					total: listPool.length,
-					batchSize: 48,
-					rootMargin: '420px',
+					items: listPool,
+					cardMinWidth: 142,
+					gapPx: 16,
+					aspectRatio: 1.5,
+					extraRowHeight: this.detailEditOpen ? 104 : 80,
+					heightGroup: 'poster-row',
+					getItemKey: (entry) => `${entry.rec.filePath}:${entry.origIdx}`,
+					renderItem: (entry) => buildCard(entry),
 					registerObserver: (obs) => this.observers.push(obs),
-					onRenderBatch: (start, end) => {
-						const frag = createFragment();
-						for (let i = start; i < end; i++) frag.appendChild(buildCard(listPool[i]));
-						grid.appendChild(frag);
-					},
 				});
 			}
 		};
 
-		searchIn.addEventListener('input', () => {
-			this.detailSearch = searchIn.value;
-			this.detailPage = 1;
-			if (this.searchRaf !== null) window.cancelAnimationFrame(this.searchRaf);
-			this.searchRaf = window.requestAnimationFrame(() => {
-				this.searchRaf = null;
-				paintGrid();
-			});
-		});
 		paintGrid();
 	}
 }

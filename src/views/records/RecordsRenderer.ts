@@ -1,17 +1,24 @@
-import { Notice } from 'obsidian';
-import type { PropertyDescriptor, PropertyType, SavedBaseView, SpaceConfig, TableSummaryType, VaultRecord } from '../../types';
+import type { PropertyType, SavedBaseView, SpaceConfig, VaultRecord } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { FormulaEngine } from '../../core/FormulaEngine';
 import { curioExtensions } from '../../core/ExtensionRegistry';
-import { QueryEngine, isValueEmpty } from '../../core/QueryEngine';
-import { isWritableFrontmatterKey, safeStr } from '../../core/utils';
+import { isWritableFrontmatterKey } from '../../core/utils';
 import { renderCoverStudioOverlays } from '../../ui/CoverStudioRenderer';
 import { formatRecordCellValue, resolvePropertyFormat } from '../../core/NumberFormat';
 export { formatRecordCellValue };
-import { attachBatchLoader, attachEditorialSuggester, closePopoverForHost, createAnchoredPopover, createIcon, openEditorialDatePicker } from '../../ui/primitives';
-import { t, type I18nKey } from '../../i18n';
+import { attachBatchLoader, createIcon } from '../../ui/primitives';
+import { t } from '../../i18n';
 
 const RECORDS_BATCH_SIZE = 60;
+
+export interface RecordsSelectionContext {
+	selectedPaths: ReadonlySet<string>;
+	onTogglePath: (
+		filePath: string,
+		opts: { shiftKey: boolean; ctrlOrMetaKey: boolean; fromCheckbox?: boolean },
+	) => void;
+	onToggleMany: (filePaths: readonly string[], select: boolean) => void;
+}
 
 export function isWritableField(field: string): boolean {
 	if (typeof field !== 'string') return false;
@@ -63,80 +70,6 @@ export function parseCellInput(
 	}
 }
 
-const SUMMARY_OPTIONS: readonly { type: TableSummaryType; key: I18nKey }[] = [
-	{ type: 'none',   key: 'sum_none' },
-	{ type: 'count',  key: 'sum_count' },
-	{ type: 'sum',    key: 'sum_sum' },
-	{ type: 'avg',    key: 'sum_avg' },
-	{ type: 'min',    key: 'sum_min' },
-	{ type: 'max',    key: 'sum_max' },
-	{ type: 'filled', key: 'sum_filled' },
-	{ type: 'empty',  key: 'sum_empty' },
-];
-
-export interface RecordsRenderParams {
-	parent: HTMLElement;
-	space: SpaceConfig;
-	view: SavedBaseView;
-	items: VaultRecord[];
-	allSorted: VaultRecord[];
-	schema: PropertyDescriptor[];
-	onOpenInspector: (space: SpaceConfig, records: VaultRecord[], filePath: string) => void;
-	registerObserver: (obs: IntersectionObserver) => void;
-	onUpdateSummary?: (prop: string, type: TableSummaryType | 'none') => void;
-	onToggleColumnSort?: (prop: string) => void;
-	onInlineEdit?: (item: VaultRecord, field: string, nextValue: unknown) => Promise<void>;
-	schemaTypes?: Map<string, PropertyType>;
-	/** Unfiltered Space records used to build inline-edit autocomplete pools (falls back to `allSorted`). */
-	baseRecords?: VaultRecord[];
-}
-
-const SUGGEST_POOL_CAP = 1500;
-
-function collectFieldValuePool(records: VaultRecord[], field: string, formulas: SpaceConfig['formulas']): string[] {
-	const seen = new Set<string>();
-	const add = (v: unknown) => {
-		if (v === undefined || v === null || typeof v === 'object' || typeof v === 'boolean') return;
-		const s = safeStr(v).trim();
-		if (s && seen.size < SUGGEST_POOL_CAP) seen.add(s);
-	};
-	for (const rec of records) {
-		const raw = FormulaEngine.getRecordValue(rec, field, formulas);
-		if (Array.isArray(raw)) raw.forEach(add);
-		else add(raw);
-		if (seen.size >= SUGGEST_POOL_CAP) break;
-	}
-	return Array.from(seen).sort((a, b) => a.localeCompare(b));
-}
-
-function formatInputPrefill(raw: unknown, propType: PropertyType): string {
-	if (raw === undefined || raw === null) return '';
-	if (propType === 'list' || Array.isArray(raw)) {
-		return Array.isArray(raw)
-			? raw.map(v => safeStr(v).trim()).filter(Boolean).join(', ')
-			: safeStr(raw);
-	}
-	if (propType === 'date') {
-		const s = safeStr(raw).trim();
-		const m = /^(\d{4}-\d{2}-\d{2})/.exec(s);
-		return m ? m[1] : s;
-	}
-	return safeStr(raw);
-}
-
-function areCellValuesEqual(prev: unknown, next: unknown, propType: PropertyType): boolean {
-	if (propType === 'list') {
-		const a = Array.isArray(prev) ? prev.map(v => String(v ?? '').trim()).filter(Boolean) : (isValueEmpty(prev) ? [] : [String(prev).trim()].filter(Boolean));
-		const b = Array.isArray(next) ? next.map(v => String(v ?? '').trim()).filter(Boolean) : [];
-		if (a.length !== b.length) return false;
-		return a.every((v, idx) => v === b[idx]);
-	}
-	const prevEmpty = prev === undefined || prev === null || prev === '';
-	const nextEmpty = next === undefined || next === null || next === '';
-	if (prevEmpty && nextEmpty) return true;
-	return prev === next;
-}
-
 /** Builds a single Editorial Card DOM element (shared by Virtual Cards & Paginated Cards). */
 export function createRecordCardElement(params: {
 	rec: VaultRecord;
@@ -147,11 +80,61 @@ export function createRecordCardElement(params: {
 	visibleKeys: readonly string[];
 	imgProp: string;
 	onOpenInspector: (space: SpaceConfig, records: VaultRecord[], filePath: string) => void;
+	selection?: RecordsSelectionContext;
 }): HTMLElement {
-	const { rec, space, allSorted, spaceIndex, visibleKeys, imgProp, onOpenInspector } = params;
+	const { rec, space, allSorted, spaceIndex, visibleKeys, imgProp, onOpenInspector, selection } = params;
+	const isSelected = Boolean(selection?.selectedPaths.has(rec.filePath));
 	const card = createEl('article');
 	card.className = 'bc-card';
-	card.onclick = () => onOpenInspector(space, allSorted, rec.filePath);
+	card.dataset.filePath = rec.filePath;
+	card.dataset.selected = String(isSelected);
+
+	card.onclick = (e: MouseEvent) => {
+		const target = e.target as HTMLElement | null;
+		if (target?.closest('.bc-card-sel-dot')) return;
+		if (selection) {
+			const hasMod = e.ctrlKey || e.metaKey || e.shiftKey;
+			if (hasMod || selection.selectedPaths.size > 0) {
+				e.preventDefault();
+				if (e.shiftKey) {
+					(card.ownerDocument.defaultView ?? window).getSelection()?.removeAllRanges();
+				}
+				selection.onTogglePath(rec.filePath, {
+					shiftKey: e.shiftKey,
+					ctrlOrMetaKey: e.ctrlKey || e.metaKey,
+				});
+				return;
+			}
+		}
+		onOpenInspector(space, allSorted, rec.filePath);
+	};
+
+	if (selection) {
+		const dot = createEl('button', {
+			type: 'button',
+			cls: 'bc-card-sel-dot',
+			attr: {
+				'aria-label': rec.title,
+				'aria-pressed': String(isSelected),
+				title: t('bulk_hint'),
+			},
+		});
+		dot.dataset.selected = String(isSelected);
+		createIcon(dot, 'check', 11, 'bc-card-sel-check');
+		dot.onclick = (e: MouseEvent) => {
+			e.stopPropagation();
+			e.preventDefault();
+			if (e.shiftKey) {
+				(card.ownerDocument.defaultView ?? window).getSelection()?.removeAllRanges();
+			}
+			selection.onTogglePath(rec.filePath, {
+				shiftKey: e.shiftKey,
+				ctrlOrMetaKey: e.ctrlKey || e.metaKey,
+				fromCheckbox: true,
+			});
+		};
+		card.appendChild(dot);
+	}
 
 	if (imgProp) {
 		const rawImg = FormulaEngine.getRecordValue(rec, imgProp, space.formulas);
@@ -220,6 +203,7 @@ export function renderCardsGrid(params: {
 	spaceIndex: SpaceIndex;
 	onOpenInspector: (space: SpaceConfig, records: VaultRecord[], filePath: string) => void;
 	registerObserver: (obs: IntersectionObserver) => void;
+	selection?: RecordsSelectionContext;
 }): void {
 	const {
 		parent,
@@ -230,6 +214,7 @@ export function renderCardsGrid(params: {
 		spaceIndex,
 		onOpenInspector,
 		registerObserver,
+		selection,
 	} = params;
 
 	const grid = parent.createDiv('bc-cards-grid');
@@ -254,331 +239,10 @@ export function renderCardsGrid(params: {
 					visibleKeys,
 					imgProp,
 					onOpenInspector,
+					selection,
 				}));
 			}
 			grid.appendChild(frag);
-		},
-	});
-}
-
-/** Progressive-batched Editorial Ruled Table + Interactive Obsidian Bases Summaries Footer. */
-export function renderRuledTable(params: RecordsRenderParams): void {
-	const {
-		parent,
-		space,
-		view,
-		items,
-		allSorted,
-		schema,
-		onOpenInspector,
-		registerObserver,
-		onUpdateSummary,
-		onToggleColumnSort,
-		onInlineEdit,
-		schemaTypes,
-		baseRecords,
-	} = params;
-
-	const doc = parent.ownerDocument;
-	const win = doc.defaultView ?? window;
-	const valuePools = new Map<string, string[]>();
-	const getValuePool = (field: string): string[] => {
-		let pool = valuePools.get(field);
-		if (!pool) {
-			pool = collectFieldValuePool(baseRecords ?? allSorted, field, space.formulas);
-			valuePools.set(field, pool);
-		}
-		return pool;
-	};
-	const wrap = parent.createDiv('bc-table-wrap bc-scroll');
-	const table = wrap.createEl('table', { cls: 'bc-table' });
-	const cols = ['__title__', ...view.visibleProperties.filter(p => p !== 'title')];
-
-	const primarySort = view.sorts[0];
-	const thead = table.createEl('thead');
-	const hRow = thead.createEl('tr');
-	for (const c of cols) {
-		const colLabel = c === '__title__' ? t('rec_col_title') : c;
-		const sortKey = c === '__title__' ? 'file.name' : c;
-		const isSorted = Boolean(primarySort && primarySort.property === sortKey);
-		const sortDir = isSorted && primarySort ? primarySort.direction : null;
-		const th = hRow.createEl('th');
-
-		if (onToggleColumnSort) {
-			th.addClass('bc-th-sortable');
-			th.setAttribute('aria-sort', isSorted ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none');
-			const hint = t('rec_sort_col_hint', { col: colLabel });
-			const sortBtn = th.createEl('button', {
-				type: 'button',
-				cls: 'bc-th-sort-btn',
-				attr: { 'aria-label': hint },
-			});
-			sortBtn.dataset.sorted = String(isSorted);
-			if (sortDir) sortBtn.dataset.dir = sortDir;
-			sortBtn.createSpan({ text: colLabel, cls: 'bc-th-sort-label' });
-			if (isSorted) {
-				createIcon(sortBtn, sortDir === 'desc' ? 'arrow-down' : 'arrow-up', 13, 'bc-th-sort-icon is-active');
-			} else {
-				createIcon(sortBtn, 'arrow-up-down', 13, 'bc-th-sort-icon is-idle');
-			}
-			sortBtn.onclick = () => onToggleColumnSort(sortKey);
-		} else {
-			th.setText(colLabel);
-		}
-	}
-
-	const tbody = table.createEl('tbody');
-
-	// Ruled Interactive Summaries Footer
-	const tfoot = table.createEl('tfoot');
-	const fRow = tfoot.createEl('tr');
-	for (const c of cols) {
-		if (c === '__title__') {
-			fRow.createEl('td', { text: t('sum_rows', { count: items.length }) });
-		} else {
-			const desc = schema.find(p => p.key === c);
-			const summaryType: TableSummaryType = view.summaries?.[c] ?? (desc?.type === 'number' ? 'sum' : 'none');
-			const val = QueryEngine.computeSummary(items, c, summaryType, space.formulas);
-			const td = fRow.createEl('td');
-			const sumBtn = td.createEl('button', {
-				type: 'button',
-				cls: 'bc-btn bc-btn-ghost bc-mono bc-table-sum-btn',
-			});
-			sumBtn.classList.add('bc-s-213');
-			if (summaryType === 'none') {
-				sumBtn.classList.add('bc-text-faint');
-				sumBtn.createSpan({ text: '—' });
-			} else {
-				sumBtn.classList.add('bc-s-150');
-				const optMeta = SUMMARY_OPTIONS.find(o => o.type === summaryType);
-				const lbl = optMeta ? t(optMeta.key) : summaryType;
-				sumBtn.createSpan({ text: `${lbl} ${val}` });
-			}
-			const chev = createIcon(sumBtn, 'chevron-down', 11);
-			chev.classList.add('bc-s-214');
-
-			sumBtn.onclick = (e) => {
-				e.stopPropagation();
-				const popKey = `table-sum-${c}`;
-				if (closePopoverForHost(sumBtn, popKey)) return;
-				const pop = createAnchoredPopover({ host: sumBtn, key: popKey, align: 'left', width: '172px' });
-				const list = pop.el.createDiv('bc-dropdown-list');
-				for (const opt of SUMMARY_OPTIONS) {
-					const previewVal = opt.type === 'none'
-						? ''
-						: QueryEngine.computeSummary(items, c, opt.type, space.formulas);
-					const item = list.createEl('button', { type: 'button', cls: 'bc-dropdown-item bc-mono' });
-					item.dataset.active = String(summaryType === opt.type);
-					item.createSpan({ text: t(opt.key) });
-					if (previewVal) {
-						const meta = item.createSpan({ text: previewVal });
-						meta.classList.add('bc-s-204');
-					}
-					item.onclick = () => {
-						pop.close();
-						if (onUpdateSummary) {
-							onUpdateSummary(c, opt.type);
-						} else {
-							if (!view.summaries) view.summaries = {};
-							view.summaries[c] = opt.type;
-						}
-					};
-				}
-			};
-		}
-	}
-
-	const schemaTypeLookup = (field: string): PropertyType =>
-		schemaTypes?.get(field) ?? schema.find(p => p.key === field)?.type ?? 'text';
-
-	attachBatchLoader({
-		parent,
-		total: items.length,
-		batchSize: RECORDS_BATCH_SIZE,
-		rootMargin: '420px',
-		registerObserver,
-		onRenderBatch: (start, end) => {
-			const frag = createFragment();
-			for (let i = start; i < end; i++) {
-				const rec = items[i];
-				const tr = createEl('tr');
-
-				let openTimer: number | null = null;
-				const cancelPendingOpen = () => {
-					if (openTimer !== null) {
-						win.clearTimeout(openTimer);
-						openTimer = null;
-					}
-				};
-
-				tr.addEventListener('dblclick', cancelPendingOpen);
-
-				tr.onclick = (e) => {
-					const target = e.target as HTMLElement | null;
-					if (target?.closest('input, button, .is-editing')) return;
-					const editableCell = target?.closest('td.bc-td-editable');
-					if (editableCell && onInlineEdit) {
-						cancelPendingOpen();
-						if (e.detail >= 2) return;
-						openTimer = win.setTimeout(() => {
-							openTimer = null;
-							if (!tr.isConnected) return;
-							if (!editableCell.classList.contains('is-editing')) {
-								onOpenInspector(space, allSorted, rec.filePath);
-							}
-						}, 220);
-						return;
-					}
-					onOpenInspector(space, allSorted, rec.filePath);
-				};
-
-				for (const c of cols) {
-					const td = createEl('td');
-					if (c === '__title__') {
-						td.className = 'bc-display';
-						td.textContent = rec.title;
-						td.classList.add('bc-s-215');
-					} else {
-						const raw = FormulaEngine.getRecordValue(rec, c, space.formulas);
-						const fmt = resolvePropertyFormat(space, c);
-						td.className = 'bc-mono';
-						td.textContent = formatRecordCellValue(raw, fmt);
-						if (c.startsWith('formula.')) td.classList.add('bc-text-accent');
-
-						if (onInlineEdit && isWritableField(c)) {
-							td.classList.add('bc-td-editable');
-							td.title = t('inline_edit_hint');
-
-							// 1-click inline toggle for boolean properties (no typing "true"/"false").
-							if (schemaTypeLookup(c) === 'boolean') {
-								let boolState = Boolean(raw);
-								td.classList.add('bc-s-97');
-								td.onclick = (e) => {
-									e.stopPropagation();
-									cancelPendingOpen();
-									boolState = !boolState;
-									td.textContent = formatRecordCellValue(boolState, fmt);
-									void onInlineEdit(rec, c, boolState);
-								};
-								td.ondblclick = (e) => {
-									e.stopPropagation();
-									cancelPendingOpen();
-								};
-								tr.appendChild(td);
-								continue;
-							}
-
-							td.ondblclick = (e) => {
-								e.stopPropagation();
-								cancelPendingOpen();
-								if (td.classList.contains('is-editing')) return;
-
-								const propType = schemaTypeLookup(c);
-								const currentRaw = FormulaEngine.getRecordValue(rec, c, space.formulas);
-								if (propType === 'date') {
-									openEditorialDatePicker({
-										host: td,
-										value: formatInputPrefill(currentRaw, 'date'),
-										align: 'left',
-										onSelect: (isoDate) => {
-											const parsed = parseCellInput(isoDate, 'date');
-											if (!parsed.ok) return;
-											if (areCellValuesEqual(currentRaw, parsed.value, 'date')) return;
-											td.textContent = formatRecordCellValue(parsed.value, fmt);
-											void onInlineEdit(rec, c, parsed.value);
-										},
-									});
-									return;
-								}
-
-								const prevText = td.textContent ?? '';
-								td.classList.add('is-editing');
-								td.textContent = '';
-
-								const input = createEl('input');
-								input.type = 'text';
-								input.className = 'bc-inline-cell-input';
-								input.value = formatInputPrefill(currentRaw, propType);
-								input.onclick = (ev) => ev.stopPropagation();
-								input.ondblclick = (ev) => ev.stopPropagation();
-								td.appendChild(input);
-								input.focus();
-								input.select();
-
-								let finished = false;
-								const restore = () => {
-									td.classList.remove('is-editing');
-									td.textContent = prevText;
-								};
-
-								const commit = () => {
-									if (finished) return;
-									finished = true;
-									const parsed = parseCellInput(input.value, propType);
-									if (!parsed.ok) {
-										input.classList.add('is-invalid');
-										new Notice(t('inline_edit_invalid'));
-										win.setTimeout(() => {
-											if (td.isConnected) restore();
-										}, 380);
-										return;
-									}
-									td.classList.remove('is-editing');
-									if (areCellValuesEqual(currentRaw, parsed.value, propType)) {
-										td.textContent = prevText;
-										return;
-									}
-									td.textContent = formatRecordCellValue(parsed.value, fmt);
-									void onInlineEdit(rec, c, parsed.value);
-								};
-
-								input.addEventListener('keydown', (ev) => {
-									if (ev.key === 'Escape') {
-										ev.preventDefault();
-										ev.stopPropagation();
-										if (finished) return;
-										finished = true;
-										restore();
-									} else if (ev.key === 'Enter') {
-										ev.preventDefault();
-										ev.stopPropagation();
-										commit();
-									}
-								});
-								input.addEventListener('blur', () => commit());
-
-								if (propType === 'text' || propType === 'list') {
-									const isList = propType === 'list';
-									attachEditorialSuggester({
-										input,
-										anchor: td,
-										maxItems: 12,
-										getCandidates: () => {
-											const pool = getValuePool(c);
-											if (!isList) return pool;
-											const typed = input.value;
-										const prefix = /^[\s\S]*,\s*/.exec(typed)?.[0] ?? '';
-											const already = new Set(typed.split(',').slice(0, -1).map(s => s.trim().toLowerCase()));
-											const tail = typed.slice(prefix.length).trim().toLowerCase();
-											return pool
-												.filter(v => !already.has(v.toLowerCase()) && v.toLowerCase().startsWith(tail))
-												.map(v => prefix + v);
-										},
-										onSelect: (val) => {
-											input.value = val;
-											if (isList) input.setSelectionRange(val.length, val.length);
-											else commit();
-										},
-									});
-								}
-							};
-						}
-					}
-					tr.appendChild(td);
-				}
-				frag.appendChild(tr);
-			}
-			tbody.appendChild(frag);
 		},
 	});
 }

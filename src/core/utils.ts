@@ -58,6 +58,7 @@ export function safeStr(v: unknown): string {
 }
 
 export const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+export const SVG_NS = 'http://www.w3.org/2000/svg';
 
 /** Strips Obsidian `[[Target|Alias]]` / `[[Target]]` wikilink brackets to a clean display label. */
 export function stripWikilinkSyntax(raw: string): string {
@@ -80,4 +81,47 @@ export function isWritableFrontmatterKey(key: string): boolean {
 	if (trimmed.startsWith('file.') || trimmed.startsWith('formula.') || trimmed.startsWith('addon.')) return false;
 	if (trimmed === '__proto__' || trimmed === 'constructor' || trimmed === 'prototype') return false;
 	return true;
+}
+
+/**
+ * Safely scrolls `target` into view inside a specific `scrollHost` without calling
+ * `Element.scrollIntoView()`, which in Obsidian/Electron can scroll `overflow: hidden`
+ * ancestors (`.curio-studio`, `.view-content`, `.workspace-leaf-content`) and shift
+ * the studio TopBar off-screen.
+ */
+export function scrollElementInsideContainer(
+	scrollHost: HTMLElement | null,
+	target: HTMLElement,
+	options?: { block?: 'start' | 'center' | 'nearest'; behavior?: ScrollBehavior; offsetTop?: number },
+): void {
+	if (!scrollHost || !target.isConnected) return;
+	const hostRect = scrollHost.getBoundingClientRect();
+	const targetRect = target.getBoundingClientRect();
+	const relTop = targetRect.top - hostRect.top + scrollHost.scrollTop;
+	const block = options?.block ?? 'start';
+	const offsetTop = options?.offsetTop ?? 8;
+
+	let nextTop: number;
+	if (block === 'center') {
+		nextTop = relTop - Math.max(0, (scrollHost.clientHeight - targetRect.height) / 2);
+	} else if (block === 'nearest') {
+		if (targetRect.top >= hostRect.top && targetRect.bottom <= hostRect.bottom) return;
+		if (targetRect.top < hostRect.top) {
+			nextTop = relTop - offsetTop;
+		} else {
+			const relBottom = targetRect.bottom - hostRect.top + scrollHost.scrollTop;
+			nextTop = Math.min(relTop - offsetTop, relBottom - scrollHost.clientHeight + offsetTop);
+		}
+	} else {
+		nextTop = relTop - offsetTop;
+	}
+
+	const maxScrollTop = Math.max(0, scrollHost.scrollHeight - scrollHost.clientHeight);
+	nextTop = Math.max(0, Math.min(nextTop, maxScrollTop));
+	const behavior = options?.behavior ?? 'smooth';
+	if (typeof scrollHost.scrollTo === 'function') {
+		scrollHost.scrollTo({ top: nextTop, behavior });
+	} else {
+		scrollHost.scrollTop = nextTop;
+	}
 }

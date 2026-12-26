@@ -13,10 +13,11 @@ import {
 	attachEditorialSuggester,
 	createEditorialDropdown,
 	createEditorialSegmented,
+	createIcon,
 } from '../../ui/primitives';
 import { countFilterRules, renderFilterGroupEditor } from '../../ui/FilterGroupEditor';
 import { t } from '../../i18n';
-import { uid } from '../SettingsRenderer';
+import { createTraktRow, createTraktSectionHead, uid } from '../SettingsRenderer';
 import { getVaultFolders, getVaultPropertyKeys, getVaultPropertyValues, getVaultTags } from '../VaultSuggester';
 import { buildTypedPropertyOptions } from './SpacePropertyOptions';
 
@@ -34,23 +35,44 @@ export interface SpaceGeneralSubTabContext {
 	onSave: (fullRefresh?: boolean) => Promise<void>;
 }
 
-/** Renders the General sub-tab (Note Source, Extra Source Filters, Core Roles & Rating, Period Inclusion Rule). */
+/**
+ * Renders the Space General sub-tab in Trakt's flat grouped row-list grammar:
+ * 1) Note Source + inline Extra Source Filters
+ * 2) Core Roles & Rating (Primary Date, Cover Image, Rating + Scale, Two-Way Favorite, Period Inclusion)
+ * 3) Side Inspector Wikilinks
+ */
 export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 	const {
 		cardBody, app, activeSpace, spaceIndex, schema, baseRecords,
-		noteProps, livePill, mkSubLabel, rerender, onSave,
+		noteProps, livePill, rerender, onSave,
 	} = ctx;
 
-	// 1. Note Source
-	const srcBlock = cardBody.createDiv('bc-set-sec-block');
-	const srcLbl = srcBlock.createDiv('bc-set-sec-lbl');
-	srcLbl.createSpan({ text: t('set_source') });
+	const syncLivePill = () => {
+		const nextMatched = spaceIndex.getBaseRecords(activeSpace).length;
+		const nextProps = spaceIndex.getSchema(activeSpace).filter(p => p.kind === 'note').length;
+		const srcSummary = activeSpace.source.mode === 'property'
+			? `${activeSpace.source.propertyKey ?? ''}=${activeSpace.source.propertyValue ?? ''}`
+			: (activeSpace.source.value || '—');
+		livePill.setText(
+			`${t('set_live_count', { notes: nextMatched, props: nextProps })} · ${activeSpace.source.mode}: ${srcSummary}`,
+		);
+	};
 
-	const srcControls = srcBlock.createDiv();
-	srcControls.classList.add('bc-s-32');
+	// ── 1. Note Source ──────────────────────────────────────────────────────
+	createTraktSectionHead(cardBody, t('set_source'));
+	const srcGroup = cardBody.createDiv('bc-trakt-group');
+
+	const srcRow = createTraktRow({
+		parent: srcGroup,
+		icon: 'folder',
+		activeIcon: true,
+		title: t('set_source'),
+		anchor: 'sp-source',
+		withSubpanel: true,
+	});
 
 	createEditorialSegmented<SpaceSourceMode>({
-		parent: srcControls,
+		parent: srcRow.ctrl,
 		value: activeSpace.source.mode,
 		options: [
 			{ value: 'folder', label: t('set_source_folder') },
@@ -65,14 +87,15 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 		},
 	});
 
+	const srcSub = srcRow.subpanel!;
 	if (activeSpace.source.mode === 'property') {
-		const pkInput = srcControls.createEl('input', {
+		const propPair = srcSub.createDiv('bc-field-grid-2');
+		const pkInput = propPair.createEl('input', {
 			type: 'text',
-			cls: 'bc-input bc-mono',
+			cls: 'bc-input bc-mono bc-w-full',
 			placeholder: t('set_source_prop_key_ph'),
 			value: activeSpace.source.propertyKey ?? '',
 		});
-		pkInput.classList.add('bc-u-flex-grow');
 		const commitKey = async (val: string) => {
 			activeSpace.source.propertyKey = val.trim();
 			spaceIndex.invalidate(activeSpace.id);
@@ -87,13 +110,12 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 			onSelect: (v) => { pkInput.value = v; void commitKey(v); },
 		});
 
-		const pvInput = srcControls.createEl('input', {
+		const pvInput = propPair.createEl('input', {
 			type: 'text',
-			cls: 'bc-input bc-mono',
+			cls: 'bc-input bc-mono bc-w-full',
 			placeholder: t('set_source_prop_val_ph'),
 			value: activeSpace.source.propertyValue ?? '',
 		});
-		pvInput.classList.add('bc-u-flex-grow');
 		const commitVal = async (val: string) => {
 			activeSpace.source.propertyValue = val.trim();
 			spaceIndex.invalidate(activeSpace.id);
@@ -108,13 +130,12 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 			onSelect: (v) => { pvInput.value = v; void commitVal(v); },
 		});
 	} else {
-		const valInput = srcControls.createEl('input', {
+		const valInput = srcSub.createEl('input', {
 			type: 'text',
-			cls: 'bc-input bc-mono',
+			cls: 'bc-input bc-mono bc-w-full',
 			placeholder: activeSpace.source.mode === 'folder' ? t('set_source_folder_ph') : t('set_source_tag_ph'),
 			value: activeSpace.source.value,
 		});
-		valInput.classList.add('bc-s-36');
 		const commitSrc = async (val: string) => {
 			activeSpace.source.value = val.trim();
 			spaceIndex.invalidate(activeSpace.id);
@@ -130,18 +151,29 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 		});
 	}
 
-	// Collapsible Extra Source Filters (collapsed when empty, open when active rules exist)
+	// Inline Collapsible Extra Source Filters
 	const extraGroup: FilterGroup = activeSpace.source.extraFilters ?? { logic: 'and', rules: [] };
 	const extraCount = countFilterRules(extraGroup);
 	let extraOpen = extraCount > 0;
 
-	const extraAcc = srcBlock.createDiv('bc-set-accordion');
-	const extraBtn = extraAcc.createEl('button', { type: 'button', cls: 'bc-set-acc-head' });
-	const extraLabelSpan = extraBtn.createSpan({ text: t('set_extra_filters_btn', { count: extraCount }) });
-	const extraCaret = extraBtn.createSpan({ text: extraOpen ? '▾' : '▸' });
+	const extraRow = createTraktRow({
+		parent: srcGroup,
+		icon: 'filter',
+		activeIcon: extraCount > 0,
+		title: t('set_source_extra_filters'),
+		withSubpanel: true,
+	});
 
-	const extraBody = extraAcc.createDiv('bc-set-acc-body');
-	extraBody.style.display = extraOpen ? '' : 'none';
+	const extraBtn = extraRow.ctrl.createEl('button', {
+		type: 'button',
+		cls: 'bc-btn bc-mono bc-trakt-expand-btn',
+	});
+	const extraLabelSpan = extraBtn.createSpan({ text: t('set_extra_filters_btn', { count: extraCount }) });
+	const extraCaret = extraBtn.createSpan('bc-trakt-expand-ico');
+	createIcon(extraCaret, extraOpen ? 'chevron-up' : 'chevron-down', 13);
+
+	const extraBody = extraRow.subpanel!;
+	extraBody.classList.toggle('bc-hidden', !extraOpen);
 
 	renderFilterGroupEditor({
 		host: extraBody,
@@ -155,10 +187,9 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 			const nextCnt = countFilterRules(extraGroup);
 			activeSpace.source.extraFilters = nextCnt > 0 ? extraGroup : undefined;
 			extraLabelSpan.setText(t('set_extra_filters_btn', { count: nextCnt }));
+			extraRow.iconTile.dataset.active = String(nextCnt > 0);
 			spaceIndex.invalidate(activeSpace.id);
-			const nextMatched = spaceIndex.getBaseRecords(activeSpace).length;
-			const nextProps = spaceIndex.getSchema(activeSpace).filter(p => p.kind === 'note').length;
-			livePill.setText(t('set_live_count', { notes: nextMatched, props: nextProps }));
+			syncLivePill();
 			await onSave(true);
 		},
 		onRedraw: rerender,
@@ -166,29 +197,30 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 
 	extraBtn.onclick = () => {
 		extraOpen = !extraOpen;
-		extraBody.style.display = extraOpen ? '' : 'none';
-		extraCaret.setText(extraOpen ? '▾' : '▸');
+		extraBody.classList.toggle('bc-hidden', !extraOpen);
+		extraCaret.empty();
+		createIcon(extraCaret, extraOpen ? 'chevron-up' : 'chevron-down', 13);
 	};
 
-	cardBody.createDiv('bc-set-divider');
-
-	// 2. Core Roles & Rating (unified across Dashboard, Library, Calendar, Inspector)
-	const rolesBlock = cardBody.createDiv('bc-set-sec-block');
-	const rolesLbl = rolesBlock.createDiv('bc-set-sec-lbl');
-	rolesLbl.createSpan({ text: t('set_core_roles_rating') });
-	rolesLbl.createSpan({ text: t('set_core_roles_hint') });
-
-	const roleGrid = rolesBlock.createDiv('bc-field-grid-2');
+	// ── 2. Core Roles & Rating ──────────────────────────────────────────────
+	createTraktSectionHead(cardBody, t('set_core_roles_rating'), t('set_core_roles_hint'));
+	const rolesGroup = cardBody.createDiv('bc-trakt-group');
+	rolesGroup.dataset.setAnchor = 'sp-roles';
 
 	const dateRoleOpts = buildTypedPropertyOptions(schema, 'date', {
 		includeFileProps: true,
 		currentValue: activeSpace.roles.primaryDate,
 	});
-	const dateRoleCol = roleGrid.createDiv();
-	mkSubLabel(dateRoleCol, t('set_role_primary_date'));
+	const primaryDateRow = createTraktRow({
+		parent: rolesGroup,
+		icon: 'calendar',
+		activeIcon: Boolean(activeSpace.roles.primaryDate),
+		title: t('set_role_primary_date'),
+	});
 	createEditorialDropdown({
-		parent: dateRoleCol,
-		fullWidth: true,
+		parent: primaryDateRow.ctrl,
+		align: 'right',
+		minWidth: '180px',
 		mono: true,
 		searchable: dateRoleOpts.length > 6,
 		value: activeSpace.roles.primaryDate ?? '',
@@ -196,11 +228,16 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 		onChange: async (v) => { activeSpace.roles.primaryDate = v || undefined; await onSave(false); rerender(); },
 	});
 
-	const coverCol = roleGrid.createDiv();
-	mkSubLabel(coverCol, t('set_role_cover'));
+	const coverRow = createTraktRow({
+		parent: rolesGroup,
+		icon: 'image',
+		activeIcon: Boolean(activeSpace.roles.coverImage),
+		title: t('set_role_cover'),
+	});
 	createEditorialDropdown({
-		parent: coverCol,
-		fullWidth: true,
+		parent: coverRow.ctrl,
+		align: 'right',
+		minWidth: '180px',
 		mono: true,
 		searchable: noteProps.length > 6,
 		value: activeSpace.roles.coverImage ?? '',
@@ -217,16 +254,22 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 		},
 	});
 
-	// Rating Property + Scale Max moved into Core Roles (used across Inspector, History, Shelves, Dashboard)
+	// Rating Property + Scale Max
 	const ratingOpts = buildTypedPropertyOptions(noteProps, 'number', {
 		currentValue: activeSpace.features.diaryRatingField,
 	});
-
-	const rFieldCol = roleGrid.createDiv();
-	mkSubLabel(rFieldCol, t('set_diary_rating_field'));
+	const ratingRow = createTraktRow({
+		parent: rolesGroup,
+		icon: 'star',
+		activeIcon: Boolean(activeSpace.features.diaryRatingField),
+		title: t('set_diary_rating_field'),
+		desc: t('set_diary_rating_scale'),
+	});
+	const ratingPair = ratingRow.ctrl.createDiv('bc-trakt-inline-pair');
 	createEditorialDropdown({
-		parent: rFieldCol,
-		fullWidth: true,
+		parent: ratingPair,
+		align: 'right',
+		minWidth: '150px',
 		mono: true,
 		searchable: ratingOpts.length > 6,
 		value: activeSpace.features.diaryRatingField ?? '',
@@ -238,18 +281,16 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 			rerender();
 		},
 	});
-
-	const rScaleCol = roleGrid.createDiv();
-	mkSubLabel(rScaleCol, t('set_diary_rating_scale'));
-	const scaleInput = rScaleCol.createEl('input', {
+	ratingPair.createSpan({ text: '/', cls: 'bc-mono bc-u-faint-xs' });
+	const scaleInput = ratingPair.createEl('input', {
 		type: 'number',
-		cls: 'bc-input bc-mono',
+		cls: 'bc-input bc-mono bc-trakt-num-sm',
 		placeholder: '10',
 		value: String(activeSpace.features.diaryRatingScale ?? 10),
+		attr: { 'aria-label': t('set_diary_rating_scale') },
 	});
 	scaleInput.min = '1';
 	scaleInput.max = '1000';
-	scaleInput.classList.add('bc-w-full');
 	scaleInput.addEventListener('change', () => {
 		const parsedScale = Number(scaleInput.value);
 		activeSpace.features.diaryRatingScale = Number.isFinite(parsedScale) && parsedScale > 0 ? parsedScale : 10;
@@ -277,20 +318,26 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 		return uniq.size > 0 ? Array.from(uniq).sort((a, b) => a.localeCompare(b)) : getVaultPropertyValues(app, targetProp);
 	};
 
-	// Flexible YAML Favorite Property + Value Matcher (supports boolean true/false, text, list, number with live autocomplete!)
+	// Flexible YAML Favorite Property + Value Matcher
 	const favCandidates = [
 		...noteProps.filter(p => p.type === 'boolean'),
 		...noteProps.filter(p => p.type !== 'boolean'),
 	];
-	const favBlock = rolesBlock.createDiv();
-	mkSubLabel(favBlock, t('set_favorite_prop'));
-	const favRow = favBlock.createDiv('bc-filter-row bc-s-33');
 	const curFavProp = activeSpace.features.favoriteProperty ?? '';
 	const favPropMeta = noteProps.find(p => p.key === curFavProp);
 
+	const favRow = createTraktRow({
+		parent: rolesGroup,
+		icon: 'heart',
+		activeIcon: Boolean(curFavProp),
+		title: t('set_favorite_prop'),
+	});
+	const favPair = favRow.ctrl.createDiv('bc-trakt-inline-pair');
+
 	createEditorialDropdown({
-		parent: favRow,
-		minWidth: '150px',
+		parent: favPair,
+		align: 'right',
+		minWidth: '140px',
 		mono: true,
 		searchable: favCandidates.length > 6,
 		value: curFavProp,
@@ -308,13 +355,14 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 		},
 	});
 
-	const favIsSpan = favRow.createSpan({ text: t('op_is'), cls: 'bc-mono bc-s-34' });
+	const favIsSpan = favPair.createSpan({ text: t('op_is'), cls: 'bc-mono bc-s-34' });
 	if (!curFavProp) favIsSpan.classList.add('bc-dim-50');
 
 	if (curFavProp && favPropMeta?.type === 'boolean') {
 		createEditorialDropdown({
-			parent: favRow,
-			minWidth: '110px',
+			parent: favPair,
+			align: 'right',
+			minWidth: '92px',
 			mono: true,
 			value: (activeSpace.features.favoriteValue?.trim().toLowerCase() === 'false') ? 'false' : 'true',
 			options: [
@@ -328,9 +376,9 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 			},
 		});
 	} else {
-		const favValInput = favRow.createEl('input', {
+		const favValInput = favPair.createEl('input', {
 			type: 'text',
-			cls: 'bc-input bc-mono bc-u-flex-grow',
+			cls: 'bc-input bc-mono bc-trakt-val-in',
 			placeholder: curFavProp ? t('base_val_placeholder') : 'true',
 			value: activeSpace.features.favoriteValue ?? '',
 		});
@@ -357,14 +405,18 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 	}
 
 	// Period Inclusion Rule
-	const pfBlock = rolesBlock.createDiv();
-	mkSubLabel(pfBlock, t('set_role_period_filter'));
-	const pfRow = pfBlock.createDiv('bc-filter-row');
-	pfRow.classList.add('bc-s-33');
 	const curRule = activeSpace.roles.periodFilter ?? { id: uid('pf'), property: '', operator: 'is' as FilterOperator, value: '' };
+	const pfRow = createTraktRow({
+		parent: rolesGroup,
+		icon: 'filter',
+		activeIcon: Boolean(curRule.property),
+		title: t('set_role_period_filter'),
+	});
+	const pfPair = pfRow.ctrl.createDiv('bc-trakt-inline-pair');
 
 	createEditorialDropdown({
-		parent: pfRow,
+		parent: pfPair,
+		align: 'right',
 		minWidth: '140px',
 		mono: true,
 		searchable: noteProps.length > 6,
@@ -377,16 +429,15 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 		},
 	});
 
-	const isSpan = pfRow.createSpan({ text: t('op_is'), cls: 'bc-mono' });
-	isSpan.classList.add('bc-s-34');
+	const isSpan = pfPair.createSpan({ text: t('op_is'), cls: 'bc-mono bc-s-34' });
+	if (!curRule.property) isSpan.classList.add('bc-dim-50');
 
-	const pfValInput = pfRow.createEl('input', {
+	const pfValInput = pfPair.createEl('input', {
 		type: 'text',
-		cls: 'bc-input bc-mono',
+		cls: 'bc-input bc-mono bc-trakt-val-in',
 		placeholder: t('base_val_placeholder'),
 		value: curRule.value,
 	});
-	pfValInput.classList.add('bc-u-flex-grow');
 	pfValInput.disabled = !curRule.property;
 	if (!curRule.property) pfValInput.classList.add('bc-dim-50');
 	const commitPfVal = (val: string) => {
@@ -408,13 +459,18 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 		});
 	}
 
-	// Wikilink Click Behavior + Modifier Key (Side Inspector)
-	const wlGrid = rolesBlock.createDiv('bc-field-grid-2 bc-s-37');
-	const wlActCol = wlGrid.createDiv();
-	mkSubLabel(wlActCol, t('set_wikilink_default'));
+	// ── 3. Side Inspector Wikilinks ─────────────────────────────────────────
+	createTraktSectionHead(cardBody, t('set_wikilink_default'));
+	const wikiGroup = cardBody.createDiv('bc-trakt-group');
+	wikiGroup.dataset.setAnchor = 'sp-wiki';
+
+	const wlActRow = createTraktRow({
+		parent: wikiGroup,
+		icon: 'link',
+		title: t('set_wikilink_default'),
+	});
 	createEditorialSegmented<'open' | 'filter'>({
-		parent: wlActCol,
-		fullWidth: true,
+		parent: wlActRow.ctrl,
 		value: activeSpace.wikilinkDefaultAction ?? 'open',
 		options: [
 			{ value: 'open', label: t('set_wikilink_open') },
@@ -426,11 +482,13 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 		},
 	});
 
-	const wlModCol = wlGrid.createDiv();
-	mkSubLabel(wlModCol, t('set_wikilink_modifier'));
+	const wlModRow = createTraktRow({
+		parent: wikiGroup,
+		icon: 'keyboard',
+		title: t('set_wikilink_modifier'),
+	});
 	createEditorialSegmented<WikilinkModifierKey>({
-		parent: wlModCol,
-		fullWidth: true,
+		parent: wlModRow.ctrl,
 		value: activeSpace.wikilinkModifierKey ?? 'ctrl',
 		options: [
 			{ value: 'ctrl', label: 'Ctrl / Cmd' },

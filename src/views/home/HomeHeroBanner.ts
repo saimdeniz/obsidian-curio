@@ -64,7 +64,7 @@ export interface HeroBannerOptions {
 	kpis: HeroKpiItem[];
 }
 
-/** Tall 300px Full-Bleed Hero + Full-Width Frosted Glass 1–6 KPI Ribbon */
+/** Full-Bleed Hero Banner + Floating Frosted Glass 1–6 KPI Ribbon */
 export function renderHeroBanner(container: HTMLElement, opts: HeroBannerOptions): void {
 	const { settings, spaceIndex } = opts;
 	const profile = { ...DEFAULT_PROFILE, ...(settings.profile ?? {}) };
@@ -90,6 +90,7 @@ export function renderHeroBanner(container: HTMLElement, opts: HeroBannerOptions
 		opts.editMode && opts.onSaveSticker
 			? { onCommit: () => opts.onSaveSticker?.() }
 			: undefined,
+		'dashboard',
 	);
 
 	const inner = hero.createDiv('bc-home-hero-stack');
@@ -506,7 +507,7 @@ export function renderYtdStrip(params: YtdStripParams): void {
 	const ytdHead = ytd.createEl('button', { type: 'button', cls: 'bc-ytd-head' });
 	const headTop = ytdHead.createDiv('bc-ytd-mo-top');
 	headTop.createSpan({ text: String(curYear), cls: 'bc-mono bc-ytd-yr' });
-	headTop.createSpan({ text: t('home_ytd_badge'), cls: 'bc-mono bc-ytd-badge' });
+	headTop.createSpan({ text: t('home_ytd_badge'), cls: 'bc-mono bc-ytd-badge is-head' });
 
 	const headCnt = ytdHead.createDiv('bc-ytd-count-line');
 	headCnt.createSpan({ text: formatLocaleNumber(ytdTotal), cls: 'bc-mono bc-ytd-count-num' });
@@ -547,12 +548,13 @@ export function renderYtdStrip(params: YtdStripParams): void {
 		const cell = ytd.createEl('button', { type: 'button', cls: 'bc-ytd-mo' });
 		cell.style.setProperty('--bc-ytd-color', color);
 		if (isCur) cell.dataset.current = 'true';
+		if (isPeak) cell.dataset.peak = 'true';
 		if (count === 0) cell.dataset.zero = 'true';
 
 		const topRow = cell.createDiv('bc-ytd-mo-top');
 		topRow.createSpan({ text: monthsShort[m].toUpperCase(), cls: 'bc-mono bc-ytd-mo-lbl' });
 		if (isCur && daysLeftInMonth > 0) {
-			topRow.createSpan({ text: t('home_ytd_days_left', { days: daysLeftInMonth }), cls: 'bc-mono bc-ytd-badge' });
+			topRow.createSpan({ text: t('home_ytd_days_left', { days: daysLeftInMonth }), cls: 'bc-mono bc-ytd-badge is-days' });
 		} else if (isPeak) {
 			topRow.createSpan({ text: '★', cls: 'bc-mono bc-ytd-peak', attr: { title: t('home_ytd_peak') } });
 		}

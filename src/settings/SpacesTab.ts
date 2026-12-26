@@ -1,13 +1,18 @@
 import type { App } from 'obsidian';
 import type { CurioSettings, SpaceConfig } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
-import { setButtonContent } from '../ui/primitives';
+import {
+	closePopoverForHost,
+	createAnchoredPopover,
+	createIcon,
+	setButtonContent,
+} from '../ui/primitives';
 import { formatLocaleNumber, t } from '../i18n';
 import { cloneSpaceConfig, openSpaceWizardModal } from './spaces/SpaceWizardModal';
 import { renderSpaceGeneralSubTab } from './spaces/SpaceGeneralSubTab';
 import { renderSpaceModulesSubTab } from './spaces/SpaceModulesSubTab';
 import { renderSpaceFormulasSubTab } from './spaces/SpaceFormulasSubTab';
-import { renderSpaceAppearanceSubTab } from './spaces/SpaceAppearanceSubTab';
+import { renderSpaceAppearanceSubTab, type CoverStudioSection } from './spaces/SpaceAppearanceSubTab';
 import { renderSpaceAwardsSubTab } from './spaces/SpaceAwardsSubTab';
 import { renderSpaceQuickActionsSubTab } from './spaces/SpaceQuickActionsSubTab';
 
@@ -20,51 +25,51 @@ export interface SpacesTabParams {
 	spaceIndex: SpaceIndex;
 	editingSpaceId: string | null;
 	activeSubTab: SpaceSubTabId;
+	initialCoverSection?: CoverStudioSection;
 	onSelectSubTab: (tab: SpaceSubTabId) => void;
 	onSelectSpace: (id: string | null) => void;
 	rerender: () => void;
 	onSave: (fullRefresh?: boolean) => Promise<void>;
 }
 
+function formatSpaceSource(sp: SpaceConfig): string {
+	const src = sp.source.mode === 'property'
+		? `${sp.source.propertyKey ?? ''}=${sp.source.propertyValue ?? ''}`
+		: (sp.source.value || '—');
+	return `${sp.source.mode}: ${src}`;
+}
+
 /**
- * Renders the Spaces Master-Detail tab (Unified Settings Studio v2):
- * Sticky left Space list + right unified Studio Card with fixed header and 3 sub-tabs
- * (General | Modules | Formulas & Schema).
+ * Renders the Spaces Settings Canvas (Trakt.tv Minimal Editorial Redesign):
+ * 1) Single sleek Space Context Header (searchable Space selector dropdown pill for 15+ Spaces,
+ *    inline rename, + New Space, and subtle `⋯` Clone / Delete menu — zero heavy outer box!)
+ * 2) ONE flat underline tab bar (General · Modules · Cover & Shelf · Awards · Quick Actions · Formulas)
+ * 3) Open airy body with `overflow: visible` so Cover & Shelf's sticky Live Preview works 100%.
  */
 export function renderSpacesTab(params: SpacesTabParams): void {
 	const {
 		parent, app, settings, spaceIndex, editingSpaceId,
-		activeSubTab, onSelectSubTab, onSelectSpace, rerender, onSave,
+		activeSubTab, initialCoverSection, onSelectSubTab, onSelectSpace, rerender, onSave,
 	} = params;
 
 	const sec = parent.createDiv('bc-settings-section');
-
-	// Page Header
-	const head = sec.createDiv('bc-settings-head');
-	const headLeft = head.createDiv('bc-settings-head-left');
-	const h2 = headLeft.createDiv({ text: t('set_spaces_heading'), cls: 'bc-display' });
-	h2.classList.add('bc-u-page-title');
-	headLeft.createDiv({ text: t('set_spaces_sub'), cls: 'bc-settings-sub' });
-
-	const addBtn = head.createEl('button', {
-		type: 'button',
-		text: t('set_new_space'),
-		cls: 'bc-btn bc-btn-accent',
-	});
-	addBtn.classList.add('bc-s-55');
-	addBtn.onclick = () => {
-		const studioRoot = parent.closest<HTMLElement>('.curio-root') ?? parent.ownerDocument.body;
+	const studioRoot = parent.closest<HTMLElement>('.curio-root') ?? parent.ownerDocument.body;
+	const openNewSpace = () => {
 		openSpaceWizardModal({ studioRoot, app, settings, spaceIndex, onSelectSpace, rerender, onSave });
 	};
 
-	const layout = sec.createDiv('bc-spaces-layout');
-	const listCol = layout.createDiv('bc-spaces-list');
-	const editorCard = layout.createDiv('bc-set-card');
-
 	if (!settings.spaces.length) {
-		const empty = listCol.createDiv({ text: t('set_no_spaces'), cls: 'bc-mono' });
-		empty.classList.add('bc-s-56');
-		const hint = editorCard.createDiv({ text: t('set_select_space'), cls: 'bc-mono' });
+		const emptyHead = sec.createDiv('bc-space-ctx-head');
+		emptyHead.createDiv({ text: t('set_spaces_heading'), cls: 'bc-display bc-u-page-title' });
+		const addBtn = emptyHead.createEl('button', {
+			type: 'button',
+			text: t('set_new_space'),
+			cls: 'bc-btn bc-btn-accent bc-space-new-btn',
+		});
+		addBtn.onclick = openNewSpace;
+
+		const emptyBox = sec.createDiv('bc-trakt-group');
+		const hint = emptyBox.createDiv({ text: t('set_select_space'), cls: 'bc-mono' });
 		hint.classList.add('bc-s-57');
 		return;
 	}
@@ -72,151 +77,251 @@ export function renderSpacesTab(params: SpacesTabParams): void {
 	const activeSpace = settings.spaces.find(s => s.id === editingSpaceId) ?? settings.spaces[0];
 	onSelectSpace(activeSpace.id);
 
-	// ── Sticky Left Space List ──────────────────────────────────────────────
-	for (const sp of settings.spaces) {
-		const count = spaceIndex.getBaseRecords(sp).length;
-		const item = listCol.createDiv('bc-space-item');
-		item.dataset.active = String(sp.id === activeSpace.id);
-
-		const left = item.createDiv();
-		left.classList.add('bc-s-8');
-		const nameEl = left.createDiv({ text: sp.name });
-		nameEl.classList.add('bc-s-9');
-
-		const srcSummary = sp.source.mode === 'property'
-			? `${sp.source.propertyKey ?? ''}=${sp.source.propertyValue ?? ''}`
-			: (sp.source.value || '—');
-		const metaEl = left.createDiv({ text: `${sp.source.mode}: ${srcSummary}`, cls: 'bc-mono' });
-		metaEl.classList.add('bc-s-10');
-
-		item.createSpan({ text: formatLocaleNumber(count), cls: 'bc-space-item-cnt' });
-		item.onclick = () => { onSelectSpace(sp.id); rerender(); };
-	}
-
-	// ── Right Tabbed Space Detail Card ──────────────────────────────────────
-	renderSpaceDetailCard({
-		editorCard,
-		app,
-		settings,
-		activeSpace,
-		spaceIndex,
-		activeSubTab,
-		onSelectSubTab,
-		onSelectSpace,
-		rerender,
-		onSave,
-	});
-}
-
-function renderSpaceDetailCard(params: {
-	editorCard: HTMLElement;
-	app: App;
-	settings: CurioSettings;
-	activeSpace: SpaceConfig;
-	spaceIndex: SpaceIndex;
-	activeSubTab: SpaceSubTabId;
-	onSelectSubTab: (tab: SpaceSubTabId) => void;
-	onSelectSpace: (id: string | null) => void;
-	rerender: () => void;
-	onSave: (fullRefresh?: boolean) => Promise<void>;
-}): void {
-	const {
-		editorCard, app, settings, activeSpace, spaceIndex,
-		activeSubTab, onSelectSubTab, onSelectSpace, rerender, onSave,
-	} = params;
-
 	const schema = spaceIndex.getSchema(activeSpace);
 	const baseRecords = spaceIndex.getBaseRecords(activeSpace);
 	const matchedCount = baseRecords.length;
 	const noteProps = schema.filter(p => p.kind === 'note');
-	const studioRoot = editorCard.closest<HTMLElement>('.curio-root') ?? editorCard.ownerDocument.body;
+	const srcLabel = formatSpaceSource(activeSpace);
 
-	const mkSubLabel = (parent: HTMLElement, text: string) => {
-		const el = parent.createDiv({ text });
-		el.classList.add('bc-s-62');
-		return el;
-	};
+	// ── 1. Calm Single-Row Space Context Header (NO heavy outer box!) ────────
+	const ctxHead = sec.createDiv('bc-space-ctx-head');
+	const ctxLeft = ctxHead.createDiv('bc-space-ctx-left');
 
-	// ── Fixed Card Header (Name + Live Pill + Clone/Delete + Sub-Tabs) ──────
-	const cardHead = editorCard.createDiv('bc-set-card-head bc-set-card-head-col');
+	// Searchable Space Selector Pill
+	const pickerBtn = ctxLeft.createEl('button', {
+		type: 'button',
+		cls: 'bc-space-picker-btn',
+		attr: { title: `${activeSpace.name} · ${srcLabel}` },
+	});
+	pickerBtn.createSpan('bc-space-picker-dot');
+	const pickerNameSpan = pickerBtn.createSpan({ text: activeSpace.name, cls: 'bc-space-picker-name' });
+	const pickerChev = pickerBtn.createSpan('bc-space-picker-chev');
+	createIcon(pickerChev, 'chevron-down', 14);
+	const livePill = pickerBtn.createSpan({
+		text: `${t('set_live_count', { notes: matchedCount, props: noteProps.length })} · ${srcLabel}`,
+		cls: 'bc-space-picker-meta bc-mono',
+	});
 
-	const topRow = cardHead.createDiv();
-	topRow.classList.add('bc-s-58');
-
-	const titleWrap = topRow.createDiv();
-	titleWrap.classList.add('bc-s-59');
-
-	const nameInput = titleWrap.createEl('input', {
+	// Inline Rename Host (hidden until triggered via Rename button or `⋯` menu)
+	const renameWrap = ctxLeft.createDiv('bc-space-rename-wrap bc-hidden');
+	const renameInput = renameWrap.createEl('input', {
 		type: 'text',
-		cls: 'bc-input',
+		cls: 'bc-input bc-space-rename-in',
 		placeholder: t('set_space_name_ph'),
 		value: activeSpace.name,
 	});
-	nameInput.classList.add('bc-s-60');
-	nameInput.addEventListener('change', () => {
-		activeSpace.name = nameInput.value.trim() || 'Space';
-		void onSave(true).then(() => rerender());
+	const renameSaveBtn = renameWrap.createEl('button', {
+		type: 'button',
+		cls: 'bc-btn bc-btn-accent bc-space-rename-ok',
+		attr: { 'aria-label': t('done') },
 	});
-
-	const livePill = titleWrap.createSpan({
-		text: t('set_live_count', { notes: matchedCount, props: noteProps.length }),
-		cls: 'bc-set-pill',
+	createIcon(renameSaveBtn, 'check', 13);
+	const renameCancelBtn = renameWrap.createEl('button', {
+		type: 'button',
+		cls: 'bc-btn bc-btn-ghost bc-space-rename-cancel',
+		attr: { 'aria-label': t('cancel') },
 	});
+	createIcon(renameCancelBtn, 'x', 13);
 
-	const actionRow = topRow.createDiv();
-	actionRow.classList.add('bc-s-61');
+	const openInlineRename = () => {
+		pickerBtn.classList.add('bc-hidden');
+		renameWrap.classList.remove('bc-hidden');
+		renameInput.value = activeSpace.name;
+		renameInput.focus();
+		renameInput.select();
+	};
 
-	const cloneBtn = actionRow.createEl('button', { type: 'button', cls: 'bc-btn bc-mono' });
-	setButtonContent(cloneBtn, 'copy', t('set_clone_space'), 13);
-	cloneBtn.onclick = async () => {
-		const cloned = cloneSpaceConfig(activeSpace);
-		const curIdx = settings.spaces.findIndex(s => s.id === activeSpace.id);
-		if (curIdx >= 0) settings.spaces.splice(curIdx + 1, 0, cloned);
-		else settings.spaces.push(cloned);
-		onSelectSpace(cloned.id);
-		spaceIndex.invalidate();
+	const closeInlineRename = () => {
+		renameWrap.classList.add('bc-hidden');
+		pickerBtn.classList.remove('bc-hidden');
+	};
+
+	const commitInlineRename = async () => {
+		const nextName = renameInput.value.trim() || 'Space';
+		closeInlineRename();
+		if (nextName === activeSpace.name) return;
+		activeSpace.name = nextName;
+		pickerNameSpan.setText(nextName);
 		await onSave(true);
 		rerender();
 	};
 
-	const delHost = actionRow.createDiv();
-	delHost.classList.add('bc-s-49');
+	renameSaveBtn.onclick = () => { void commitInlineRename(); };
+	renameCancelBtn.onclick = () => closeInlineRename();
+	renameInput.addEventListener('keydown', (ev) => {
+		if (ev.key === 'Enter') {
+			ev.preventDefault();
+			void commitInlineRename();
+		} else if (ev.key === 'Escape') {
+			ev.preventDefault();
+			closeInlineRename();
+		}
+	});
 
-	const renderDeleteIdle = () => {
-		delHost.empty();
-		const delBtn = delHost.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-danger bc-mono' });
-		setButtonContent(delBtn, 'trash-2', t('set_delete_space'), 13);
-		delBtn.onclick = () => renderDeleteConfirm();
+	pickerBtn.onclick = (e) => {
+		e.stopPropagation();
+		const popKey = 'curio-space-picker';
+		if (closePopoverForHost(pickerBtn, popKey)) return;
+		const { el: pop, close } = createAnchoredPopover({
+			host: pickerBtn,
+			key: popKey,
+			align: 'left',
+			width: '320px',
+			maxHeight: 380,
+		});
+		pop.addClass('bc-space-picker-pop');
+
+		let filterVal = '';
+		let searchIn: HTMLInputElement | null = null;
+		if (settings.spaces.length > 3) {
+			const sWrap = pop.createDiv('bc-space-pop-search');
+			const sIco = sWrap.createSpan('bc-set-search-ico');
+			createIcon(sIco, 'search', 12);
+			searchIn = sWrap.createEl('input', {
+				type: 'text',
+				cls: 'bc-input bc-space-pop-search-in',
+				placeholder: t('base_search'),
+			});
+		}
+
+		const listEl = pop.createDiv('bc-space-pop-list bc-scroll');
+		const paintList = () => {
+			listEl.empty();
+			const q = filterVal.trim().toLowerCase();
+			const filtered = q
+				? settings.spaces.filter(sp =>
+					sp.name.toLowerCase().includes(q) || formatSpaceSource(sp).toLowerCase().includes(q),
+				)
+				: settings.spaces;
+
+			if (!filtered.length) {
+				listEl.createDiv({ text: t('empty_records'), cls: 'bc-set-jump-empty bc-mono' });
+				return;
+			}
+
+			for (const sp of filtered) {
+				const cnt = spaceIndex.getBaseRecords(sp).length;
+				const opt = listEl.createEl('button', { type: 'button', cls: 'bc-space-pop-item' });
+				opt.dataset.active = String(sp.id === activeSpace.id);
+				const optL = opt.createDiv('bc-space-pop-item-l');
+				optL.createDiv({ text: sp.name, cls: 'bc-space-pop-name' });
+				optL.createDiv({ text: formatSpaceSource(sp), cls: 'bc-space-pop-src bc-mono' });
+				opt.createSpan({ text: formatLocaleNumber(cnt), cls: 'bc-space-pop-cnt bc-mono' });
+				opt.onclick = () => {
+					close();
+					if (sp.id === activeSpace.id) return;
+					onSelectSpace(sp.id);
+					rerender();
+				};
+			}
+		};
+
+		if (searchIn) {
+			searchIn.addEventListener('input', () => {
+				filterVal = searchIn?.value ?? '';
+				paintList();
+			});
+			window.requestAnimationFrame(() => { if (searchIn?.isConnected) searchIn.focus(); });
+		}
+		paintList();
 	};
 
-	const renderDeleteConfirm = () => {
-		delHost.empty();
-		const confirmBtn = delHost.createEl('button', {
-			type: 'button',
-			text: t('set_delete_confirm'),
-			cls: 'bc-btn bc-btn-danger bc-mono',
+	// Right Actions: + New Space + Subtle `⋯` Menu (Rename / Clone / Delete)
+	const ctxRight = ctxHead.createDiv('bc-space-ctx-right');
+
+	const addBtn = ctxRight.createEl('button', {
+		type: 'button',
+		text: t('set_new_space'),
+		cls: 'bc-btn bc-btn-accent bc-space-new-btn',
+	});
+	addBtn.onclick = openNewSpace;
+
+	const moreBtn = ctxRight.createEl('button', {
+		type: 'button',
+		cls: 'bc-btn bc-space-more-btn',
+		attr: { 'aria-label': t('set_clone_space') },
+	});
+	createIcon(moreBtn, 'more-horizontal', 15);
+	moreBtn.onclick = (e) => {
+		e.stopPropagation();
+		const popKey = `curio-space-more-${activeSpace.id}`;
+		if (closePopoverForHost(moreBtn, popKey)) return;
+		const { el: pop, close } = createAnchoredPopover({
+			host: moreBtn,
+			key: popKey,
+			align: 'right',
+			width: '210px',
 		});
-		confirmBtn.classList.add('bc-s-63');
-		confirmBtn.onclick = async () => {
-			settings.spaces = settings.spaces.filter(s => s.id !== activeSpace.id);
-			settings.overviewPins = settings.overviewPins.filter(p => p.spaceId !== activeSpace.id);
-			if (settings.statsOverview?.dateSourceBySpace) {
-				delete settings.statsOverview.dateSourceBySpace[activeSpace.id];
-			}
-			if (settings.activeSpaceId === activeSpace.id) {
-				settings.activeSpaceId = settings.spaces[0]?.id ?? '';
-			}
-			onSelectSpace(settings.spaces[0]?.id ?? null);
+		pop.addClass('bc-space-more-pop');
+
+		const renameItem = pop.createEl('button', { type: 'button', cls: 'bc-space-more-item' });
+		setButtonContent(renameItem, 'pencil', t('set_space_name'), 13);
+		renameItem.onclick = () => {
+			close();
+			openInlineRename();
+		};
+
+		const cloneItem = pop.createEl('button', { type: 'button', cls: 'bc-space-more-item' });
+		setButtonContent(cloneItem, 'copy', t('set_clone_space'), 13);
+		cloneItem.onclick = async () => {
+			close();
+			const cloned = cloneSpaceConfig(activeSpace);
+			const curIdx = settings.spaces.findIndex(s => s.id === activeSpace.id);
+			if (curIdx >= 0) settings.spaces.splice(curIdx + 1, 0, cloned);
+			else settings.spaces.push(cloned);
+			onSelectSpace(cloned.id);
 			spaceIndex.invalidate();
 			await onSave(true);
 			rerender();
 		};
-		const cancelBtn = delHost.createEl('button', { type: 'button', text: t('cancel'), cls: 'bc-btn bc-mono' });
-		cancelBtn.onclick = () => renderDeleteIdle();
-	};
-	renderDeleteIdle();
 
-	// 3-Tab Sub-Navigation Bar
+		pop.createDiv('bc-space-more-sep');
+
+		const delHost = pop.createDiv('bc-space-more-del-host');
+		const renderDeleteIdle = () => {
+			delHost.empty();
+			const delItem = delHost.createEl('button', {
+				type: 'button',
+				cls: 'bc-space-more-item is-danger',
+			});
+			setButtonContent(delItem, 'trash-2', t('set_delete_space'), 13);
+			delItem.onclick = () => renderDeleteConfirm();
+		};
+
+		const renderDeleteConfirm = () => {
+			delHost.empty();
+			const confirmRow = delHost.createDiv('bc-space-more-confirm');
+			const confirmBtn = confirmRow.createEl('button', {
+				type: 'button',
+				text: t('set_delete_confirm'),
+				cls: 'bc-btn bc-btn-danger bc-s-63 bc-flex-1',
+			});
+			confirmBtn.onclick = async () => {
+				close();
+				settings.spaces = settings.spaces.filter(s => s.id !== activeSpace.id);
+				settings.overviewPins = settings.overviewPins.filter(p => p.spaceId !== activeSpace.id);
+				if (settings.statsOverview?.dateSourceBySpace) {
+					delete settings.statsOverview.dateSourceBySpace[activeSpace.id];
+				}
+				if (settings.activeSpaceId === activeSpace.id) {
+					settings.activeSpaceId = settings.spaces[0]?.id ?? '';
+				}
+				onSelectSpace(settings.spaces[0]?.id ?? null);
+				spaceIndex.invalidate();
+				await onSave(true);
+				rerender();
+			};
+			const cancelBtn = confirmRow.createEl('button', {
+				type: 'button',
+				text: t('cancel'),
+				cls: 'bc-btn bc-btn-ghost',
+			});
+			cancelBtn.onclick = () => renderDeleteIdle();
+		};
+		renderDeleteIdle();
+	};
+
+	// ── 2. ONE Single Flat Underline Tab Bar ─────────────────────────────────
 	const activeModCount = [
 		activeSpace.features.calendarEnabled,
 		activeSpace.features.diaryEnabled,
@@ -229,7 +334,7 @@ function renderSpaceDetailCard(params: {
 	].filter(Boolean).length;
 
 	const qaCount = (activeSpace.quickActions?.topBar?.length ?? 0) + (activeSpace.quickActions?.inspector?.length ?? 0);
-	const subTabsBar = cardHead.createDiv('bc-set-subtabs');
+	const subTabsBar = sec.createDiv('bc-space-utabs');
 	const subDefs: { id: SpaceSubTabId; label: string; count?: string }[] = [
 		{ id: 'general', label: t('set_subtab_general') },
 		{ id: 'modules', label: t('set_subtab_modules'), count: `${activeModCount}/8` },
@@ -239,45 +344,55 @@ function renderSpaceDetailCard(params: {
 		{ id: 'formulas', label: t('set_subtab_formulas'), count: String(noteProps.length) },
 	];
 	for (const st of subDefs) {
-		const btn = subTabsBar.createEl('button', { type: 'button', cls: 'bc-set-subtab' });
+		const btn = subTabsBar.createEl('button', { type: 'button', cls: 'bc-space-utab' });
 		btn.dataset.active = String(activeSubTab === st.id);
 		btn.createSpan({ text: st.label });
 		if (st.count) {
-			const c = btn.createSpan({ text: st.count });
-			c.classList.add('bc-s-64');
+			btn.createSpan({ text: st.count, cls: 'bc-space-utab-cnt bc-mono' });
 		}
 		btn.onclick = () => {
+			if (activeSubTab === st.id) return;
 			onSelectSubTab(st.id);
 			rerender();
 		};
 	}
 
-	// ── Card Body ───────────────────────────────────────────────────────────
-	const cardBody = editorCard.createDiv('bc-set-card-body');
+	const mkSubLabel = (containerEl: HTMLElement, text: string) => {
+		const el = containerEl.createDiv({ text });
+		el.classList.add('bc-s-62');
+		return el;
+	};
+
+	// ── 3. Open Airy Sub-Tab Body (overflow: visible for 100% Sticky Preview!) ──
+	const tabBody = sec.createDiv('bc-space-tab-body');
 
 	if (activeSubTab === 'general') {
 		renderSpaceGeneralSubTab({
-			cardBody, app, activeSpace, spaceIndex, schema, baseRecords, noteProps, livePill, mkSubLabel, rerender, onSave,
+			cardBody: tabBody, app, activeSpace, spaceIndex, schema, baseRecords, noteProps, livePill, mkSubLabel, rerender, onSave,
 		});
 	} else if (activeSubTab === 'modules') {
 		renderSpaceModulesSubTab({
-			cardBody, app, activeSpace, spaceIndex, schema, noteProps, mkSubLabel, rerender, onSave,
+			cardBody: tabBody, app, activeSpace, spaceIndex, schema, noteProps, mkSubLabel, rerender, onSave,
 		});
 	} else if (activeSubTab === 'appearance') {
 		renderSpaceAppearanceSubTab({
-			cardBody, app, settings, activeSpace, spaceIndex, schema, baseRecords, noteProps, mkSubLabel, rerender, onSave,
-		});
-	} else if (activeSubTab === 'awards') {
-		renderSpaceAwardsSubTab({
-			cardBody, activeSpace, schema, mkSubLabel, rerender, onSave,
-		});
-	} else if (activeSubTab === 'actions') {
-		renderSpaceQuickActionsSubTab({
-			cardBody, app, activeSpace, mkSubLabel, rerender, onSave,
+			cardBody: tabBody, app, settings, activeSpace, spaceIndex, schema, baseRecords, noteProps, mkSubLabel, rerender, onSave, initialSection: initialCoverSection,
 		});
 	} else {
-		renderSpaceFormulasSubTab({
-			cardBody, studioRoot, activeSpace, spaceIndex, schema, baseRecords, noteProps, rerender, onSave,
-		});
+		// Unowned sub-tabs (Awards, Quick Actions, Formulas) sit inside a single calm flat surface
+		const flatHost = tabBody.createDiv('bc-trakt-group bc-trakt-group-pad');
+		if (activeSubTab === 'awards') {
+			renderSpaceAwardsSubTab({
+				cardBody: flatHost, activeSpace, schema, mkSubLabel, rerender, onSave,
+			});
+		} else if (activeSubTab === 'actions') {
+			renderSpaceQuickActionsSubTab({
+				cardBody: flatHost, app, activeSpace, mkSubLabel, rerender, onSave,
+			});
+		} else {
+			renderSpaceFormulasSubTab({
+				cardBody: flatHost, studioRoot, activeSpace, spaceIndex, schema, baseRecords, noteProps, rerender, onSave,
+			});
+		}
 	}
 }

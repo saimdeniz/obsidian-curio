@@ -109,6 +109,66 @@ export interface IncomingBacklinkGroup {
 	records: VaultRecord[];
 }
 
+interface ReverseBacklinkCacheEntry {
+	resolvedRef: Record<string, Record<string, number>>;
+	version: number;
+	sourceCount: number;
+	reverse: Map<string, string[]>;
+}
+
+const fallbackReverseCache = new WeakMap<App, ReverseBacklinkCacheEntry>();
+
+function getCachedReverseBacklinks(
+	app: App,
+	targetPath: string,
+	spaceIndex: SpaceIndex,
+): readonly string[] {
+	// Primary O(1) path: use SpaceIndex's metadata-invalidated reverse link graph
+	if (typeof (spaceIndex as Partial<SpaceIndex>).getIncomingBacklinkSources === 'function') {
+		return spaceIndex.getIncomingBacklinkSources(targetPath);
+	}
+
+	const resolved = (app.metadataCache as { resolvedLinks?: Record<string, Record<string, number>> } | undefined)?.resolvedLinks;
+	if (!resolved || typeof resolved !== 'object') return [];
+
+	const version = typeof (spaceIndex as Partial<SpaceIndex>).getVersion === 'function'
+		? spaceIndex.getVersion()
+		: -1;
+	const cached = fallbackReverseCache.get(app);
+	if (cached && cached.resolvedRef === resolved && cached.version === version) {
+		if (cached.sourceCount > 0) {
+			return cached.reverse.get(targetPath) ?? [];
+		}
+		let hasAny = false;
+		for (const sourceKey in resolved) {
+			if (Object.prototype.hasOwnProperty.call(resolved, sourceKey)) {
+				hasAny = true;
+				break;
+			}
+		}
+		if (!hasAny) return cached.reverse.get(targetPath) ?? [];
+	}
+
+	const reverse = new Map<string, string[]>();
+	const sources = Object.keys(resolved);
+	for (let i = 0; i < sources.length; i++) {
+		const sourcePath = sources[i];
+		const targets = resolved[sourcePath];
+		if (!targets) continue;
+		for (const destPath of Object.keys(targets)) {
+			if (destPath === sourcePath) continue;
+			let list = reverse.get(destPath);
+			if (!list) {
+				list = [];
+				reverse.set(destPath, list);
+			}
+			list.push(sourcePath);
+		}
+	}
+	fallbackReverseCache.set(app, { resolvedRef: resolved, version, sourceCount: sources.length, reverse });
+	return reverse.get(targetPath) ?? [];
+}
+
 /**
  * Strict read-only incoming backlinks for 	argetPath, grouped by the Curio Space(s) that contain each
  * linking source note. Uses pp.metadataCache.resolvedLinks only (returns [] when unavailable);
@@ -121,22 +181,15 @@ export function getIncomingBacklinks(
 	spaceIndex: SpaceIndex,
 ): IncomingBacklinkGroup[] {
 	if (!targetPath || !spaces.length) return [];
-	const resolved = (app.metadataCache as { resolvedLinks?: Record<string, Record<string, number>> } | undefined)?.resolvedLinks;
-	if (!resolved || typeof resolved !== 'object') return [];
 
-	const sources: string[] = [];
-	for (const sourcePath of Object.keys(resolved)) {
-		if (sourcePath === targetPath) continue;
-		const targets = resolved[sourcePath];
-		if (targets && Object.prototype.hasOwnProperty.call(targets, targetPath)) sources.push(sourcePath);
-	}
+	const sources = getCachedReverseBacklinks(app, targetPath, spaceIndex);
 	if (!sources.length) return [];
 
 	const groups: IncomingBacklinkGroup[] = [];
 	for (const space of spaces) {
 		// Fast path: pre-filter candidate source files against the Space's source rule
 		// BEFORE calling findNoteByPath so unvisited Spaces are never synchronously full-indexed unnecessarily.
-		let candidateSources = sources;
+		let candidateSources: readonly string[] = sources;
 		if (space.source.mode === 'folder' && space.source.value.trim()) {
 			const cleanFolder = space.source.value.trim().replace(/^\/+|\/+$/g, '');
 			const prefix = `${cleanFolder}/`;

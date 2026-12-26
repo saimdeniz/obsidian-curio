@@ -6,10 +6,8 @@ import { bindChartTooltip, createIcon } from '../ui/primitives';
 import { formatLocaleNumber, t } from '../i18n';
 import type { WidgetRenderContext } from './MetricWidgets';
 import { renderWidgetSummaryStrip, shouldShowSummary } from './SummaryStrip';
-import { intensityBarColor, renderHorizontalBars, type ChartDatum } from './ChartPrimitives';
+import { intensityBarColor, renderHorizontalBars, SERIES_VARS, type ChartDatum } from './ChartPrimitives';
 import { renderEditorialDonut } from './EditorialDonut';
-
-const SERIES_VARS = ['--bc-s1', '--bc-s2', '--bc-s3', '--bc-s4', '--bc-s5', '--bc-s6'] as const;
 
 function appendViewAllFooter(
 	ctx: WidgetRenderContext,

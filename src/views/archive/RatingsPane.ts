@@ -7,9 +7,11 @@ import { isRecordFavorite } from '../../core/FavoritesUtils';
 import { renderArchivePosterCard } from '../../ui/ArchivePosterCard';
 import { renderPageHeroBand } from '../../ui/PageHeroBand';
 import {
-	attachBatchLoader,
-	createEditorialDropdown,
+	createCompactUtilMenuButton,
+	createCompactUtilRow,
+	createCompactUtilSearch,
 	renderPaginationBar,
+	renderVirtualPosterGrid,
 } from '../../ui/primitives';
 import type { CurioActiveSelectionSource } from '../../core/ExtensionRegistry';
 import { formatLocaleNumber, t } from '../../i18n';
@@ -54,8 +56,8 @@ export class RatingsPane {
 	private currentPage = 1;
 	private lastSpaceId = '';
 	private lastSelection: { spaceId: string; records: VaultRecord[] } | null = null;
-	private observers: IntersectionObserver[] = [];
-	private searchRaf: number | null = null;
+	private observers: { disconnect(): void }[] = [];
+	private cancelSearch: (() => void) | null = null;
 
 	constructor(private cb: RatingsPaneCallbacks) {}
 
@@ -66,10 +68,8 @@ export class RatingsPane {
 	public destroy(): void {
 		for (const obs of this.observers) obs.disconnect();
 		this.observers = [];
-		if (this.searchRaf !== null) {
-			window.cancelAnimationFrame(this.searchRaf);
-			this.searchRaf = null;
-		}
+		this.cancelSearch?.();
+		this.cancelSearch = null;
 	}
 
 	public getActiveSelection(space: SpaceConfig): { records: VaultRecord[]; label: string; source: CurioActiveSelectionSource } | null {
@@ -136,32 +136,48 @@ export class RatingsPane {
 
 		const wrap = container.createDiv('bc-arch-page');
 
-		let searchIn!: HTMLInputElement;
+		const sortOptions: { value: RatingsSort; label: string }[] = [
+			{ value: 'rating_desc', label: t('hist_sort_rating_desc') },
+			{ value: 'rating_asc', label: t('hist_sort_rating_asc') },
+			{ value: 'date_desc', label: t('hist_sort_date_desc') },
+			{ value: 'title_asc', label: t('edit_shelf_sort_title') },
+		];
+
 		const mountControls = (r: HTMLElement) => {
 			r.empty();
-			createEditorialDropdown<RatingsSort>({
-				parent: r,
-				align: 'right',
+			const utilRow = createCompactUtilRow(r);
+
+			createCompactUtilSearch({
+				parent: utilRow,
+				placeholder: t('base_search'),
+				value: this.searchQuery,
+				debounceMs: 0,
+				onInput: (val) => {
+					this.searchQuery = val;
+					this.currentPage = 1;
+					paintResults();
+				},
+				registerCleanup: (fn) => {
+					this.cancelSearch = fn;
+				},
+			});
+
+			createCompactUtilMenuButton<RatingsSort>({
+				parent: utilRow,
+				key: 'ratings-sort',
+				icon: 'arrow-up-down',
+				label: t('base_sort'),
+				menuTitle: t('base_sort'),
+				width: '216px',
 				mono: true,
-				value: this.sort,
-				options: [
-					{ value: 'rating_desc', label: t('hist_sort_rating_desc') },
-					{ value: 'rating_asc', label: t('hist_sort_rating_asc') },
-					{ value: 'date_desc', label: t('hist_sort_date_desc') },
-					{ value: 'title_asc', label: t('edit_shelf_sort_title') },
-				],
-				onChange: (next) => {
+				options: sortOptions,
+				getValue: () => this.sort,
+				defaultValue: 'rating_desc',
+				onSelect: (next) => {
 					this.sort = next;
 					this.currentPage = 1;
 					paintResults();
 				},
-			});
-
-			searchIn = r.createEl('input', {
-				type: 'text',
-				cls: 'bc-input bc-u-toolbar-search',
-				placeholder: t('base_search'),
-				value: this.searchQuery,
 			});
 		};
 
@@ -370,13 +386,13 @@ export class RatingsPane {
 					onOpen: () => this.cb.onOpenInspector(space, pool, e.rec.filePath),
 				});
 
-			const grid = resultsHost.createDiv('bc-rat-grid');
 			const usePagination = settings.listNavigationMode === 'pagination';
 			const pageSize = Math.max(12, settings.listPageSize ?? 48);
 			const totalPages = Math.max(1, Math.ceil(list.length / pageSize));
 			if (this.currentPage > totalPages) this.currentPage = totalPages;
 
 			if (usePagination) {
+				const grid = resultsHost.createDiv('bc-rat-grid');
 				const start = (this.currentPage - 1) * pageSize;
 				const end = Math.min(list.length, start + pageSize);
 				const frag = createFragment();
@@ -397,30 +413,20 @@ export class RatingsPane {
 					});
 				}
 			} else {
-				attachBatchLoader({
+				renderVirtualPosterGrid({
 					parent: resultsHost,
-					total: list.length,
-					batchSize: 48,
-					rootMargin: '420px',
+					items: list,
+					cardMinWidth: 142,
+					gapPx: 16,
+					aspectRatio: 1.5,
+					extraRowHeight: 58,
+					heightGroup: 'poster-row',
+					getItemKey: (e) => e.rec.filePath,
+					renderItem: (e) => renderPosterCard(e),
 					registerObserver: (obs) => this.observers.push(obs),
-					onRenderBatch: (start, end) => {
-						const frag = createFragment();
-						for (let i = start; i < end; i++) frag.appendChild(renderPosterCard(list[i]));
-						grid.appendChild(frag);
-					},
 				});
 			}
 		};
-
-		searchIn.addEventListener('input', () => {
-			this.searchQuery = searchIn.value;
-			this.currentPage = 1;
-			if (this.searchRaf !== null) window.cancelAnimationFrame(this.searchRaf);
-			this.searchRaf = window.requestAnimationFrame(() => {
-				this.searchRaf = null;
-				paintResults();
-			});
-		});
 
 		syncFilterChrome();
 		paintResults();

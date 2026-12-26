@@ -19,6 +19,22 @@ export interface PosterSliderOptions {
 	formatValue?: (val: number) => string;
 }
 
+export interface PosterCardSizeRange {
+	min: number;
+	max: number;
+	step?: number;
+	defaultVal: number;
+}
+
+export interface PosterLayoutControlPatch {
+	value: PosterDisplaySettings;
+	cardSizeRange?: PosterCardSizeRange;
+	cardSize?: PosterSliderOptions | false;
+	aspectRatio?: PosterSliderOptions | false;
+	showPosterControls?: boolean;
+	resetVisible?: boolean;
+}
+
 export interface PosterLayoutModeOptions<L extends string = string> {
 	label?: string;
 	value: L;
@@ -47,6 +63,10 @@ export interface PosterDisplayPopoverOptions<L extends string = string> {
 	showPosterControls?: boolean;
 	/** Card Size slider configuration, or `false` to omit. */
 	cardSize?: PosterSliderOptions | false;
+	/** Optional explicit range & default for the Card Size slider (overrides min/max/step on `cardSize`). */
+	cardSizeRange?: PosterCardSizeRange;
+	/** Optional resolver invoked when `layoutMode` switches in-place to refresh sliders for the active layout. */
+	resolveForLayout?: (layout: L) => PosterLayoutControlPatch;
 	/** Image Fit segmented control (`cover` | `contain`), or `false` to omit. */
 	imageFit?: {
 		label?: string;
@@ -63,6 +83,8 @@ export interface PosterDisplayPopoverOptions<L extends string = string> {
 	extraToggles?: PosterToggleOption[];
 	/** Live callback fired during slider dragging and on every control change. */
 	onInput?: (next: PosterDisplaySettings) => void;
+	/** Alias for `onInput`, fired live during slider dragging and on every control change. */
+	onLiveChange?: (next: PosterDisplaySettings) => void;
 	/** Persist/commit callback fired on slider `change` or segmented `onChange`. */
 	onChange?: (next: PosterDisplaySettings) => void | Promise<void>;
 	/** Optional Reset-to-default action button at the bottom of the popover. */
@@ -138,12 +160,15 @@ export function openPosterDisplayPopover<L extends string = string>(
 		layoutMode,
 		showPosterControls = true,
 		cardSize,
+		cardSizeRange,
+		resolveForLayout,
 		imageFit,
 		aspectRatio,
 		showTitle,
 		showSubtitle,
 		extraToggles,
 		onInput,
+		onLiveChange,
 		onChange,
 		resetToDefault,
 	} = opts;
@@ -153,15 +178,137 @@ export function openPosterDisplayPopover<L extends string = string>(
 	const pad = pop.el.createDiv();
 	pad.classList.add('bc-s-149');
 
-	const state: PosterDisplaySettings = {
-		cardSize: value.cardSize,
-		imageFit: value.imageFit,
-		aspectRatio: value.aspectRatio,
+	const emitLive = (next: PosterDisplaySettings) => {
+		onInput?.(next);
+		onLiveChange?.(next);
 	};
 
-	let resetBtn: HTMLButtonElement | null = null;
-	const revealReset = () => {
-		if (resetBtn) resetBtn.classList.remove('bc-hidden');
+	const controlsHost = pad.createDiv('bc-poster-display-controls');
+
+	const renderControls = (patch: PosterLayoutControlPatch) => {
+		controlsHost.empty();
+		const activeShowPoster = patch.showPosterControls ?? showPosterControls;
+		const activeCardSize = patch.cardSize !== undefined ? patch.cardSize : cardSize;
+		const activeRange = patch.cardSizeRange ?? cardSizeRange;
+		const activeAspectRatio = patch.aspectRatio !== undefined ? patch.aspectRatio : aspectRatio;
+
+		const sizeMin = activeRange?.min ?? (activeCardSize !== false ? (activeCardSize?.min ?? 100) : 100);
+		const sizeMax = activeRange?.max ?? (activeCardSize !== false ? (activeCardSize?.max ?? 240) : 240);
+		const sizeStep = activeRange?.step ?? (activeCardSize !== false ? (activeCardSize?.step ?? 4) : 4);
+		const rawCardSize = Number.isFinite(patch.value.cardSize)
+			? patch.value.cardSize
+			: (activeRange?.defaultVal ?? sizeMin);
+
+		const state: PosterDisplaySettings = {
+			cardSize: Math.min(sizeMax, Math.max(sizeMin, rawCardSize)),
+			imageFit: patch.value.imageFit,
+			aspectRatio: patch.value.aspectRatio,
+		};
+
+		let resetBtn: HTMLButtonElement | null = null;
+		const revealReset = () => {
+			if (resetBtn) resetBtn.classList.remove('bc-hidden');
+		};
+
+		if (activeShowPoster) {
+			if (activeCardSize !== false) {
+				const unit = activeCardSize?.unit ?? 'px';
+				createEditorialSlider({
+					parent: controlsHost,
+					label: activeCardSize?.label ?? t('base_card_size'),
+					value: state.cardSize,
+					min: sizeMin,
+					max: sizeMax,
+					step: sizeStep,
+					formatValue: activeCardSize?.formatValue ?? ((v) => `${v}${unit}`),
+					onInput: (v) => {
+						state.cardSize = v;
+						revealReset();
+						emitLive({ ...state });
+					},
+					onChange: async (v) => {
+						state.cardSize = v;
+						revealReset();
+						emitLive({ ...state });
+						await onChange?.({ ...state });
+					},
+				});
+			}
+
+			if (imageFit !== false) {
+				const fitLbl = controlsHost.createDiv({
+					text: imageFit?.label ?? t('base_image_fit'),
+					cls: 'bc-cal-side-lbl bc-mono',
+				});
+				fitLbl.classList.add('bc-u-mb-0');
+				createEditorialSegmented<'cover' | 'contain'>({
+					parent: controlsHost,
+					fullWidth: true,
+					value: state.imageFit,
+					options: [
+						{ value: 'cover',   label: imageFit?.coverLabel ?? t('base_fit_cover') },
+						{ value: 'contain', label: imageFit?.containLabel ?? t('base_fit_contain') },
+					],
+					onChange: async (fit) => {
+						state.imageFit = fit;
+						revealReset();
+						emitLive({ ...state });
+						await onChange?.({ ...state });
+					},
+				});
+			}
+
+			if (activeAspectRatio !== false) {
+				const arMin = activeAspectRatio?.min ?? 0.6;
+				const arMax = activeAspectRatio?.max ?? 2.0;
+				const arStep = activeAspectRatio?.step ?? 0.05;
+				const arUnit = activeAspectRatio?.unit ?? '';
+				createEditorialSlider({
+					parent: controlsHost,
+					label: activeAspectRatio?.label ?? t('base_aspect_ratio'),
+					value: state.aspectRatio,
+					min: arMin,
+					max: arMax,
+					step: arStep,
+					formatValue: activeAspectRatio?.formatValue ?? ((v) => `${v.toFixed(2)}${arUnit}`),
+					onInput: (v) => {
+						state.aspectRatio = Math.round(v * 100) / 100;
+						revealReset();
+						emitLive({ ...state });
+					},
+					onChange: async (v) => {
+						state.aspectRatio = Math.round(v * 100) / 100;
+						revealReset();
+						emitLive({ ...state });
+						await onChange?.({ ...state });
+					},
+				});
+			}
+		}
+
+		if (showTitle) appendToggleRow(controlsHost, showTitle);
+		if (showSubtitle) appendToggleRow(controlsHost, showSubtitle);
+		if (extraToggles?.length) {
+			for (const toggle of extraToggles) {
+				appendToggleRow(controlsHost, toggle);
+			}
+		}
+
+		if (resetToDefault) {
+			const isVisible = patch.resetVisible !== undefined ? patch.resetVisible : resetToDefault.visible;
+			resetBtn = controlsHost.createEl('button', {
+				type: 'button',
+				text: resetToDefault.label ?? t('hist_display_reset'),
+				cls: 'bc-btn bc-btn-ghost bc-mono',
+			});
+			if (!isVisible) {
+				resetBtn.classList.add('bc-hidden');
+			}
+			resetBtn.onclick = async () => {
+				await resetToDefault.onReset();
+				pop.close();
+			};
+		}
 	};
 
 	if (layoutMode) {
@@ -170,7 +317,7 @@ export function openPosterDisplayPopover<L extends string = string>(
 			cls: 'bc-cal-side-lbl bc-mono',
 		});
 		layLbl.classList.add('bc-u-mb-0');
-		createEditorialSegmented<L>({
+		const segEl = createEditorialSegmented<L>({
 			parent: pad,
 			fullWidth: true,
 			value: layoutMode.value,
@@ -178,108 +325,26 @@ export function openPosterDisplayPopover<L extends string = string>(
 			onChange: async (nextLayout) => {
 				if (layoutMode.closeOnChange) pop.close();
 				await layoutMode.onChange(nextLayout);
+				if (!layoutMode.closeOnChange && resolveForLayout && controlsHost.isConnected) {
+					renderControls(resolveForLayout(nextLayout));
+				}
 			},
 		});
+		if (layoutMode.options.length >= 3) {
+			segEl.classList.add('bc-seg-multi');
+		}
+		pad.insertBefore(layLbl, controlsHost);
+		pad.insertBefore(segEl, controlsHost);
 	}
 
-	if (showPosterControls) {
-		if (cardSize !== false) {
-			const unit = cardSize?.unit ?? 'px';
-			createEditorialSlider({
-				parent: pad,
-				label: cardSize?.label ?? t('base_card_size'),
-				value: state.cardSize,
-				min: cardSize?.min ?? 100,
-				max: cardSize?.max ?? 240,
-				step: cardSize?.step ?? 4,
-				formatValue: cardSize?.formatValue ?? ((v) => `${v}${unit}`),
-				onInput: (v) => {
-					state.cardSize = v;
-					revealReset();
-					onInput?.({ ...state });
-				},
-				onChange: async (v) => {
-					state.cardSize = v;
-					revealReset();
-					onInput?.({ ...state });
-					await onChange?.({ ...state });
-				},
-			});
-		}
-
-		if (imageFit !== false) {
-			const fitLbl = pad.createDiv({
-				text: imageFit?.label ?? t('base_image_fit'),
-				cls: 'bc-cal-side-lbl bc-mono',
-			});
-			fitLbl.classList.add('bc-u-mb-0');
-			createEditorialSegmented<'cover' | 'contain'>({
-				parent: pad,
-				fullWidth: true,
-				value: state.imageFit,
-				options: [
-					{ value: 'cover',   label: imageFit?.coverLabel ?? t('base_fit_cover') },
-					{ value: 'contain', label: imageFit?.containLabel ?? t('base_fit_contain') },
-				],
-				onChange: async (fit) => {
-					state.imageFit = fit;
-					revealReset();
-					onInput?.({ ...state });
-					await onChange?.({ ...state });
-				},
-			});
-		}
-
-		if (aspectRatio !== false) {
-			const arMin = aspectRatio?.min ?? 0.6;
-			const arMax = aspectRatio?.max ?? 2.0;
-			const arStep = aspectRatio?.step ?? 0.05;
-			const arUnit = aspectRatio?.unit ?? '';
-			createEditorialSlider({
-				parent: pad,
-				label: aspectRatio?.label ?? t('base_aspect_ratio'),
-				value: state.aspectRatio,
-				min: arMin,
-				max: arMax,
-				step: arStep,
-				formatValue: aspectRatio?.formatValue ?? ((v) => `${v.toFixed(2)}${arUnit}`),
-				onInput: (v) => {
-					state.aspectRatio = Math.round(v * 100) / 100;
-					revealReset();
-					onInput?.({ ...state });
-				},
-				onChange: async (v) => {
-					state.aspectRatio = Math.round(v * 100) / 100;
-					revealReset();
-					onInput?.({ ...state });
-					await onChange?.({ ...state });
-				},
-			});
-		}
-	}
-
-	if (showTitle) appendToggleRow(pad, showTitle);
-	if (showSubtitle) appendToggleRow(pad, showSubtitle);
-	if (extraToggles?.length) {
-		for (const toggle of extraToggles) {
-			appendToggleRow(pad, toggle);
-		}
-	}
-
-	if (resetToDefault) {
-		resetBtn = pad.createEl('button', {
-			type: 'button',
-			text: resetToDefault.label ?? t('hist_display_reset'),
-			cls: 'bc-btn bc-btn-ghost bc-mono',
-		});
-		if (!resetToDefault.visible) {
-			resetBtn.classList.add('bc-hidden');
-		}
-		resetBtn.onclick = async () => {
-			await resetToDefault.onReset();
-			pop.close();
-		};
-	}
+	renderControls({
+		value,
+		cardSizeRange,
+		cardSize,
+		aspectRatio,
+		showPosterControls,
+		resetVisible: resetToDefault?.visible,
+	});
 
 	return pop;
 }

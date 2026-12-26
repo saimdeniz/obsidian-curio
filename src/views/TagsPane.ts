@@ -2,13 +2,16 @@ import type { CurioSettings, FilterOperator, PropertyDescriptor, SpaceConfig, Ta
 import type { SpaceIndex } from '../core/SpaceIndex';
 import { FormulaEngine } from '../core/FormulaEngine';
 import {
-	attachBatchLoader,
 	closePopoverForHost,
-	createEditorialDropdown,
-	createEditorialSegmented,
+	computeCardGridColumns,
+	createCompactUtilButton,
+	createCompactUtilMenuButton,
+	createCompactUtilRow,
+	createCompactUtilSearch,
 	createIcon,
 	openPropertyPickerPopover,
 	renderPaginationBar,
+	renderVirtualPosterGrid,
 } from '../ui/primitives';
 import { formatLocaleNumber, t } from '../i18n';
 import { renderPageHeroBand } from '../ui/PageHeroBand';
@@ -57,9 +60,8 @@ export class TagsPane {
 	private aggCacheVersion = -1;
 	private currentPage = 1;
 	private lastScopeKey = '';
-	private activeObservers: IntersectionObserver[] = [];
-	private searchTimer: number | null = null;
-	private timerWin: Window | null = null;
+	private activeObservers: { disconnect(): void }[] = [];
+	private cancelSearch: (() => void) | null = null;
 
 	constructor(private cb: TagsPaneCallbacks) {}
 
@@ -80,11 +82,8 @@ export class TagsPane {
 	}
 
 	private clearSearchTimer(): void {
-		if (this.searchTimer !== null) {
-			(this.timerWin ?? window).clearTimeout(this.searchTimer);
-			this.searchTimer = null;
-		}
-		this.timerWin = null;
+		this.cancelSearch?.();
+		this.cancelSearch = null;
 	}
 
 	render(container: HTMLElement, heroRightHost?: HTMLElement): void {
@@ -135,6 +134,28 @@ export class TagsPane {
 			return discovered;
 		};
 
+		const applyFieldOrder = (keys: string[]): string[] => {
+			const order = space.features.tagsFieldOrder;
+			if (!Array.isArray(order) || !order.length) return keys;
+			const keySet = new Set(keys);
+			const ordered: string[] = [];
+			const seen = new Set<string>();
+			for (const raw of order) {
+				const k = typeof raw === 'string' ? raw.trim() : '';
+				if (k && keySet.has(k) && !seen.has(k)) {
+					seen.add(k);
+					ordered.push(k);
+				}
+			}
+			for (const k of keys) {
+				if (!seen.has(k)) {
+					seen.add(k);
+					ordered.push(k);
+				}
+			}
+			return ordered;
+		};
+
 		const computeAvailableProps = (): string[] => {
 			const explicit = space.features.tagsProperties;
 			if (Array.isArray(explicit)) {
@@ -143,9 +164,9 @@ export class TagsPane {
 					const k = typeof raw === 'string' ? raw.trim() : '';
 					if (k && !out.includes(k)) out.push(k);
 				}
-				return out;
+				return applyFieldOrder(out);
 			}
-			return computeDefaultSpaceProps(space);
+			return applyFieldOrder(computeDefaultSpaceProps(space));
 		};
 
 		let availableProps = computeAvailableProps();
@@ -178,71 +199,93 @@ export class TagsPane {
 			subRight = subbar.createDiv('bc-subbar-right bc-diary-tools');
 		}
 
-		// 1. Min-Count Compact Dropdown (Min: All | 2+ | 5+ | 10+ | 20+)
-		const doc = container.ownerDocument;
-		const win = doc.defaultView ?? window;
-		createEditorialDropdown<MinCountFilter>({
-			parent: subRight,
-			align: 'right',
-			minWidth: '104px',
+		const minCountOptions: { value: MinCountFilter; label: string }[] = [
+			{ value: '0',  label: t('tags_min_all') },
+			{ value: '2',  label: t('tags_min_n', { n: 2 }) },
+			{ value: '5',  label: t('tags_min_n', { n: 5 }) },
+			{ value: '10', label: t('tags_min_n', { n: 10 }) },
+			{ value: '20', label: t('tags_min_n', { n: 20 }) },
+		];
+		const sortOptions: { value: TagsSortMode; label: string }[] = [
+			{ value: 'count', label: t('tags_sort_count') },
+			{ value: 'alpha', label: t('tags_sort_alpha') },
+		];
+
+		const utilRow = createCompactUtilRow(subRight);
+
+		// 1. Live debounced search
+		createCompactUtilSearch({
+			parent: utilRow,
+			placeholder: t('tags_filter_ph'),
+			value: this.searchQuery,
+			debounceMs: 120,
+			onInput: (val) => {
+				this.searchQuery = val;
+				this.currentPage = 1;
+				if (gridHost.isConnected) renderGrid();
+			},
+			registerCleanup: (fn) => {
+				this.cancelSearch = fn;
+			},
+		});
+
+		// 2. Min-Count Filter icon button
+		createCompactUtilMenuButton<MinCountFilter>({
+			parent: utilRow,
+			key: 'tags-min',
+			icon: 'filter',
+			label: t('base_filter'),
+			menuTitle: t('base_filter'),
+			width: '188px',
 			mono: true,
-			value: this.minCount,
-			options: [
-				{ value: '0',  label: t('tags_min_all') },
-				{ value: '2',  label: t('tags_min_n', { n: 2 }) },
-				{ value: '5',  label: t('tags_min_n', { n: 5 }) },
-				{ value: '10', label: t('tags_min_n', { n: 10 }) },
-				{ value: '20', label: t('tags_min_n', { n: 20 }) },
-			],
-			onChange: (val) => {
+			options: minCountOptions,
+			getValue: () => this.minCount,
+			defaultValue: '0',
+			onSelect: (val) => {
 				this.minCount = val;
 				this.currentPage = 1;
 				renderGrid();
 			},
 		});
 
-		// 2. Sort Dropdown (Most Used | A → Z)
-		const sortOptions: { value: TagsSortMode; label: string }[] = [
-			{ value: 'count', label: t('tags_sort_count') },
-			{ value: 'alpha', label: t('tags_sort_alpha') },
-		];
-		createEditorialDropdown({
-			parent: subRight,
-			align: 'right',
-			minWidth: '132px',
+		// 3. Sort icon button
+		createCompactUtilMenuButton<TagsSortMode>({
+			parent: utilRow,
+			key: 'tags-sort',
+			icon: 'arrow-up-down',
+			label: t('base_sort'),
+			menuTitle: t('base_sort'),
+			width: '196px',
 			mono: true,
-			value: this.sortMode,
 			options: sortOptions,
-			onChange: (val) => {
+			getValue: () => this.sortMode,
+			defaultValue: 'count',
+			onSelect: (val) => {
 				this.sortMode = val;
 				this.currentPage = 1;
 				renderGrid();
 			},
 		});
 
-		// 3. View Switcher (Dense Index | Visual Cards)
-		createEditorialSegmented<TagsViewMode>({
-			parent: subRight,
-			value: getViewMode(),
-			options: [
-				{ value: 'dense', label: t('tags_view_dense') },
-				{ value: 'cards', label: t('tags_view_cards') },
-			],
-			onChange: async (mode) => {
-				space.features.tagsViewMode = mode;
+		// 4. View Toggle icon button (Dense Index ↔ Visual Cards)
+		const getViewTip = () => {
+			const mode = getViewMode();
+			return `${t('base_layout')}: ${mode === 'dense' ? t('tags_view_dense') : t('tags_view_cards')}`;
+		};
+		createCompactUtilButton({
+			parent: utilRow,
+			icon: getViewMode() === 'dense' ? 'layout-list' : 'layout-grid',
+			label: t('base_layout'),
+			tooltip: getViewTip(),
+			onClick: (_e, handle) => {
+				const nextMode: TagsViewMode = getViewMode() === 'dense' ? 'cards' : 'dense';
+				space.features.tagsViewMode = nextMode;
+				handle.setIcon(nextMode === 'dense' ? 'layout-list' : 'layout-grid');
+				handle.setTooltip(getViewTip());
 				renderGrid();
-				await this.cb.onSave(false);
+				void this.cb.onSave(false);
 			},
 		});
-
-		// 4. Live debounced search always far-right (unified 200px alignment across Collection tabs)
-		const searchInput = subRight.createEl('input', {
-			type: 'text',
-			cls: 'bc-input bc-tags-search',
-			placeholder: t('tags_filter_ph'),
-			value: this.searchQuery,
-		});
-		searchInput.classList.add('bc-u-toolbar-search');
 
 		// ── Secondary Row: Property Chips (+ Property Picker Popover) ──
 		const chipsRow = wrap.createDiv('bc-tax-chips');
@@ -281,7 +324,9 @@ export class TagsPane {
 			this.activePropByScope.set(scopeKey, prop);
 		};
 
-		const isPropsCustomized = (): boolean => Array.isArray(space.features.tagsProperties);
+		const isPropsCustomized = (): boolean =>
+			Array.isArray(space.features.tagsProperties) ||
+			(Array.isArray(space.features.tagsFieldOrder) && space.features.tagsFieldOrder.length > 0);
 
 		const refreshAll = () => {
 			renderChipsRow();
@@ -297,6 +342,7 @@ export class TagsPane {
 
 		const resetVisibleProps = async () => {
 			space.features.tagsProperties = undefined;
+			space.features.tagsFieldOrder = undefined;
 			refreshAll();
 			await this.cb.onSave(false);
 		};
@@ -354,18 +400,103 @@ export class TagsPane {
 		};
 
 		const renderChipsRow = () => {
+			const prevScrollLeft = chipsRow.scrollLeft;
 			chipsRow.empty();
 			availableProps = computeAvailableProps();
 			if (!availableProps.includes(activeProp)) {
 				setActiveProp(availableProps[0] ?? '');
 			}
 
+			let draggedProp: string | null = null;
+			let suppressClickUntil = 0;
+
+			const clearDropIndicators = () => {
+				chipsRow.querySelectorAll('.is-drop-before, .is-drop-after').forEach((node) => {
+					node.classList.remove('is-drop-before', 'is-drop-after');
+				});
+			};
+
+			const applyReorder = (srcProp: string, targetProp: string, insertAfter: boolean) => {
+				if (!srcProp || !targetProp || srcProp === targetProp) return;
+				const current = computeAvailableProps();
+				const fromIdx = current.indexOf(srcProp);
+				const targetIdx = current.indexOf(targetProp);
+				if (fromIdx < 0 || targetIdx < 0) return;
+
+				const next = current.filter((k) => k !== srcProp);
+				const baseIdx = next.indexOf(targetProp);
+				if (baseIdx < 0) return;
+				const insertIdx = insertAfter ? baseIdx + 1 : baseIdx;
+				next.splice(insertIdx, 0, srcProp);
+
+				if (next.length === current.length && next.every((k, i) => k === current[i])) return;
+
+				space.features.tagsFieldOrder = next;
+				if (Array.isArray(space.features.tagsProperties)) {
+					space.features.tagsProperties = [...next];
+				}
+				renderChipsRow();
+				void this.cb.onSave?.(false);
+			};
+
 			for (const prop of availableProps) {
-				const btn = chipsRow.createEl('button', { type: 'button', cls: 'bc-tax-chip' });
+				const btn = chipsRow.createEl('button', { type: 'button', cls: 'bc-tax-chip is-draggable' });
+				btn.draggable = true;
+				btn.dataset.prop = prop;
 				btn.dataset.active = String(prop === activeProp);
 				if (prop === activeProp) btn.classList.add('is-active');
 				btn.createSpan({ text: prop });
+
+				btn.addEventListener('dragstart', (e: DragEvent) => {
+					draggedProp = prop;
+					btn.classList.add('is-dragging');
+					if (e.dataTransfer) {
+						e.dataTransfer.effectAllowed = 'move';
+						e.dataTransfer.setData('text/plain', prop);
+					}
+				});
+
+				btn.addEventListener('dragover', (e: DragEvent) => {
+					const src = draggedProp;
+					if (!src || src === prop) return;
+					e.preventDefault();
+					if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+					const rect = btn.getBoundingClientRect();
+					const isAfter = e.clientX >= rect.left + rect.width / 2;
+					clearDropIndicators();
+					btn.classList.add(isAfter ? 'is-drop-after' : 'is-drop-before');
+				});
+
+				btn.addEventListener('dragleave', (e: DragEvent) => {
+					const rel = e.relatedTarget as Node | null;
+					if (rel && btn.contains(rel)) return;
+					btn.classList.remove('is-drop-before', 'is-drop-after');
+				});
+
+				btn.addEventListener('drop', (e: DragEvent) => {
+					const src = draggedProp || e.dataTransfer?.getData('text/plain') || null;
+					if (!src || src === prop) {
+						clearDropIndicators();
+						return;
+					}
+					e.preventDefault();
+					const rect = btn.getBoundingClientRect();
+					const isAfter = e.clientX >= rect.left + rect.width / 2;
+					clearDropIndicators();
+					draggedProp = null;
+					suppressClickUntil = Date.now() + 250;
+					applyReorder(src, prop, isAfter);
+				});
+
+				btn.addEventListener('dragend', () => {
+					draggedProp = null;
+					suppressClickUntil = Date.now() + 250;
+					btn.classList.remove('is-dragging');
+					clearDropIndicators();
+				});
+
 				btn.onclick = () => {
+					if (Date.now() < suppressClickUntil) return;
 					if (activeProp === prop) return;
 					setActiveProp(prop);
 					renderChipsRow();
@@ -387,6 +518,8 @@ export class TagsPane {
 			} else {
 				chipsRow.appendChild(propBtn);
 			}
+
+			chipsRow.scrollLeft = prevScrollLeft;
 		};
 
 		const drillTag = (item: AggregatedTag) => {
@@ -536,23 +669,19 @@ export class TagsPane {
 
 			const usePagination = settings.listNavigationMode === 'pagination';
 			const pageSize = Math.max(1, settings.listPageSize ?? 48);
-			const gridEl = gridHost.createDiv(viewMode === 'dense' ? 'bc-tags-dense-grid' : 'bc-tags-cards-grid');
-
-			const appendSlice = (start: number, end: number) => {
-				const frag = createFragment();
-				for (let i = start; i < end; i++) {
-					frag.appendChild(viewMode === 'dense' ? createDenseTile(filtered[i], i) : createVisualCard(filtered[i]));
-				}
-				gridEl.appendChild(frag);
-			};
 
 			if (usePagination) {
+				const gridEl = gridHost.createDiv(viewMode === 'dense' ? 'bc-tags-dense-grid' : 'bc-tags-cards-grid');
 				const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
 				if (this.currentPage > totalPages) this.currentPage = totalPages;
 				if (this.currentPage < 1) this.currentPage = 1;
 				const startIdx = (this.currentPage - 1) * pageSize;
 				const endIdx = Math.min(filtered.length, startIdx + pageSize);
-				appendSlice(startIdx, endIdx);
+				const frag = createFragment();
+				for (let i = startIdx; i < endIdx; i++) {
+					frag.appendChild(viewMode === 'dense' ? createDenseTile(filtered[i], i) : createVisualCard(filtered[i]));
+				}
+				gridEl.appendChild(frag);
 				renderPaginationBar({
 					parent: gridHost,
 					currentPage: this.currentPage,
@@ -565,39 +694,21 @@ export class TagsPane {
 					},
 				});
 			} else {
-				attachBatchLoader({
+				renderVirtualPosterGrid({
 					parent: gridHost,
-					total: filtered.length,
-					batchSize: viewMode === 'cards' ? 18 : 60,
-					rootMargin: '400px',
+					items: filtered,
+					gapPx: 16,
+					getColumns: viewMode === 'dense'
+						? (w) => computeCardGridColumns(w, w <= 580 ? 150 : 210, 16)
+						: (w) => (w <= 580 ? 1 : computeCardGridColumns(w, 230, 16)),
+					estimateRowHeight: viewMode === 'dense' ? 60 : 198,
+					heightGroup: viewMode === 'dense' ? 'tag-dense-row' : 'poster-row',
+					getItemKey: (item) => item.key,
+					renderItem: (item, i) => (viewMode === 'dense' ? createDenseTile(item, i) : createVisualCard(item)),
 					registerObserver: (obs) => this.activeObservers.push(obs),
-					onRenderBatch: (start, end) => appendSlice(start, end),
 				});
 			}
 		};
-
-		searchInput.addEventListener('input', () => {
-			this.searchQuery = searchInput.value;
-			this.currentPage = 1;
-			this.clearSearchTimer();
-			this.timerWin = win;
-			this.searchTimer = win.setTimeout(() => {
-				this.searchTimer = null;
-				this.timerWin = null;
-				if (!gridHost.isConnected) return;
-				renderGrid();
-			}, 120);
-		});
-		searchInput.addEventListener('keydown', (e) => {
-			if (e.key !== 'Escape' || searchInput.value.length === 0) return;
-			e.preventDefault();
-			e.stopPropagation();
-			this.clearSearchTimer();
-			searchInput.value = '';
-			this.searchQuery = '';
-			this.currentPage = 1;
-			renderGrid();
-		});
 
 		renderChipsRow();
 		recomputeAggregation();

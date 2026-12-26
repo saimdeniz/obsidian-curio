@@ -1,7 +1,11 @@
 import type { SpaceConfig, VaultRecord } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { formatDateUTC, getIsoWeekdayIndex } from '../../core/DateUtils';
-import { attachBatchLoader } from '../../ui/primitives';
+import {
+	createVirtualList,
+	observeVirtualKeepAlive,
+	renderVirtualPosterGrid,
+} from '../../ui/primitives';
 import { t, tList } from '../../i18n';
 import { renderPosterCard, resolveSpacePosterStyle } from '../calendar/CalendarHelpers';
 import type { DiaryEventRow, DiarySortMode } from './DiaryIndex';
@@ -46,34 +50,35 @@ export function renderDiaryPosterView(params: DiaryPosterViewParams): void {
 	parent.style.setProperty('--bc-hist-aspect', `${(1 / pStyle.aspectRatio).toFixed(4)}`);
 	parent.style.setProperty('--bc-hist-fit', pStyle.imageFit);
 
-	// If sorted by rating, render a unified flat poster grid so score order is crystal clear
+	// If sorted by rating, render a unified flat virtual poster grid so score order is crystal clear
 	if (sortMode === 'rating-desc' || sortMode === 'rating-asc') {
-		const grid = parent.createDiv('bc-hist-poster-grid');
-		attachBatchLoader({
+		renderVirtualPosterGrid({
 			parent,
-			total: events.length,
-			batchSize: 36,
-			rootMargin: '360px',
-			registerObserver,
-			onRenderBatch: (start, end) => {
-				for (let i = start; i < end; i++) {
-					const ev = events[i];
-					const ratingVal = ev.ratingRaw !== null && Number.isFinite(ev.ratingRaw) ? ev.ratingRaw : null;
-					const badge = ratingVal !== null
-						? `${Number.isInteger(ratingVal) ? ratingVal : ratingVal.toFixed(1)}/${ratingScale}`
-						: formatDateUTC(ev.anchorDate).slice(0, 7);
-					renderPosterCard({
-						parent: grid,
-						record: ev.rec,
-						space,
-						spaceIndex,
-						badge,
-						metaText: formatDateUTC(ev.anchorDate),
-						showRating: Boolean(ratingField),
-						onClick: () => onOpenInspector(space, allOrdered, ev.rec.filePath),
-					});
-				}
+			items: events,
+			cardMinWidth: pStyle.cardSize,
+			gapPx: 12,
+			aspectRatio: pStyle.aspectRatio,
+			extraRowHeight: 56,
+			heightGroup: 'poster-row',
+			rowClass: 'bc-hist-poster-grid',
+			getItemKey: (ev, i) => `${ev.rec.filePath}:${ev.kind}:${i}`,
+			renderItem: (ev, _i, rowEl) => {
+				const ratingVal = ev.ratingRaw !== null && Number.isFinite(ev.ratingRaw) ? ev.ratingRaw : null;
+				const badge = ratingVal !== null
+					? `${Number.isInteger(ratingVal) ? ratingVal : ratingVal.toFixed(1)}/${ratingScale}`
+					: formatDateUTC(ev.anchorDate).slice(0, 7);
+				renderPosterCard({
+					parent: rowEl,
+					record: ev.rec,
+					space,
+					spaceIndex,
+					badge,
+					metaText: formatDateUTC(ev.anchorDate),
+					showRating: Boolean(ratingField),
+					onClick: () => onOpenInspector(space, allOrdered, ev.rec.filePath),
+				});
 			},
+			registerObserver: (obs) => registerObserver(obs as unknown as IntersectionObserver),
 		});
 		return;
 	}
@@ -92,21 +97,21 @@ export function renderDiaryPosterView(params: DiaryPosterViewParams): void {
 	const groups = [...groupMap.values()];
 	const host = parent.createDiv('bc-hist-groups');
 
-	attachBatchLoader({
-		parent,
-		total: groups.length,
-		batchSize: 20,
-		rootMargin: '420px',
-		registerObserver,
-		onRenderBatch: (start, end) => {
-			for (let i = start; i < end; i++) {
-				const grp = groups[i];
+	const virt = createVirtualList({
+		parent: host,
+		overscanBefore: 420,
+		overscanAfter: 720,
+		rows: groups.map((grp, i) => ({
+			key: `hdg:${i}:${grp.iso}:${grp.items.length}`,
+			estimatedHeight: Math.max(240, Math.ceil(grp.items.length / 5) * 240 + 48),
+			heightGroup: grp.items.length <= 5 ? 'diary-day-single' : undefined,
+			render: () => {
 				const yr = grp.date.getUTCFullYear();
 				const mo = grp.date.getUTCMonth() + 1;
 				const day = String(grp.date.getUTCDate()).padStart(2, '0');
 				const wk = daysShort[getIsoWeekdayIndex(grp.date)];
 
-				const sec = host.createDiv('bc-hist-day-group bc-hist-rail-row');
+				const sec = createDiv('bc-hist-day-group bc-hist-rail-row bc-virt-shelf-row');
 				const railCol = sec.createDiv('bc-hist-rail-col');
 				const dotBtn = railCol.createEl('button', {
 					type: 'button',
@@ -148,7 +153,11 @@ export function renderDiaryPosterView(params: DiaryPosterViewParams): void {
 						onClick: () => onOpenInspector(space, allOrdered, ev.rec.filePath),
 					});
 				}
-			}
-		},
+				return sec;
+			},
+		})),
 	});
+
+	const handle = observeVirtualKeepAlive(host, virt);
+	registerObserver(handle as unknown as IntersectionObserver);
 }

@@ -7,10 +7,11 @@ import {
 	createIcon,
 	createVirtualList,
 	estimateCardRowHeight,
+	observeVirtualKeepAlive,
 	type VirtualListHandle,
 	type VirtualListRow,
 } from '../../ui/primitives';
-import { createRecordCardElement } from './RecordsRenderer';
+import { createRecordCardElement, type RecordsSelectionContext } from './RecordsRenderer';
 import { createShelfRowContext, packRecordsForShelfMode, renderShelfRowElement } from './ShelfRenderer';
 
 export interface VirtualRecordsGroup {
@@ -31,6 +32,15 @@ export interface VirtualRecordsRenderParams {
 	onOpenInspector: (space: SpaceConfig, records: VaultRecord[], filePath: string) => void;
 	registerObserver: (obs: { disconnect(): void }) => void;
 	onGroupCollapsedChanged?: () => void;
+	selection?: RecordsSelectionContext;
+	/** Optional custom card builder (e.g. for Addon Collection views); bypasses default Record card markup when not in Shelf mode. */
+	renderCustomCard?: (rec: VaultRecord, poolRecords: VaultRecord[]) => HTMLElement;
+	/** Optional extra pixel height added to estimated card row height (e.g. addon card footer rows). */
+	extraRowHeight?: number;
+	/** When true (default), displays `shown / total` on group headers when `totalInGroup > records.length`. */
+	allowGroupCountFraction?: boolean;
+	/** Optional callback invoked when a group header is collapsed or expanded. */
+	onGroupToggle?: (grpKey: string, collapsed: boolean) => void;
 }
 
 export interface VirtualRecordsController {
@@ -66,6 +76,11 @@ export function renderVirtualRecordsView(params: VirtualRecordsRenderParams): Vi
 		onOpenInspector,
 		registerObserver,
 		onGroupCollapsedChanged,
+		selection,
+		renderCustomCard,
+		extraRowHeight,
+		allowGroupCountFraction = true,
+		onGroupToggle,
 	} = params;
 
 	const isGrouped = Boolean(effectiveGroupBy?.property);
@@ -103,9 +118,17 @@ export function renderVirtualRecordsView(params: VirtualRecordsRenderParams): Vi
 			? 1
 			: computeCardGridColumns(hostWidth, view.cardSize || 180, 16);
 
+		const extraH = Math.max(0, extraRowHeight ?? 0);
 		const cardRowEst = isShelf
 			? 256
-			: estimateCardRowHeight(hostWidth, cols, view.aspectRatio || 1.35, Boolean(imgProp), avgVisibleProps, 16);
+			: estimateCardRowHeight(
+				hostWidth,
+				cols,
+				view.aspectRatio || 1.35,
+				Boolean(imgProp || renderCustomCard),
+				renderCustomCard ? 0 : avgVisibleProps,
+				16,
+			) + extraH;
 
 		const shelfAvailW = Math.max(240, hostWidth - 30);
 		const shelfBoxRowEst = (() => {
@@ -123,7 +146,7 @@ export function renderVirtualRecordsView(params: VirtualRecordsRenderParams): Vi
 
 			if (isGrouped && effectiveGroupBy?.property) {
 				const propName = effectiveGroupBy.property;
-				const grpCountLabel = grp.totalInGroup && grp.totalInGroup > grp.records.length
+				const grpCountLabel = allowGroupCountFraction && grp.totalInGroup && grp.totalInGroup > grp.records.length
 					? `${grp.records.length} / ${grp.totalInGroup}`
 					: String(grp.records.length);
 
@@ -141,11 +164,18 @@ export function renderVirtualRecordsView(params: VirtualRecordsRenderParams): Vi
 						tw.createSpan({ text: grp.key, cls: 'bc-display' }).classList.add('bc-s-226');
 						gh.createSpan({ text: grpCountLabel, cls: 'bc-mono' }).classList.add('bc-s-227');
 						gh.onclick = () => {
-							if (collapsedGroups.has(groupKey)) collapsedGroups.delete(groupKey);
-							else collapsedGroups.add(groupKey);
-							const rebuilt = buildVirtualRows(measureHostWidth(parent));
+							const nextCollapsed = !collapsedGroups.has(groupKey);
+							if (nextCollapsed) collapsedGroups.add(groupKey);
+							else collapsedGroups.delete(groupKey);
+							const nextW = measureHostWidth(parent);
+							lastWidth = nextW;
+							const rebuilt = buildVirtualRows(nextW);
 							lastCols = rebuilt.cols;
+							if (!isShelf && virt) {
+								virt.stage.style.setProperty('--bc-virt-cols', String(lastCols));
+							}
 							virt?.setRows(rebuilt.rows, true);
+							onGroupToggle?.(groupKey, nextCollapsed);
 							onGroupCollapsedChanged?.();
 						};
 						return wrap;
@@ -184,16 +214,21 @@ export function renderVirtualRecordsView(params: VirtualRecordsRenderParams): Vi
 						render: () => {
 							const rowEl = createDiv('bc-virt-card-row');
 							for (let i = 0; i < slice.length; i++) {
-								rowEl.appendChild(createRecordCardElement({
-									rec: slice[i],
-									space,
-									view,
-									allSorted: items,
-									spaceIndex,
-									visibleKeys,
-									imgProp,
-									onOpenInspector,
-								}));
+								rowEl.appendChild(
+									renderCustomCard
+										? renderCustomCard(slice[i], items)
+										: createRecordCardElement({
+											rec: slice[i],
+											space,
+											view,
+											allSorted: items,
+											spaceIndex,
+											visibleKeys,
+											imgProp,
+											onOpenInspector,
+											selection,
+										}),
+								);
 							}
 							return rowEl;
 						},
@@ -214,10 +249,8 @@ export function renderVirtualRecordsView(params: VirtualRecordsRenderParams): Vi
 		overscanBefore: 420,
 		overscanAfter: 720,
 		stageClass,
+		stageVars: !isShelf ? { '--bc-virt-cols': String(lastCols) } : undefined,
 	});
-	if (!isShelf) {
-		virt.stage.style.setProperty('--bc-virt-cols', String(lastCols));
-	}
 
 	const relayout = () => {
 		if (!virt || !virt.stage.isConnected) return;
@@ -231,54 +264,35 @@ export function renderVirtualRecordsView(params: VirtualRecordsRenderParams): Vi
 		virt.setRows(rebuilt.rows, true);
 	};
 
-	const win = parent.ownerDocument.defaultView ?? window;
-	let resizeRaf: number | null = null;
-	let ro: ResizeObserver | null = null;
-	let wasHidden = !parent.isConnected || parent.clientWidth === 0;
-	if (typeof win.ResizeObserver === 'function') {
-		ro = new win.ResizeObserver(() => {
-			if (resizeRaf !== null) win.cancelAnimationFrame(resizeRaf);
-			resizeRaf = win.requestAnimationFrame(() => {
-				resizeRaf = null;
-				if (!virt || !virt.stage.isConnected) return;
-				const liveW = parent.clientWidth;
-				if (liveW === 0) {
-					wasHidden = true;
-					return;
+	const keepAliveObs = observeVirtualKeepAlive(
+		parent,
+		virt,
+		(liveW, returning) => {
+			if (returning) {
+				if (Math.abs(liveW - lastWidth) >= 20) {
+					relayout();
+					return true;
 				}
-				// Returning from a hidden keep-alive tab (`display: none` -> visible): refresh window immediately
-				if (wasHidden) {
-					wasHidden = false;
-					if (Math.abs(liveW - lastWidth) >= 20) {
-						relayout();
-					} else {
-						virt.refresh();
-					}
-					return;
+				return false;
+			}
+			const nextW = measureHostWidth(parent);
+			if (Math.abs(nextW - lastWidth) < 20) return false;
+			if (!isShelf) {
+				const nextCols = computeCardGridColumns(nextW, view.cardSize || 180, 16);
+				if (nextCols === lastCols) {
+					lastWidth = nextW;
+					virt?.refresh();
+					return true;
 				}
-				const nextW = measureHostWidth(parent);
-				if (Math.abs(nextW - lastWidth) < 20) return;
-				if (!isShelf) {
-					const nextCols = computeCardGridColumns(nextW, view.cardSize || 180, 16);
-					if (nextCols === lastCols) {
-						lastWidth = nextW;
-						return;
-					}
-				}
-				relayout();
-			});
-		});
-		ro.observe(parent);
-	}
+			}
+			relayout();
+			return true;
+		},
+		true,
+	);
 
 	const disconnect = () => {
-		if (resizeRaf !== null) {
-			win.cancelAnimationFrame(resizeRaf);
-			resizeRaf = null;
-		}
-		ro?.disconnect();
-		ro = null;
-		virt?.disconnect();
+		keepAliveObs.disconnect();
 		virt = null;
 	};
 

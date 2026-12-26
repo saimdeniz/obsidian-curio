@@ -34,10 +34,12 @@ export function mountBasesSearchControl(opts: BasesSearchControlOptions): BasesS
 	const row = opts.searchRowHost.createDiv('bc-bases-search-row');
 	createIcon(row, 'search', 14, 'bc-bases-find-icon');
 
+	const placeholderText = opts.placeholder ?? t('base_search');
 	const input = row.createEl('input', {
 		type: 'text',
 		cls: 'bc-bases-find-input',
-		placeholder: opts.placeholder ?? t('base_search'),
+		placeholder: placeholderText,
+		attr: { 'aria-label': placeholderText },
 	});
 	input.value = currentQuery;
 

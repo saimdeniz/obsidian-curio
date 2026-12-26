@@ -1,11 +1,10 @@
 import type { DistributionEntry } from '../core/Aggregator';
 import { formatNumberCompact } from '../core/DateUtils';
 import { renderWidgetSummaryStrip } from '../widgets/SummaryStrip';
-import { attachBatchLoader, createEditorialSegmented, createIcon } from './primitives';
+import { SERIES_VARS } from '../widgets/ChartPrimitives';
+import { createEditorialSegmented, createIcon, createVirtualList } from './primitives';
 import { createEditorialModal } from './primitives/ModalShell';
 import { formatLocaleNumber, t } from '../i18n';
-
-const SERIES_VARS = ['--bc-s1', '--bc-s2', '--bc-s3', '--bc-s4', '--bc-s5', '--bc-s6'] as const;
 
 /**
  * Full searchable & sortable Editorial Directory Modal for high-cardinality fields
@@ -31,7 +30,7 @@ export function openCategoryDirectoryModal(params: {
 
 	let searchTimer: number | null = null;
 	let focusTimer: number | null = null;
-	let observers: IntersectionObserver[] = [];
+	let observers: { disconnect(): void }[] = [];
 	const clearObservers = () => {
 		for (const obs of observers) obs.disconnect();
 		observers = [];
@@ -123,74 +122,73 @@ export function openCategoryDirectoryModal(params: {
 			return;
 		}
 
-		const rowsHost = listHost.createDiv();
-		rowsHost.classList.add('bc-s-71');
+		const buildDirRow = (e: DistributionEntry, idx: number): HTMLElement => {
+			const row = createEl('button');
+			row.type = 'button';
+			row.className = 'bc-dir-row';
+			row.onclick = () => {
+				close();
+				onSelectValue(e.label);
+			};
 
-		attachBatchLoader({
+			const top = createDiv();
+			top.className = 'bc-dir-row-top';
+
+			const leftWrap = createDiv();
+			leftWrap.className = 'bc-dir-left';
+			const rank = createSpan();
+			rank.className = 'bc-mono bc-dir-rank';
+			rank.textContent = String(idx + 1).padStart(2, '0');
+			if (idx === 0 && sortMode === 'count') rank.classList.add('bc-text-accent');
+
+			const lbl = createSpan();
+			lbl.className = 'bc-dir-label';
+			lbl.textContent = e.label;
+			lbl.title = e.label;
+			leftWrap.appendChild(rank);
+			leftWrap.appendChild(lbl);
+
+			const rightWrap = createDiv();
+			rightWrap.className = 'bc-dir-right';
+			const cnt = createSpan();
+			cnt.className = 'bc-mono bc-dir-val';
+			cnt.textContent = formatNumberCompact(e.value, 1);
+			const pct = createSpan();
+			pct.className = 'bc-mono bc-dir-pct';
+			pct.textContent = `${e.percent}%`;
+			rightWrap.appendChild(cnt);
+			rightWrap.appendChild(pct);
+			createIcon(rightWrap, 'arrow-up-right', 12, 'bc-dir-go');
+
+			top.appendChild(leftWrap);
+			top.appendChild(rightWrap);
+
+			const track = createDiv();
+			track.className = 'bc-dir-track';
+			const fill = createDiv();
+			fill.className = 'bc-dir-fill';
+			fill.style.width = `${Math.max(2, Math.round((e.value / maxVal) * 100))}%`;
+			fill.style.background = `var(${SERIES_VARS[idx % SERIES_VARS.length]})`;
+			track.appendChild(fill);
+
+			row.appendChild(top);
+			row.appendChild(track);
+			return row;
+		};
+
+		const virt = createVirtualList({
 			parent: listHost,
-			total: sorted.length,
-			batchSize: 60,
-			rootMargin: '240px',
-			registerObserver: (obs) => observers.push(obs),
-			onRenderBatch: (start, end) => {
-				const frag = createFragment();
-				for (let idx = start; idx < end; idx++) {
-					const e = sorted[idx];
-					const row = createEl('button');
-					row.type = 'button';
-					row.className = 'bc-dir-row';
-					row.onclick = () => {
-						close();
-						onSelectValue(e.label);
-					};
-
-					const top = createDiv();
-					top.className = 'bc-dir-row-top';
-
-					const leftWrap = createDiv();
-					leftWrap.className = 'bc-dir-left';
-					const rank = createSpan();
-					rank.className = 'bc-mono bc-dir-rank';
-					rank.textContent = String(idx + 1).padStart(2, '0');
-					if (idx === 0 && sortMode === 'count') rank.classList.add('bc-text-accent');
-
-					const lbl = createSpan();
-					lbl.className = 'bc-dir-label';
-					lbl.textContent = e.label;
-					lbl.title = e.label;
-					leftWrap.appendChild(rank);
-					leftWrap.appendChild(lbl);
-
-					const rightWrap = createDiv();
-					rightWrap.className = 'bc-dir-right';
-					const cnt = createSpan();
-					cnt.className = 'bc-mono bc-dir-val';
-					cnt.textContent = formatNumberCompact(e.value, 1);
-					const pct = createSpan();
-					pct.className = 'bc-mono bc-dir-pct';
-					pct.textContent = `${e.percent}%`;
-					rightWrap.appendChild(cnt);
-					rightWrap.appendChild(pct);
-					createIcon(rightWrap, 'arrow-up-right', 12, 'bc-dir-go');
-
-					top.appendChild(leftWrap);
-					top.appendChild(rightWrap);
-
-					const track = createDiv();
-					track.className = 'bc-dir-track';
-					const fill = createDiv();
-					fill.className = 'bc-dir-fill';
-					fill.style.width = `${Math.max(2, Math.round((e.value / maxVal) * 100))}%`;
-					fill.style.background = `var(${SERIES_VARS[idx % SERIES_VARS.length]})`;
-					track.appendChild(fill);
-
-					row.appendChild(top);
-					row.appendChild(track);
-					frag.appendChild(row);
-				}
-				rowsHost.appendChild(frag);
-			},
+			scrollContainer: listHost,
+			overscanBefore: 240,
+			overscanAfter: 360,
+			rows: sorted.map((e, idx) => ({
+				key: `dir:${idx}:${e.label}`,
+				estimatedHeight: 48,
+				heightGroup: 'dir-row',
+				render: () => buildDirRow(e, idx),
+			})),
 		});
+		observers.push(virt);
 	};
 
 	searchIn.addEventListener('input', () => {

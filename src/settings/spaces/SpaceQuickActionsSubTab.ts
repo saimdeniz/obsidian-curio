@@ -25,6 +25,14 @@ export interface SpaceQuickActionsSubTabParams {
 
 const MAX_ACTIONS_PER_SLOT = 8;
 
+function isCurioQuickSearchCommand(commandId: string): boolean {
+	return commandId === 'curio:quick-search' || commandId === 'obsidian-curio:quick-search';
+}
+
+function isCurioCommand(commandId: string): boolean {
+	return commandId.startsWith('curio:') || commandId.startsWith('obsidian-curio:');
+}
+
 function ensureSlotList(space: SpaceConfig, slot: 'topBar' | 'inspector'): SpaceQuickAction[] {
 	if (!space.quickActions) space.quickActions = {};
 	let arr = space.quickActions[slot];
@@ -58,7 +66,13 @@ export function renderSpaceQuickActionsSubTab(params: SpaceQuickActionsSubTabPar
 		slot: 'topBar' | 'inspector',
 		defaultIcon: string,
 	) => {
-		const allCommands = listObsidianCommands(app);
+		const allCommands = listObsidianCommands(app).sort((a, b) => {
+			const rank = (id: string): number => (
+				isCurioQuickSearchCommand(id) ? 0 : isCurioCommand(id) ? 1 : 2
+			);
+			const diff = rank(a.id) - rank(b.id);
+			return diff !== 0 ? diff : a.name.localeCompare(b.name);
+		});
 		const popKey = `qa-add-cmd-${slot}`;
 		if (closePopoverForHost(anchor, popKey)) return;
 		const { el: pop, close } = createAnchoredPopover({
@@ -110,7 +124,7 @@ export function renderSpaceQuickActionsSubTab(params: SpaceQuickActionsSubTabPar
 						id: uid('qa'),
 						commandId: cmd.id,
 						label: title || undefined,
-						icon: defaultIcon,
+						icon: isCurioQuickSearchCommand(cmd.id) ? 'search' : defaultIcon,
 						openNoteFirst: slot === 'inspector' && cmd.requiresEditor ? true : undefined,
 					});
 					close();

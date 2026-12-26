@@ -1,9 +1,5 @@
 /* ── Phase 4: Cover Studio Overlays, Progress Bar & Physical Shelf View ── */
 
-.bc-card-media {
-	position: relative;
-}
-
 .bc-cs-host {
 	position: relative;
 	container-type: inline-size;
@@ -454,7 +450,77 @@
 	background: var(--bc-accent);
 }
 
-/* ── Settings: Cover & Shelf Sub-Tab ── */
+/* ── Settings: Cover & Shelf Sub-Tab (3-Way Inner Switcher & De-Cluttered Controls) ── */
+.bc-cs-inner-tabs {
+	display: inline-flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	padding: 4px;
+	background: color-mix(in srgb, var(--bc-ink) 4.5%, transparent);
+	border: 1px solid color-mix(in srgb, var(--bc-border) 74%, transparent);
+	border-radius: 12px;
+	width: fit-content;
+	max-width: 100%;
+}
+
+.curio-root.curio-root button.bc-cs-inner-tab {
+	height: 30px;
+	min-height: 30px;
+	padding: 0 12px;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	border: none;
+	border-radius: 8px;
+	background: transparent;
+	background-color: transparent;
+	color: var(--bc-ink-muted);
+	font-size: 12px;
+	font-weight: 500;
+	cursor: pointer;
+	box-shadow: none;
+	white-space: nowrap;
+	transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.curio-root.curio-root button.bc-cs-inner-tab:hover {
+	color: var(--bc-ink);
+	background-color: var(--bc-surface-hover);
+}
+
+.curio-root.curio-root button.bc-cs-inner-tab[data-active="true"] {
+	background-color: var(--bc-surface-elevated);
+	color: var(--bc-ink);
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16), inset 0 0 0 1px color-mix(in srgb, var(--bc-accent) 44%, transparent);
+	font-weight: 600;
+}
+
+.bc-cs-inner-cnt {
+	font-size: 10px;
+	opacity: 0.78;
+}
+
+.bc-cs-section-pane {
+	display: flex;
+	flex-direction: column;
+	gap: 0;
+	min-width: 0;
+	overflow: visible;
+}
+
+.bc-cs-corners-section {
+	padding: 12px 16px 16px;
+	border-top: 1px solid color-mix(in srgb, var(--bc-border) 62%, transparent);
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.bc-cs-shelf-toggles-wrap {
+	padding: 12px 16px 14px;
+	border-top: 1px solid color-mix(in srgb, var(--bc-border) 62%, transparent);
+}
+
 .bc-cs-studio-controls .bc-field-grid-2 {
 	align-items: end;
 }
@@ -470,7 +536,6 @@
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: 10px;
-	margin-top: 8px;
 }
 
 .bc-cs-slot-card {
@@ -583,26 +648,6 @@
 	align-items: center;
 	justify-content: center;
 	flex-shrink: 0;
-}
-
-/* Global Badge Size & Multi-Value Control Bar in Settings -> Cover & Shelf */
-.bc-cs-global-bar {
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-	margin-top: 8px;
-	padding: 10px 12px;
-	border: 1px solid var(--bc-border);
-	border-radius: var(--bc-radius);
-	background: var(--bc-surface-subtle);
-}
-
-.bc-cs-global-row {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 10px;
-	flex-wrap: wrap;
 }
 
 .bc-cs-global-lbl {
@@ -830,9 +875,9 @@
 }
 
 .bc-cs-map-scroll {
-	max-height: 230px;
+	max-height: 340px;
 	overflow-y: auto;
-	padding: 5px;
+	padding: 6px;
 	border: 1px solid var(--bc-border);
 	border-radius: var(--bc-radius);
 	background: var(--bc-bg);
@@ -891,6 +936,31 @@
 	width: 18px;
 	height: 18px;
 	object-fit: contain;
+}
+
+.bc-cs-vv-prev.is-transparent-bg,
+.bc-cs-vv-prev[data-transparent='true'] {
+	--bc-chk-a: rgba(255, 255, 255, 0.14);
+	--bc-chk-b: rgba(18, 20, 26, 0.42);
+	background-color: var(--bc-chk-b);
+	background-image: repeating-conic-gradient(var(--bc-chk-a) 0% 25%, var(--bc-chk-b) 0% 50%);
+	background-size: 8px 8px;
+	background-position: 0 0;
+	border-color: var(--bc-border);
+	color: var(--bc-ink);
+}
+
+.curio-root[data-mode='light'] .bc-cs-vv-prev.is-transparent-bg,
+.curio-root[data-mode='light'] .bc-cs-vv-prev[data-transparent='true'] {
+	--bc-chk-a: rgba(0, 0, 0, 0.1);
+	--bc-chk-b: #ffffff;
+}
+
+.bc-cs-vv-prev.is-transparent-bg img,
+.bc-cs-vv-prev.is-transparent-bg svg,
+.bc-cs-vv-prev[data-transparent='true'] img,
+.bc-cs-vv-prev[data-transparent='true'] svg {
+	filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.65));
 }
 
 .bc-cs-vv-info {
@@ -998,6 +1068,22 @@
 	box-shadow: 0 0 0 1.5px var(--bc-accent);
 }
 
+.curio-root.curio-root button.bc-cs-val-color-btn.is-transparent,
+.curio-root.curio-root button.bc-cs-val-color-btn[data-transparent='true'] {
+	--bc-chk-a: rgba(255, 255, 255, 0.24);
+	--bc-chk-b: rgba(18, 20, 26, 0.72);
+	background-color: var(--bc-chk-b);
+	background-image: repeating-conic-gradient(var(--bc-chk-a) 0% 25%, var(--bc-chk-b) 0% 50%);
+	background-size: 8px 8px;
+	background-position: 0 0;
+}
+
+.curio-root[data-mode='light'] button.bc-cs-val-color-btn.is-transparent,
+.curio-root[data-mode='light'] button.bc-cs-val-color-btn[data-transparent='true'] {
+	--bc-chk-a: rgba(0, 0, 0, 0.16);
+	--bc-chk-b: #ffffff;
+}
+
 /* ── 60fps Physical Shelf View (content-visibility row virtualization) ── */
 .bc-shelf-stage {
 	display: flex;
@@ -1015,12 +1101,13 @@
 }
 
 .bc-shelf-row {
+	position: relative;
 	display: flex;
 	flex-wrap: nowrap;
 	align-items: flex-end;
 	gap: 4px;
-	padding: 12px 14px 0;
-	min-height: 226px;
+	padding: 14px 14px 0;
+	min-height: 228px;
 	overflow: hidden;
 }
 
@@ -1276,12 +1363,13 @@
 	display: block;
 }
 
-/* ── Live Visual Preview Panel in Settings -> Cover & Shelf ── */
+/* ── Live Visual Preview Panel in Settings -> Cover & Shelf (100% Genuinely Sticky!) ── */
 .bc-cs-studio-layout {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) 232px;
-	gap: 18px;
+	grid-template-columns: minmax(0, 1fr) 264px;
+	gap: 20px;
 	align-items: start;
+	overflow: visible;
 }
 
 .bc-cs-studio-controls {
@@ -1289,18 +1377,21 @@
 	flex-direction: column;
 	gap: 14px;
 	min-width: 0;
+	overflow: visible;
 }
 
 .bc-cs-studio-preview {
 	position: sticky;
-	top: 16px;
+	top: 18px;
+	align-self: start;
+	min-width: 0;
 }
 
 .bc-cs-prev-box {
-	padding: 12px;
-	border: 1px solid var(--bc-border);
-	border-radius: var(--bc-radius);
-	background: var(--bc-surface-subtle);
+	padding: 14px;
+	border: 1px solid color-mix(in srgb, var(--bc-border) 76%, transparent);
+	border-radius: 14px;
+	background: color-mix(in srgb, var(--bc-surface-elevated) 78%, var(--bc-bg));
 	display: flex;
 	flex-direction: column;
 	gap: 10px;
@@ -1331,12 +1422,26 @@
 }
 
 .bc-cs-prev-spines {
+	position: relative;
 	display: flex;
 	align-items: flex-end;
 	justify-content: center;
 	gap: 4px;
+	padding: 12px 8px 0;
+	min-height: 204px;
+	width: 100%;
+	overflow: hidden;
+}
+
+.bc-cs-prev-shelf {
+	width: 100%;
+	display: flex;
+	flex-direction: column;
 	padding-bottom: 6px;
-	border-bottom: 3px solid var(--bc-border-strong);
+}
+
+.bc-cs-prev-ledge {
+	width: 100%;
 }
 
 .bc-cs-prev-spine-el {
@@ -1356,8 +1461,10 @@
 }
 
 .bc-cs-prev-book-el {
-	width: 36px;
-	height: var(--bc-spine-h, 206px);
+	position: relative;
+	flex: 0 0 auto;
+	width: 32px;
+	height: var(--bc-spine-h, 194px);
 	padding: 8px 3px;
 	border: 1px solid rgba(255, 255, 255, 0.13);
 	border-left: 1px solid rgba(255, 255, 255, 0.18);
@@ -1373,9 +1480,10 @@
 	align-items: center;
 	justify-content: space-between;
 	overflow: hidden;
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
-.bc-cs-prev-box .bc-seg-btn {
+.bc-cs-prev-box .bc-seg-item {
 	padding: 4px 5px;
 	font-size: 10.5px;
 }
@@ -1437,7 +1545,14 @@
 	opacity: 0.45;
 }
 
-@container curio (max-width: 860px) {
+@container curio (max-width: 1080px) {
+	.bc-cs-studio-layout {
+		grid-template-columns: minmax(0, 1fr) 244px;
+		gap: 16px;
+	}
+}
+
+@container curio (max-width: 880px) {
 	.bc-cs-studio-layout {
 		grid-template-columns: 1fr;
 	}
@@ -1563,6 +1678,66 @@
 
 .curio-root.curio-root button.bc-cs-interactive:active {
 	transform: scale(0.93);
+}
+
+/* ── Transparent Cover Badges (`color: 'transparent'`) ── */
+.bc-cs-logo-pill.is-transparent-bg,
+.bc-cs-text-pill.is-transparent-bg,
+.bc-cs-brand-pill.is-transparent-bg,
+.bc-cs-mv-capsule.is-transparent-bg,
+.bc-cs-mv-grid.is-transparent-bg,
+.bc-cs-mv-item.is-transparent-bg,
+.bc-cs-mv-cell.is-transparent-bg,
+.curio-root.curio-root button.bc-cs-interactive.bc-cs-logo-pill.is-transparent-bg,
+.curio-root.curio-root button.bc-cs-interactive.bc-cs-text-pill.is-transparent-bg,
+.curio-root.curio-root button.bc-cs-interactive.bc-cs-brand-pill.is-transparent-bg,
+.curio-root.curio-root button.bc-cs-interactive.bc-cs-mv-capsule.is-transparent-bg,
+.curio-root.curio-root button.bc-cs-interactive.bc-cs-mv-grid.is-transparent-bg {
+	background: transparent;
+	border-color: transparent;
+	box-shadow: none;
+	backdrop-filter: none;
+}
+
+.bc-cs-logo-pill.is-transparent-bg,
+.curio-root.curio-root button.bc-cs-interactive.bc-cs-logo-pill.is-transparent-bg {
+	padding: 0;
+}
+
+.curio-root.curio-root button.bc-cs-interactive.is-transparent-bg:hover {
+	background: transparent;
+	border-color: transparent;
+	box-shadow: none;
+}
+
+.bc-cs-logo-pill.is-transparent-bg .bc-cs-logo-img,
+.bc-cs-logo-pill.is-transparent-bg svg,
+.bc-cs-text-pill.is-transparent-bg .bc-cs-inline-logo,
+.bc-cs-text-pill.is-transparent-bg svg,
+.bc-cs-mv-capsule.is-transparent-bg .bc-cs-mv-img,
+.bc-cs-mv-capsule.is-transparent-bg svg,
+.bc-cs-mv-grid.is-transparent-bg .bc-cs-mv-img,
+.bc-cs-mv-grid.is-transparent-bg svg,
+.bc-cs-mv-item.is-transparent-bg .bc-cs-mv-img,
+.bc-cs-mv-item.is-transparent-bg svg,
+.bc-cs-mv-cell.is-transparent-bg .bc-cs-mv-img,
+.bc-cs-mv-cell.is-transparent-bg svg {
+	filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.72));
+}
+
+.bc-cs-logo-pill.is-transparent-bg .bc-cs-logo-img {
+	border-radius: 0;
+}
+
+.bc-cs-text-pill.is-transparent-bg,
+.bc-cs-brand-pill.is-transparent-bg,
+.bc-cs-mv-capsule.is-transparent-bg .bc-cs-mv-more,
+.bc-cs-mv-item.is-transparent-bg.is-txt,
+.bc-cs-mv-item.is-transparent-bg.is-abbr,
+.bc-cs-mv-cell.is-transparent-bg.is-txt,
+.bc-cs-mv-cell.is-transparent-bg.is-abbr {
+	color: #ffffff;
+	text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
 }
 
 .curio-root.curio-root button.bc-cs-ghost-pill {
@@ -1805,4 +1980,524 @@
 	font-size: 11px;
 	color: var(--bc-ink-faint);
 	font-style: italic;
+}
+
+/* ── Customizable Bookshelf Studio (Materials · Spine Finishes · Glow · Lean · Face-Out) ── */
+.bc-cs-shelf-toggles {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 8px;
+}
+
+.bc-cs-shelf-toggle-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	min-width: 0;
+	padding: 8px 11px;
+	background: var(--bc-bg);
+	border: 1px solid color-mix(in srgb, var(--bc-border) 74%, transparent);
+	border-radius: 10px;
+}
+
+.bc-cs-shelf-toggle-row .bc-cs-global-lbl {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	min-width: 0;
+}
+
+@container curio (max-width: 720px) {
+	.bc-cs-shelf-toggles {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-cs-shelf-toggles {
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-cs-inner-tabs {
+	display: flex;
+	width: 100%;
+	flex-wrap: nowrap;
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-cs-inner-tabs::-webkit-scrollbar {
+	display: none;
+}
+
+/* Grounded shelf padding so pure-CSS ledge cast shadows never clip under contain: paint */
+.bc-shelf-row-wrap[data-shelf-mat='walnut'],
+.bc-shelf-row-wrap[data-shelf-mat='oak'],
+.bc-shelf-row-wrap[data-shelf-mat='slate'],
+.bc-shelf-row-wrap[data-shelf-mat='alcove'] {
+	padding-bottom: 10px;
+}
+
+/* Material 1: Warm Walnut (pure-CSS satin walnut grain + beveled front lip + cast shadow) */
+[data-shelf-mat='walnut'] > .bc-shelf-ledge {
+	height: 15px;
+	border-radius: 2px 2px 3px 3px;
+	border: 1px solid #2b180e;
+	border-top: 2px solid #8a5b3b;
+	border-bottom: 2px solid #221209;
+	background:
+		repeating-linear-gradient(
+			2deg,
+			rgba(255, 224, 182, 0.045) 0px,
+			rgba(255, 224, 182, 0.045) 1px,
+			transparent 1px,
+			transparent 5px
+		),
+		repeating-linear-gradient(
+			90deg,
+			rgba(32, 16, 8, 0.14) 0px,
+			transparent 22px,
+			rgba(164, 108, 66, 0.12) 48px,
+			transparent 86px
+		),
+		linear-gradient(180deg, #6b462e 0%, #533420 44%, #3c2415 100%);
+	box-shadow:
+		inset 0 1px 0 rgba(255, 228, 194, 0.24),
+		0 7px 14px -4px rgba(0, 0, 0, 0.56),
+		0 2px 3px rgba(0, 0, 0, 0.34);
+}
+
+.curio-root[data-mode='light'] [data-shelf-mat='walnut'] > .bc-shelf-ledge {
+	border-color: #462b1a;
+	border-top-color: #a6724d;
+	border-bottom-color: #362013;
+	background:
+		repeating-linear-gradient(
+			2deg,
+			rgba(255, 232, 200, 0.07) 0px,
+			rgba(255, 232, 200, 0.07) 1px,
+			transparent 1px,
+			transparent 5px
+		),
+		repeating-linear-gradient(
+			90deg,
+			rgba(46, 24, 12, 0.12) 0px,
+			transparent 24px,
+			rgba(190, 134, 88, 0.14) 52px,
+			transparent 92px
+		),
+		linear-gradient(180deg, #7e5438 0%, #654028 46%, #4b2e1c 100%);
+	box-shadow:
+		inset 0 1px 0 rgba(255, 238, 214, 0.32),
+		0 7px 12px -5px rgba(48, 26, 12, 0.36),
+		0 2px 3px rgba(48, 26, 12, 0.2);
+}
+
+/* Material 2: Dark Oak (smoked architectural oak timber + crisp chamfered lip) */
+[data-shelf-mat='oak'] > .bc-shelf-ledge {
+	height: 15px;
+	border-radius: 2px 2px 3px 3px;
+	border: 1px solid #18130f;
+	border-top: 2px solid #574a3e;
+	border-bottom: 2px solid #120e0b;
+	background:
+		repeating-linear-gradient(
+			-1.5deg,
+			rgba(255, 244, 228, 0.035) 0px,
+			rgba(255, 244, 228, 0.035) 1px,
+			transparent 1px,
+			transparent 4px
+		),
+		repeating-linear-gradient(
+			90deg,
+			rgba(14, 10, 7, 0.22) 0px,
+			transparent 30px,
+			rgba(110, 94, 78, 0.1) 62px,
+			transparent 108px
+		),
+		linear-gradient(180deg, #3f352d 0%, #2e2620 46%, #1f1a15 100%);
+	box-shadow:
+		inset 0 1px 0 rgba(255, 242, 224, 0.16),
+		0 7px 14px -4px rgba(0, 0, 0, 0.62),
+		0 2px 3px rgba(0, 0, 0, 0.38);
+}
+
+.curio-root[data-mode='light'] [data-shelf-mat='oak'] > .bc-shelf-ledge {
+	border-color: #2c241d;
+	border-top-color: #716152;
+	border-bottom-color: #211b16;
+	background:
+		repeating-linear-gradient(
+			-1.5deg,
+			rgba(255, 246, 232, 0.055) 0px,
+			rgba(255, 246, 232, 0.055) 1px,
+			transparent 1px,
+			transparent 4px
+		),
+		repeating-linear-gradient(
+			90deg,
+			rgba(24, 18, 12, 0.16) 0px,
+			transparent 32px,
+			rgba(136, 118, 98, 0.12) 64px,
+			transparent 112px
+		),
+		linear-gradient(180deg, #53463b 0%, #3f342c 48%, #2d251f 100%);
+	box-shadow:
+		inset 0 1px 0 rgba(255, 248, 236, 0.22),
+		0 7px 12px -5px rgba(30, 22, 16, 0.38),
+		0 2px 3px rgba(30, 22, 16, 0.22);
+}
+
+/* Material 3: Matte Slate (honed architectural mineral ledge) */
+[data-shelf-mat='slate'] > .bc-shelf-ledge {
+	height: 13px;
+	border-radius: 2px;
+	border: 1px solid #191d24;
+	border-top: 2px solid #566070;
+	border-bottom: 2px solid #14171d;
+	background:
+		repeating-linear-gradient(
+			90deg,
+			rgba(255, 255, 255, 0.024) 0px,
+			transparent 18px,
+			rgba(0, 0, 0, 0.08) 38px,
+			transparent 70px
+		),
+		linear-gradient(180deg, #3c434f 0%, #2c313b 48%, #20242c 100%);
+	box-shadow:
+		inset 0 1px 0 rgba(226, 236, 252, 0.2),
+		0 7px 13px -5px rgba(0, 0, 0, 0.56),
+		0 2px 3px rgba(0, 0, 0, 0.34);
+}
+
+.curio-root[data-mode='light'] [data-shelf-mat='slate'] > .bc-shelf-ledge {
+	border-color: #464e5a;
+	border-top-color: #9aa4b2;
+	border-bottom-color: #3a414c;
+	background:
+		repeating-linear-gradient(
+			90deg,
+			rgba(255, 255, 255, 0.08) 0px,
+			transparent 20px,
+			rgba(20, 26, 36, 0.06) 44px,
+			transparent 76px
+		),
+		linear-gradient(180deg, #747e8c 0%, #5c6572 48%, #474f5b 100%);
+	box-shadow:
+		inset 0 1px 0 rgba(244, 248, 255, 0.36),
+		0 6px 12px -5px rgba(24, 30, 42, 0.32),
+		0 2px 3px rgba(24, 30, 42, 0.16);
+}
+
+/* Material 4: Recessed Alcove (built-in bookcase bay with cavity depth, side casing & heavy shelf board) */
+[data-shelf-mat='alcove'] > .bc-shelf-row,
+[data-shelf-mat='alcove'] > .bc-cs-prev-spines {
+	border-radius: 4px 4px 0 0;
+	border: 1px solid color-mix(in srgb, var(--bc-border-strong) 84%, #000);
+	border-left-width: 5px;
+	border-right-width: 5px;
+	border-bottom: none;
+	background:
+		linear-gradient(180deg, rgba(0, 0, 0, 0.36) 0%, rgba(0, 0, 0, 0.1) 24%, rgba(0, 0, 0, 0.04) 76%, rgba(0, 0, 0, 0.24) 100%),
+		color-mix(in srgb, var(--bc-bg) 82%, #080706);
+	box-shadow:
+		inset 0 14px 22px -10px rgba(0, 0, 0, 0.62),
+		inset 12px 0 18px -12px rgba(0, 0, 0, 0.52),
+		inset -12px 0 18px -12px rgba(0, 0, 0, 0.52);
+}
+
+.curio-root[data-mode='light'] [data-shelf-mat='alcove'] > .bc-shelf-row,
+.curio-root[data-mode='light'] [data-shelf-mat='alcove'] > .bc-cs-prev-spines {
+	border-color: color-mix(in srgb, var(--bc-border-strong) 78%, #6d5a48);
+	background:
+		linear-gradient(180deg, rgba(38, 28, 18, 0.15) 0%, rgba(38, 28, 18, 0.03) 26%, transparent 74%, rgba(38, 28, 18, 0.1) 100%),
+		color-mix(in srgb, var(--bc-surface-subtle) 88%, #dcd3c6);
+	box-shadow:
+		inset 0 12px 18px -10px rgba(42, 30, 18, 0.28),
+		inset 10px 0 14px -10px rgba(42, 30, 18, 0.22),
+		inset -10px 0 14px -10px rgba(42, 30, 18, 0.22);
+}
+
+[data-shelf-mat='alcove'] > .bc-shelf-ledge {
+	height: 15px;
+	border-radius: 0 0 3px 3px;
+	border: 1px solid color-mix(in srgb, var(--bc-border-strong) 74%, #000);
+	border-top: 2px solid color-mix(in srgb, var(--bc-surface-elevated) 72%, rgba(255, 255, 255, 0.16));
+	border-bottom: 2px solid rgba(0, 0, 0, 0.52);
+	background: linear-gradient(
+		180deg,
+		color-mix(in srgb, var(--bc-surface-elevated) 88%, #1d1a17) 0%,
+		color-mix(in srgb, var(--bc-surface) 88%, #12100e) 52%,
+		color-mix(in srgb, var(--bc-bg) 82%, #000) 100%
+	);
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, 0.12),
+		0 7px 14px -5px rgba(0, 0, 0, 0.54);
+}
+
+.curio-root[data-mode='light'] [data-shelf-mat='alcove'] > .bc-shelf-ledge {
+	border-color: color-mix(in srgb, var(--bc-border-strong) 78%, #6d5a48);
+	border-top-color: rgba(255, 255, 255, 0.72);
+	border-bottom-color: rgba(54, 40, 26, 0.34);
+	background: linear-gradient(
+		180deg,
+		color-mix(in srgb, var(--bc-surface) 90%, #eee7dc) 0%,
+		color-mix(in srgb, var(--bc-surface-subtle) 86%, #d5c9b8) 56%,
+		color-mix(in srgb, var(--bc-border) 84%, #bcae9b) 100%
+	);
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, 0.7),
+		0 6px 12px -5px rgba(42, 30, 18, 0.24);
+}
+
+/* Top-Down Architectural Shelf Glow (pure CSS gradient wash — 60fps, zero blur) */
+.bc-shelf-row-wrap.is-shelf-glow > .bc-shelf-row::before,
+.bc-cs-prev-shelf.is-shelf-glow > .bc-cs-prev-spines::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	z-index: 1;
+	background:
+		linear-gradient(
+			90deg,
+			transparent 8%,
+			rgba(255, 232, 186, 0.52) 32%,
+			rgba(255, 240, 206, 0.72) 50%,
+			rgba(255, 232, 186, 0.52) 68%,
+			transparent 92%
+		) top center / 100% 2px no-repeat,
+		radial-gradient(
+			ellipse 76% 52% at 50% 0%,
+			rgba(255, 224, 166, 0.24) 0%,
+			rgba(255, 214, 144, 0.1) 46%,
+			transparent 80%
+		);
+}
+
+.curio-root[data-mode='light'] .bc-shelf-row-wrap.is-shelf-glow > .bc-shelf-row::before,
+.curio-root[data-mode='light'] .bc-cs-prev-shelf.is-shelf-glow > .bc-cs-prev-spines::before {
+	background:
+		linear-gradient(
+			90deg,
+			transparent 8%,
+			rgba(232, 174, 72, 0.52) 32%,
+			rgba(246, 198, 108, 0.76) 50%,
+			rgba(232, 174, 72, 0.52) 68%,
+			transparent 92%
+		) top center / 100% 2px no-repeat,
+		radial-gradient(
+			ellipse 76% 52% at 50% 0%,
+			rgba(244, 192, 102, 0.22) 0%,
+			rgba(240, 182, 88, 0.08) 46%,
+			transparent 80%
+		);
+}
+
+/* Spine Finish 1: Classic Ribbed (raised horizontal leather-bound hubs & deep spine crease) */
+.curio-root.curio-root [data-shelf-fin='ribbed'] button.bc-book-spine,
+[data-shelf-fin='ribbed'] .bc-cs-prev-book-el {
+	background:
+		linear-gradient(
+			180deg,
+			transparent 0%,
+			transparent 10%,
+			rgba(255, 255, 255, 0.24) 10.6%,
+			rgba(0, 0, 0, 0.34) 12.2%,
+			transparent 13.6%,
+			transparent 18%,
+			rgba(255, 255, 255, 0.2) 18.6%,
+			rgba(0, 0, 0, 0.3) 20.2%,
+			transparent 21.6%,
+			transparent 78%,
+			rgba(255, 255, 255, 0.2) 78.6%,
+			rgba(0, 0, 0, 0.3) 80.2%,
+			transparent 81.6%,
+			transparent 86%,
+			rgba(255, 255, 255, 0.24) 86.6%,
+			rgba(0, 0, 0, 0.34) 88.2%,
+			transparent 89.6%
+		),
+		linear-gradient(
+			90deg,
+			rgba(0, 0, 0, 0.24) 0%,
+			rgba(255, 255, 255, 0.16) 11%,
+			rgba(255, 255, 255, 0.04) 24%,
+			transparent 44%,
+			rgba(0, 0, 0, 0.16) 80%,
+			rgba(0, 0, 0, 0.38) 100%
+		),
+		var(--bc-spine-bg, #364c6b);
+	box-shadow:
+		inset 0 2px 0 rgba(255, 255, 255, 0.16),
+		inset 2px 0 0 rgba(0, 0, 0, 0.22);
+}
+
+/* Spine Finish 2: Embossed Foil (collector gold/champagne metallic fillets & specular sheen) */
+.curio-root.curio-root [data-shelf-fin='foil'] button.bc-book-spine,
+[data-shelf-fin='foil'] .bc-cs-prev-book-el {
+	border-top-color: rgba(242, 212, 138, 0.42);
+	background:
+		linear-gradient(
+			180deg,
+			transparent 0%,
+			transparent 5.5%,
+			rgba(246, 218, 146, 0.72) 6%,
+			rgba(182, 138, 56, 0.28) 6.9%,
+			transparent 7.6%,
+			transparent 92%,
+			rgba(246, 218, 146, 0.72) 92.6%,
+			rgba(182, 138, 56, 0.28) 93.5%,
+			transparent 94.2%
+		),
+		linear-gradient(
+			145deg,
+			rgba(255, 242, 200, 0.15) 0%,
+			transparent 34%,
+			rgba(255, 224, 152, 0.08) 54%,
+			transparent 76%
+		),
+		linear-gradient(
+			90deg,
+			rgba(255, 255, 255, 0.14) 0%,
+			rgba(255, 255, 255, 0.03) 18%,
+			transparent 36%,
+			rgba(0, 0, 0, 0.16) 82%,
+			rgba(0, 0, 0, 0.34) 100%
+		),
+		var(--bc-spine-bg, #364c6b);
+	box-shadow: inset 0 1px 0 rgba(255, 232, 172, 0.34);
+}
+
+[data-shelf-fin='foil'] .bc-book-rib {
+	height: 2.5px;
+	background: linear-gradient(
+		90deg,
+		rgba(196, 152, 68, 0.46) 0%,
+		rgba(255, 234, 174, 0.94) 48%,
+		rgba(184, 140, 58, 0.48) 100%
+	);
+	box-shadow: 0 1px 0 rgba(0, 0, 0, 0.28);
+}
+
+[data-shelf-fin='foil'] .bc-spine-title {
+	text-shadow: 0 1px 0 rgba(0, 0, 0, 0.34);
+}
+
+/* Spine Finish 3: Woven Linen (buckram clothbound crosshatch weave) */
+.curio-root.curio-root [data-shelf-fin='linen'] button.bc-book-spine,
+[data-shelf-fin='linen'] .bc-cs-prev-book-el {
+	background:
+		repeating-linear-gradient(
+			0deg,
+			rgba(255, 255, 255, 0.055) 0px,
+			rgba(255, 255, 255, 0.055) 1px,
+			transparent 1px,
+			transparent 3px
+		),
+		repeating-linear-gradient(
+			90deg,
+			rgba(0, 0, 0, 0.075) 0px,
+			rgba(0, 0, 0, 0.075) 1px,
+			transparent 1px,
+			transparent 3px
+		),
+		linear-gradient(
+			90deg,
+			rgba(255, 255, 255, 0.1) 0%,
+			rgba(255, 255, 255, 0.02) 20%,
+			transparent 38%,
+			rgba(0, 0, 0, 0.12) 82%,
+			rgba(0, 0, 0, 0.26) 100%
+		),
+		var(--bc-spine-bg, #364c6b);
+}
+
+/* Leaning End-Book (gently rests against its neighbor on non-full rows) */
+.curio-root.curio-root .bc-shelf-row-wrap.is-shelf-lean button.bc-book-spine.is-leaning-end,
+.bc-cs-prev-shelf.is-shelf-lean .bc-cs-prev-book-el.is-leaning-end {
+	margin-left: 13px;
+	transform-origin: bottom left;
+	transform: rotate(-4deg);
+}
+
+.curio-root.curio-root .bc-shelf-row-wrap.is-shelf-lean button.bc-book-spine.is-leaning-end:hover {
+	transform: translateY(-8px) rotate(-1deg);
+}
+
+/* Face-Out Favorites (standing hardcover front cover card right on the shelf ledge) */
+.curio-root.curio-root button.bc-book-faceout,
+.bc-book-faceout.is-prev {
+	position: relative;
+	flex: 0 0 auto;
+	width: 116px;
+	height: 184px;
+	padding: 0;
+	border: 1px solid rgba(255, 255, 255, 0.18);
+	border-left: 2px solid rgba(255, 255, 255, 0.24);
+	border-right: 2px solid rgba(0, 0, 0, 0.38);
+	border-bottom: none;
+	border-radius: 3px 4px 1px 1px;
+	background: var(--bc-surface-subtle);
+	overflow: hidden;
+	cursor: pointer;
+	box-shadow:
+		-2px 0 6px rgba(0, 0, 0, 0.3),
+		3px 0 10px rgba(0, 0, 0, 0.28);
+	transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.bc-book-faceout.is-prev {
+	width: 74px;
+	height: 120px;
+	cursor: default;
+}
+
+.bc-book-faceout.is-prev .bc-cs-synth-mono {
+	font-size: 20px;
+}
+
+.bc-book-faceout.is-prev .bc-cs-synth-sub {
+	font-size: 7px;
+	letter-spacing: 0.1em;
+}
+
+.curio-root[data-mode='light'] button.bc-book-faceout,
+.curio-root[data-mode='light'] .bc-book-faceout.is-prev {
+	border-color: rgba(0, 0, 0, 0.16);
+	border-left-color: rgba(255, 255, 255, 0.55);
+	border-right-color: rgba(0, 0, 0, 0.26);
+	box-shadow:
+		-2px 0 5px rgba(0, 0, 0, 0.14),
+		3px 0 8px rgba(0, 0, 0, 0.16);
+}
+
+/* Hardcover left spine-hinge crease & subtle page-edge sheen */
+.bc-book-faceout::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	background: linear-gradient(
+		90deg,
+		rgba(255, 255, 255, 0.16) 0%,
+		rgba(0, 0, 0, 0.28) 4%,
+		rgba(255, 255, 255, 0.14) 6.5%,
+		transparent 10%,
+		transparent 95%,
+		rgba(0, 0, 0, 0.18) 100%
+	);
+}
+
+.curio-root.curio-root button.bc-book-faceout:hover {
+	transform: translateY(-8px);
+	z-index: 4;
+	border-color: var(--bc-accent);
+}
+
+.bc-book-faceout-img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	display: block;
 }

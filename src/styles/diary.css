@@ -7,6 +7,9 @@
 }
 
 .bc-diary-subbar {
+	height: auto;
+	min-height: 40px;
+	flex-wrap: wrap;
 	margin-bottom: 0;
 }
 
@@ -61,8 +64,8 @@
 }
 
 .bc-diary-ledger {
-	width: max-content;
-	min-width: 100%;
+	width: 100%;
+	min-width: max(100%, var(--bc-diary-min-w, 0px));
 	border-top: 1.5px solid var(--bc-border-strong);
 }
 
@@ -97,7 +100,7 @@
 	border-bottom: 1px solid var(--bc-border);
 	cursor: pointer;
 	content-visibility: auto;
-	contain-intrinsic-size: 100% 58px;
+	contain-intrinsic-size: auto 58px;
 	transition: background-color 0.12s ease;
 }
 
@@ -314,12 +317,6 @@
 	flex-shrink: 0;
 }
 
-.bc-diary-subbar {
-	height: auto;
-	min-height: 40px;
-	flex-wrap: wrap;
-}
-
 .bc-diary-tools {
 	flex-wrap: wrap;
 	flex: 0 1 auto;
@@ -361,7 +358,7 @@
 .bc-diary-rating-cell { display: flex; align-items: center; }
 
 .bc-hist-groups { display: flex; flex-direction: column; gap: 20px; }
-.bc-hist-day-group { content-visibility: auto; contain-intrinsic-size: 100% 240px; }
+.bc-hist-day-group { content-visibility: auto; contain-intrinsic-size: auto 240px; }
 .bc-hist-day-head {
 	display: flex;
 	align-items: baseline;
@@ -500,4 +497,641 @@
 		height: 24px;
 		min-height: 24px;
 	}
+}
+
+/* ── Shared Heatmap Level Ramp (Replaces Inline Background Styles) ──────── */
+.bc-diary-hm-card .bc-heat-cell[data-lvl="0"],
+.bc-diary-hm-leg-sq[data-lvl="0"] { background: var(--bc-heat-0); }
+.bc-diary-hm-card .bc-heat-cell[data-lvl="1"],
+.bc-diary-hm-leg-sq[data-lvl="1"] { background: var(--bc-heat-1); }
+.bc-diary-hm-card .bc-heat-cell[data-lvl="2"],
+.bc-diary-hm-leg-sq[data-lvl="2"] { background: var(--bc-heat-2); }
+.bc-diary-hm-card .bc-heat-cell[data-lvl="3"],
+.bc-diary-hm-leg-sq[data-lvl="3"] { background: var(--bc-heat-3); }
+.bc-diary-hm-card .bc-heat-cell[data-lvl="4"],
+.bc-diary-hm-leg-sq[data-lvl="4"] { background: var(--bc-heat-4); }
+
+/* Desktop Defaults for Responsive Heatmap Helpers (Desktop stays 100% untouched) */
+.bc-diary-hm-stepper {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	flex-shrink: 0;
+}
+
+.bc-diary-hm-toggle-short,
+.bc-diary-hm-mob-stats,
+.bc-diary-hm-mo-txt-short,
+.bc-diary-hm-mo-dot {
+	display: none;
+}
+
+.bc-diary-filter-pill-host:empty {
+	display: none;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Mobile History (Diary): Consistent Search Slot, Fixed Heatmap Card &
+   Letterboxd-Style Full-Width Month Strips + Compact Uniform Rows
+   Scoped strictly to mobile mode; specificity outranks archive/mobile sheets.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* 1. Consistent Mobile Search Slot (14px inset, directly under Hero title, compact subbar) */
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-container,
+.curio-root.bc-mobile-mode .bc-diary-container,
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-bands,
+.curio-root.bc-mobile-mode .bc-diary-bands {
+	overflow-x: visible;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-workspace .bc-diary-container > .bc-page-band,
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-container > .bc-page-band,
+.curio-root.bc-mobile-mode .bc-diary-container > .bc-page-band {
+	width: auto;
+	max-width: none;
+	min-height: 0;
+	margin-inline: -14px;
+	padding: 10px 14px;
+	margin-bottom: 0;
+	gap: 8px;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-container .bc-page-band-r,
+.curio-root.bc-mobile-mode .bc-diary-container .bc-page-band-r {
+	gap: 6px;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-container input.bc-mobile-search-slot,
+.curio-root.bc-mobile-mode .bc-diary-container input.bc-mobile-search-slot {
+	order: 1;
+	flex: 1 1 100%;
+	width: 100%;
+	max-width: none;
+	min-width: 0;
+	height: 36px;
+	min-height: 36px;
+	margin: 0;
+	border-radius: var(--bc-radius);
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-container .bc-diary-filter-pill-host,
+.curio-root.bc-mobile-mode .bc-diary-container .bc-diary-filter-pill-host {
+	order: 2;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-workspace .bc-diary-container > .bc-diary-subbar.bc-fullbleed-band,
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-subbar,
+.curio-root.bc-mobile-mode .bc-diary-subbar {
+	width: auto;
+	max-width: none;
+	margin-inline: -14px;
+	padding: 7px 14px;
+	gap: 6px;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-subbar .bc-subbar-left,
+.curio-root.bc-mobile-mode .bc-diary-subbar .bc-subbar-left {
+	flex: 1 1 100%;
+	width: 100%;
+	min-width: 0;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-subbar .bc-subbar-left:empty,
+.curio-root.bc-mobile-mode .bc-diary-subbar .bc-subbar-left:empty {
+	display: none;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-subbar .bc-seg,
+.curio-root.bc-mobile-mode .bc-diary-subbar .bc-seg {
+	width: 100%;
+	display: flex;
+	height: 30px;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-subbar button.bc-seg-item,
+.curio-root.bc-mobile-mode .bc-diary-subbar button.bc-seg-item {
+	flex: 1 1 0;
+	min-width: 0;
+	height: 28px;
+	min-height: 28px;
+	padding: 0 6px;
+	font-size: 11.5px;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-tools,
+.curio-root.bc-mobile-mode .bc-diary-tools {
+	flex: 1 1 100%;
+	width: 100%;
+	flex-wrap: nowrap;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+}
+
+/* 2. Fixed Mobile Heatmap Card (Single Header Row + Mono Stats + Scrollable Grid + 4x3 Chips) */
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-workspace .bc-diary-container > .bc-diary-hm-host.bc-fullbleed-band,
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-hm-host,
+.curio-root.bc-mobile-mode .bc-diary-hm-host {
+	width: auto;
+	max-width: none;
+	margin-inline: -14px;
+	padding: 12px 14px;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-workspace .bc-diary-container > .bc-diary-hm-host.bc-fullbleed-band.is-collapsed,
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-hm-host.is-collapsed,
+.curio-root.bc-mobile-mode .bc-diary-hm-host.is-collapsed {
+	padding: 10px 14px;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-workspace .bc-diary-hm-host > .bc-diary-hm-card,
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-hm-card,
+.curio-root.bc-mobile-mode .bc-diary-hm-card {
+	width: 100%;
+	max-width: 100%;
+	margin: 0;
+	padding: 12px;
+	border: 1px solid var(--bc-border);
+	border-radius: var(--bc-radius-md);
+	background: var(--bc-surface-elevated);
+	gap: 10px;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-workspace .bc-diary-hm-host > .bc-diary-hm-card.is-collapsed,
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-hm-card.is-collapsed,
+.curio-root.bc-mobile-mode .bc-diary-hm-card.is-collapsed {
+	padding: 10px 12px;
+	gap: 6px;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-hm-card::before,
+.curio-root.bc-mobile-mode .bc-diary-hm-card::before {
+	display: none;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-hm-head,
+.curio-root.bc-mobile-mode .bc-diary-hm-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	flex-wrap: nowrap;
+	width: 100%;
+	order: 1;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-hm-head-l,
+.curio-root.bc-mobile-mode .bc-diary-hm-head-l {
+	display: inline-flex;
+	align-items: center;
+	min-width: 0;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-hm-stepper,
+.curio-root.bc-mobile-mode .bc-diary-hm-stepper {
+	gap: 4px;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-hm-stepper button.bc-heat-yr-btn,
+.curio-root.bc-mobile-mode .bc-diary-hm-stepper button.bc-heat-yr-btn {
+	width: 28px;
+	height: 28px;
+	min-width: 28px;
+	min-height: 28px;
+	border: 1px solid var(--bc-border);
+	border-radius: var(--bc-radius-sm);
+	background: var(--bc-bg);
+	color: var(--bc-ink-muted);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-hm-stepper .bc-dropdown > button.bc-btn,
+.curio-root.bc-mobile-mode .bc-diary-hm-stepper .bc-dropdown > button.bc-btn {
+	height: 28px;
+	min-height: 28px;
+	padding: 0 9px;
+	border: 1px solid var(--bc-border-strong);
+	border-radius: var(--bc-radius-sm);
+	background: var(--bc-bg);
+	font-size: 12px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	color: var(--bc-ink);
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-hm-stat,
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-hm-mid,
+.curio-root.bc-mobile-mode .bc-diary-hm-stat,
+.curio-root.bc-mobile-mode .bc-diary-hm-mid {
+	display: none;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-hm-toggle-full,
+.curio-root.bc-mobile-mode .bc-diary-hm-toggle-full {
+	display: none;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-hm-toggle-short,
+.curio-root.bc-mobile-mode .bc-diary-hm-toggle-short {
+	display: inline;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] button.bc-diary-hm-toggle,
+.curio-root.bc-mobile-mode button.bc-diary-hm-toggle {
+	height: 28px;
+	min-height: 28px;
+	padding: 0 8px;
+	border-radius: var(--bc-radius-sm);
+	font-family: var(--bc-font-ui);
+	font-size: 12px;
+	font-weight: 500;
+	color: var(--bc-ink-muted);
+	flex-shrink: 0;
+	white-space: nowrap;
+	gap: 4px;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-hm-mob-stats,
+.curio-root.bc-mobile-mode .bc-diary-hm-mob-stats {
+	display: block;
+	order: 2;
+	font-size: 11.5px;
+	line-height: 1.35;
+	color: var(--bc-ink-muted);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-hm-card .bc-heat-wrap,
+.curio-root.bc-mobile-mode .bc-diary-hm-card .bc-heat-wrap {
+	order: 3;
+	overflow-x: auto;
+	-webkit-overflow-scrolling: touch;
+	padding-bottom: 4px;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-hm-card .bc-heat-inner,
+.curio-root.bc-mobile-mode .bc-diary-hm-card .bc-heat-inner {
+	min-width: 600px;
+	padding: 2px 2px 4px;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-hm-card .bc-heat-col,
+.curio-root.bc-mobile-mode .bc-diary-hm-card .bc-heat-col {
+	min-width: 10px;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-hm-card .bc-heat-cell,
+.curio-root.bc-mobile-mode .bc-diary-hm-card .bc-heat-cell {
+	border-radius: 2px;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-hm-card .bc-heat-footer,
+.curio-root.bc-mobile-mode .bc-diary-hm-card .bc-heat-footer {
+	order: 4;
+	height: auto;
+	padding-top: 0;
+	gap: 8px;
+	font-size: 10.5px;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-hm-hint-txt,
+.curio-root.bc-mobile-mode .bc-diary-hm-hint-txt {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-hm-legend,
+.curio-root.bc-mobile-mode .bc-diary-hm-legend {
+	flex-shrink: 0;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-hm-mo-strip,
+.curio-root.bc-mobile-mode .bc-diary-hm-mo-strip {
+	order: 5;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 6px;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-hm-mo-txt-full,
+.curio-root.bc-mobile-mode .bc-diary-hm-mo-txt-full {
+	display: none;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-hm-mo-txt-short,
+.curio-root.bc-mobile-mode .bc-diary-hm-mo-txt-short {
+	display: inline;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] button.bc-diary-hm-mo-pill,
+.curio-root.bc-mobile-mode button.bc-diary-hm-mo-pill {
+	height: 30px;
+	min-height: 30px;
+	padding: 0 6px;
+	border: 1px solid var(--bc-border);
+	border-radius: var(--bc-radius);
+	background: var(--bc-bg);
+	color: var(--bc-ink);
+	font-family: var(--bc-font-ui);
+	font-size: 11.5px;
+	font-weight: 500;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 5px;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] button.bc-diary-hm-mo-pill[data-empty="true"],
+.curio-root.bc-mobile-mode button.bc-diary-hm-mo-pill[data-empty="true"] {
+	color: var(--bc-ink-faint);
+	opacity: 0.62;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] button.bc-diary-hm-mo-pill[data-empty="false"] .bc-diary-hm-mo-dot,
+.curio-root.bc-mobile-mode button.bc-diary-hm-mo-pill[data-empty="false"] .bc-diary-hm-mo-dot {
+	display: inline-block;
+	width: 5px;
+	height: 5px;
+	border-radius: 999px;
+	background: var(--bc-accent);
+	flex-shrink: 0;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] button.bc-diary-hm-mo-pill[data-active="true"],
+.curio-root.bc-mobile-mode button.bc-diary-hm-mo-pill[data-active="true"] {
+	background: var(--bc-accent);
+	border-color: var(--bc-accent);
+	color: var(--bc-accent-fg);
+	font-weight: 600;
+	opacity: 1;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] button.bc-diary-hm-mo-pill[data-active="true"] .bc-diary-hm-mo-dot,
+.curio-root.bc-mobile-mode button.bc-diary-hm-mo-pill[data-active="true"] .bc-diary-hm-mo-dot {
+	background: var(--bc-accent-fg);
+}
+
+/* 3. Letterboxd-Style Mobile Diary Ledger (Full-Width Month Strips + Compact Rows) */
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-workspace .bc-diary-bands > .bc-diary-band.bc-fullbleed-band,
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-band,
+.curio-root.bc-mobile-mode .bc-diary-band {
+	width: auto;
+	max-width: none;
+	margin-inline: -14px;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-workspace .bc-diary-bands > .bc-diary-band.bc-fullbleed-band:has(.bc-diary-mob-ledger),
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-band:has(.bc-diary-mob-ledger),
+.curio-root.bc-mobile-mode .bc-diary-band:has(.bc-diary-mob-ledger) {
+	width: auto;
+	max-width: none;
+	margin-inline: -14px;
+	padding: 0 0 16px;
+	overflow-x: hidden;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-band:has(.bc-diary-mob-ledger) .bc-otd-ledger-head,
+.curio-root.bc-mobile-mode .bc-diary-band:has(.bc-diary-mob-ledger) .bc-otd-ledger-head {
+	padding: 10px 14px 8px;
+	box-sizing: border-box;
+	min-width: 0;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-otd-head-left,
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-otd-head-right,
+.curio-root.bc-mobile-mode .bc-otd-head-left,
+.curio-root.bc-mobile-mode .bc-otd-head-right {
+	min-width: 0;
+	overflow: hidden;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-otd-field,
+.curio-root.bc-mobile-mode .bc-otd-field {
+	max-width: 116px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-band:has(.bc-diary-mob-ledger) > .bc-pagination-bar,
+.curio-root.bc-mobile-mode .bc-diary-band:has(.bc-diary-mob-ledger) > .bc-pagination-bar {
+	padding-inline: 14px;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-band:has(.bc-diary-mob-ledger) .bc-load-sentinel,
+.curio-root.bc-mobile-mode .bc-diary-band:has(.bc-diary-mob-ledger) .bc-load-sentinel {
+	margin: 10px 14px 0;
+	width: calc(100% - 28px);
+	box-sizing: border-box;
+}
+
+.bc-diary-mob-ledger {
+	width: 100%;
+	max-width: 100%;
+	margin: 0;
+	overflow-x: hidden;
+	box-sizing: border-box;
+}
+
+.bc-diary-mob-month {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 7px 14px;
+	min-width: 0;
+	box-sizing: border-box;
+	background: var(--bc-surface-subtle);
+	border-top: 1px solid var(--bc-border);
+	border-bottom: 1px solid var(--bc-border);
+}
+
+.curio-root.curio-root button.bc-diary-mob-month-btn {
+	font-family: var(--bc-font-mono);
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--bc-ink-muted);
+	cursor: pointer;
+	padding: 2px 0;
+	text-align: left;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.curio-root.curio-root button.bc-diary-mob-month-btn[data-active="true"] {
+	color: var(--bc-accent);
+}
+
+.bc-diary-mob-month-cnt {
+	font-size: 11px;
+	color: var(--bc-ink-faint);
+	font-variant-numeric: tabular-nums;
+	flex-shrink: 0;
+}
+
+.bc-diary-mob-row {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 10px 14px;
+	min-height: 72px;
+	width: 100%;
+	max-width: 100%;
+	min-width: 0;
+	box-sizing: border-box;
+	overflow: hidden;
+	background: var(--bc-surface-elevated);
+	border-bottom: 1px solid var(--bc-border);
+	cursor: pointer;
+	transition: background-color 0.12s ease;
+}
+
+.bc-diary-mob-row:hover,
+.bc-diary-mob-row:active {
+	background: var(--bc-surface-hover);
+}
+
+.bc-diary-mob-day {
+	width: 38px;
+	height: 38px;
+	flex: 0 0 38px;
+	border-radius: 8px;
+	border: 1px solid var(--bc-border);
+	background: var(--bc-bg);
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 1px;
+}
+
+.bc-diary-mob-day-num {
+	font-family: var(--bc-font-mono);
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 1;
+	font-variant-numeric: tabular-nums;
+	color: var(--bc-ink);
+}
+
+.bc-diary-mob-day.is-stacked .bc-diary-mob-day-num {
+	font-size: 12.5px;
+}
+
+.bc-diary-mob-day-mo {
+	font-family: var(--bc-font-mono);
+	font-size: 8.5px;
+	font-weight: 600;
+	line-height: 1;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--bc-ink-faint);
+}
+
+.bc-diary-mob-poster {
+	width: 36px;
+	height: 52px;
+	flex: 0 0 36px;
+	border-radius: 5px;
+	overflow: hidden;
+	border: 1px solid var(--bc-border);
+	background: var(--bc-surface-subtle);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.bc-diary-mob-poster-img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	display: block;
+}
+
+.bc-diary-mob-poster-mono {
+	font-family: var(--bc-font-display);
+	font-size: 14px;
+	font-weight: 600;
+	color: var(--bc-ink-faint);
+}
+
+.bc-diary-mob-body {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	display: flex;
+	flex-direction: column;
+	gap: 5px;
+}
+
+.bc-diary-mob-line1 {
+	display: flex;
+	align-items: baseline;
+	gap: 6px;
+	min-width: 0;
+	overflow: hidden;
+}
+
+.bc-diary-mob-title {
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 1.25;
+	color: var(--bc-ink);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	min-width: 0;
+	flex: 0 1 auto;
+}
+
+.bc-diary-mob-year {
+	font-size: 11.5px;
+	color: var(--bc-ink-faint);
+	font-variant-numeric: tabular-nums;
+	flex-shrink: 0;
+}
+
+.bc-diary-mob-line2 {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px;
+	min-width: 0;
+	max-width: 100%;
+	overflow: hidden;
+}
+
+.bc-diary-mob-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	padding: 2px 6px;
+	border-radius: 4px;
+	background: var(--bc-surface-subtle);
+	border: 1px solid var(--bc-border);
+	color: var(--bc-ink-muted);
+	font-size: 11px;
+	line-height: 1.2;
+	min-width: 0;
+	max-width: min(118px, 100%);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.bc-diary-mob-pill.is-accent {
+	background: var(--bc-accent-soft);
+	border-color: color-mix(in srgb, var(--bc-accent) 28%, transparent);
+	color: var(--bc-accent);
+	font-weight: 500;
 }

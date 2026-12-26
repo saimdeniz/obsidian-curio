@@ -5,8 +5,9 @@ import { QueryEngine, cloneFilterGroup, getRecordSearchHaystack } from '../core/
 import { uid } from '../core/utils';
 import { createDefaultBaseView } from '../settings/SettingsRenderer';
 import {
-	attachBatchLoader,
+	createCompactUtilSearch,
 	createIcon,
+	hasOpenPopovers,
 	renderPaginationBar,
 	setButtonContent,
 	setLucideIcon,
@@ -17,11 +18,12 @@ import { formatLocaleNumber, t, type I18nKey } from '../i18n';
 import {
 	isWritableField,
 	renderCardsGrid,
-	renderRuledTable,
+	type RecordsSelectionContext,
 } from './records/RecordsRenderer';
+import { BulkActionBar } from './records/BulkActionBar';
 import { renderShelfView } from './records/ShelfRenderer';
 import { renderVirtualRecordsView, type VirtualRecordsController } from './records/VirtualRecordsRenderer';
-import { renderVirtualTableView } from './records/VirtualTableRenderer';
+import { renderVirtualTableView, type VirtualTableController } from './records/VirtualTableRenderer';
 import { applyRecordsCardVars, renderViewSwitcherButton } from './records/RecordsViewConfig';
 import {
 	renderFilterPopoverButton,
@@ -66,17 +68,24 @@ export class RecordsPane {
 	private allowGroupDuringDrill = false;
 	private collapsedGroups = new Set<string>();
 	private observers: { disconnect(): void }[] = [];
-	private searchRaf: number | null = null;
+	private cancelSearch: (() => void) | null = null;
 	private liveRelayoutRaf: number | null = null;
 	private virtualController: VirtualRecordsController | null = null;
+	private tableController: VirtualTableController | null = null;
+	private bulkBar: BulkActionBar | null = null;
+	private docKeydownCleanup: (() => void) | null = null;
 	private rafWin: Window | null = null;
 	private resultsHostEl: HTMLElement | null = null;
 	private currentPage = 1;
 	private lastSpaceId = '';
+	private lastActiveViewId = '';
 	private lastPageScopeKey = '';
 	private pickPool: { space: SpaceConfig; items: VaultRecord[] } | null = null;
 	private activeSelectionInfo: { spaceId: string; label: string; isFiltered: boolean } | null = null;
 	private lastPickedPath: string | null = null;
+	private selectedPaths = new Set<string>();
+	private lastClickedPath: string | null = null;
+	private currentVisibleItems: VaultRecord[] = [];
 
 	constructor(private cb: RecordsPaneCallbacks) {}
 
@@ -86,15 +95,21 @@ export class RecordsPane {
 
 	public destroy(): void {
 		this.clearObservers();
-		if (this.searchRaf !== null) {
-			(this.rafWin ?? window).cancelAnimationFrame(this.searchRaf);
-			this.searchRaf = null;
-		}
+		this.docKeydownCleanup?.();
+		this.docKeydownCleanup = null;
+		this.bulkBar?.destroy();
+		this.bulkBar = null;
+		this.cancelSearch?.();
+		this.cancelSearch = null;
 		if (this.liveRelayoutRaf !== null) {
 			(this.rafWin ?? window).cancelAnimationFrame(this.liveRelayoutRaf);
 			this.liveRelayoutRaf = null;
 		}
 		this.virtualController = null;
+		this.tableController = null;
+		this.selectedPaths.clear();
+		this.lastClickedPath = null;
+		this.currentVisibleItems = [];
 		this.rafWin = null;
 		this.resultsHostEl = null;
 	}
@@ -103,6 +118,7 @@ export class RecordsPane {
 		for (const obs of this.observers) obs.disconnect();
 		this.observers = [];
 		this.virtualController = null;
+		this.tableController = null;
 	}
 
 	/** Serendipity: opens the Filtered Random Picker modal for the currently filtered/searched Library pool. */
@@ -190,6 +206,8 @@ export class RecordsPane {
 			this.lastSpaceId = space.id;
 			this.searchQuery = '';
 			this.currentPage = 1;
+			this.selectedPaths.clear();
+			this.lastClickedPath = null;
 		}
 
 		if (!space.baseViews.length) {
@@ -197,6 +215,11 @@ export class RecordsPane {
 		}
 		const activeView = space.baseViews.find(v => v.id === space.activeBaseViewId) ?? space.baseViews[0];
 		space.activeBaseViewId = activeView.id;
+		if (this.lastActiveViewId !== activeView.id) {
+			this.lastActiveViewId = activeView.id;
+			this.selectedPaths.clear();
+			this.lastClickedPath = null;
+		}
 
 		const schema = spaceIndex.getSchema(space);
 		const schemaTypes = new Map<string, PropertyType>(schema.map(p => [p.key, p.type]));
@@ -286,13 +309,18 @@ export class RecordsPane {
 		updateActiveSelectionInfo(sorted);
 
 		this.clearObservers();
-		if (this.searchRaf !== null) { (this.rafWin ?? window).cancelAnimationFrame(this.searchRaf); this.searchRaf = null; }
+		this.docKeydownCleanup?.();
+		this.docKeydownCleanup = null;
+		this.bulkBar?.destroy();
+		this.bulkBar = null;
+		this.cancelSearch?.();
+		this.cancelSearch = null;
 		this.rafWin = container.ownerDocument.defaultView ?? window;
 
 		// ── Unified Editorial Hero Band: Compact Metrics + Live Inline Search (Option B) ──
-		let heroSearchIn!: HTMLInputElement;
 		let filteredMetricCell: HTMLElement | null = null;
 		let filteredMetricValEl: HTMLElement | null = null;
+		let runSearchHandler: (() => void) | null = null;
 		renderPageHeroBand({
 			parent: container,
 			title: t('nav_records'),
@@ -308,11 +336,20 @@ export class RecordsPane {
 				filteredMetricCell.createDiv({ text: t('base_filtered_lbl'), cls: 'bc-page-band-mlbl bc-mono' });
 				filteredMetricCell.classList.toggle('bc-hidden', sorted.length === allRecords.length);
 
-				heroSearchIn = r.createEl('input', {
-					type: 'text',
-					cls: 'bc-input bc-u-toolbar-search',
+				createCompactUtilSearch({
+					parent: r,
+					cls: 'bc-mobile-search-slot',
 					placeholder: t('base_search'),
 					value: this.searchQuery,
+					debounceMs: 0,
+					onInput: (val) => {
+						this.searchQuery = val;
+						this.currentPage = 1;
+						runSearchHandler?.();
+					},
+					registerCleanup: (fn) => {
+						this.cancelSearch = fn;
+					},
 				});
 			},
 		});
@@ -442,6 +479,107 @@ export class RecordsPane {
 		this.resultsHostEl = resultsHost;
 		applyLiveCardVars(activeView.cardSize, activeView.aspectRatio, activeView.imageFit || 'cover');
 
+		const syncSelectionDom = () => {
+			resultsHost.dataset.selecting = String(this.selectedPaths.size > 0);
+			if (this.tableController) {
+				this.tableController.syncSelection();
+			} else {
+				const cards = resultsHost.querySelectorAll<HTMLElement>('.bc-card[data-file-path]');
+				for (let i = 0; i < cards.length; i++) {
+					const card = cards[i];
+					const isSel = this.selectedPaths.has(card.dataset.filePath ?? '');
+					card.dataset.selected = String(isSel);
+					const dot = card.querySelector<HTMLButtonElement>('.bc-card-sel-dot');
+					if (dot) {
+						dot.dataset.selected = String(isSel);
+						dot.setAttribute('aria-pressed', String(isSel));
+					}
+				}
+			}
+			this.bulkBar?.sync();
+		};
+
+		const clearSelection = () => {
+			if (this.selectedPaths.size === 0) return;
+			this.selectedPaths.clear();
+			this.lastClickedPath = null;
+			syncSelectionDom();
+		};
+
+		const selectionCtx: RecordsSelectionContext = {
+			selectedPaths: this.selectedPaths,
+			onTogglePath: (filePath, opts) => {
+				if (opts.shiftKey && this.lastClickedPath) {
+					const itemsRef = this.currentVisibleItems;
+					let a = -1;
+					let b = -1;
+					for (let i = 0; i < itemsRef.length; i++) {
+						if (itemsRef[i].filePath === this.lastClickedPath) a = i;
+						if (itemsRef[i].filePath === filePath) b = i;
+						if (a !== -1 && b !== -1) break;
+					}
+					if (a !== -1 && b !== -1) {
+						const lo = Math.min(a, b);
+						const hi = Math.max(a, b);
+						for (let i = lo; i <= hi; i++) {
+							this.selectedPaths.add(itemsRef[i].filePath);
+						}
+						this.lastClickedPath = filePath;
+						syncSelectionDom();
+						return;
+					}
+				}
+				if (this.selectedPaths.has(filePath)) {
+					this.selectedPaths.delete(filePath);
+				} else {
+					this.selectedPaths.add(filePath);
+				}
+				this.lastClickedPath = filePath;
+				if (this.selectedPaths.size === 0) this.lastClickedPath = null;
+				syncSelectionDom();
+			},
+			onToggleMany: (filePaths, select) => {
+				for (let i = 0; i < filePaths.length; i++) {
+					if (select) this.selectedPaths.add(filePaths[i]);
+					else this.selectedPaths.delete(filePaths[i]);
+				}
+				if (this.selectedPaths.size === 0) this.lastClickedPath = null;
+				syncSelectionDom();
+			},
+		};
+
+		this.bulkBar = new BulkActionBar({
+			parent: container,
+			space,
+			spaceIndex,
+			getItems: () => this.currentVisibleItems,
+			getAllRecords: () => allRecords,
+			selectedPaths: this.selectedPaths,
+			onSelectAll: () => {
+				for (let i = 0; i < this.currentVisibleItems.length; i++) {
+					this.selectedPaths.add(this.currentVisibleItems[i].filePath);
+				}
+				syncSelectionDom();
+			},
+			onClearSelection: clearSelection,
+			onSave: this.cb.onSave,
+			onAfterBatchApplied: rerender,
+		});
+
+		const ownerDoc = container.ownerDocument;
+		const onKeydown = (e: KeyboardEvent) => {
+			if (e.key !== 'Escape' || this.selectedPaths.size === 0) return;
+			if (!container.isConnected || container.offsetParent === null) return;
+			if (hasOpenPopovers(this.cb.studioRoot)) return;
+			const target = e.target as HTMLElement | null;
+			if (target && (target.matches('input, textarea, select') || target.isContentEditable)) return;
+			e.preventDefault();
+			e.stopPropagation();
+			clearSelection();
+		};
+		ownerDoc.addEventListener('keydown', onKeydown);
+		this.docKeydownCleanup = () => ownerDoc.removeEventListener('keydown', onKeydown);
+
 		const handleInlineEdit = async (item: VaultRecord, field: string, nextValue: unknown): Promise<void> => {
 			if (!isWritableField(field)) return;
 			const key = field.trim();
@@ -460,6 +598,18 @@ export class RecordsPane {
 		const renderResults = (items: VaultRecord[], grouped: { key: string; records: VaultRecord[] }[]) => {
 			this.clearObservers();
 			resultsHost.empty();
+			this.currentVisibleItems = items;
+			if (this.selectedPaths.size > 0) {
+				const visibleSet = new Set<string>();
+				for (let i = 0; i < items.length; i++) visibleSet.add(items[i].filePath);
+				for (const fp of Array.from(this.selectedPaths)) {
+					if (!visibleSet.has(fp)) this.selectedPaths.delete(fp);
+				}
+				if (this.lastClickedPath && !visibleSet.has(this.lastClickedPath)) {
+					this.lastClickedPath = null;
+				}
+			}
+			resultsHost.dataset.selecting = String(this.selectedPaths.size > 0);
 			countEl.setText(t('results_count', { count: items.length }));
 			if (filteredMetricCell && filteredMetricValEl) {
 				const showFiltered = items.length !== allRecords.length;
@@ -468,6 +618,7 @@ export class RecordsPane {
 			}
 
 			if (!items.length) {
+				this.bulkBar?.sync();
 				const emptyBox = resultsHost.createDiv('bc-empty-state');
 				emptyBox.createDiv({ text: t('empty_records'), cls: 'bc-empty-desc' });
 				const hasSearch = this.searchQuery.trim().length > 0;
@@ -522,7 +673,7 @@ export class RecordsPane {
 
 			// Unified Bases-Style Virtual Table View (flat, grouped, and paginated — single sticky header & aligned grid!)
 			if (activeView.layout === 'table') {
-				renderVirtualTableView({
+				this.tableController = renderVirtualTableView({
 					parent: resultsHost,
 					space,
 					view: activeView,
@@ -536,6 +687,7 @@ export class RecordsPane {
 					onOpenInspector: this.cb.onOpenInspector,
 					registerObserver,
 					onInlineEdit: handleInlineEdit,
+					selection: selectionCtx,
 					onUpdateSummary: (prop: string, type: TableSummaryType | 'none') => {
 						if (!activeView.summaries) activeView.summaries = {};
 						activeView.summaries[prop] = type;
@@ -573,6 +725,7 @@ export class RecordsPane {
 						},
 					});
 				}
+				this.bulkBar?.sync();
 				return;
 			}
 
@@ -589,7 +742,9 @@ export class RecordsPane {
 					spaceIndex,
 					onOpenInspector: this.cb.onOpenInspector,
 					registerObserver,
+					selection: activeView.layout === 'cards' ? selectionCtx : undefined,
 				});
+				this.bulkBar?.sync();
 				return;
 			}
 
@@ -604,18 +759,7 @@ export class RecordsPane {
 
 				const renderGroupBody = () => {
 					bodyHost.empty();
-					if (activeView.layout === 'cards') {
-						renderCardsGrid({
-							parent: bodyHost,
-							space,
-							view: activeView,
-							items: grp.records,
-							allSorted: items,
-							spaceIndex,
-							onOpenInspector: this.cb.onOpenInspector,
-							registerObserver,
-						});
-					} else if (activeView.layout === 'shelf') {
+					if (activeView.layout === 'shelf') {
 						renderShelfView({
 							parent: bodyHost,
 							space,
@@ -627,37 +771,16 @@ export class RecordsPane {
 							registerObserver,
 						});
 					} else {
-						renderRuledTable({
+						renderCardsGrid({
 							parent: bodyHost,
 							space,
 							view: activeView,
 							items: grp.records,
 							allSorted: items,
-							schema,
-							baseRecords: allRecords,
+							spaceIndex,
 							onOpenInspector: this.cb.onOpenInspector,
 							registerObserver,
-							onInlineEdit: handleInlineEdit,
-							schemaTypes,
-							onUpdateSummary: (prop: string, type: TableSummaryType | 'none') => {
-								if (!activeView.summaries) activeView.summaries = {};
-								activeView.summaries[prop] = type;
-								void saveAndRerender();
-							},
-							onToggleColumnSort: (prop: string) => {
-								const primary = activeView.sorts[0];
-								if (primary && primary.property === prop) {
-									if (primary.direction === 'asc') {
-										primary.direction = 'desc';
-									} else {
-										activeView.sorts.shift();
-									}
-								} else {
-									activeView.sorts = [{ id: uid('s'), property: prop, direction: 'asc' }];
-								}
-								this.currentPage = 1;
-								void saveAndRerender();
-							},
+							selection: selectionCtx,
 						});
 					}
 				};
@@ -704,23 +827,8 @@ export class RecordsPane {
 				}
 			};
 
-			if (isGrouped && !isPaginated && displayGroups.length > 8) {
-				attachBatchLoader({
-					parent: listWrap,
-					total: displayGroups.length,
-					batchSize: 8,
-					rootMargin: '680px',
-					registerObserver,
-					onRenderBatch: (start, end) => {
-						for (let i = start; i < end; i++) {
-							mountGroupSection(displayGroups[i]);
-						}
-					},
-				});
-			} else {
-				for (const grp of displayGroups) {
-					mountGroupSection(grp);
-				}
+			for (const grp of displayGroups) {
+				mountGroupSection(grp);
 			}
 
 			if (isPaginated) {
@@ -737,35 +845,16 @@ export class RecordsPane {
 					},
 				});
 			}
+			this.bulkBar?.sync();
 		};
 
-		const runSearch = () => {
+		runSearchHandler = () => {
 			const nextSorted = applySearch(this.searchQuery);
 			const nextGroups = QueryEngine.groupRecords(nextSorted, effectiveGroupBy, t('base_empty_group'), space.formulas);
 			this.pickPool = { space, items: nextSorted };
 			updateActiveSelectionInfo(nextSorted);
 			renderResults(nextSorted, nextGroups);
 		};
-
-		heroSearchIn.addEventListener('input', () => {
-			this.searchQuery = heroSearchIn.value;
-			this.currentPage = 1;
-			const win = this.rafWin ?? window;
-			if (this.searchRaf !== null) win.cancelAnimationFrame(this.searchRaf);
-			this.searchRaf = win.requestAnimationFrame(() => {
-				this.searchRaf = null;
-				runSearch();
-			});
-		});
-		heroSearchIn.addEventListener('keydown', (e) => {
-			if (e.key !== 'Escape' || heroSearchIn.value.length === 0) return;
-			e.preventDefault();
-			e.stopPropagation();
-			heroSearchIn.value = '';
-			this.searchQuery = '';
-			this.currentPage = 1;
-			runSearch();
-		});
 
 		renderResults(sorted, groups);
 	}

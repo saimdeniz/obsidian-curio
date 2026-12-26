@@ -78,13 +78,14 @@ export function renderDiaryHeatmapBar(params: DiaryHeatmapBarParams): void {
 		prevMs = ms;
 	}
 
-	const box = host.createDiv('bc-diary-hm-card bc-fullbleed-band');
+	const box = host.createDiv(`bc-diary-hm-card${collapsed ? ' is-collapsed' : ''}`);
 
-	// ── Single Clean Header Row: Left (< 2026 ⌄ > · N entries) | Center (Active Month) | Right (Hide heatmap ▴) ──
+	// ── Single Clean Header Row: Left (< 2026 ⌄ > · N entries) | Center (Active Month/Year) | Right (Hide/Show heatmap) ──
 	const head = box.createDiv('bc-diary-hm-head');
 
 	const headL = head.createDiv('bc-diary-hm-head-l');
-	const prevBtn = headL.createEl('button', {
+	const stepper = headL.createDiv('bc-diary-hm-stepper');
+	const prevBtn = stepper.createEl('button', {
 		type: 'button',
 		cls: 'bc-heat-yr-btn',
 		attr: { 'aria-label': t('cmd_period_prev') },
@@ -96,14 +97,14 @@ export function renderDiaryHeatmapBar(params: DiaryHeatmapBarParams): void {
 	};
 
 	createEditorialDropdown({
-		parent: headL,
+		parent: stepper,
 		mono: true,
 		value: String(activeYear),
 		options: years.map(y => ({ value: String(y), label: String(y), meta: String(countByYear.get(y) ?? 0) })),
 		onChange: (val) => onSelectYear(Number(val)),
 	});
 
-	const nextBtn = headL.createEl('button', {
+	const nextBtn = stepper.createEl('button', {
 		type: 'button',
 		cls: 'bc-heat-yr-btn',
 		attr: { 'aria-label': t('cmd_period_next') },
@@ -114,32 +115,57 @@ export function renderDiaryHeatmapBar(params: DiaryHeatmapBarParams): void {
 		if (yrIdx > 0) onSelectYear(years[yrIdx - 1]);
 	};
 
+	const yrEntryWord = yrTotal === 1 ? t('home_ytd_entry_one') : t('home_ytd_entry_many');
+	const activeDaysLbl = `${yearDays.length} ${t('streak_active_days').toLowerCase()}`;
+	const desktopStatText = collapsed
+		? `· ${formatLocaleNumber(yrTotal)} ${yrEntryWord} · ${activeDaysLbl}`
+		: `${formatLocaleNumber(yrTotal)} ${yrEntryWord} · ${yearDays.length}d`;
 	headL.createSpan({
-		text: `${formatLocaleNumber(yrTotal)} ${t('home_ytd_entry_many')} · ${yearDays.length}d`,
+		text: desktopStatText,
 		cls: 'bc-mono bc-diary-hm-stat',
 	});
 
-	// Center readout (Selected Month or All Year)
-	const headMid = head.createDiv('bc-diary-hm-mid');
-	if (selectedYear === activeYear && selectedMonth !== null) {
-		headMid.createDiv({ text: monthsFull[selectedMonth - 1], cls: 'bc-diary-hm-mid-title' });
-		headMid.createDiv({
-			text: `${formatLocaleNumber(monthTotals[selectedMonth - 1])} ${t('home_ytd_entry_many')}`,
-			cls: 'bc-mono bc-diary-hm-mid-sub',
-		});
-	} else {
-		headMid.createDiv({ text: String(activeYear), cls: 'bc-diary-hm-mid-title' });
-		headMid.createDiv({
-			text: `${yearDays.length} ${t('streak_active_days').toLowerCase()} · ${longestStreak}d ${t('streak_longest').toLowerCase()}`,
-			cls: 'bc-mono bc-diary-hm-mid-sub',
-		});
+	// Center readout (Selected Month or All Year — expanded desktop only; mobile hides it, collapsed stays single-line)
+	if (!collapsed) {
+		const headMid = head.createDiv('bc-diary-hm-mid');
+		if (selectedYear === activeYear && selectedMonth !== null) {
+			const moCount = monthTotals[selectedMonth - 1];
+			const moEntryWord = moCount === 1 ? t('home_ytd_entry_one') : t('home_ytd_entry_many');
+			headMid.createDiv({ text: monthsFull[selectedMonth - 1], cls: 'bc-diary-hm-mid-title' });
+			headMid.createDiv({
+				text: `${formatLocaleNumber(moCount)} ${moEntryWord}`,
+				cls: 'bc-mono bc-diary-hm-mid-sub',
+			});
+		} else {
+			headMid.createDiv({ text: String(activeYear), cls: 'bc-diary-hm-mid-title' });
+			headMid.createDiv({
+				text: `${activeDaysLbl} · ${longestStreak}d ${t('streak_longest').toLowerCase()}`,
+				cls: 'bc-mono bc-diary-hm-mid-sub',
+			});
+		}
 	}
 
-	// Right Collapse/Expand Button
-	const toggleBtn = head.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-mono bc-diary-hm-toggle' });
-	toggleBtn.createSpan({ text: collapsed ? t('diary_hm_show') : t('diary_hm_hide') });
+	// Right Collapse/Expand Button (full text on desktop, compact Hide/Show on mobile)
+	const toggleLabelFull = collapsed ? t('diary_hm_show') : t('diary_hm_hide');
+	const toggleLabelShort = collapsed ? t('cal_vis_show') : t('cal_vis_hide');
+	const toggleBtn = head.createEl('button', {
+		type: 'button',
+		cls: 'bc-btn bc-btn-ghost bc-mono bc-diary-hm-toggle',
+		attr: {
+			'aria-label': toggleLabelFull,
+			'aria-expanded': String(!collapsed),
+		},
+	});
+	toggleBtn.createSpan({ text: toggleLabelFull, cls: 'bc-diary-hm-toggle-full' });
+	toggleBtn.createSpan({ text: toggleLabelShort, cls: 'bc-diary-hm-toggle-short' });
 	createIcon(toggleBtn, collapsed ? 'chevron-down' : 'chevron-up', 12);
 	toggleBtn.onclick = onToggleCollapsed;
+
+	// Mobile single-line mono stats summary directly below the header row (hidden on desktop)
+	const mobStatsText = (selectedYear === activeYear && selectedMonth !== null)
+		? `${monthsFull[selectedMonth - 1]} ${activeYear} · ${formatLocaleNumber(monthTotals[selectedMonth - 1])} ${monthTotals[selectedMonth - 1] === 1 ? t('home_ytd_entry_one') : t('home_ytd_entry_many')}`
+		: `${formatLocaleNumber(yrTotal)} ${yrEntryWord} · ${t('heat_active_days', { days: yearDays.length, streak: longestStreak })}`;
+	box.createDiv({ text: mobStatsText, cls: 'bc-mono bc-diary-hm-mob-stats' });
 
 	if (collapsed) return;
 
@@ -171,7 +197,7 @@ export function renderDiaryHeatmapBar(params: DiaryHeatmapBarParams): void {
 			} else {
 				const val = countByDay.get(iso) ?? 0;
 				const lvl = heatmapLevelFor(val, Math.max(1, maxDay));
-				cell.style.setProperty('background', `var(--bc-heat-${lvl})`);
+				cell.dataset.lvl = String(lvl);
 				const clickMo = cur.getUTCMonth() + 1;
 				if (val > 0) {
 					cell.onclick = () => onSelectMonth(activeYear, clickMo);
@@ -188,7 +214,7 @@ export function renderDiaryHeatmapBar(params: DiaryHeatmapBarParams): void {
 		}
 	}
 
-	// ── WeTrakr Bottom Month Quick-Jump Pill Strip (`Jan 26 … Dec 26`) ──
+	// ── WeTrakr Bottom Month Quick-Jump Pill Strip (`Jan 26 … Dec 26` on desktop, 4x3 chips on mobile) ──
 	const yrShort = String(activeYear).slice(-2);
 	const moStrip = box.createDiv('bc-diary-hm-mo-strip bc-mono');
 	for (let m = 0; m < 12; m++) {
@@ -196,9 +222,11 @@ export function renderDiaryHeatmapBar(params: DiaryHeatmapBarParams): void {
 		const mBtn = moStrip.createEl('button', {
 			type: 'button',
 			cls: 'bc-diary-hm-mo-pill',
-			text: `${monthsShort[m]} ${yrShort}`,
 			attr: { title: `${monthsFull[m]} ${activeYear}: ${cnt}` },
 		});
+		mBtn.createSpan({ text: `${monthsShort[m]} ${yrShort}`, cls: 'bc-diary-hm-mo-txt-full' });
+		mBtn.createSpan({ text: monthsShort[m], cls: 'bc-diary-hm-mo-txt-short' });
+		mBtn.createSpan({ cls: 'bc-diary-hm-mo-dot', attr: { 'aria-hidden': 'true' } });
 		mBtn.dataset.active = String(selectedYear === activeYear && selectedMonth === m + 1);
 		mBtn.dataset.empty = String(cnt === 0);
 		mBtn.onclick = () => onSelectMonth(activeYear, m + 1);
@@ -206,12 +234,12 @@ export function renderDiaryHeatmapBar(params: DiaryHeatmapBarParams): void {
 
 	// ── Shared Curio Stats Legend Footer ──
 	const foot = box.createDiv('bc-heat-footer');
-	foot.createSpan({ text: t('diary_hm_hint') });
-	const legend = foot.createDiv('bc-u-flex-row-tight');
+	foot.createSpan({ text: t('diary_hm_hint'), cls: 'bc-diary-hm-hint-txt' });
+	const legend = foot.createDiv('bc-u-flex-row-tight bc-diary-hm-legend');
 	legend.createSpan({ text: t('heat_less') });
 	for (let lvl = 0; lvl <= 4; lvl++) {
 		const sw = legend.createSpan('bc-diary-hm-leg-sq');
-		sw.style.setProperty('background', `var(--bc-heat-${lvl})`);
+		sw.dataset.lvl = String(lvl);
 	}
 	legend.createSpan({ text: t('heat_more') });
 }

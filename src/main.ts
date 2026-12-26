@@ -5,6 +5,7 @@ import { SpaceIndex } from './core/SpaceIndex';
 import { resolveThemeMode } from './core/ColorEngine';
 import { curioExtensions, type CurioExtensionAPI } from './core/ExtensionRegistry';
 import { renderSharedCollectionView } from './views/records/CollectionViewHost';
+import { renderCoverStudioOverlays } from './ui/CoverStudioRenderer';
 import { setLocale, t } from './i18n';
 import { CurioStudioView, VIEW_TYPE_CURIO } from './views/CurioStudioView';
 import { STATS_OVERVIEW_TAB_ID } from './views/dashboard/CrossSpaceOverview';
@@ -25,6 +26,9 @@ export default class CurioPlugin extends Plugin {
 		setLocale(this.settings.locale);
 
 		curioExtensions.configureHost({
+			app: this.app,
+			spaceIndex: this.spaceIndex,
+			getMediaFolder: () => this.settings.profile?.mediaFolder,
 			getTheme: () => ({
 				mode: resolveThemeMode(this.settings.themeMode),
 				accentHex: this.settings.accentHex,
@@ -49,6 +53,7 @@ export default class CurioPlugin extends Plugin {
 				mode: this.settings.listNavigationMode ?? 'scroll',
 				pageSize: Math.max(12, this.settings.listPageSize ?? 48),
 			}),
+			renderCoverStudioOverlays: (mediaEl, rec, space) => renderCoverStudioOverlays(mediaEl, rec, space, this.spaceIndex),
 		});
 
 		// Invalidate SpaceIndex records (preserving hot cover imageSrcCache) only when addon virtual fields or data change
@@ -87,6 +92,24 @@ export default class CurioPlugin extends Plugin {
 						void this.openStudioRecord(space, records, filePath);
 					},
 				).open();
+			},
+		});
+
+		this.addCommand({
+			id: 'quick-search',
+			name: t('cmd_quick_search'),
+			callback: async () => {
+				const existing = this.getActiveCurioLeaf();
+				if (existing?.view instanceof CurioStudioView) {
+					this.app.workspace.setActiveLeaf(existing, { focus: true });
+					existing.view.openQuickSearch();
+					return;
+				}
+				await this.openStudio();
+				const leaf = this.getActiveCurioLeaf();
+				if (leaf?.view instanceof CurioStudioView) {
+					leaf.view.openQuickSearch();
+				}
 			},
 		});
 

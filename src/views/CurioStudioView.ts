@@ -5,18 +5,21 @@ import { DEFAULT_AMBIENT } from '../types';
 import { applyStudioTheme } from '../core/ColorEngine';
 import { AmbientEngine } from '../core/AmbientEngine';
 import { curioExtensions, type CurioActiveSelection } from '../core/ExtensionRegistry';
+import { isObsidianMobile, resolveEffectiveUiMode, type ResolvedUiMode } from '../core/UiMode';
 import { isEditableFocused } from '../core/utils';
 import { closeAllPopovers, hasOpenPopovers, onPopoversDrained } from '../ui/primitives';
 import { CurioQuickSwitcherModal } from '../ui/QuickSwitcherModal';
 import { SideInspector } from '../ui/SideInspector';
 import type { SettingsTabId } from '../settings/SettingsRenderer';
 import { cleanupStudioTopBar, jumpStatsToToday, renderStudioTopBar, stepStatsPeriod } from './StudioTopBar';
+import { MobileNavDrawer } from './MobileNavDrawer';
 import { cleanupActivityObservers } from '../widgets/ActivityWidget';
 import { HomeDashboardPane } from './HomeDashboardPane';
 import { DashboardPane } from './DashboardPane';
 import { STATS_OVERVIEW_TAB_ID } from './dashboard/CrossSpaceOverview';
 import { ProfilePane } from './ProfilePane';
 import { PersistentArchiveBanner } from './home/ArchiveBanner';
+import { AndroidBackBridge } from './studio/AndroidBackBridge';
 import { computePaneCacheKey, PaneSlotRegistry } from './studio/PaneSlotRegistry';
 import { computeStudioActiveSelection } from './studio/StudioActiveSelection';
 import { StudioAddonHost } from './studio/StudioAddonHost';
@@ -30,7 +33,7 @@ import { t } from '../i18n';
 
 export const VIEW_TYPE_CURIO = 'curio';
 
-const VALID_STUDIO_VIEWS: readonly StudioViewMode[] = [
+export const VALID_STUDIO_VIEWS: readonly StudioViewMode[] = [
 	'home', 'dashboard', 'profile_stats', 'profile', 'records', 'calendar', 'diary', 'collection', 'notes', 'tags', 'ratings', 'awards', 'lists', 'activity', 'settings', 'addon',
 ];
 const VALID_TIME_SCOPES: readonly TimeScope[] = ['library', 'year', 'month'];
@@ -107,10 +110,15 @@ export class CurioStudioView extends ItemView {
 
 	private inspector: SideInspector;
 	private ambientEngine: AmbientEngine | null = null;
+	private effectiveUiMode: ResolvedUiMode = 'desktop';
+	private mobileNavDrawer: MobileNavDrawer | null = null;
+	private uiModeResizeObserver: ResizeObserver | null = null;
+	private uiModeResizeRaf: number | null = null;
 	private panes: StudioPersistentPanes = {};
 	private keyHandler: ((e: KeyboardEvent) => void) | null = null;
 	private mouseHandler: ((e: MouseEvent) => void) | null = null;
 	private boundDoc: Document | null = null;
+	private androidBackBridge: AndroidBackBridge | null = null;
 
 	constructor(leaf: WorkspaceLeaf, private plugin: CurioPlugin) {
 		super(leaf);
@@ -195,6 +203,7 @@ export class CurioStudioView extends ItemView {
 				void this.plugin.saveSettings(false);
 				this.renderAll(false);
 				this.persistLeafState();
+				this.androidBackBridge?.sync();
 			},
 		});
 	}
@@ -288,8 +297,9 @@ export class CurioStudioView extends ItemView {
 					this.initialRenderRaf = null;
 				}
 				this.hasRenderedOnce = true;
-				this.renderAll(wasFirst);
 				this.nav.pushSnapshot();
+				this.renderAll(wasFirst);
+				this.androidBackBridge?.sync();
 			}
 		}
 		await super.setState(state, result);
@@ -322,6 +332,7 @@ export class CurioStudioView extends ItemView {
 		curioExtensions.setActiveSelectionProvider(this.selectionProvider);
 		this.focusSelectionHandler = () => {
 			curioExtensions.setActiveSelectionProvider(this.selectionProvider);
+			this.androidBackBridge?.sync();
 		};
 		this.contentEl.addEventListener('pointerdown', this.focusSelectionHandler, true);
 		this.contentEl.addEventListener('focusin', this.focusSelectionHandler, true);
@@ -337,7 +348,13 @@ export class CurioStudioView extends ItemView {
 					this.ambientStartupReady = true;
 					if (!this.contentEl.isConnected) return;
 					const amb = this.viewSettings.ambient ?? DEFAULT_AMBIENT;
-					this.ambientEngine?.update(amb.season, amb.animated !== false, amb.decor ?? 'editorial');
+					this.ambientEngine?.update(
+						amb.season,
+						amb.animated !== false,
+						amb.decor ?? 'editorial',
+						amb.scope ?? 'topbar',
+						amb.intensity ?? 'balanced',
+					);
 				}, 350);
 			});
 		}
@@ -371,8 +388,10 @@ export class CurioStudioView extends ItemView {
 					this.preserveNextScroll = true;
 					try {
 						if (this.inspector.isOpen()) {
-							this.renderTopBar(resolveValidStudioState(this.viewSettings));
+							const activeSpace = resolveValidStudioState(this.viewSettings);
+							this.renderTopBar(activeSpace);
 							this.renderWorkspaceOnly(false);
+							this.syncMobileNavDrawer(activeSpace);
 						} else {
 							this.renderAll(false);
 						}
@@ -508,7 +527,7 @@ export class CurioStudioView extends ItemView {
 		this.unsubPopoversDrained?.();
 		this.unsubPopoversDrained = null;
 		closeAllPopovers();
-		this.inspector.close();
+		this.inspector.close(true);
 		if (this.extRefreshTimer !== null) {
 			window.clearTimeout(this.extRefreshTimer);
 			this.extRefreshTimer = null;
@@ -524,6 +543,12 @@ export class CurioStudioView extends ItemView {
 		this.unsubExtensions?.();
 		this.unsubExtensions = null;
 		this.addonHost.cleanupAll();
+		this.androidBackBridge?.destroy();
+		this.androidBackBridge = null;
+		this.disconnectUiModeObserver();
+		this.mobileNavDrawer?.destroy();
+		this.mobileNavDrawer = null;
+		this.containerEl.removeClass('bc-curio-leaf', 'bc-hide-view-header');
 		cleanupStudioTopBar(this.topbarHostEl);
 		cleanupActivityObservers();
 		this.ambientEngine?.destroy();
@@ -536,6 +561,7 @@ export class CurioStudioView extends ItemView {
 		this.panes.ratingsPane?.destroy();
 		this.panes.listsPane?.destroy();
 		this.panes.collectionPane?.destroy();
+		this.panes.settingsRenderer?.destroy();
 		this.paneSlots.destroy();
 		this.pendingExternalRefresh = false;
 		const doc = this.boundDoc ?? (typeof activeDocument !== 'undefined' ? activeDocument : document);
@@ -568,14 +594,156 @@ export class CurioStudioView extends ItemView {
 
 	applyLiveTheme(): void {
 		const s = this.viewSettings;
+		this.containerEl.addClass('bc-curio-leaf');
 		this.containerEl.toggleClass('bc-hide-view-header', s.hideViewHeader ?? true);
 		if (this.studioRootEl) {
 			this.studioRootEl.dataset.pageWidth = s.pageWidth ?? 'full';
+			const uiModeChanged = this.syncUiMode(false);
+			this.resetOuterScroll();
 			applyStudioTheme(this.studioRootEl, s.themeMode, s.accentHex, s.background);
 			const amb = s.ambient ?? DEFAULT_AMBIENT;
-			this.ambientEngine?.update(amb.season, amb.animated !== false, amb.decor ?? 'editorial');
-			this.renderTopBar(resolveValidStudioState(this.viewSettings));
+			this.ambientEngine?.update(
+				amb.season,
+				amb.animated !== false,
+				amb.decor ?? 'editorial',
+				amb.scope ?? 'topbar',
+				amb.intensity ?? 'balanced',
+			);
+			const activeSpace = resolveValidStudioState(this.viewSettings);
+			this.renderTopBar(activeSpace);
+			if (uiModeChanged && this.hasRenderedOnce) {
+				this.renderWorkspaceOnly(false);
+			}
+			this.syncMobileNavDrawer(activeSpace);
 		}
+	}
+
+	private resetOuterScroll(): void {
+		if (this.containerEl.scrollTop !== 0) this.containerEl.scrollTop = 0;
+		if (this.contentEl.scrollTop !== 0) this.contentEl.scrollTop = 0;
+		if (this.contentEl.scrollLeft !== 0) this.contentEl.scrollLeft = 0;
+		if (this.studioRootEl) {
+			if (this.studioRootEl.scrollTop !== 0) this.studioRootEl.scrollTop = 0;
+			if (this.studioRootEl.scrollLeft !== 0) this.studioRootEl.scrollLeft = 0;
+		}
+	}
+
+	private computeEffectiveUiMode(): ResolvedUiMode {
+		const width = this.studioRootEl?.clientWidth ?? this.contentEl.clientWidth ?? 0;
+		return resolveEffectiveUiMode(this.viewSettings.uiMode, width, isObsidianMobile());
+	}
+
+	private disconnectUiModeObserver(): void {
+		if (this.uiModeResizeObserver) {
+			this.uiModeResizeObserver.disconnect();
+			this.uiModeResizeObserver = null;
+		}
+		if (this.uiModeResizeRaf !== null) {
+			const win = this.studioRootEl?.ownerDocument?.defaultView ?? window;
+			win.cancelAnimationFrame(this.uiModeResizeRaf);
+			this.uiModeResizeRaf = null;
+		}
+	}
+
+	private syncUiMode(rerenderOnChange: boolean): boolean {
+		const nextMode = this.computeEffectiveUiMode();
+		if (this.studioRootEl) {
+			this.studioRootEl.dataset.uiMode = nextMode;
+		}
+		if (nextMode === this.effectiveUiMode) return false;
+		this.effectiveUiMode = nextMode;
+		if (nextMode === 'desktop') {
+			this.mobileNavDrawer?.destroy();
+			this.mobileNavDrawer = null;
+		}
+		if (rerenderOnChange && this.studioRootEl) {
+			this.resetOuterScroll();
+			if (this.hasRenderedOnce) {
+				closeAllPopovers();
+				const activeSpace = resolveValidStudioState(this.viewSettings);
+				this.renderTopBar(activeSpace);
+				this.renderWorkspaceOnly(false);
+				this.syncMobileNavDrawer(activeSpace);
+			}
+		}
+		return true;
+	}
+
+	private switchSpaceFromNav(spaceId: string): void {
+		const settings = this.viewSettings;
+		this.statsOverviewMode = false;
+		this.panes.recordsPane?.setDrilldownFilter('', null);
+		let nextView = settings.activeView;
+		if (nextView === 'addon') {
+			const nextSpace = settings.spaces.find(s => s.id === spaceId) ?? null;
+			const ext = curioExtensions.getSpaceViewById(this.addonHost.activeAddonViewId);
+			const nextRecs = nextSpace ? this.plugin.spaceIndex.getBaseRecords(nextSpace) : [];
+			if (
+				!nextSpace ||
+				!ext ||
+				!curioExtensions.isAddonActiveForSpace(ext.addonId, nextSpace, nextRecs, ext.matchesSpace)
+			) {
+				nextView = 'home';
+			}
+		}
+		this.nav.navigateTo(spaceId, nextView);
+	}
+
+	private syncMobileDrawerTriggerAria(open: boolean): void {
+		const btn = this.topbarHostEl?.querySelector<HTMLButtonElement>('.bc-mob-menu-btn');
+		if (btn) {
+			btn.setAttribute('aria-expanded', String(open));
+			btn.dataset.signal = String(open);
+		}
+	}
+
+	private toggleMobileDrawer(): void {
+		if (this.effectiveUiMode !== 'mobile') return;
+		if (!this.mobileNavDrawer) {
+			this.syncMobileNavDrawer(resolveValidStudioState(this.viewSettings));
+		}
+		this.mobileNavDrawer?.toggle();
+	}
+
+	private syncMobileNavDrawer(activeSpace: SpaceConfig | null): void {
+		if (this.effectiveUiMode !== 'mobile' || !this.studioRootEl) {
+			this.mobileNavDrawer?.destroy();
+			this.mobileNavDrawer = null;
+			return;
+		}
+		if (!this.mobileNavDrawer) {
+			this.mobileNavDrawer = new MobileNavDrawer(this.studioRootEl);
+		}
+		const settings = this.viewSettings;
+		this.mobileNavDrawer.sync({
+			app: this.app,
+			settings,
+			spaceIndex: this.plugin.spaceIndex,
+			activeSpace,
+			activeView: settings.activeView,
+			statsOverviewActive: this.statsOverviewMode,
+			activeAddonViewId: this.addonHost.activeAddonViewId,
+			onSwitchSpace: (spaceId) => this.switchSpaceFromNav(spaceId),
+			onNavigateView: (view) => {
+				if (view === 'dashboard') this.statsOverviewMode = false;
+				this.nav.navigateTo(settings.activeSpaceId, view);
+			},
+			onOpenStatsOverview: () => {
+				this.statsOverviewMode = true;
+				this.nav.navigateTo(settings.activeSpaceId, 'dashboard');
+			},
+			onOpenAddonView: (addonViewId) => this.openAddonView(addonViewId),
+			onOpenChange: (open) => {
+				this.syncMobileDrawerTriggerAria(open);
+				this.androidBackBridge?.sync();
+			},
+		});
+		this.syncMobileDrawerTriggerAria(this.mobileNavDrawer.isOpen());
+	}
+
+	private isCurioLeafActive(): boolean {
+		return this.contentEl.isConnected
+			&& this.app.workspace.getActiveViewOfType(CurioStudioView) === this;
 	}
 
 	refresh(preserveScroll = false): void {
@@ -607,6 +775,7 @@ export class CurioStudioView extends ItemView {
 	}
 
 	public flushPendingRefresh(): void {
+		this.androidBackBridge?.sync();
 		if (
 			this.pendingExternalRefresh
 			&& this.contentEl.isConnected
@@ -736,6 +905,11 @@ export class CurioStudioView extends ItemView {
 		this.openInspectorForRecord(space, records, filePath);
 	}
 
+	/** Opens Curio Quick Search (Spotlight modal) prioritizing this leaf's active Space. */
+	public openQuickSearch(): void {
+		this.openQuickSwitcher();
+	}
+
 	public openQuickSwitcher(): void {
 		new CurioQuickSwitcherModal(
 			this.app,
@@ -814,6 +988,7 @@ export class CurioStudioView extends ItemView {
 			onOpenWikilink: (targetFile) => this.openWikilinkTarget(targetFile),
 			resolveWikilinkSpaceName: (targetFile) => this.resolveWikilinkSpaceName(targetFile),
 		});
+		this.androidBackBridge?.sync();
 	}
 
 	private resolveWikilinkSpaceName(targetFile: TFile): string | null {
@@ -855,17 +1030,45 @@ export class CurioStudioView extends ItemView {
 		contentEl.classList.add('bc-s-159');
 
 		const settings = this.viewSettings;
+		this.containerEl.addClass('bc-curio-leaf');
 		this.containerEl.toggleClass('bc-hide-view-header', settings.hideViewHeader ?? true);
 
 		const root = contentEl.createDiv('curio-root curio-studio');
 		root.dataset.pageWidth = settings.pageWidth ?? 'full';
 		this.studioRootEl = root;
+		this.effectiveUiMode = this.computeEffectiveUiMode();
+		root.dataset.uiMode = this.effectiveUiMode;
 		applyStudioTheme(root, settings.themeMode, settings.accentHex, settings.background);
+
+		this.mobileNavDrawer?.destroy();
+		this.mobileNavDrawer = null;
+		this.disconnectUiModeObserver();
+		const win = root.ownerDocument?.defaultView ?? window;
+		const ResizeObsCtor = win.ResizeObserver
+			?? (typeof ResizeObserver !== 'undefined' ? ResizeObserver : null);
+		if (ResizeObsCtor) {
+			this.uiModeResizeObserver = new ResizeObsCtor(() => {
+				if (this.uiModeResizeRaf !== null) return;
+				this.uiModeResizeRaf = win.requestAnimationFrame(() => {
+					this.uiModeResizeRaf = null;
+					if (!root.isConnected) return;
+					this.resetOuterScroll();
+					this.syncUiMode(true);
+				});
+			});
+			this.uiModeResizeObserver.observe(root);
+		}
 
 		this.ambientEngine?.destroy();
 		this.ambientEngine = new AmbientEngine(root);
 		const amb = settings.ambient ?? DEFAULT_AMBIENT;
-		this.ambientEngine.update(amb.season, this.ambientStartupReady && amb.animated !== false, amb.decor ?? 'editorial');
+		this.ambientEngine.update(
+			amb.season,
+			this.ambientStartupReady && amb.animated !== false,
+			amb.decor ?? 'editorial',
+			amb.scope ?? 'topbar',
+			amb.intensity ?? 'balanced',
+		);
 
 		this.topbarHostEl = root.createDiv('bc-topbar-host');
 		this.topbarHostEl.classList.add('bc-s-107');
@@ -873,6 +1076,17 @@ export class CurioStudioView extends ItemView {
 		this.workspaceEl.classList.add('bc-s-160');
 		this.archiveBanner = new PersistentArchiveBanner(this.workspaceEl);
 		this.paneSlots.clear();
+		this.androidBackBridge?.destroy();
+		this.androidBackBridge = new AndroidBackBridge({
+			studioRoot: root,
+			isLeafActive: () => this.isCurioLeafActive(),
+			isInspectorOpen: () => this.inspector.isOpen(),
+			closeInspector: () => this.inspector.close(),
+			isMobileNavDrawerOpen: () => Boolean(this.mobileNavDrawer?.isOpen()),
+			closeMobileNavDrawer: () => this.mobileNavDrawer?.close(),
+			canGoBack: () => this.nav.canGoBack(),
+			goBack: () => this.nav.goBack(),
+		});
 	}
 
 	private renderAll(forceRerenderActive: boolean): void {
@@ -881,9 +1095,17 @@ export class CurioStudioView extends ItemView {
 		const settings = this.viewSettings;
 		const root = this.studioRootEl!;
 		root.dataset.pageWidth = settings.pageWidth ?? 'full';
+		this.syncUiMode(false);
 		applyStudioTheme(root, settings.themeMode, settings.accentHex, settings.background);
 		const amb = settings.ambient ?? DEFAULT_AMBIENT;
-		this.ambientEngine?.update(amb.season, this.ambientStartupReady && amb.animated !== false, amb.decor ?? 'editorial');
+		this.ambientEngine?.update(
+			amb.season,
+			this.ambientStartupReady && amb.animated !== false,
+			amb.decor ?? 'editorial',
+			amb.scope ?? 'topbar',
+			amb.intensity ?? 'balanced',
+		);
+		this.containerEl.addClass('bc-curio-leaf');
 		this.containerEl.toggleClass('bc-hide-view-header', settings.hideViewHeader ?? true);
 
 		const activeSpace = resolveValidStudioState(settings);
@@ -912,6 +1134,7 @@ export class CurioStudioView extends ItemView {
 
 		this.renderTopBar(activeSpace);
 		this.renderWorkspaceOnly(forceRerenderActive);
+		this.syncMobileNavDrawer(activeSpace);
 	}
 
 	private ensurePersistentPanes(
@@ -938,6 +1161,7 @@ export class CurioStudioView extends ItemView {
 			onSubNavChanged: () => {
 				this.nav.pushSnapshot();
 				this.renderTopBar(resolveValidStudioState(this.viewSettings));
+				this.androidBackBridge?.sync();
 			},
 		});
 	}
@@ -963,6 +1187,7 @@ export class CurioStudioView extends ItemView {
 			spaceIndex: this.plugin.spaceIndex,
 			activeView: settings.activeView,
 			activeAddonViewId: this.addonHost.activeAddonViewId,
+			uiMode: this.effectiveUiMode,
 			editMode: this.editMode,
 			skipHeightTransition: outgoingScroll > 0 || targetScroll > 0,
 			onSaveSticker: () => this.plugin.saveSettings(false),
@@ -1030,7 +1255,10 @@ export class CurioStudioView extends ItemView {
 			activeAddonViewId: this.addonHost.activeAddonViewId,
 			addonViewParams: this.addonHost.addonViewParams,
 			addonDrilldownFilter: this.addonHost.addonDrilldownFilter,
+			uiMode: this.effectiveUiMode,
 		});
+
+		this.resetOuterScroll();
 
 		this.paneSlots.activateAndRender({
 			workspace,
@@ -1047,6 +1275,7 @@ export class CurioStudioView extends ItemView {
 				else if (evicted === 'ratings') this.panes.ratingsPane?.destroy();
 				else if (evicted === 'lists') this.panes.listsPane?.destroy();
 				else if (evicted === 'collection') this.panes.collectionPane?.destroy();
+				else if (evicted === 'settings') this.panes.settingsRenderer?.destroy();
 				else if (evicted === 'activity') cleanupActivityObservers();
 				else if (evicted === 'addon') this.addonHost.cleanupAll();
 			},
@@ -1060,6 +1289,8 @@ export class CurioStudioView extends ItemView {
 				openSettingsTab,
 			),
 		});
+
+		this.resetOuterScroll();
 	}
 
 	private renderPaneInto(
@@ -1137,6 +1368,7 @@ export class CurioStudioView extends ItemView {
 						this.nav.pushSnapshot();
 						this.renderTopBar(resolveValidStudioState(this.viewSettings));
 						this.persistLeafState();
+						this.androidBackBridge?.sync();
 					},
 				}).render(freshEl);
 				break;
@@ -1226,28 +1458,13 @@ export class CurioStudioView extends ItemView {
 			editMode: this.editMode,
 			statsOverviewActive: this.statsOverviewMode,
 			activeAddonViewId: this.addonHost.activeAddonViewId,
+			uiMode: this.effectiveUiMode,
+			mobileDrawerOpen: Boolean(this.mobileNavDrawer?.isOpen()),
 			canGoBack: this.nav.canGoBack(),
 			canGoForward: this.nav.canGoForward(),
 			onGoBack: () => { this.nav.goBack(); },
 			onGoForward: () => { this.nav.goForward(); },
-			onSwitchSpace: (spaceId) => {
-				this.statsOverviewMode = false;
-				this.panes.recordsPane?.setDrilldownFilter('', null);
-				let nextView = settings.activeView;
-				if (nextView === 'addon') {
-					const nextSpace = settings.spaces.find(s => s.id === spaceId) ?? null;
-					const ext = curioExtensions.getSpaceViewById(this.addonHost.activeAddonViewId);
-					const nextRecs = nextSpace ? this.plugin.spaceIndex.getBaseRecords(nextSpace) : [];
-					if (
-						!nextSpace ||
-						!ext ||
-						!curioExtensions.isAddonActiveForSpace(ext.addonId, nextSpace, nextRecs, ext.matchesSpace)
-					) {
-						nextView = 'home';
-					}
-				}
-				this.nav.navigateTo(spaceId, nextView);
-			},
+			onSwitchSpace: (spaceId) => this.switchSpaceFromNav(spaceId),
 			onNavigateView: (view) => {
 				if (view === 'dashboard') this.statsOverviewMode = false;
 				this.nav.navigateTo(settings.activeSpaceId, view);
@@ -1255,6 +1472,8 @@ export class CurioStudioView extends ItemView {
 			onOpenAddonView: (addonViewId) => {
 				this.openAddonView(addonViewId);
 			},
+			onOpenQuickSwitcher: () => this.openQuickSwitcher(),
+			onToggleMobileDrawer: () => this.toggleMobileDrawer(),
 			onJumpStatsScope: (scope: TimeScope) => {
 				if (settings.activeView !== 'dashboard') {
 					this.statsOverviewMode = false;
@@ -1266,6 +1485,7 @@ export class CurioStudioView extends ItemView {
 				this.statsOverviewMode = !this.statsOverviewMode;
 				this.nav.pushSnapshot();
 				this.renderAll(false);
+				this.androidBackBridge?.sync();
 			},
 			onOpenStatsOverview: () => {
 				this.statsOverviewMode = true;

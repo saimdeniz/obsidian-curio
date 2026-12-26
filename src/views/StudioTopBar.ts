@@ -1,6 +1,7 @@
 import type { App } from 'obsidian';
 import type { CurioSettings, SpaceConfig, StudioViewMode, TimeScope } from '../types';
 import { DEFAULT_HEADER_TABS, DEFAULT_PROFILE } from '../types';
+import type { ResolvedUiMode } from '../core/UiMode';
 import type { SpaceIndex } from '../core/SpaceIndex';
 import { curioExtensions } from '../core/ExtensionRegistry';
 import { executeSpaceQuickAction, resolveCommandName } from '../core/QuickActions';
@@ -55,6 +56,8 @@ export interface StudioTopBarParams {
 	editMode: boolean;
 	statsOverviewActive: boolean;
 	activeAddonViewId?: string | null;
+	uiMode?: ResolvedUiMode;
+	mobileDrawerOpen?: boolean;
 	canGoBack: boolean;
 	canGoForward: boolean;
 	onGoBack: () => void;
@@ -62,6 +65,8 @@ export interface StudioTopBarParams {
 	onSwitchSpace: (spaceId: string) => void;
 	onNavigateView: (view: StudioViewMode) => void;
 	onOpenAddonView?: (addonViewId: string) => void;
+	onOpenQuickSwitcher?: () => void;
+	onToggleMobileDrawer?: () => void;
 	onJumpStatsScope: (scope: TimeScope) => void;
 	onToggleStatsOverview?: () => void;
 	onOpenStatsOverview: () => void;
@@ -103,11 +108,39 @@ const NAV_OVERFLOW_HYSTERESIS_PX = 24;
  * - Reclaims ~422px on non-Stats views via data-has-time="false" and morphs text -> icon-only seamlessly via ResizeObserver + @container queries
  * - Right-corner Avatar opens the Profile Flyout (Archive · Stats Shortcuts · Customize Tabs · Settings)
  */
+function resolveMobileViewLabel(view: StudioViewMode, activeAddonViewId?: string | null): string {
+	switch (view) {
+		case 'home': return t('mob_nav_home');
+		case 'records': return t('mob_nav_library');
+		case 'collection':
+		case 'ratings':
+		case 'lists':
+		case 'notes':
+		case 'tags':
+			return t('mob_nav_collection');
+		case 'dashboard':
+		case 'profile_stats':
+			return t('mob_nav_stats');
+		case 'profile': return t('nav_profile');
+		case 'calendar': return t('nav_calendar');
+		case 'diary': return t('nav_diary');
+		case 'activity': return t('nav_activity');
+		case 'awards': return t('nav_awards');
+		case 'settings': return t('nav_settings');
+		case 'addon': {
+			const ext = curioExtensions.getSpaceViewById(activeAddonViewId);
+			return ext?.label || t('nav_addons');
+		}
+		default:
+			return t('app_name');
+	}
+}
+
 export function renderStudioTopBar(params: StudioTopBarParams): void {
 	const {
 		app, host, settings, spaceIndex, activeSpace, editMode, statsOverviewActive,
-		activeAddonViewId, canGoBack, canGoForward, onGoBack, onGoForward, onSwitchSpace,
-		onNavigateView, onOpenAddonView, onJumpStatsScope, onOpenStatsOverview,
+		activeAddonViewId, uiMode, mobileDrawerOpen, canGoBack, canGoForward, onGoBack, onGoForward, onSwitchSpace,
+		onNavigateView, onOpenAddonView, onOpenQuickSwitcher, onToggleMobileDrawer, onJumpStatsScope, onOpenStatsOverview,
 		onToggleEditMode, onHeaderTabsChanged, mountAddonTopBarActions,
 	} = params;
 
@@ -130,6 +163,101 @@ export function renderStudioTopBar(params: StudioTopBarParams): void {
 	const effectiveSeason = resolveEffectiveSeason(settings.ambient?.season);
 	const seasonDecor = resolveSeasonDecor(settings.ambient);
 	appendTopBarSeasonalDecor(bar, effectiveSeason, seasonDecor);
+
+	// ── Compact Mobile App Mode TopBar (Direction A: Slide-Over Drawer Trigger) ──
+	if (uiMode === 'mobile') {
+		bar.dataset.uiMode = 'mobile';
+		const mobLeft = bar.createDiv('bc-topbar-left bc-mob-topbar-left');
+
+		if (onToggleMobileDrawer) {
+			const menuBtn = mobLeft.createEl('button', {
+				type: 'button',
+				cls: 'bc-btn bc-btn-ghost bc-btn-icon bc-mob-hdr-btn bc-mob-menu-btn',
+				attr: {
+					'aria-label': t('mob_nav_more'),
+					'aria-expanded': String(Boolean(mobileDrawerOpen)),
+				},
+			});
+			createIcon(menuBtn, 'menu', 18);
+			menuBtn.onclick = (e) => {
+				e.stopPropagation();
+				onToggleMobileDrawer();
+			};
+		}
+
+		if (canGoBack) {
+			const mobBackBtn = mobLeft.createEl('button', {
+				type: 'button',
+				cls: 'bc-btn bc-btn-ghost bc-btn-icon bc-mob-hdr-btn bc-mob-back-btn',
+				attr: { 'aria-label': t('nav_back') },
+			});
+			createIcon(mobBackBtn, 'arrow-left', 17);
+			mobBackBtn.onclick = (e) => {
+				e.stopPropagation();
+				onGoBack();
+			};
+		}
+
+		const titleGroup = mobLeft.createDiv('bc-mob-title-group');
+		if (activeSpace && settings.activeView !== 'settings') {
+			titleGroup.createSpan({
+				text: activeSpace.name,
+				cls: 'bc-mob-space-crumb',
+			});
+			titleGroup.createSpan({
+				text: '·',
+				cls: 'bc-mob-title-sep',
+				attr: { 'aria-hidden': 'true' },
+			});
+		}
+		titleGroup.createSpan({
+			text: resolveMobileViewLabel(settings.activeView, activeAddonViewId),
+			cls: 'bc-mob-view-title',
+		});
+
+		const mobRight = bar.createDiv('bc-topbar-right bc-mob-topbar-right');
+		const mobUtils = mobRight.createDiv('bc-utility-icons bc-mob-topbar-utils');
+
+		if (supportsEdit) {
+			const editBtn = mobUtils.createEl('button', {
+				type: 'button',
+				cls: 'bc-btn bc-btn-ghost bc-btn-icon bc-edit-layout-btn bc-mob-hdr-btn',
+				attr: { 'aria-label': editMode ? t('edit_done') : t('edit_layout') },
+			});
+			createIcon(editBtn, 'pencil', 16);
+			editBtn.dataset.signal = String(editMode);
+			editBtn.onclick = onToggleEditMode;
+		}
+
+		if (onOpenQuickSwitcher) {
+			const searchBtn = mobUtils.createEl('button', {
+				type: 'button',
+				cls: 'bc-btn bc-btn-ghost bc-btn-icon bc-mob-hdr-btn',
+				attr: { 'aria-label': t('base_search_btn') },
+			});
+			createIcon(searchBtn, 'search', 17);
+			searchBtn.onclick = onOpenQuickSwitcher;
+		}
+
+		return;
+	}
+
+	const spaceOptions = settings.spaces.map(sp => {
+		let cachedVersion = -1;
+		let cachedMeta = '';
+		return {
+			value: sp.id,
+			label: sp.name,
+			get meta(): string {
+				const ver = spaceIndex.getVersion();
+				if (cachedVersion !== ver) {
+					cachedVersion = ver;
+					cachedMeta = String(spaceIndex.getBaseRecords(sp).length);
+				}
+				return cachedMeta;
+			},
+		};
+	});
 
 	// Left: Back/Forward + Space Dropdown + Customizable Nav Tabs + Hover-Only Edit Pencil
 	const left = bar.createDiv('bc-topbar-left');
@@ -154,23 +282,6 @@ export function renderStudioTopBar(params: StudioTopBarParams): void {
 	fwdBtn.onclick = onGoForward;
 
 	left.createDiv('bc-topbar-divider bc-hist-divider');
-
-	const spaceOptions = settings.spaces.map(sp => {
-		let cachedVersion = -1;
-		let cachedMeta = '';
-		return {
-			value: sp.id,
-			label: sp.name,
-			get meta(): string {
-				const ver = spaceIndex.getVersion();
-				if (cachedVersion !== ver) {
-					cachedVersion = ver;
-					cachedMeta = String(spaceIndex.getBaseRecords(sp).length);
-				}
-				return cachedMeta;
-			},
-		};
-	});
 
 	if (spaceOptions.length > 0) {
 		const { button: spaceBtn } = createEditorialDropdown({

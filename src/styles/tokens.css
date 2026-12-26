@@ -9,8 +9,10 @@
 	--bc-panel-solid: #FBF9F4;
 	--bc-surface-subtle: #ECE7DC;
 	--bc-surface-hover: rgba(20, 19, 16, 0.055);
-	--bc-border: #D9D2C4;
-	--bc-border-strong: #1C1B18;
+	--bc-border: rgba(26, 25, 22, 0.11);
+	--bc-border-strong: rgba(26, 25, 22, 0.22);
+	--bc-shadow-popover: 0 10px 28px rgba(20, 19, 16, 0.12), 0 2px 6px rgba(20, 19, 16, 0.06);
+	--bc-shadow-modal: 0 22px 56px rgba(20, 19, 16, 0.18), 0 4px 14px rgba(20, 19, 16, 0.08);
 	--bc-ink: #1A1916;
 	--bc-ink-muted: #5A554C;
 	--bc-ink-faint: #8A8478;
@@ -51,8 +53,10 @@
 	--bc-panel-solid: #1C1A17;
 	--bc-surface-subtle: #22201C;
 	--bc-surface-hover: rgba(255, 255, 255, 0.06);
-	--bc-border: #2E2B25;
-	--bc-border-strong: #EAE4D8;
+	--bc-border: rgba(237, 232, 220, 0.095);
+	--bc-border-strong: rgba(237, 232, 220, 0.20);
+	--bc-shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.44), 0 2px 8px rgba(0, 0, 0, 0.24);
+	--bc-shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.56), 0 4px 16px rgba(0, 0, 0, 0.28);
 	--bc-ink: #EDE8DC;
 	--bc-ink-muted: #B2ABA0;
 	--bc-ink-faint: #787268;
@@ -90,7 +94,10 @@
 	--bc-font-display: Georgia, "Iowan Old Style", "Palatino Linotype", "Times New Roman", serif;
 	--bc-font-ui: var(--font-interface, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif);
 	--bc-font-mono: var(--font-monospace, ui-monospace, "Cascadia Mono", "SFMono-Regular", Consolas, monospace);
-	--bc-radius: 2px;
+	--bc-radius: 7px;
+	--bc-radius-sm: 5px;
+	--bc-radius-md: 10px;
+	--bc-radius-lg: 14px;
 	/* Centralized Z-Index Layer Scale */
 	--bc-z-topbar: 20;
 	--bc-z-sticky: 40;
@@ -187,8 +194,8 @@
 }
 
 .bc-scroll::-webkit-scrollbar-thumb {
-	background: var(--bc-border);
-	border-radius: 2px;
+	background: var(--bc-border-strong);
+	border-radius: var(--bc-radius-sm, 5px);
 }
 
 .bc-scroll::-webkit-scrollbar-track {

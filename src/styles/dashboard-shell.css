@@ -16,10 +16,11 @@
 	justify-content: space-between;
 	gap: 3px;
 	min-width: 0;
-	background: var(--bc-surface);
+	background: color-mix(in srgb, var(--bc-surface-elevated) 78%, var(--bc-bg));
 	border: 1px solid var(--bc-border);
 	border-top: 2px solid var(--ix-accent, var(--bc-s1));
-	border-radius: 4px;
+	border-radius: var(--bc-radius-md, 10px);
+	overflow: hidden;
 	transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.14s ease, box-shadow 0.14s ease;
 }
 
@@ -142,7 +143,7 @@
 	min-height: 76px;
 	height: 100%;
 	border: 1px dashed var(--bc-border-strong);
-	border-radius: 4px;
+	border-radius: var(--bc-radius-md, 10px);
 	background-color: transparent;
 	color: var(--bc-accent);
 	font-family: var(--bc-font-mono);
@@ -156,28 +157,30 @@
 	border-color: var(--bc-accent);
 }
 
-/* ── 12-Column Broadsheet Ruled Grid ───────────────────────────────────────── */
+/* ── 12-Column Editorial Card Grid ────────────────────────────────────────── */
 .bc-grid {
 	display: grid;
 	grid-template-columns: repeat(12, minmax(0, 1fr));
-	border-top: 1.5px solid var(--bc-border-strong);
-	border-left: 1px solid var(--bc-border);
+	gap: 14px;
+	border: none;
 }
 
 .bc-cell {
-	border-right: 1px solid var(--bc-border);
-	border-bottom: 1px solid var(--bc-border);
-	background: var(--bc-surface);
+	border: 1px solid var(--bc-border);
+	border-radius: var(--bc-radius-md, 10px);
+	background: color-mix(in srgb, var(--bc-surface-elevated) 78%, var(--bc-bg));
 	padding: 18px 20px;
 	display: flex;
 	flex-direction: column;
 	position: relative;
 	min-width: 0;
-	transition: background-color 0.14s ease, box-shadow 0.14s ease;
+	overflow: hidden;
+	transition: background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
 }
 
 .bc-cell:hover {
 	background: var(--bc-surface-elevated);
+	border-color: var(--bc-border-strong);
 }
 
 .curio-studio[data-edit="true"] .bc-cell {
@@ -315,7 +318,7 @@
 	font-family: var(--bc-font-mono);
 	font-size: 11px;
 	border: 1px solid var(--bc-border);
-	border-radius: 1px;
+	border-radius: var(--bc-radius-sm, 5px);
 	background-color: transparent;
 	color: var(--bc-ink-muted);
 	cursor: pointer;
@@ -375,7 +378,7 @@
 
 /* ── Dynamic Schema-Aware Starter Templates ────────────────────────────────── */
 .bc-tpl-empty {
-	border-top: 1.5px solid var(--bc-border-strong);
+	border-top: 1px solid var(--bc-border);
 	padding-top: 20px;
 	display: flex;
 	flex-direction: column;
@@ -398,13 +401,13 @@
 
 .bc-tpl-card {
 	border: 1px solid var(--bc-border);
-	background: var(--bc-surface-elevated);
-	border-radius: var(--bc-radius);
+	background: color-mix(in srgb, var(--bc-surface-elevated) 78%, var(--bc-bg));
+	border-radius: var(--bc-radius-md, 10px);
 	padding: 16px;
 	display: flex;
 	flex-direction: column;
 	gap: 10px;
-	transition: border-color 0.14s ease;
+	transition: border-color 0.14s ease, background-color 0.14s ease;
 }
 
 .bc-tpl-card:hover,
@@ -432,7 +435,7 @@
 	text-transform: uppercase;
 	letter-spacing: 0.05em;
 	padding: 2px 6px;
-	border-radius: 1px;
+	border-radius: var(--bc-radius-sm, 5px);
 	background: var(--bc-accent-soft);
 	color: var(--bc-accent);
 }
@@ -456,7 +459,7 @@
 	border: 1px solid var(--bc-border);
 	background: var(--bc-surface);
 	color: var(--bc-ink-muted);
-	border-radius: 1px;
+	border-radius: var(--bc-radius-sm, 5px);
 }
 
 .bc-tpl-card-foot {
@@ -472,8 +475,8 @@
 .bc-tpl-save-bar {
 	padding: 12px 14px;
 	border: 1px solid var(--bc-border);
-	background: var(--bc-surface);
-	border-radius: var(--bc-radius);
+	background: color-mix(in srgb, var(--bc-surface-elevated) 78%, var(--bc-bg));
+	border-radius: var(--bc-radius-md, 10px);
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
@@ -486,15 +489,17 @@
 	color: var(--bc-ink-faint);
 }
 
-/* ── Left-Anchored Editorial Dashboard Tab Strip (Zero Layout Shift) ───────── */
+/* ── Left-Anchored Editorial Dashboard Tab Strip (Unified Inside Stats Header) ─ */
 .bc-dash-tab-strip {
 	display: flex;
-	align-items: center;
+	align-items: flex-end;
 	justify-content: space-between;
 	gap: 12px;
-	margin: -6px 0 16px;
-	border-bottom: 1px solid var(--bc-border);
-	min-height: 36px;
+	margin: 0;
+	padding: 6px 0 0;
+	background: transparent;
+	border-bottom: 1px solid color-mix(in srgb, var(--bc-border) 55%, transparent);
+	min-height: 40px;
 }
 
 .bc-dash-tab-list {
@@ -502,6 +507,7 @@
 	align-items: center;
 	gap: 18px;
 	flex-wrap: wrap;
+	min-width: 0;
 }
 
 .curio-root.curio-root button.bc-dash-tab {
@@ -514,6 +520,7 @@
 	gap: 6px;
 	font-family: var(--bc-font-ui);
 	font-size: 13px;
+	font-weight: 500;
 	color: var(--bc-ink-muted);
 	background: transparent;
 	border: none;
@@ -531,6 +538,7 @@
 
 .curio-root.curio-root button.bc-dash-tab[data-active="true"] {
 	color: var(--bc-ink);
+	font-weight: 600;
 	border-bottom-color: var(--bc-accent);
 }
 
@@ -539,10 +547,26 @@
 	background: var(--bc-accent-soft);
 }
 
+.curio-root.curio-root button.bc-dash-tab-ov {
+	margin-left: 0;
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+}
+
+.bc-dash-tab-sep {
+	width: 1px;
+	height: 15px;
+	background: color-mix(in srgb, var(--bc-border-strong) 80%, transparent);
+	margin: 0 2px;
+	align-self: center;
+	flex-shrink: 0;
+}
+
 .bc-delta-badge {
 	font-size: 10.5px;
-	padding: 1px 5px;
-	border-radius: 1px;
+	padding: 1px 6px;
+	border-radius: var(--bc-radius-sm, 5px);
 	white-space: nowrap;
 	flex-shrink: 0;
 	color: var(--bc-ink-muted);
@@ -560,17 +584,21 @@
 
 .bc-dash-tab-badge {
 	font-size: 10px;
-	padding: 1px 5px;
-	border-radius: 1px;
+	padding: 1px 6px;
+	border-radius: var(--bc-radius-sm, 5px);
 	background: var(--bc-accent-soft);
 	color: var(--bc-accent);
+}
+
+.bc-dash-tab-count.is-empty {
+	display: none;
 }
 
 .bc-dash-tab-tools {
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
-	padding-bottom: 4px;
+	padding-bottom: 5px;
 	flex-shrink: 0;
 }
 

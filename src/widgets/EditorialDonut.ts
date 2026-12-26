@@ -1,7 +1,7 @@
+import { SVG_NS } from '../core/utils';
 import { bindChartTooltip } from '../ui/primitives/ChartTooltip';
 import { t } from '../i18n';
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
 const VIEW_SIZE = 140;
 const CENTER = VIEW_SIZE / 2;
 const RADIUS = 54;
@@ -136,7 +136,7 @@ export function renderEditorialDonut(params: EditorialDonutParams): HTMLElement 
 		seg.setAttribute('stroke-width', String(STROKE_WIDTH));
 		seg.setAttribute('stroke-dasharray', `${dash.toFixed(1)} ${CIRCUMFERENCE.toFixed(1)}`);
 		seg.setAttribute('stroke-dashoffset', (-offset).toFixed(1));
-		seg.style.cursor = entry.onClick ? 'pointer' : 'default';
+		seg.classList.add(entry.onClick ? 'bc-cursor-pointer' : 'bc-cursor-default');
 		if (entry.onClick) seg.addEventListener('click', entry.onClick);
 		seg.addEventListener('mouseenter', () => setHighlight(i));
 		seg.addEventListener('mouseleave', () => setHighlight(null));

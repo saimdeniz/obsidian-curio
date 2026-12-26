@@ -14,13 +14,15 @@ import { resolvePropertyFormat } from '../../core/NumberFormat';
 import { uid } from '../../core/utils';
 import { createDefaultBaseView } from '../../settings/SettingsRenderer';
 import {
-	attachBatchLoader,
 	createEditorialSegmented,
 	createIcon,
+	createVirtualList,
+	observeVirtualKeepAlive,
 	renderPaginationBar,
 	setButtonContent,
 	setLucideIcon,
 } from '../../ui/primitives';
+import { renderCoverStudioOverlays } from '../../ui/CoverStudioRenderer';
 import { applyRecordsCardVars, renderViewSwitcherButton } from './RecordsViewConfig';
 import { mountBasesSearchControl } from './BasesSearchControl';
 import {
@@ -30,6 +32,7 @@ import {
 	renderSortPopoverButton,
 } from './RecordsToolbarPopovers';
 import { formatRecordCellValue } from './RecordsRenderer';
+import { renderVirtualRecordsView, type VirtualRecordsController } from './VirtualRecordsRenderer';
 import { t, type I18nKey } from '../../i18n';
 
 export interface CollectionScopeOption {
@@ -96,6 +99,12 @@ export interface SharedCollectionViewOptions {
 	/** Optional custom footer rows rendered under the card title before visibleProperties. */
 	renderCardFooter?: (bodyEl: HTMLElement, rec: VaultRecord) => void;
 
+	/** Optional estimated pixel height of custom card footer rows (used by the unified virtualizer). */
+	cardFooterHeight?: number;
+
+	/** Optional flag to also render the Space's native Curio Cover Studio badges onto addon cards. */
+	showSpaceCoverBadges?: boolean;
+
 	/** Optional extra table columns placed right after Title in Table layout. */
 	extraTableColumns?: CollectionExtraTableColumn[];
 
@@ -128,11 +137,14 @@ export function renderSharedCollectionView(
 	let searchQuery = '';
 	let searchOpen = false;
 	let currentPage = 1;
+	let activeScope = opts.activeScope ?? opts.scopes?.[0]?.value;
 	let lastScopeKey = '';
 	let allowGroupDuringDrill = false;
 	let searchRaf: number | null = null;
+	let liveRelayoutRaf: number | null = null;
 	const collapsedGroups = new Set<string>();
-	let observers: IntersectionObserver[] = [];
+	let observers: { disconnect(): void }[] = [];
+	let virtualController: VirtualRecordsController | null = null;
 	const win = container.ownerDocument.defaultView ?? window;
 	type DrilldownWithGroups = DrilldownFilter & { groups?: FilterGroup[] };
 	let activeDrill: DrilldownWithGroups | null = opts.drilldownFilter
@@ -148,6 +160,11 @@ export function renderSharedCollectionView(
 	const clearObservers = () => {
 		for (const obs of observers) obs.disconnect();
 		observers = [];
+		virtualController = null;
+		if (liveRelayoutRaf !== null) {
+			win.cancelAnimationFrame(liveRelayoutRaf);
+			liveRelayoutRaf = null;
+		}
 	};
 
 	const cleanup = () => {
@@ -217,6 +234,10 @@ export function renderSharedCollectionView(
 		container.empty();
 
 		const activeView = ensureViews();
+		const effectiveLayout: 'cards' | 'table' = activeView.layout === 'table' ? 'table' : 'cards';
+		const renderView: SavedBaseView = activeView.layout === effectiveLayout
+			? activeView
+			: { ...activeView, layout: effectiveLayout };
 		const proxySpace = makeProxySpace(activeView);
 		const syncProxyBack = () => {
 			if (proxySpace.baseViews !== opts.savedViews) {
@@ -226,6 +247,16 @@ export function renderSharedCollectionView(
 			if (proxySpace.activeBaseViewId && proxySpace.activeBaseViewId !== currentActiveViewId) {
 				currentActiveViewId = proxySpace.activeBaseViewId;
 				opts.onSelectViewId(currentActiveViewId);
+			}
+			if (opts.globalFilters && proxySpace.globalFilters && proxySpace.globalFilters !== opts.globalFilters) {
+				opts.globalFilters.logic = proxySpace.globalFilters.logic;
+				opts.globalFilters.rules = proxySpace.globalFilters.rules;
+				if (proxySpace.globalFilters.groups) {
+					opts.globalFilters.groups = proxySpace.globalFilters.groups;
+				} else {
+					delete opts.globalFilters.groups;
+				}
+				proxySpace.globalFilters = opts.globalFilters;
 			}
 		};
 
@@ -239,8 +270,15 @@ export function renderSharedCollectionView(
 
 		const applyLiveCardVars = (cardSize: number, aspectRatio: number, imageFit?: 'cover' | 'contain') => {
 			applyRecordsCardVars(resultsHost, activeView, cardSize, aspectRatio, imageFit);
+			if (virtualController) {
+				if (liveRelayoutRaf !== null) win.cancelAnimationFrame(liveRelayoutRaf);
+				liveRelayoutRaf = win.requestAnimationFrame(() => {
+					liveRelayoutRaf = null;
+					virtualController?.relayout();
+				});
+			}
 		};
-		applyLiveCardVars(activeView.cardSize || 168, activeView.aspectRatio || 1.35, activeView.imageFit || 'cover');
+		applyLiveCardVars(activeView.cardSize || 180, activeView.aspectRatio || 1.35, activeView.imageFit || 'cover');
 
 		const saveAndRedraw = async () => {
 			syncProxyBack();
@@ -264,9 +302,10 @@ export function renderSharedCollectionView(
 		if (opts.scopes?.length && opts.onScopeChange) {
 			createEditorialSegmented<string>({
 				parent: left,
-				value: opts.activeScope ?? opts.scopes[0].value,
+				value: activeScope ?? opts.scopes[0].value,
 				options: opts.scopes,
 				onChange: (next) => {
+					activeScope = next;
 					opts.onScopeChange?.(next);
 					currentPage = 1;
 					paintResults();
@@ -383,9 +422,9 @@ export function renderSharedCollectionView(
 
 			const scopeKey = [
 				activeView.id,
-				activeView.layout,
+				effectiveLayout,
 				activeView.groupBy?.property ?? '',
-				opts.activeScope ?? '',
+				activeScope ?? '',
 				JSON.stringify(opts.globalFilters ?? null),
 				JSON.stringify(activeView.filters),
 				searchQuery,
@@ -419,8 +458,34 @@ export function renderSharedCollectionView(
 			}
 
 			const poolPaths = visible.map(r => r.filePath);
+
+			// Unified O(log N) Windowed Virtualizer for Cards layout (flat & grouped!)
+			if (effectiveLayout !== 'table' && !usePagination) {
+				const imgProp = renderView.imageProperty || space.roles.coverImage || '';
+				const extraProps = (renderView.visibleProperties ?? []).filter(k => k && k !== imgProp);
+				const buildCard = createAddonCardBuilder(poolPaths, imgProp, extraProps);
+				const extraRowHeight = (opts.cardFooterHeight ?? (opts.renderCardFooter ? 46 : 0))
+					+ Math.min(4, extraProps.length) * 28;
+				virtualController = renderVirtualRecordsView({
+					parent: resultsHost,
+					space,
+					view: renderView,
+					items: visible,
+					groups,
+					effectiveGroupBy,
+					collapsedGroups,
+					spaceIndex,
+					onOpenInspector: (_sp, _recs, fp) => opts.onOpenInspector(fp, poolPaths),
+					registerObserver: (obs) => observers.push(obs),
+					renderCustomCard: (rec) => buildCard(rec),
+					extraRowHeight,
+					allowGroupCountFraction: true,
+				});
+				return;
+			}
+
 			const listWrap = resultsHost.createDiv(isGrouped ? 'bc-group-list' : '');
-			const groupObservers = new Map<string, IntersectionObserver[]>();
+			const groupObservers = new Map<string, { disconnect(): void }[]>();
 
 			const clearGroupObs = (gKey: string) => {
 				const prev = groupObservers.get(gKey);
@@ -432,16 +497,16 @@ export function renderSharedCollectionView(
 
 			const renderItemsInto = (target: HTMLElement, items: VaultRecord[], gKey: string) => {
 				clearGroupObs(gKey);
-				const regObs = (obs: IntersectionObserver) => {
+				const regObs = (obs: { disconnect(): void }) => {
 					observers.push(obs);
 					const arr = groupObservers.get(gKey) ?? [];
 					arr.push(obs);
 					groupObservers.set(gKey, arr);
 				};
-				if (activeView.layout === 'table') {
-					renderAddonTable(target, items, activeView, poolPaths, regObs);
+				if (effectiveLayout === 'table') {
+					renderAddonTable(target, items, renderView, poolPaths, regObs, usePagination);
 				} else {
-					renderAddonCards(target, items, activeView, poolPaths, regObs);
+					renderPaginatedAddonCards(target, items, renderView, poolPaths);
 				}
 			};
 
@@ -498,70 +563,77 @@ export function renderSharedCollectionView(
 			}
 		};
 
-		const renderAddonCards = (
+		const schemaTypeByKey = new Map(schema.map(d => [d.key, d.type] as const));
+
+		const createAddonCardBuilder = (
+			poolPaths: string[],
+			imgProp: string,
+			extraProps: string[],
+		) => (rec: VaultRecord): HTMLElement => {
+			const card = createDiv('bc-card');
+			if (opts.isCardHighlighted?.(rec)) card.dataset.highlighted = 'true';
+			card.onclick = () => opts.onOpenInspector(rec.filePath, poolPaths);
+
+			const media = card.createDiv('bc-card-media');
+			const rawImg = imgProp ? FormulaEngine.getRecordValue(rec, imgProp, space.formulas) : null;
+			const src = rawImg ? spaceIndex.resolveImageSrc(rawImg) : null;
+			if (src) {
+				const img = media.createEl('img', { attr: { alt: rec.title } });
+				img.loading = 'lazy';
+				img.decoding = 'async';
+				img.src = src;
+			} else {
+				const ph = media.createDiv('bc-card-placeholder');
+				createIcon(ph, 'image', 20);
+			}
+			if (opts.showSpaceCoverBadges) {
+				renderCoverStudioOverlays(media, rec, space, spaceIndex);
+			}
+			opts.renderCardOverlay?.(media, rec);
+
+			const body = card.createDiv('bc-card-body');
+			body.createDiv({ text: rec.title, cls: 'bc-card-title', attr: { title: rec.title } });
+
+			opts.renderCardFooter?.(body, rec);
+
+			if (extraProps.length > 0) {
+				const propsEl = body.createDiv('bc-card-props');
+				let addedProps = 0;
+				for (const pKey of extraProps) {
+					const val = FormulaEngine.getRecordValue(rec, pKey, space.formulas);
+					const fmt = resolvePropertyFormat(space, pKey);
+					const textVal = formatRecordCellValue(val, fmt);
+					if (!textVal || textVal === '—') continue;
+					const propRow = propsEl.createDiv('bc-card-prop-row');
+					propRow.createSpan({ text: pKey, cls: 'bc-card-prop-k' });
+					propRow.createSpan({
+						text: textVal,
+						cls: pKey.startsWith('formula.') ? 'bc-card-prop-v bc-mono is-formula' : 'bc-card-prop-v',
+						attr: { title: textVal },
+					});
+					addedProps++;
+				}
+				if (addedProps === 0) propsEl.remove();
+			}
+			return card;
+		};
+
+		const renderPaginatedAddonCards = (
 			parentEl: HTMLElement,
 			items: VaultRecord[],
 			view: SavedBaseView,
 			poolPaths: string[],
-			regObs: (obs: IntersectionObserver) => void,
 		) => {
-			const grid = parentEl.createDiv('bc-cards-grid');
 			const imgProp = view.imageProperty || space.roles.coverImage || '';
 			const extraProps = (view.visibleProperties ?? []).filter(k => k && k !== imgProp);
+			const buildCard = createAddonCardBuilder(poolPaths, imgProp, extraProps);
 
-			attachBatchLoader({
-				parent: parentEl,
-				total: items.length,
-				batchSize: 48,
-				registerObserver: regObs,
-				onRenderBatch: (start, end) => {
-					const frag = createFragment();
-					for (let i = start; i < end; i++) {
-						const rec = items[i];
-						const card = createDiv('bc-card');
-						if (opts.isCardHighlighted?.(rec)) card.dataset.highlighted = 'true';
-						card.onclick = () => opts.onOpenInspector(rec.filePath, poolPaths);
-
-						const media = card.createDiv('bc-card-media');
-						const rawImg = imgProp ? FormulaEngine.getRecordValue(rec, imgProp, space.formulas) : null;
-						const src = rawImg ? spaceIndex.resolveImageSrc(rawImg) : null;
-						if (src) {
-							media.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: rec.title, src } });
-						} else {
-							const ph = media.createDiv('bc-card-placeholder');
-							createIcon(ph, 'image', 20);
-						}
-						opts.renderCardOverlay?.(media, rec);
-
-						const body = card.createDiv('bc-card-body');
-						body.createDiv({ text: rec.title, cls: 'bc-card-title', attr: { title: rec.title } });
-
-						opts.renderCardFooter?.(body, rec);
-
-						if (extraProps.length > 0) {
-							const propsEl = body.createDiv('bc-card-props');
-							let addedProps = 0;
-							for (const pKey of extraProps) {
-								const val = FormulaEngine.getRecordValue(rec, pKey, space.formulas);
-								const fmt = resolvePropertyFormat(space, pKey);
-								const textVal = formatRecordCellValue(val, fmt);
-								if (!textVal || textVal === '—') continue;
-								const propRow = propsEl.createDiv('bc-card-prop-row');
-								propRow.createSpan({ text: pKey, cls: 'bc-card-prop-k' });
-								propRow.createSpan({
-									text: textVal,
-									cls: pKey.startsWith('formula.') ? 'bc-card-prop-v bc-mono is-formula' : 'bc-card-prop-v',
-									attr: { title: textVal },
-								});
-								addedProps++;
-							}
-							if (addedProps === 0) propsEl.remove();
-						}
-						frag.appendChild(card);
-					}
-					grid.appendChild(frag);
-				},
-			});
+			const grid = parentEl.createDiv('bc-cards-grid');
+			const frag = createFragment();
+			for (let i = 0; i < items.length; i++) {
+				frag.appendChild(buildCard(items[i]));
+			}
+			grid.appendChild(frag);
 		};
 
 		const renderAddonTable = (
@@ -569,55 +641,129 @@ export function renderSharedCollectionView(
 			items: VaultRecord[],
 			view: SavedBaseView,
 			poolPaths: string[],
-			regObs: (obs: IntersectionObserver) => void,
+			regObs: (obs: { disconnect(): void }) => void,
+			isPaginated: boolean,
 		) => {
-			const wrap = parentEl.createDiv('bc-table-wrap');
-			const table = wrap.createEl('table', { cls: 'bc-table' });
 			const extraCols = opts.extraTableColumns ?? [];
 			const visibleProps = (view.visibleProperties ?? []).filter(Boolean);
 
-			const thead = table.createEl('thead');
-			const hr = thead.createEl('tr');
-			hr.createEl('th', { text: t('wb_title') });
+			const tracks: string[] = ['minmax(220px, 1.8fr)'];
+			let minWidthPx = 220;
 			for (const c of extraCols) {
-				hr.createEl('th', { text: c.label, cls: c.numeric ? 'bc-num' : '' });
+				const minPx = c.numeric ? 96 : 136;
+				tracks.push(c.numeric ? 'minmax(96px, 0.75fr)' : 'minmax(136px, 1fr)');
+				minWidthPx += minPx;
 			}
 			for (const p of visibleProps) {
-				hr.createEl('th', { text: p });
+				const pType = schemaTypeByKey.get(p);
+				if (pType === 'boolean') {
+					tracks.push('minmax(92px, 0.55fr)');
+					minWidthPx += 92;
+				} else if (pType === 'number') {
+					tracks.push('minmax(112px, 0.7fr)');
+					minWidthPx += 112;
+				} else if (pType === 'date') {
+					tracks.push('minmax(128px, 0.8fr)');
+					minWidthPx += 128;
+				} else if (pType === 'list') {
+					tracks.push('minmax(190px, 1.25fr)');
+					minWidthPx += 190;
+				} else {
+					tracks.push('minmax(148px, 1fr)');
+					minWidthPx += 148;
+				}
+			}
+			const gridTemplate = tracks.join(' ');
+
+			const shell = parentEl.createDiv('bc-bt-shell');
+			const scrollWrap = shell.createDiv('bc-bt-scroll bc-scroll');
+			const inner = scrollWrap.createDiv('bc-bt-inner');
+
+			const applyGridVars = () => {
+				inner.style.setProperty('--bc-bt-grid', gridTemplate);
+				inner.style.setProperty('--bc-bt-min-w', `${minWidthPx}px`);
+				const avail = shell.clientWidth;
+				scrollWrap.classList.toggle('has-x-scroll', avail > 0 && minWidthPx > avail + 2);
+			};
+			applyGridVars();
+
+			const headRow = inner.createDiv('bc-bt-head');
+			headRow.setAttribute('role', 'row');
+			const addHeaderCell = (label: string, numeric?: boolean) => {
+				const th = headRow.createDiv('bc-bt-th');
+				th.setAttribute('role', 'columnheader');
+				const box = th.createDiv(`bc-bt-th-static${numeric ? ' bc-num' : ''}`);
+				box.createSpan({ text: label, cls: 'bc-bt-th-label' });
+			};
+			addHeaderCell(t('wb_title'));
+			for (const c of extraCols) addHeaderCell(c.label, c.numeric);
+			for (const p of visibleProps) addHeaderCell(p);
+
+			const bodyHost = inner.createDiv('bc-bt-body');
+
+			const buildTableRow = (rec: VaultRecord): HTMLElement => {
+				const row = createDiv('bc-bt-row');
+				row.setAttribute('role', 'row');
+				if (opts.isCardHighlighted?.(rec)) row.dataset.highlighted = 'true';
+				row.onclick = () => opts.onOpenInspector(rec.filePath, poolPaths);
+
+				const titleCell = row.createDiv('bc-bt-cell is-title');
+				titleCell.setAttribute('role', 'cell');
+				titleCell.createSpan({ text: rec.title, cls: 'bc-bt-title-txt', attr: { title: rec.title } });
+
+				for (const c of extraCols) {
+					const cell = row.createDiv(`bc-bt-cell bc-mono${c.numeric ? ' bc-num is-tabular' : ''}`);
+					cell.setAttribute('role', 'cell');
+					c.render(cell, rec);
+				}
+
+				for (const p of visibleProps) {
+					const pType = schemaTypeByKey.get(p);
+					const isTab = pType === 'number' || pType === 'date' || p.startsWith('formula.');
+					const cell = row.createDiv(`bc-bt-cell bc-mono${isTab ? ' is-tabular' : ''}`);
+					cell.setAttribute('role', 'cell');
+					const raw = FormulaEngine.getRecordValue(rec, p, space.formulas);
+					const fmt = resolvePropertyFormat(space, p);
+					const formatted = formatRecordCellValue(raw, fmt);
+					if (formatted && formatted !== '—') {
+						cell.createSpan({
+							text: formatted,
+							cls: p.startsWith('formula.') ? 'bc-bt-val is-formula' : 'bc-bt-val',
+							attr: { title: formatted },
+						});
+					}
+				}
+
+				return row;
+			};
+
+			if (isPaginated) {
+				const frag = createFragment();
+				for (let i = 0; i < items.length; i++) {
+					frag.appendChild(buildTableRow(items[i]));
+				}
+				bodyHost.appendChild(frag);
+				if (typeof win.ResizeObserver === 'function') {
+					const ro = new win.ResizeObserver(() => applyGridVars());
+					ro.observe(shell);
+					regObs(ro);
+				}
+				return;
 			}
 
-			const tbody = table.createEl('tbody');
-			attachBatchLoader({
-				parent: parentEl,
-				total: items.length,
-				batchSize: 60,
-				registerObserver: regObs,
-				onRenderBatch: (start, end) => {
-					const frag = createFragment();
-					for (let i = start; i < end; i++) {
-						const rec = items[i];
-						const tr = createEl('tr');
-						if (opts.isCardHighlighted?.(rec)) tr.dataset.highlighted = 'true';
-						tr.onclick = () => opts.onOpenInspector(rec.filePath, poolPaths);
-
-						const titleTd = tr.createEl('td');
-						titleTd.classList.add('bc-s-212');
-						titleTd.setText(rec.title);
-
-						for (const c of extraCols) {
-							const td = tr.createEl('td', { cls: c.numeric ? 'bc-num bc-mono' : 'bc-mono' });
-							c.render(td, rec);
-						}
-						for (const p of visibleProps) {
-							const raw = FormulaEngine.getRecordValue(rec, p, space.formulas);
-							const fmt = resolvePropertyFormat(space, p);
-							tr.createEl('td', { cls: 'bc-mono', text: formatRecordCellValue(raw, fmt) });
-						}
-						frag.appendChild(tr);
-					}
-					tbody.appendChild(frag);
-				},
+			const virt = createVirtualList({
+				parent: bodyHost,
+				overscanBefore: 360,
+				overscanAfter: 620,
+				stageClass: 'bc-bt-virt-stage',
+				rows: items.map((rec, i) => ({
+					key: `atr:${i}:${rec.filePath}`,
+					estimatedHeight: 34,
+					heightGroup: 'addon-tr',
+					render: () => buildTableRow(rec),
+				})),
 			});
+			regObs(observeVirtualKeepAlive(shell, virt, applyGridVars));
 		};
 
 		// Right Toolbar: Addon Actions + Curio Native Sort / Group / Filter / Properties / Search

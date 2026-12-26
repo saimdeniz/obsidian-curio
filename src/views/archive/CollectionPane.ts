@@ -12,7 +12,13 @@ import {
 } from '../../core/NotesExtractor';
 import { renderArchivePosterCard } from '../../ui/ArchivePosterCard';
 import { renderPageHeroBand } from '../../ui/PageHeroBand';
-import { attachBatchLoader, createIcon, renderPaginationBar } from '../../ui/primitives';
+import {
+	createCompactUtilRow,
+	createCompactUtilSearch,
+	createIcon,
+	renderPaginationBar,
+	renderVirtualPosterGrid,
+} from '../../ui/primitives';
 import { formatLocaleNumber, t } from '../../i18n';
 import type { CurioActiveSelectionSource } from '../../core/ExtensionRegistry';
 import type { RatingsPane } from './RatingsPane';
@@ -95,11 +101,12 @@ export class CollectionPane {
 	private pendingSubOverride = false;
 	private favSearch = '';
 	private favPage = 1;
+	private pillBarScrollLeft = 0;
 	private lastSpaceId = '';
 	private lastFavRecords: { spaceId: string; records: VaultRecord[] } | null = null;
-	private observers: IntersectionObserver[] = [];
+	private observers: { disconnect(): void }[] = [];
 	private resizeObserver: ResizeObserver | null = null;
-	private searchRaf: number | null = null;
+	private cancelSearch: (() => void) | null = null;
 	private summaryNoteToken = 0;
 	private noteCandCacheKey = '';
 	private noteCandCache: { rec: VaultRecord; file: TFile; sortMs: number }[] = [];
@@ -126,9 +133,9 @@ export class CollectionPane {
 			this.resizeObserver.disconnect();
 			this.resizeObserver = null;
 		}
-		if (this.searchRaf !== null) {
-			window.cancelAnimationFrame(this.searchRaf);
-			this.searchRaf = null;
+		if (this.cancelSearch) {
+			this.cancelSearch();
+			this.cancelSearch = null;
 		}
 	}
 
@@ -176,6 +183,7 @@ export class CollectionPane {
 			}
 			this.favSearch = '';
 			this.favPage = 1;
+			this.pillBarScrollLeft = 0;
 		}
 		this.pendingSubOverride = false;
 
@@ -200,7 +208,8 @@ export class CollectionPane {
 			this.activeSub = 'summary';
 		}
 
-		const wrap = container.createDiv('bc-arch-page');
+		const isMobile = container.closest<HTMLElement>('.curio-studio')?.dataset.uiMode === 'mobile';
+		const wrap = container.createDiv('bc-arch-page bc-col-page');
 
 		const activeMeta = tabs.find(tb => tb.id === this.activeSub) ?? tabs[0];
 		const subDescMap: Record<CollectionSubTab, string> = {
@@ -232,14 +241,39 @@ export class CollectionPane {
 			this.render(container);
 		};
 
+		let activePillBtn: HTMLButtonElement | null = null;
 		for (const tb of tabs) {
 			if (!tb.visible) continue;
 			const btn = pillBar.createEl('button', { type: 'button', cls: 'bc-sub-pill' });
-			btn.dataset.active = String(tb.id === this.activeSub);
+			const isActive = tb.id === this.activeSub;
+			btn.dataset.active = String(isActive);
 			btn.style.setProperty('--bc-pill-c', tb.color);
 			createIcon(btn, tb.icon, 13);
 			btn.createSpan({ text: tb.label });
 			btn.onclick = () => switchSub(tb.id);
+			if (isActive) activePillBtn = btn;
+		}
+
+		pillBar.addEventListener('scroll', () => {
+			this.pillBarScrollLeft = pillBar.scrollLeft;
+		}, { passive: true });
+
+		if (isMobile) {
+			const win = container.ownerDocument.defaultView ?? window;
+			win.requestAnimationFrame(() => {
+				if (!pillBar.isConnected) return;
+				pillBar.scrollLeft = this.pillBarScrollLeft;
+				if (activePillBtn && activePillBtn.isConnected) {
+					const barRect = pillBar.getBoundingClientRect();
+					const btnRect = activePillBtn.getBoundingClientRect();
+					if (btnRect.left < barRect.left) {
+						pillBar.scrollLeft -= (barRect.left - btnRect.left) + 12;
+					} else if (btnRect.right > barRect.right) {
+						pillBar.scrollLeft += (btnRect.right - barRect.right) + 12;
+					}
+					this.pillBarScrollLeft = pillBar.scrollLeft;
+				}
+			});
 		}
 
 		const bodyHost = wrap.createDiv('bc-col-body');
@@ -291,20 +325,20 @@ export class CollectionPane {
 			});
 
 		if (this.activeSub === 'favorites') {
-			const sIn = heroRightEl.createEl('input', {
-				type: 'text',
-				cls: 'bc-input bc-u-toolbar-search',
+			const utilRow = createCompactUtilRow(heroRightEl);
+			createCompactUtilSearch({
+				parent: utilRow,
 				placeholder: t('base_search'),
 				value: this.favSearch,
-			});
-			sIn.addEventListener('input', () => {
-				this.favSearch = sIn.value;
-				this.favPage = 1;
-				if (this.searchRaf !== null) window.cancelAnimationFrame(this.searchRaf);
-				this.searchRaf = window.requestAnimationFrame(() => {
-					this.searchRaf = null;
+				debounceMs: 0,
+				onInput: (val) => {
+					this.favSearch = val;
+					this.favPage = 1;
 					paintFavGrid();
-				});
+				},
+				registerCleanup: (fn) => {
+					this.cancelSearch = fn;
+				},
 			});
 
 			const favHost = bodyHost.createDiv();
@@ -324,8 +358,8 @@ export class CollectionPane {
 				const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
 				if (this.favPage > totalPages) this.favPage = totalPages;
 
-				const grid = favHost.createDiv('bc-rat-grid');
 				if (usePagination) {
+					const grid = favHost.createDiv('bc-rat-grid');
 					const start = (this.favPage - 1) * pageSize;
 					const slice = filtered.slice(start, start + pageSize);
 					const frag = createFragment();
@@ -349,21 +383,20 @@ export class CollectionPane {
 						});
 					}
 				} else {
-					attachBatchLoader({
+					renderVirtualPosterGrid({
 						parent: favHost,
-						total: filtered.length,
-						batchSize: 48,
-						rootMargin: '420px',
-						registerObserver: (obs) => this.observers.push(obs),
-						onRenderBatch: (start, end) => {
-							const frag = createFragment();
-							for (let i = start; i < end; i++) {
-								const rec = filtered[i];
-								const r = extractRecordRating(rec, space);
-								frag.appendChild(renderPoster(rec, filtered, r ? { stars: r.stars, raw: r.raw } : undefined));
-							}
-							grid.appendChild(frag);
+						items: filtered,
+						cardMinWidth: 142,
+						gapPx: 16,
+						aspectRatio: 1.5,
+						extraRowHeight: 58,
+						heightGroup: 'poster-row',
+						getItemKey: (rec) => rec.filePath,
+						renderItem: (rec) => {
+							const r = extractRecordRating(rec, space);
+							return renderPoster(rec, filtered, r ? { stars: r.stars, raw: r.raw } : undefined);
 						},
+						registerObserver: (obs) => this.observers.push(obs),
 					});
 				}
 			};

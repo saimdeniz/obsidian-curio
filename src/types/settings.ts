@@ -3,6 +3,7 @@ import type { IndexMetricConfig, NumberFormatConfig, WidgetConfig, WidgetSpan } 
 
 export type ResolvedThemeMode = 'dark' | 'light';
 export type ThemeMode = 'system' | ResolvedThemeMode;
+export type UiMode = 'auto' | 'desktop' | 'mobile';
 export type LocaleCode = 'en' | 'tr';
 export type StudioViewMode =
 	| 'home'
@@ -36,9 +37,33 @@ export interface InspectorSectionConfig {
 	fields: string[];
 	collapsed?: boolean;
 }
-export type SeasonTheme = 'default' | 'auto' | 'winter' | 'autumn' | 'spring' | 'summer';
-export type ResolvedSeasonTheme = 'default' | 'winter' | 'autumn' | 'spring' | 'summer';
+export type SeasonTheme =
+	| 'default'
+	| 'auto'
+	| 'winter'
+	| 'autumn'
+	| 'spring'
+	| 'summer'
+	| 'sakura'
+	| 'rain'
+	| 'starry'
+	| 'sunset'
+	| 'moonlit';
+export type ResolvedSeasonTheme =
+	| 'default'
+	| 'winter'
+	| 'autumn'
+	| 'spring'
+	| 'summer'
+	| 'sakura'
+	| 'rain'
+	| 'starry'
+	| 'sunset'
+	| 'moonlit';
+export type AmbientSeason = SeasonTheme;
 export type SeasonDecorMode = 'particles' | 'editorial' | 'festive';
+export type AtmosphereScope = 'topbar' | 'full';
+export type AtmosphereIntensity = 'subtle' | 'balanced' | 'vivid';
 export type CalendarLayoutMode = 'grid' | 'agenda' | 'list';
 export type CalendarDimMode = 'show' | 'fade' | 'hide';
 export type DiaryLayoutMode = 'ledger' | 'posters';
@@ -46,7 +71,7 @@ export type NotesSourceMode = 'heading' | 'property' | 'body';
 export type ListPaginationMode = 'scroll' | 'pagination';
 export type PageWidthMode = 'full' | 'centered';
 export type ArchiveBannerMode = 'default' | 'profile_only' | 'hidden';
-export type NotesLayoutMode = 'feed' | 'grid';
+export type NotesLayoutMode = 'feed' | 'grid' | 'board';
 export type TagsViewMode = 'dense' | 'cards';
 export type HomeBlockType = 'ytd' | 'custom_shelf' | 'in_progress' | 'upcoming' | 'recent' | 'on_this_day' | 'last_30_days' | 'pinned_view' | 'pinned_widget' | 'widget';
 export type HomeShelfRuleMode = 'date_span' | 'date_upcoming' | 'date_recent' | 'date_on_this_day' | 'property_match' | 'all';
@@ -94,13 +119,23 @@ export interface HomeBlockConfig {
 	width?: BlockWidth;            // Full (100%) or Half (50% side-by-side)
 }
 
+export type BannerStickerViewMode = 'profile' | 'dashboard' | 'slim';
+
+export interface BannerStickerModePlacement {
+	x?: number;                    // 0..100 horizontal % along banner
+	y?: number;                    // -120..120 vertical offset px from banner bottom
+	height?: number;               // 48..460 sticker display height px
+	flipX?: boolean;               // Optional horizontal mirror
+}
+
 export interface BannerStickerConfig {
 	path: string;                  // Vault path or URL (PNG / GIF / WebP)
 	enabled: boolean;
 	x: number;                     // 0..100 horizontal % along banner
-	y: number;                     // -40..40 vertical offset px from banner bottom
-	height: number;                // 64..260 sticker display height px
+	y: number;                     // -120..120 vertical offset px from banner bottom
+	height: number;                // 48..460 sticker display height px
 	flipX?: boolean;               // Optional horizontal mirror
+	views?: Partial<Record<BannerStickerViewMode, BannerStickerModePlacement>>; // Optional per-view overrides
 }
 
 export interface ProfileConfig {
@@ -118,6 +153,8 @@ export interface AmbientConfig {
 	season: SeasonTheme;
 	animated: boolean;
 	decor?: SeasonDecorMode;
+	scope?: AtmosphereScope;
+	intensity?: AtmosphereIntensity;
 }
 
 export interface CalendarDimRule {
@@ -183,11 +220,14 @@ export interface SpaceFeatures {
 	notesHeading?: string;         // Primary Markdown heading title (e.g. "Notes", "Review")
 	notesHeadings?: string[];      // Optional multi-tab Markdown headings (e.g. ["Notes", "Review", "Quotes"])
 	notesProperty?: string;        // Frontmatter text property when notesSourceMode === 'property'
-	notesLayout?: NotesLayoutMode; // 'feed' (default) | 'grid'
-	notesPosterStyle?: PosterDisplayConfig; // Optional Space override for Notes covers
+	notesLayout?: NotesLayoutMode; // 'feed' (default) | 'grid' | 'board'
+	notesPosterStyle?: PosterDisplayConfig; // Legacy optional Space override for Notes covers
+	notesDisplayByLayout?: Partial<Record<NotesLayoutMode, PosterDisplayConfig>>; // Independent display settings per Notes layout
 	notesShowCovers?: boolean;     // Default: true
+	noteCardColors?: Record<string, string>; // Optional per-note card color map (filePath -> presetKey | #hex), never mutates note YAML
 	tagsEnabled?: boolean;         // Default: true (opt-out per Space)
 	tagsProperties?: string[];     // User-pinned taxonomy properties in Tags view
+	tagsFieldOrder?: string[];     // User drag-reordered taxonomy property pill order in Shelves/Tags view
 	tagsViewMode?: TagsViewMode;   // 'dense' (default) | 'cards'
 	ratingsEnabled?: boolean;      // Default: true (Profile Ratings & Favorites tab)
 	awardsEnabled?: boolean;       // Default: true (Profile Awards tab — year-based awards)
@@ -218,6 +258,8 @@ export type CoverMultiValueStyle = 'capsule' | 'grid' | 'counter';
 export type CoverLogoPackId = 'gaming' | 'streaming';
 export type ShelfViewMode = 'bookshelf' | 'gameshelf_spine' | 'gameshelf_box';
 export type ShelfSpineColorMode = 'palette' | 'cover' | 'stripe';
+export type ShelfMaterial = 'hairline' | 'walnut' | 'oak' | 'slate' | 'alcove';
+export type ShelfSpineFinish = 'matte' | 'ribbed' | 'foil' | 'linen';
 
 export interface CoverSlotConfig {
 	position: CoverSlotPosition;
@@ -260,6 +302,11 @@ export interface ShelfConfig {
 	spineColorMode?: ShelfSpineColorMode; // 'palette' (default editorial tones) | 'cover' (dominant cover color) | 'stripe' (brand color + subtle variation)
 	colorProperty?: string;           // Optional property to group spine colors in 'palette' mode (empty = per-record title)
 	showTitleOnSpine?: boolean;       // Default: true
+	material?: ShelfMaterial;         // Physical shelf board / backdrop finish
+	spineFinish?: ShelfSpineFinish;   // Bookshelf spine surface finish
+	leanEndBook?: boolean;            // Tilt the last book on a non-full shelf
+	shelfGlow?: boolean;              // Subtle ambient under-shelf illumination
+	faceOutFavorites?: boolean;       // Display favorited records face-out on the shelf
 }
 
 export interface CoverStudioConfig {
@@ -465,6 +512,7 @@ export interface AddonUserConfig {
 export interface CurioSettings {
 	schemaVersion: number;
 	themeMode: ThemeMode;
+	uiMode?: UiMode;               // 'auto' (default) | 'desktop' | 'mobile'
 	locale: LocaleCode;
 	accentHex: string;             // User custom accent color (default: #C4452B editorial vermilion)
 	background: CanvasBackgroundConfig;
@@ -506,6 +554,8 @@ export const DEFAULT_AMBIENT: AmbientConfig = {
 	season: 'default',
 	animated: true,
 	decor: 'editorial',
+	scope: 'topbar',
+	intensity: 'balanced',
 };
 
 export const DEFAULT_BACKGROUND: CanvasBackgroundConfig = {
@@ -519,6 +569,7 @@ export const DEFAULT_BACKGROUND: CanvasBackgroundConfig = {
 export const DEFAULT_SETTINGS: CurioSettings = {
 	schemaVersion: 2,
 	themeMode: 'dark',
+	uiMode: 'auto',
 	locale: 'en',
 	accentHex: '#C4452B',
 	background: { ...DEFAULT_BACKGROUND },

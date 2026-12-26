@@ -1,5 +1,5 @@
 import type { App } from 'obsidian';
-import type { BannerStickerConfig, CurioSettings } from '../types';
+import type { BannerStickerConfig, BannerStickerViewMode, CurioSettings } from '../types';
 import { DEFAULT_PROFILE } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
 import {
@@ -12,30 +12,55 @@ import {
 import {
 	appendBannerSticker,
 	applyBannerStickerVars,
+	BANNER_STICKER_VIEW_SCALES,
 	DEFAULT_BANNER_STICKER,
+	getBannerStickerModeLabel,
+	resetBannerStickerViewPlacement,
+	resolveBannerStickerPlacement,
 	STICKER_MAX_HEIGHT,
 	STICKER_MAX_Y,
 	STICKER_MIN_HEIGHT,
 	STICKER_MIN_Y,
+	updateBannerStickerViewPlacement,
 } from '../views/home/BannerSticker';
-import { t } from '../i18n';
+import { formatLocaleNumber, t } from '../i18n';
+import { createTraktRow, createTraktSectionHead } from './SettingsRenderer';
 import { getVaultFolders, getVaultImages } from './VaultSuggester';
 import { openLocalImageUploader, resolveDefaultMediaFolder } from './ProfileMediaUpload';
+import { sanitizeMediaFolder } from './backupUtils';
 
 export interface ProfileTabParams {
 	parent: HTMLElement;
 	app: App;
 	settings: CurioSettings;
 	spaceIndex: SpaceIndex;
-	previewMode: 'expanded' | 'slim';
+	previewMode: 'expanded' | 'slim' | BannerStickerViewMode;
 	onSelectPreviewMode: (mode: 'expanded' | 'slim') => void;
 	onSave: (fullRefresh?: boolean) => Promise<void>;
 	rerender: () => void;
 }
 
+const PREVIEW_REAL_HEIGHTS: Record<BannerStickerViewMode, number> = {
+	profile: 280,
+	dashboard: 240,
+	slim: 112,
+};
+
+let persistedPreviewMode: BannerStickerViewMode | null = null;
+
+function resolveInitialPreviewMode(mode: ProfileTabParams['previewMode']): BannerStickerViewMode {
+	if (persistedPreviewMode) return persistedPreviewMode;
+	if (mode === 'dashboard') return 'dashboard';
+	if (mode === 'slim') return 'slim';
+	return 'profile';
+}
+
 /**
- * Settings -> Profile & Adaptive Banner tab (Unified Settings Studio v2):
- * Live Banner & Focal-Point preview card, Identity & Visual Media cards, and Framing controls.
+ * Settings -> Profile & Adaptive Banner (Trakt Calm Grouped Row-List):
+ * - 3-Mode True 1:1 Live Banner Preview (Profile | Dashboard | Archive Slim + draggable per-view Mascot)
+ * - Grouped Identity rows (Display Name, Bio with live char counters)
+ * - Grouped Media rows (Avatar + Upload, Banner + Upload, Vault Upload Folder)
+ * - Grouped Framing & Mascot rows (Focal Point slider, Show Adaptive Banner, per-view Mascot controls)
  */
 export function renderProfileTab(params: ProfileTabParams): void {
 	const { parent, app, settings, spaceIndex, previewMode, onSelectPreviewMode, onSave } = params;
@@ -52,79 +77,122 @@ export function renderProfileTab(params: ProfileTabParams): void {
 		profile.bannerSticker.flipX ??= DEFAULT_BANNER_STICKER.flipX;
 	}
 	const sticker: BannerStickerConfig = profile.bannerSticker;
+	let activeMode: BannerStickerViewMode = resolveInitialPreviewMode(previewMode);
 	let syncStickerControls: (() => void) | null = null;
+	let activeStickerBox: HTMLElement | null = null;
+	let activeStickerMode: BannerStickerViewMode | null = null;
+
+	const activeSpace =
+		settings.spaces.find(s => s.id === settings.activeSpaceId) ??
+		settings.spaces[0] ??
+		null;
+	const activeSpaceName = activeSpace?.name ?? t('app_name');
+	const activeSpaceCount = activeSpace ? spaceIndex.getBaseRecords(activeSpace).length : 0;
+	const curYear = new Date().getUTCFullYear();
 
 	const sec = parent.createDiv('bc-settings-section');
 
 	// Page Header
 	const head = sec.createDiv('bc-settings-head');
 	const headLeft = head.createDiv('bc-settings-head-left');
-	const h2 = headLeft.createDiv({ text: t('set_profile_heading'), cls: 'bc-display' });
-	h2.classList.add('bc-u-page-title');
+	headLeft.createDiv({ text: t('set_profile_heading'), cls: 'bc-display bc-u-page-title' });
 	headLeft.createDiv({ text: t('set_profile_sub'), cls: 'bc-settings-sub' });
 
-	// ── Card 1: Live Banner Preview ─────────────────────────────────────────
-	const previewCard = sec.createDiv('bc-set-card');
-	const previewHead = previewCard.createDiv('bc-set-card-head');
-	const pTitleGrp = previewHead.createDiv('bc-set-card-title-group');
-	pTitleGrp.createDiv({ text: t('set_profile_preview'), cls: 'bc-set-card-title' });
-	pTitleGrp.createDiv({ text: t('set_profile_preview_desc'), cls: 'bc-set-card-desc' });
+	// ── 3-Mode True 1:1 Live Banner Preview Card ────────────────────────────
+	const previewGroup = sec.createDiv('bc-trakt-group bc-prof-hero-group');
+	previewGroup.dataset.setAnchor = 'prof-preview';
 
-	createEditorialSegmented<'expanded' | 'slim'>({
-		parent: previewHead,
-		value: previewMode,
+	const previewBar = previewGroup.createDiv('bc-prof-hero-bar');
+	const pTitleGrp = previewBar.createDiv('bc-trakt-row-copy');
+	pTitleGrp.createDiv({ text: t('set_profile_preview'), cls: 'bc-trakt-row-title' });
+	pTitleGrp.createDiv({ text: t('set_profile_preview_desc'), cls: 'bc-trakt-row-desc' });
+
+	createEditorialSegmented<BannerStickerViewMode>({
+		parent: previewBar,
+		value: activeMode,
 		options: [
-			{ value: 'expanded', label: t('set_profile_preview_expanded') },
+			{ value: 'profile', label: t('nav_profile') },
+			{ value: 'dashboard', label: t('nav_home') },
 			{ value: 'slim', label: t('set_profile_preview_slim') },
 		],
 		onChange: (mode) => {
-			onSelectPreviewMode(mode);
+			activeMode = mode;
+			persistedPreviewMode = mode;
+			onSelectPreviewMode(mode === 'slim' ? 'slim' : 'expanded');
 			previewBox.dataset.mode = mode;
-			syncPreview();
+			syncPreview(true);
+			syncStickerControls?.();
 		},
 	});
 
-	const previewBody = previewCard.createDiv('bc-set-card-body');
-	const previewBox = previewBody.createDiv('bc-prof-preview');
-	previewBox.dataset.mode = previewMode;
+	const previewBox = previewGroup.createDiv('bc-prof-preview bc-prof-preview-flush bc-prof-preview-live');
+	previewBox.dataset.mode = activeMode;
 	previewBox.dataset.hidden = String(profile.showBanner === false);
 
-	const focalTag = previewBox.createSpan({ cls: 'bc-prof-preview-tag' });
+	const modeTag = previewBox.createSpan({ cls: 'bc-prof-preview-mode-tag bc-mono' });
 	const stickerHost = previewBox.createDiv('bc-prof-preview-sticker-host');
-	const contentRow = previewBox.createDiv('bc-prof-preview-content');
+
+	const contentStack = previewBox.createDiv('bc-prof-preview-stack');
+	const contentRow = contentStack.createDiv('bc-prof-preview-content');
 	const avatarEl = contentRow.createDiv('bc-prof-preview-avatar');
-	const textCol = contentRow.createDiv();
+	const textCol = contentRow.createDiv('bc-prof-preview-meta');
 	const namePreviewEl = textCol.createDiv({ cls: 'bc-prof-preview-name' });
+	const subPreviewEl = textCol.createDiv({ cls: 'bc-prof-preview-sub bc-mono' });
 	const bioPreviewEl = textCol.createDiv({ cls: 'bc-prof-preview-bio' });
 
-	const syncPreview = () => {
-		const bannerSrc = profile.bannerPath ? spaceIndex.resolveImageSrc(profile.bannerPath) : null;
-		const focusY = profile.bannerFocusY ?? 35;
-		if (bannerSrc) {
-			previewBox.classList.remove('bc-prof-preview-fallback');
-			previewBox.style.backgroundImage = `url("${bannerSrc.replace(/"/g, '\\"')}")`;
-			previewBox.style.backgroundPosition = `center ${focusY}%`;
-		} else {
-			previewBox.classList.add('bc-prof-preview-fallback');
-			previewBox.style.removeProperty('background-image');
-			previewBox.style.backgroundPosition = `center ${focusY}%`;
+	// Translucent 4-card KPI dock silhouette (visible only in Dashboard mode, flush to bottom)
+	const kpiDock = previewBox.createDiv('bc-prof-preview-kpi-dock');
+	const kpiDefs: { label: string; value: string; hue: number }[] = [
+		{
+			label: t('home_total_records'),
+			value: activeSpaceCount > 0 ? formatLocaleNumber(activeSpaceCount) : '142',
+			hue: 1,
+		},
+		{
+			label: t('home_logged_year', { year: curYear }),
+			value: '28',
+			hue: 2,
+		},
+		{
+			label: t('home_active_count'),
+			value: '4',
+			hue: 3,
+		},
+		{
+			label: t('home_avg_rating'),
+			value: '4.4',
+			hue: 4,
+		},
+	];
+	for (const kd of kpiDefs) {
+		const cell = kpiDock.createDiv(`bc-prof-preview-kpi-cell bc-glass-hue-${kd.hue}`);
+		cell.createDiv({ text: kd.label, cls: 'bc-prof-preview-kpi-lbl bc-mono' });
+		cell.createDiv({ text: kd.value, cls: 'bc-prof-preview-kpi-val bc-display' });
+		cell.createDiv('bc-prof-preview-kpi-bar');
+	}
+
+	const syncStickerOverlay = (rebuild: boolean) => {
+		if (!rebuild && activeStickerBox && activeStickerMode === activeMode && sticker.enabled) {
+			const placement = resolveBannerStickerPlacement(sticker, activeMode);
+			applyBannerStickerVars(activeStickerBox, sticker, 1, activeMode);
+			activeStickerBox.dataset.custom = String(placement.isCustom);
+			const sz = activeStickerBox.querySelector<HTMLElement>('.bc-sticker-bar-sz');
+			if (sz) sz.setText(`${Math.round(placement.height)}px`);
+			const rst = activeStickerBox.querySelector<HTMLElement>('.bc-sticker-bar-btn.is-reset');
+			if (rst) rst.classList.toggle('bc-hidden', !placement.isCustom);
+			return;
 		}
-		previewBox.dataset.hidden = String(profile.showBanner === false);
-		focalTag.setText(
-			profile.showBanner === false
-				? `${t('set_prof_focal_y', { n: focusY })} · ${t('set_prof_banner_off')}`
-				: t('set_prof_focal_y', { n: focusY }),
-		);
 
 		stickerHost.empty();
-		const previewScale = previewBox.dataset.mode === 'slim' ? 0.34 : 0.56;
-		const stImg = appendBannerSticker(
+		activeStickerBox = null;
+		activeStickerMode = activeMode;
+		const stEl = appendBannerSticker(
 			stickerHost,
 			sticker,
 			spaceIndex,
 			sticker.enabled
 				? {
-					scale: previewScale,
+					scale: 1,
 					onLiveChange: () => {
 						syncStickerControls?.();
 					},
@@ -134,15 +202,55 @@ export function renderProfileTab(params: ProfileTabParams): void {
 					},
 				}
 				: undefined,
+			activeMode,
 		);
-		if (stImg) {
-			applyBannerStickerVars(stImg, sticker, previewScale);
+		if (stEl) {
+			activeStickerBox = stEl;
+			applyBannerStickerVars(stEl, sticker, 1, activeMode);
 		}
+	};
+
+	const syncPreview = (rebuildSticker = true) => {
+		const bannerSrc = profile.bannerPath ? spaceIndex.resolveImageSrc(profile.bannerPath) : null;
+		const focusY = profile.bannerFocusY ?? 35;
+		if (bannerSrc) {
+			previewBox.classList.remove('bc-prof-preview-fallback');
+			const safeBannerSrc = bannerSrc.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+			previewBox.style.backgroundImage = `url("${safeBannerSrc}")`;
+			previewBox.style.backgroundPosition = `center ${focusY}%`;
+		} else {
+			previewBox.classList.add('bc-prof-preview-fallback');
+			previewBox.style.removeProperty('background-image');
+			previewBox.style.backgroundPosition = `center ${focusY}%`;
+		}
+		previewBox.dataset.mode = activeMode;
+		previewBox.dataset.hidden = String(profile.showBanner === false);
+
+		const modeLabel = getBannerStickerModeLabel(activeMode);
+		const focalLabel = t('set_prof_focal_y', { n: focusY }).replace(/\s*·\s*/g, ' ');
+		const bannerOffSuffix = profile.showBanner === false ? ` · ${t('set_prof_banner_off')}` : '';
+		modeTag.setText(`${modeLabel} · ${PREVIEW_REAL_HEIGHTS[activeMode]}px · ${focalLabel}${bannerOffSuffix}`);
+
+		syncStickerOverlay(rebuildSticker);
 
 		const displayName = (profile.displayName || DEFAULT_PROFILE.displayName).trim();
-		namePreviewEl.setText(displayName);
-		bioPreviewEl.setText(profile.bio ?? '');
-		bioPreviewEl.style.display = profile.bio ? '' : 'none';
+		const isDash = activeMode === 'dashboard';
+		const isSlim = activeMode === 'slim';
+
+		namePreviewEl.setText(isDash ? t('home_hello', { name: displayName }) : displayName);
+
+		const countText = t('notes_count', { count: activeSpaceCount });
+		if (isDash) {
+			subPreviewEl.setText(`${activeSpaceName.toUpperCase()} · ${curYear}`);
+		} else {
+			subPreviewEl.setText(`${activeSpaceName} · ${countText}`);
+		}
+
+		const bioText = (profile.bio ?? '').trim();
+		bioPreviewEl.setText(bioText);
+		bioPreviewEl.classList.toggle('bc-hidden', !bioText || isDash || isSlim);
+
+		kpiDock.classList.toggle('bc-hidden', !isDash);
 
 		avatarEl.empty();
 		const avatarSrc = profile.avatarPath ? spaceIndex.resolveImageSrc(profile.avatarPath) : null;
@@ -157,28 +265,25 @@ export function renderProfileTab(params: ProfileTabParams): void {
 		}
 	};
 
-	syncPreview();
+	syncPreview(true);
 
-	// ── Row 2: Two-Column Identity + Visual Media Cards ─────────────────────
-	const pairGrid = sec.createDiv('bc-field-grid-2');
-
-	const mkField = (
-		parentEl: HTMLElement,
-		label: string,
-		value: string,
-		placeholder: string,
-		onLive: (v: string) => void,
-		onCommit: (v: string) => void | Promise<void>,
-		mono = false,
-		suggestImages = false,
-		maxLength?: number,
-		uploadPrefix?: string,
-	) => {
-		const block = parentEl.createDiv();
-		const lblRow = block.createDiv();
-		lblRow.classList.add('bc-s-20');
-		const lbl = lblRow.createSpan({ text: label });
-		lbl.classList.add('bc-s-21');
+	const wireInputField = (opts: {
+		host: HTMLElement;
+		counterHost?: HTMLElement;
+		value: string;
+		placeholder: string;
+		onLive: (v: string) => void;
+		onCommit: (v: string) => void | Promise<void>;
+		mono?: boolean;
+		suggestImages?: boolean;
+		maxLength?: number;
+		uploadPrefix?: string;
+		wide?: boolean;
+	}) => {
+		const {
+			host, counterHost, value, placeholder, onLive, onCommit,
+			mono = false, suggestImages = false, maxLength, uploadPrefix, wide = false,
+		} = opts;
 
 		let counterEl: HTMLSpanElement | null = null;
 		const syncCounter = (len: number) => {
@@ -187,20 +292,19 @@ export function renderProfileTab(params: ProfileTabParams): void {
 			counterEl.classList.toggle('bc-text-accent', len >= maxLength);
 			counterEl.classList.toggle('bc-text-faint', len < maxLength);
 		};
-		if (maxLength) {
-			counterEl = lblRow.createSpan({ cls: 'bc-mono bc-bio-counter bc-text-faint' });
+		if (maxLength && counterHost) {
+			counterEl = counterHost.createSpan({ cls: 'bc-mono bc-bio-counter bc-text-faint bc-trakt-counter' });
 			syncCounter(value.length);
 		}
 
-		const inputRow = uploadPrefix ? block.createDiv('bc-media-input-row') : block;
-		const inp = inputRow.createEl('input', {
+		const rowWrap = uploadPrefix ? host.createDiv('bc-media-input-row bc-trakt-media-ctrl') : host;
+		const inp = rowWrap.createEl('input', {
 			type: 'text',
-			cls: `bc-input ${mono ? 'bc-mono' : ''}`,
+			cls: `bc-input ${mono ? 'bc-mono' : ''} ${wide ? 'bc-w-full' : 'bc-trakt-field-in'}`,
 			placeholder,
 			value: maxLength ? value.slice(0, maxLength) : value,
 		});
 		if (maxLength) inp.maxLength = maxLength;
-		inp.classList.add('bc-w-full');
 		inp.addEventListener('input', () => {
 			if (maxLength && inp.value.length > maxLength) {
 				inp.value = inp.value.slice(0, maxLength);
@@ -223,7 +327,7 @@ export function renderProfileTab(params: ProfileTabParams): void {
 			});
 		}
 		if (uploadPrefix) {
-			const upBtn = inputRow.createEl('button', {
+			const upBtn = rowWrap.createEl('button', {
 				type: 'button',
 				cls: 'bc-btn bc-btn-ghost bc-media-upload-btn',
 				attr: { 'aria-label': t('set_media_upload') },
@@ -246,85 +350,97 @@ export function renderProfileTab(params: ProfileTabParams): void {
 		return inp;
 	};
 
-	// Left Card: Identity
-	const idCard = pairGrid.createDiv('bc-set-card');
-	const idHead = idCard.createDiv('bc-set-card-head');
-	const idGrp = idHead.createDiv('bc-set-card-title-group');
-	idGrp.createDiv({ text: t('set_profile_identity'), cls: 'bc-set-card-title' });
-	idGrp.createDiv({ text: t('set_profile_identity_desc'), cls: 'bc-set-card-desc' });
-	const idBody = idCard.createDiv('bc-set-card-body');
+	// ── Group 1: Identity ───────────────────────────────────────────────────
+	createTraktSectionHead(sec, t('set_profile_identity'), t('set_profile_identity_desc'));
+	const idGroup = sec.createDiv('bc-trakt-group');
+	idGroup.dataset.setAnchor = 'prof-identity';
 
-	mkField(
-		idBody,
-		t('set_profile_name'),
-		profile.displayName ?? '',
-		'Explorer',
-		(v) => { profile.displayName = v || DEFAULT_PROFILE.displayName; syncPreview(); },
-		async (v) => { profile.displayName = v || DEFAULT_PROFILE.displayName; syncPreview(); await onSave(true); },
-		false,
-		false,
-		40,
-	);
+	const nameRow = createTraktRow({
+		parent: idGroup,
+		icon: 'user',
+		activeIcon: true,
+		title: t('set_profile_name'),
+	});
+	wireInputField({
+		host: nameRow.ctrl,
+		counterHost: nameRow.titleEl,
+		value: profile.displayName ?? '',
+		placeholder: 'Explorer',
+		maxLength: 40,
+		onLive: (v) => { profile.displayName = v || DEFAULT_PROFILE.displayName; syncPreview(false); },
+		onCommit: async (v) => { profile.displayName = v || DEFAULT_PROFILE.displayName; syncPreview(false); await onSave(true); },
+	});
 
-	mkField(
-		idBody,
-		t('set_profile_bio'),
-		profile.bio ?? '',
-		t('set_profile_bio_ph'),
-		(v) => { profile.bio = v; syncPreview(); },
-		async (v) => { profile.bio = v; syncPreview(); await onSave(false); },
-		false,
-		false,
-		120,
-	);
+	const bioRow = createTraktRow({
+		parent: idGroup,
+		icon: 'file-text',
+		title: t('set_profile_bio'),
+	});
+	wireInputField({
+		host: bioRow.ctrl,
+		counterHost: bioRow.titleEl,
+		value: profile.bio ?? '',
+		placeholder: t('set_profile_bio_ph'),
+		maxLength: 120,
+		onLive: (v) => { profile.bio = v; syncPreview(false); },
+		onCommit: async (v) => { profile.bio = v; syncPreview(false); await onSave(false); },
+	});
 
-	// Right Card: Avatar & Banner Media
-	const mediaCard = pairGrid.createDiv('bc-set-card');
-	const mediaHead = mediaCard.createDiv('bc-set-card-head');
-	const mediaGrp = mediaHead.createDiv('bc-set-card-title-group');
-	mediaGrp.createDiv({ text: t('set_profile_media'), cls: 'bc-set-card-title' });
-	mediaGrp.createDiv({ text: t('set_profile_media_desc'), cls: 'bc-set-card-desc' });
-	const mediaBody = mediaCard.createDiv('bc-set-card-body');
+	// ── Group 2: Avatar & Banner Media ──────────────────────────────────────
+	createTraktSectionHead(sec, t('set_profile_media'), t('set_profile_media_desc'));
+	const mediaGroup = sec.createDiv('bc-trakt-group');
+	mediaGroup.dataset.setAnchor = 'prof-media';
 
-	mkField(
-		mediaBody,
-		t('set_profile_avatar'),
-		profile.avatarPath ?? '',
-		t('set_profile_banner_ph'),
-		(v) => { profile.avatarPath = v.trim(); syncPreview(); },
-		async (v) => { profile.avatarPath = v; syncPreview(); await onSave(true); },
-		true,
-		true,
-		undefined,
-		'avatar',
-	);
+	const avatarRow = createTraktRow({
+		parent: mediaGroup,
+		icon: 'image',
+		activeIcon: Boolean(profile.avatarPath),
+		title: t('set_profile_avatar'),
+	});
+	wireInputField({
+		host: avatarRow.ctrl,
+		value: profile.avatarPath ?? '',
+		placeholder: t('set_profile_banner_ph'),
+		mono: true,
+		suggestImages: true,
+		uploadPrefix: 'avatar',
+		onLive: (v) => { profile.avatarPath = v.trim(); avatarRow.iconTile.dataset.active = String(Boolean(profile.avatarPath)); syncPreview(false); },
+		onCommit: async (v) => { profile.avatarPath = v; syncPreview(false); await onSave(true); },
+	});
 
-	mkField(
-		mediaBody,
-		t('set_profile_banner'),
-		profile.bannerPath ?? '',
-		t('set_profile_banner_ph'),
-		(v) => { profile.bannerPath = v.trim(); syncPreview(); },
-		async (v) => { profile.bannerPath = v; syncPreview(); await onSave(true); },
-		true,
-		true,
-		undefined,
-		'banner',
-	);
+	const bannerRow = createTraktRow({
+		parent: mediaGroup,
+		icon: 'image',
+		activeIcon: Boolean(profile.bannerPath),
+		title: t('set_profile_banner'),
+	});
+	wireInputField({
+		host: bannerRow.ctrl,
+		value: profile.bannerPath ?? '',
+		placeholder: t('set_profile_banner_ph'),
+		mono: true,
+		suggestImages: true,
+		uploadPrefix: 'banner',
+		onLive: (v) => { profile.bannerPath = v.trim(); bannerRow.iconTile.dataset.active = String(Boolean(profile.bannerPath)); syncPreview(false); },
+		onCommit: async (v) => { profile.bannerPath = v; syncPreview(false); await onSave(true); },
+	});
 
-	// Vault Upload Folder (for local image uploads)
-	const folderBlock = mediaBody.createDiv();
-	const folderLblRow = folderBlock.createDiv();
-	folderLblRow.classList.add('bc-s-20');
-	folderLblRow.createSpan({ text: t('set_media_folder') }).classList.add('bc-s-21');
-	const folderIn = folderBlock.createEl('input', {
+	const folderRow = createTraktRow({
+		parent: mediaGroup,
+		icon: 'folder',
+		title: t('set_media_folder'),
+	});
+	const folderIn = folderRow.ctrl.createEl('input', {
 		type: 'text',
-		cls: 'bc-input bc-mono bc-w-full',
+		cls: 'bc-input bc-mono bc-trakt-field-in',
 		placeholder: resolveDefaultMediaFolder(app),
 		value: profile.mediaFolder ?? '',
 	});
 	folderIn.addEventListener('change', () => {
-		profile.mediaFolder = folderIn.value.trim() || undefined;
+		const raw = folderIn.value.trim();
+		const safe = raw ? sanitizeMediaFolder(raw) : undefined;
+		profile.mediaFolder = safe;
+		folderIn.value = safe ?? '';
 		void onSave(false);
 	});
 	attachEditorialSuggester({
@@ -332,21 +448,24 @@ export function renderProfileTab(params: ProfileTabParams): void {
 		cacheCandidates: true,
 		getCandidates: () => getVaultFolders(app),
 		onSelect: (v) => {
-			folderIn.value = v;
-			profile.mediaFolder = v;
+			const safe = sanitizeMediaFolder(v);
+			folderIn.value = safe ?? '';
+			profile.mediaFolder = safe;
 			void onSave(false);
 		},
 	});
 
-	// ── Card 3: Banner Framing & Behavior ───────────────────────────────────
-	const frameCard = sec.createDiv('bc-set-card');
-	const frameHead = frameCard.createDiv('bc-set-card-head');
-	const frameGrp = frameHead.createDiv('bc-set-card-title-group');
-	frameGrp.createDiv({ text: t('set_profile_framing'), cls: 'bc-set-card-title' });
-	frameGrp.createDiv({ text: t('set_profile_framing_desc'), cls: 'bc-set-card-desc' });
-	const frameBody = frameCard.createDiv('bc-set-card-body');
+	// ── Group 3: Banner Framing & Mascot / Sticker ──────────────────────────
+	createTraktSectionHead(sec, t('set_profile_framing'), t('set_profile_framing_desc'));
+	const frameGroup = sec.createDiv('bc-trakt-group');
+	frameGroup.dataset.setAnchor = 'prof-framing';
 
-	const sliderHost = frameBody.createDiv();
+	const focalRow = createTraktRow({
+		parent: frameGroup,
+		icon: 'sliders-horizontal',
+		title: t('set_profile_banner_focus'),
+	});
+	const sliderHost = focalRow.ctrl.createDiv('bc-trakt-slider-host');
 	createEditorialSlider({
 		parent: sliderHost,
 		label: t('set_profile_banner_focus'),
@@ -355,99 +474,162 @@ export function renderProfileTab(params: ProfileTabParams): void {
 		max: 100,
 		step: 5,
 		formatValue: (v) => `${v}%`,
+		onInput: (v) => {
+			profile.bannerFocusY = v;
+			syncPreview(false);
+		},
 		onChange: async (v) => {
 			profile.bannerFocusY = v;
-			syncPreview();
+			syncPreview(false);
 			await onSave(true);
 		},
 	});
 
-	const showRow = frameBody.createDiv('bc-set-row-box');
-	const showLeft = showRow.createDiv();
-	showLeft.createDiv({ text: t('set_profile_show_banner'), cls: 'bc-set-row-title' });
-	showLeft.createDiv({ text: t('set_profile_show_banner_desc'), cls: 'bc-set-row-desc' });
+	const showRow = createTraktRow({
+		parent: frameGroup,
+		icon: 'eye',
+		activeIcon: profile.showBanner !== false,
+		title: t('set_profile_show_banner'),
+		desc: t('set_profile_show_banner_desc'),
+	});
 	createEditorialToggle({
-		parent: showRow,
+		parent: showRow.ctrl,
 		checked: profile.showBanner !== false,
 		onChange: async (on) => {
 			profile.showBanner = on;
-			syncPreview();
+			showRow.iconTile.dataset.active = String(on);
+			syncPreview(false);
 			await onSave(false);
 		},
 	});
 
-	// ── Card 4: Banner Mascot / Sticker (MyAnimeList-inspired) ──────────────
-	const stickerCard = sec.createDiv('bc-set-card');
-	const stickerHead = stickerCard.createDiv('bc-set-card-head');
-	const stGrp = stickerHead.createDiv('bc-set-card-title-group');
-	stGrp.createDiv({ text: t('set_sticker_heading'), cls: 'bc-set-card-title' });
-	stGrp.createDiv({ text: t('set_sticker_desc'), cls: 'bc-set-card-desc' });
+	// Banner Mascot / Sticker Row + Inline Indented Per-View Controls
+	const stickerRow = createTraktRow({
+		parent: frameGroup,
+		icon: 'sparkles',
+		activeIcon: Boolean(sticker.enabled),
+		title: t('set_sticker_heading'),
+		desc: t('set_sticker_desc'),
+		anchor: 'prof-sticker',
+		withSubpanel: true,
+	});
+	const stickerBodyHost = stickerRow.subpanel!;
 
-	const stickerBodyHost = stickerCard.createDiv();
 	const renderStickerBody = () => {
 		stickerBodyHost.empty();
 		syncStickerControls = null;
-		if (!sticker.enabled) return;
+		const isOn = Boolean(sticker.enabled);
+		stickerBodyHost.classList.toggle('bc-hidden', !isOn);
+		stickerRow.iconTile.dataset.active = String(isOn);
+		if (!isOn) return;
 
-		const stBody = stickerBodyHost.createDiv('bc-set-card-body');
-		mkField(
-			stBody,
-			t('set_sticker_image'),
-			sticker.path ?? '',
-			t('set_profile_banner_ph'),
-			(v) => { sticker.path = v.trim(); syncPreview(); },
-			async (v) => { sticker.path = v; syncPreview(); await onSave(false); },
-			true,
-			true,
-			undefined,
-			'sticker',
-		);
+		const pathBlock = stickerBodyHost.createDiv();
+		pathBlock.createDiv({ text: t('set_sticker_image'), cls: 'bc-s-62' });
+		wireInputField({
+			host: pathBlock,
+			value: sticker.path ?? '',
+			placeholder: t('set_profile_banner_ph'),
+			mono: true,
+			suggestImages: true,
+			uploadPrefix: 'sticker',
+			wide: true,
+			onLive: (v) => { sticker.path = v.trim(); syncPreview(true); },
+			onCommit: async (v) => { sticker.path = v; syncPreview(true); await onSave(false); },
+		});
 
-		const stGrid = stBody.createDiv('bc-field-grid-2');
+		// Active View Mode Indicator (Auto-scaled vs Custom) + Per-View Reset
+		const modeBar = stickerBodyHost.createDiv('bc-sticker-mode-bar');
+		const modeBarLeft = modeBar.createDiv('bc-sticker-mode-bar-l');
+		const modePill = modeBarLeft.createSpan({ cls: 'bc-sticker-mode-pill bc-mono' });
+		const statusPill = modeBarLeft.createSpan({ cls: 'bc-sticker-status-pill bc-mono' });
+		const resetViewBtn = modeBar.createEl('button', {
+			type: 'button',
+			cls: 'bc-btn bc-btn-ghost bc-sticker-reset-btn',
+		});
+		createIcon(resetViewBtn, 'rotate-ccw', 12);
+		resetViewBtn.createSpan({ text: t('wb_widget_color_reset') });
+		resetViewBtn.onclick = async () => {
+			resetBannerStickerViewPlacement(sticker, activeMode);
+			syncPreview(false);
+			syncStickerControls?.();
+			await onSave(false);
+		};
+
+		const curPlacement = resolveBannerStickerPlacement(sticker, activeMode);
+
+		const stGrid = stickerBodyHost.createDiv('bc-field-grid-2 bc-sticker-sliders');
 		const xSliderWrap = createEditorialSlider({
 			parent: stGrid.createDiv(),
 			label: t('set_sticker_x'),
-			value: sticker.x,
+			value: curPlacement.x,
 			min: 0,
 			max: 100,
 			step: 1,
 			formatValue: (v) => `${v}%`,
-			onInput: (v) => { sticker.x = v; syncPreview(); },
-			onChange: async (v) => { sticker.x = v; syncPreview(); await onSave(false); },
+			onInput: (v) => {
+				updateBannerStickerViewPlacement(sticker, activeMode, { x: v });
+				syncPreview(false);
+				syncStickerControls?.();
+			},
+			onChange: async (v) => {
+				updateBannerStickerViewPlacement(sticker, activeMode, { x: v });
+				syncPreview(false);
+				syncStickerControls?.();
+				await onSave(false);
+			},
 		});
 
 		const ySliderWrap = createEditorialSlider({
 			parent: stGrid.createDiv(),
 			label: t('set_sticker_y'),
-			value: sticker.y,
+			value: curPlacement.y,
 			min: STICKER_MIN_Y,
 			max: STICKER_MAX_Y,
 			step: 2,
 			formatValue: (v) => `${v}px`,
-			onInput: (v) => { sticker.y = v; syncPreview(); },
-			onChange: async (v) => { sticker.y = v; syncPreview(); await onSave(false); },
+			onInput: (v) => {
+				updateBannerStickerViewPlacement(sticker, activeMode, { y: v });
+				syncPreview(false);
+				syncStickerControls?.();
+			},
+			onChange: async (v) => {
+				updateBannerStickerViewPlacement(sticker, activeMode, { y: v });
+				syncPreview(false);
+				syncStickerControls?.();
+				await onSave(false);
+			},
 		});
 
 		const hSliderWrap = createEditorialSlider({
 			parent: stGrid.createDiv(),
 			label: t('set_sticker_height'),
-			value: sticker.height,
+			value: curPlacement.height,
 			min: STICKER_MIN_HEIGHT,
 			max: STICKER_MAX_HEIGHT,
 			step: 4,
 			formatValue: (v) => `${v}px`,
-			onInput: (v) => { sticker.height = v; syncPreview(); },
-			onChange: async (v) => { sticker.height = v; syncPreview(); await onSave(false); },
+			onInput: (v) => {
+				updateBannerStickerViewPlacement(sticker, activeMode, { height: v });
+				syncPreview(false);
+				syncStickerControls?.();
+			},
+			onChange: async (v) => {
+				updateBannerStickerViewPlacement(sticker, activeMode, { height: v });
+				syncPreview(false);
+				syncStickerControls?.();
+				await onSave(false);
+			},
 		});
 
-		const flipRow = stGrid.createDiv('bc-set-row-box');
-		flipRow.createDiv({ text: t('set_sticker_flip'), cls: 'bc-set-row-title' });
+		const flipRow = stGrid.createDiv('bc-trakt-subrow');
+		flipRow.createSpan({ text: t('set_sticker_flip'), cls: 'bc-trakt-subrow-lbl' });
 		const flipToggleBtn = createEditorialToggle({
 			parent: flipRow,
-			checked: Boolean(sticker.flipX),
+			checked: curPlacement.flipX,
 			onChange: async (on) => {
-				sticker.flipX = on;
-				syncPreview();
+				updateBannerStickerViewPlacement(sticker, activeMode, { flipX: on });
+				syncPreview(false);
+				syncStickerControls?.();
 				await onSave(false);
 			},
 		});
@@ -458,22 +640,36 @@ export function renderProfileTab(params: ProfileTabParams): void {
 			if (inp) inp.value = String(val);
 			if (lbl) lbl.setText(fmt(val));
 		};
+
 		syncStickerControls = () => {
-			syncSliderDom(xSliderWrap, sticker.x, (v) => `${v}%`);
-			syncSliderDom(ySliderWrap, sticker.y, (v) => `${v}px`);
-			syncSliderDom(hSliderWrap, sticker.height, (v) => `${v}px`);
-			flipToggleBtn.dataset.on = String(Boolean(sticker.flipX));
-			flipToggleBtn.setAttribute('aria-checked', String(Boolean(sticker.flipX)));
+			const placed = resolveBannerStickerPlacement(sticker, activeMode);
+			const pct = Math.round((BANNER_STICKER_VIEW_SCALES[activeMode] ?? 1) * 100);
+			modePill.setText(getBannerStickerModeLabel(activeMode));
+			statusPill.dataset.custom = String(placed.isCustom);
+			statusPill.setText(
+				placed.isCustom
+					? `${Math.round(placed.height)}px · ${placed.x}%`
+					: `${t('cs_mode_auto')} (${pct}%)`,
+			);
+			resetViewBtn.classList.toggle('bc-hidden', !placed.isCustom);
+
+			syncSliderDom(xSliderWrap, placed.x, (v) => `${v}%`);
+			syncSliderDom(ySliderWrap, placed.y, (v) => `${v}px`);
+			syncSliderDom(hSliderWrap, placed.height, (v) => `${v}px`);
+			flipToggleBtn.dataset.on = String(placed.flipX);
+			flipToggleBtn.setAttribute('aria-checked', String(placed.flipX));
 		};
+
+		syncStickerControls();
 	};
 
 	createEditorialToggle({
-		parent: stickerHead,
+		parent: stickerRow.ctrl,
 		checked: Boolean(sticker.enabled),
 		onChange: async (on) => {
 			sticker.enabled = on;
 			renderStickerBody();
-			syncPreview();
+			syncPreview(true);
 			await onSave(false);
 		},
 	});

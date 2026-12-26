@@ -1,8 +1,14 @@
 import type { CurioSettings } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
 import { curioExtensions } from '../core/ExtensionRegistry';
-import { createEditorialToggle, createIcon } from '../ui/primitives';
+import {
+	closePopoverForHost,
+	createAnchoredPopover,
+	createEditorialToggle,
+	createIcon,
+} from '../ui/primitives';
 import { formatLocaleNumber, t } from '../i18n';
+import { createTraktRow } from './SettingsRenderer';
 
 export interface AddonsTabParams {
 	parent: HTMLElement;
@@ -15,9 +21,11 @@ export interface AddonsTabParams {
 }
 
 /**
- * Renders the Settings -> Addons Master-Detail tab (1:1 visual parity with SpacesTab):
- * - Left sticky rail: installed Curio addons with live status dot & linked space count
- * - Right Studio Card: Enable/Disable toggle + Curio-owned Linked Spaces selector + Addon settings UI
+ * Renders Settings -> Addons mirroring SpacesTab's scalable single-row Context Switcher:
+ * 1) Sleek single-row Addon Switcher Bar (puzzle icon, active addon name, status/metric + linked spaces
+ *    summary, searchable dropdown popover when 2+ addons are installed, and master Enable toggle right on the bar)
+ * 2) Clean Curio-owned Linked Spaces card for ONLY the currently selected addon
+ * 3) Open airy addon-provided settings host (zero boxed card trap so sticky Card Studio Live Preview works 100%)
  */
 export function renderAddonsTab(params: AddonsTabParams): (() => void) | null {
 	const { parent, settings, spaceIndex, editingAddonId, onSelectAddon, rerender, onSave } = params;
@@ -25,17 +33,15 @@ export function renderAddonsTab(params: AddonsTabParams): (() => void) | null {
 
 	const sec = parent.createDiv('bc-settings-section');
 
-	const head = sec.createDiv('bc-settings-head');
-	const headLeft = head.createDiv('bc-settings-head-left');
-	const h2 = headLeft.createDiv({ text: t('set_addons_heading'), cls: 'bc-display' });
-	h2.classList.add('bc-u-page-title');
-	headLeft.createDiv({ text: t('set_addons_sub'), cls: 'bc-settings-sub' });
-
 	const addons = curioExtensions.getAddons();
 	if (!addons.length) {
-		const empty = sec.createDiv('bc-empty-state');
-		const ico = empty.createDiv();
-		ico.classList.add('bc-s-7');
+		const head = sec.createDiv('bc-settings-head');
+		const headLeft = head.createDiv('bc-settings-head-left');
+		headLeft.createDiv({ text: t('set_addons_heading'), cls: 'bc-display bc-u-page-title' });
+		headLeft.createDiv({ text: t('set_addons_sub'), cls: 'bc-settings-sub' });
+
+		const empty = sec.createDiv('bc-empty-state bc-trakt-group');
+		const ico = empty.createDiv('bc-s-7');
 		createIcon(ico, 'puzzle', 22);
 		empty.createDiv({ text: t('set_addons_heading'), cls: 'bc-empty-title' });
 		empty.createDiv({ text: t('set_addons_empty'), cls: 'bc-empty-desc' });
@@ -63,6 +69,16 @@ export function renderAddonsTab(params: AddonsTabParams): (() => void) | null {
 		return matched;
 	};
 
+	const formatLinkedSummary = (ids: string[]): string => {
+		if (!ids.length) return t('set_addon_no_spaces');
+		const names = ids
+			.map(id => settings.spaces.find(sp => sp.id === id)?.name)
+			.filter((n): n is string => Boolean(n));
+		if (!names.length) return t('set_addon_no_spaces');
+		if (names.length <= 2) return names.join(', ');
+		return `${names.slice(0, 2).join(', ')} +${names.length - 2}`;
+	};
+
 	const ensureAddonCfg = (addonId: string) => {
 		if (!settings.addonConfig) settings.addonConfig = {};
 		if (!settings.addonConfig[addonId]) {
@@ -71,62 +87,135 @@ export function renderAddonsTab(params: AddonsTabParams): (() => void) | null {
 		return settings.addonConfig[addonId];
 	};
 
-	const layout = sec.createDiv('bc-spaces-layout');
-	const listCol = layout.createDiv('bc-spaces-list');
-	const editorCard = layout.createDiv('bc-set-card');
+	const enabled = curioExtensions.isAddonEnabled(activeAddon.id);
+	const linkedIds = resolveLinkedIds(activeAddon.id);
+	const statusText = activeAddon.getStatusText?.();
+	const linkedLabel = t('set_addon_linked_prefix', { spaces: formatLinkedSummary(linkedIds) });
+	const metaParts = [
+		enabled ? t('set_addon_active') : t('set_addon_disabled'),
+		...(statusText ? [statusText] : []),
+		linkedLabel,
+	];
 
-	// ── Left Sticky Addon Rail ──────────────────────────────────────────────
-	for (const addon of addons) {
-		const enabled = curioExtensions.isAddonEnabled(addon.id);
-		const linkedIds = resolveLinkedIds(addon.id);
-		const linkedNames = settings.spaces
-			.filter(sp => linkedIds.includes(sp.id))
-			.map(sp => sp.name);
+	// ── 1. Scalable Single-Row Addon Context Switcher Bar (Mirrors SpacesTab) ──
+	const ctxHead = sec.createDiv('bc-space-ctx-head');
+	ctxHead.dataset.setAnchor = `addon-${activeAddon.id}`;
+	const ctxLeft = ctxHead.createDiv('bc-space-ctx-left');
 
-		const item = listCol.createDiv('bc-space-item');
-		item.dataset.active = String(addon.id === activeAddon.id);
+	const pickerBtn = ctxLeft.createEl('button', {
+		type: 'button',
+		cls: 'bc-space-picker-btn',
+		attr: { title: `${activeAddon.name} · v${activeAddon.version}` },
+	});
+	pickerBtn.dataset.single = String(addons.length <= 1);
+	const statusDot = pickerBtn.createSpan('bc-addon-dot');
+	statusDot.dataset.enabled = String(enabled);
+	const pickerIco = pickerBtn.createSpan('bc-space-picker-ico');
+	createIcon(pickerIco, activeAddon.icon || 'puzzle', 14);
+	pickerBtn.createSpan({ text: activeAddon.name, cls: 'bc-space-picker-name' });
 
-		const left = item.createDiv();
-		left.classList.add('bc-s-8');
+	if (addons.length > 1) {
+		const chev = pickerBtn.createSpan('bc-space-picker-chev');
+		createIcon(chev, 'chevron-down', 14);
+	}
 
-		const nameRow = left.createDiv('bc-addon-rail-name');
-		const dot = nameRow.createSpan('bc-addon-dot');
-		dot.dataset.enabled = String(enabled);
-		const nameEl = nameRow.createSpan({ text: addon.name });
-		nameEl.classList.add('bc-s-9');
+	pickerBtn.createSpan({
+		text: metaParts.join(' · '),
+		cls: 'bc-space-picker-meta bc-mono',
+	});
 
-		const subTxt = `${linkedNames.length ? linkedNames.join(', ') : '—'} · v${addon.version}`;
-		const metaEl = left.createDiv({ text: subTxt, cls: 'bc-mono' });
-		metaEl.classList.add('bc-s-10');
+	if (addons.length > 1) {
+		pickerBtn.onclick = (e) => {
+			e.stopPropagation();
+			const popKey = 'curio-addon-picker';
+			if (closePopoverForHost(pickerBtn, popKey)) return;
+			const { el: pop, close } = createAnchoredPopover({
+				host: pickerBtn,
+				key: popKey,
+				align: 'left',
+				width: '340px',
+				maxHeight: 380,
+			});
+			pop.addClass('bc-space-picker-pop');
 
-		item.createSpan({ text: String(linkedIds.length), cls: 'bc-space-item-cnt' });
-		item.onclick = () => {
-			onSelectAddon(addon.id);
-			rerender();
+			let filterVal = '';
+			const sWrap = pop.createDiv('bc-space-pop-search');
+			const sIco = sWrap.createSpan('bc-set-search-ico');
+			createIcon(sIco, 'search', 12);
+			const searchIn = sWrap.createEl('input', {
+				type: 'text',
+				cls: 'bc-input bc-space-pop-search-in',
+				placeholder: t('set_addon_filter_ph'),
+			});
+
+			const listEl = pop.createDiv('bc-space-pop-list bc-scroll');
+			const paintList = () => {
+				listEl.empty();
+				const q = filterVal.trim().toLowerCase();
+				const filtered = q
+					? addons.filter(a =>
+						a.name.toLowerCase().includes(q)
+						|| (a.description || '').toLowerCase().includes(q)
+						|| (a.getStatusText?.() || '').toLowerCase().includes(q),
+					)
+					: addons;
+
+				if (!filtered.length) {
+					listEl.createDiv({ text: t('empty_records'), cls: 'bc-set-jump-empty bc-mono' });
+					return;
+				}
+
+				for (const addon of filtered) {
+					const aEnabled = curioExtensions.isAddonEnabled(addon.id);
+					const aLinked = resolveLinkedIds(addon.id);
+					const aMetric = addon.getStatusText?.();
+					const aSubParts = [
+						aEnabled ? t('set_addon_active') : t('set_addon_disabled'),
+						...(aMetric ? [aMetric] : []),
+						formatLinkedSummary(aLinked),
+					];
+
+					const opt = listEl.createEl('button', { type: 'button', cls: 'bc-space-pop-item' });
+					opt.dataset.active = String(addon.id === activeAddon.id);
+
+					const optL = opt.createDiv('bc-space-pop-item-l');
+					const nameRow = optL.createDiv('bc-space-pop-name');
+					const dot = nameRow.createSpan('bc-addon-dot');
+					dot.dataset.enabled = String(aEnabled);
+					nameRow.createSpan({ text: ` ${addon.name}` });
+					optL.createDiv({ text: aSubParts.join(' · '), cls: 'bc-space-pop-src bc-mono' });
+
+					opt.createSpan({ text: `v${addon.version}`, cls: 'bc-space-pop-cnt bc-mono' });
+					opt.onclick = () => {
+						close();
+						if (addon.id === activeAddon.id) return;
+						onSelectAddon(addon.id);
+						rerender();
+					};
+				}
+			};
+
+			searchIn.addEventListener('input', () => {
+				filterVal = searchIn.value;
+				paintList();
+			});
+			window.requestAnimationFrame(() => { if (searchIn.isConnected) searchIn.focus(); });
+			paintList();
 		};
 	}
 
-	// ── Right Unified Addon Detail Card (Matches SpacesTab .bc-set-card-head + .bc-set-card-body) ─
-	const enabled = curioExtensions.isAddonEnabled(activeAddon.id);
-	const linkedIds = resolveLinkedIds(activeAddon.id);
+	// Right side: Version + Status pill & Master Enable Toggle
+	const ctxRight = ctxHead.createDiv('bc-space-ctx-right');
+	const verPill = ctxRight.createSpan({
+		text: `v${activeAddon.version} · ${enabled ? t('set_addon_active') : t('set_addon_disabled')}`,
+		cls: `bc-set-pill bc-mono bc-addon-inline-pill${enabled ? '' : ' bc-dim-60'}`,
+	});
+	verPill.dataset.enabled = String(enabled);
 
-	const cardHead = editorCard.createDiv('bc-set-card-head bc-set-card-head-col');
-	const topBar = cardHead.createDiv('bc-addon-detail-head');
-	topBar.classList.add('bc-s-2');
-	const topLeft = topBar.createDiv('bc-addon-detail-id');
-	topLeft.createSpan({ text: activeAddon.name, cls: 'bc-addon-detail-title' });
-	const statusText = activeAddon.getStatusText?.();
-	const pillText = enabled
-		? (statusText ? `${t('set_addon_active')} · ${statusText}` : `${t('set_addon_active')} · v${activeAddon.version}`)
-		: t('set_addon_disabled');
-	const statusPill = topLeft.createSpan({ text: pillText, cls: 'bc-set-pill bc-mono' });
-	if (!enabled) statusPill.classList.add('bc-dim-60');
-
-	const topRight = topBar.createDiv('bc-addon-detail-toggle');
-	topRight.createSpan({ text: t('set_addon_enabled'), cls: 'bc-mono' }).classList.add('bc-s-3');
 	createEditorialToggle({
-		parent: topRight,
+		parent: ctxRight,
 		checked: enabled,
+		ariaLabel: `${activeAddon.name} · ${t('set_addon_enabled')}`,
 		onChange: async (on) => {
 			const cfg = ensureAddonCfg(activeAddon.id);
 			cfg.enabled = on;
@@ -136,20 +225,22 @@ export function renderAddonsTab(params: AddonsTabParams): (() => void) | null {
 		},
 	});
 
-	if (activeAddon.description) {
-		cardHead.createDiv({ text: activeAddon.description, cls: 'bc-settings-sub' });
-	}
+	// ── 2. Curio-Owned Linked Spaces Card for Active Addon ───────────────────
+	const linkGroup = sec.createDiv('bc-trakt-group');
+	const linkRow = createTraktRow({
+		parent: linkGroup,
+		icon: 'layers',
+		activeIcon: linkedIds.length > 0,
+		title: t('set_addon_linked_spaces'),
+		desc: t('set_addon_linked_spaces_desc'),
+		withSubpanel: true,
+	});
+	linkRow.ctrl.createSpan({
+		text: t('set_addon_linked_count', { count: formatLocaleNumber(linkedIds.length) }),
+		cls: 'bc-set-pill bc-mono',
+	});
 
-	const cardBody = editorCard.createDiv('bc-set-card-body');
-
-	// Curio-Owned Linked Spaces Selector
-	const linkSec = cardBody.createDiv('bc-addon-link-sec');
-	linkSec.classList.add('bc-s-4');
-	const linkLbl = linkSec.createDiv({ text: t('set_addon_linked_spaces'), cls: 'bc-mono bc-addon-sec-lbl' });
-	linkLbl.classList.add('bc-s-5');
-	linkSec.createDiv({ text: t('set_addon_linked_spaces_desc'), cls: 'bc-settings-sub' }).classList.add('bc-s-6');
-
-	const chipsWrap = linkSec.createDiv('bc-addon-space-chips');
+	const chipsWrap = linkRow.subpanel!.createDiv('bc-addon-space-chips');
 	for (const sp of settings.spaces) {
 		const isLinked = linkedIds.includes(sp.id);
 		const cnt = spaceIndex.getBaseRecords(sp).length;
@@ -173,8 +264,8 @@ export function renderAddonsTab(params: AddonsTabParams): (() => void) | null {
 		};
 	}
 
-	// Addon-Provided Settings Body (rendered via Curio's api.ui primitives!)
-	const bodyHost = cardBody.createDiv('bc-addon-settings-body');
+	// ── 3. Open Airy Addon-Provided Settings Canvas (Zero Nested Card Trap!) ──
+	const bodyHost = sec.createDiv('bc-addon-settings-body');
 	if (!enabled) {
 		bodyHost.classList.add('bc-s-11');
 	}
@@ -193,7 +284,8 @@ export function renderAddonsTab(params: AddonsTabParams): (() => void) | null {
 			bodyHost.createDiv({ text: t('addon_unavailable'), cls: 'bc-mono' });
 		}
 	} else {
-		const noSet = bodyHost.createDiv({ text: t('set_addon_no_settings'), cls: 'bc-mono' });
+		const noSetGroup = bodyHost.createDiv('bc-trakt-group bc-trakt-group-pad');
+		const noSet = noSetGroup.createDiv({ text: t('set_addon_no_settings'), cls: 'bc-mono' });
 		noSet.classList.add('bc-s-12');
 	}
 

@@ -20,7 +20,8 @@
 	max-width: 440px;
 	height: 100%;
 	background: var(--bc-panel-solid);
-	border-left: 1.5px solid var(--bc-border-strong);
+	border-left: 1px solid var(--bc-border);
+	box-shadow: -10px 0 32px rgba(0, 0, 0, 0.18);
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
@@ -133,9 +134,9 @@
 	align-items: center;
 	gap: 4px;
 	padding: 4px 6px;
-	background: var(--bc-bg);
+	background: color-mix(in srgb, var(--bc-surface-elevated) 72%, var(--bc-bg));
 	border: 1px solid var(--bc-border);
-	border-radius: var(--bc-radius);
+	border-radius: var(--bc-radius, 7px);
 }
 
 .bc-insp-list-wrap:focus-within {
@@ -146,10 +147,10 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 5px;
-	padding: 2px 6px;
+	padding: 2px 7px;
 	background: var(--bc-surface-subtle);
 	border: 1px solid var(--bc-border);
-	border-radius: 1px;
+	border-radius: var(--bc-radius-sm, 5px);
 	font-family: var(--bc-font-mono);
 	font-size: 11px;
 	color: var(--bc-ink);
@@ -402,14 +403,14 @@
 
 .bc-insp-quick-card {
 	padding: 9px 10px;
-	background: var(--bc-surface-elevated);
+	background: color-mix(in srgb, var(--bc-surface-elevated) 78%, var(--bc-bg));
 	border: 1px solid var(--bc-border);
-	border-radius: var(--bc-radius);
+	border-radius: var(--bc-radius, 7px);
 	display: flex;
 	flex-direction: column;
 	gap: 5px;
 	min-width: 0;
-	transition: border-color 0.14s ease;
+	transition: border-color 0.14s ease, background-color 0.14s ease;
 }
 
 .bc-insp-quick-card:focus-within {
@@ -437,9 +438,9 @@
 	margin-top: 8px;
 	margin-bottom: 10px;
 	padding: 10px 12px;
-	background: var(--bc-surface-subtle);
+	background: color-mix(in srgb, var(--bc-surface-elevated) 72%, var(--bc-bg));
 	border: 1px solid var(--bc-border);
-	border-radius: var(--bc-radius);
+	border-radius: var(--bc-radius-md, 10px);
 	display: flex;
 	flex-direction: column;
 	gap: 6px;
@@ -477,14 +478,14 @@
 	width: 100%;
 	height: 32px;
 	min-height: 32px;
-	padding: 0 10px;
+	padding: 0 11px;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	gap: 8px;
-	background-color: var(--bc-surface-subtle);
+	background-color: color-mix(in srgb, var(--bc-surface-elevated) 72%, var(--bc-bg));
 	border: 1px solid var(--bc-border);
-	border-radius: var(--bc-radius);
+	border-radius: var(--bc-radius, 7px);
 	color: var(--bc-ink-muted);
 	font-family: var(--bc-font-mono);
 	font-size: 11px;
@@ -508,7 +509,7 @@
 .bc-insp-note-section {
 	margin-top: 4px;
 	padding-top: 16px;
-	border-top: 1.5px solid var(--bc-border-strong);
+	border-top: 1px solid var(--bc-border);
 	display: flex;
 	flex-direction: column;
 	gap: 10px;
@@ -524,9 +525,9 @@
 
 .bc-insp-note-box {
 	padding: 12px 14px;
-	background: var(--bc-surface-elevated);
+	background: color-mix(in srgb, var(--bc-surface-elevated) 78%, var(--bc-bg));
 	border: 1px solid var(--bc-border);
-	border-radius: var(--bc-radius);
+	border-radius: var(--bc-radius-md, 10px);
 	font-size: 13px;
 	line-height: 1.55;
 	color: var(--bc-ink);
@@ -539,7 +540,7 @@
 	font-size: 10px;
 	padding: 2px 6px;
 	border: 1px solid var(--bc-border);
-	border-radius: var(--bc-radius);
+	border-radius: var(--bc-radius-sm, 5px);
 	background: var(--bc-surface-subtle);
 	color: var(--bc-ink-muted);
 }
@@ -572,8 +573,8 @@
 	padding: 10px 12px;
 	resize: vertical;
 	background: var(--bc-bg);
-	border: 1px solid var(--bc-border-strong);
-	border-radius: var(--bc-radius);
+	border: 1px solid var(--bc-border);
+	border-radius: var(--bc-radius-md, 10px);
 	color: var(--bc-ink);
 	font-family: var(--bc-font-mono);
 	font-size: 12.5px;
@@ -692,7 +693,7 @@
 
 /* ── Narrow Drawer & Touch Target Refinements ────────────────────────────── */
 @container curio (max-width: 860px) {
-	.curio-root.curio-root .bc-inspector-drawer.bc-inspector-drawer { width: min(400px, 94cqi); }
+	.curio-root .bc-inspector-drawer { width: min(400px, 94cqi); }
 }
 
 @container curio (max-width: 580px) {
@@ -700,7 +701,7 @@
 }
 
 @container curio (max-width: 480px) {
-	.curio-root.curio-root .bc-inspector-drawer.bc-inspector-drawer { width: 100%; max-width: 100%; border-left: none; }
+	.curio-root .bc-inspector-drawer { width: 100%; max-width: 100%; border-left: none; }
 }
 
 @container curio (max-width: 440px) {
@@ -761,7 +762,7 @@
 	height: 30px;
 	min-height: 30px;
 	padding: 0;
-	border-radius: 5px;
+	border-radius: var(--bc-radius, 7px);
 	border: 1px solid transparent;
 	background: transparent;
 	color: var(--bc-ink-muted);
@@ -807,8 +808,9 @@
 	flex-direction: column;
 	gap: 8px;
 	border-color: var(--bc-border);
+	border-radius: var(--bc-radius-md, 10px);
 	background: var(--bc-panel-solid);
-	box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+	box-shadow: var(--bc-shadow-popover, 0 12px 32px rgba(0, 0, 0, 0.36));
 }
 
 .bc-insp-list-head {
@@ -837,7 +839,7 @@
 
 .bc-insp-list-sel-pill {
 	padding: 1px 6px;
-	border-radius: 2px;
+	border-radius: var(--bc-radius-sm, 5px);
 	background: var(--bc-accent-soft);
 	color: var(--bc-accent);
 	font-size: 10px;
@@ -887,7 +889,7 @@
 .bc-insp-list-chk {
 	width: 16px;
 	height: 16px;
-	border-radius: 3px;
+	border-radius: 4px;
 	border: 1.5px solid var(--bc-border-strong);
 	background: transparent;
 	color: var(--bc-accent-fg, #fff);
@@ -916,7 +918,7 @@
 
 .bc-insp-list-cnt {
 	padding: 1px 6px;
-	border-radius: 2px;
+	border-radius: var(--bc-radius-sm, 5px);
 	background: var(--bc-surface-subtle);
 	color: var(--bc-ink-faint);
 	font-size: 10px;
@@ -999,7 +1001,7 @@
 	color: var(--bc-ink-muted);
 	background: transparent;
 	border: 1px solid var(--bc-border);
-	border-radius: 3px;
+	border-radius: var(--bc-radius-sm, 5px);
 	box-shadow: none;
 	cursor: pointer;
 	transition: color 120ms ease, border-color 120ms ease, background 120ms ease;
@@ -1032,7 +1034,7 @@
 	background: transparent;
 	border: 1px solid transparent;
 	border-left: 2px solid var(--bc-border);
-	border-radius: 2px;
+	border-radius: var(--bc-radius-sm, 5px);
 	cursor: pointer;
 	text-align: left;
 	min-width: 0;
@@ -1071,11 +1073,12 @@
 
 .bc-insp-readout-tile {
 	position: relative;
-	padding: 8px 9px 7px;
-	background: var(--bc-surface-elevated);
+	padding: 8px 10px 7px;
+	background: color-mix(in srgb, var(--bc-surface-elevated) 78%, var(--bc-bg));
 	border: 1px solid var(--bc-border);
 	border-top: 2px solid var(--bc-readout-stripe, var(--bc-accent));
-	border-radius: var(--bc-radius);
+	border-radius: var(--bc-radius, 7px);
+	overflow: hidden;
 	display: flex;
 	flex-direction: column;
 	gap: 2px;
@@ -1130,7 +1133,7 @@
 	gap: 8px;
 	background: transparent;
 	border: 1px solid transparent;
-	border-radius: 4px;
+	border-radius: var(--bc-radius-sm, 5px);
 	color: var(--bc-ink);
 	font-size: 12px;
 	box-shadow: none;
@@ -1175,7 +1178,7 @@
 	gap: 6px;
 }
 
-.curio-root.curio-root .bc-insp-quick-cols-seg.bc-seg {
+.curio-root .bc-insp-quick-cols-seg.bc-seg {
 	height: 24px;
 }
 
@@ -1199,8 +1202,7 @@
 	gap: 6px;
 }
 
-.bc-insp-quick-grid[data-cols="3"] .bc-insp-quick-card,
-.bc-insp-quick-grid[data-cols="4"] .bc-insp-quick-card {
+.bc-insp-quick-grid[data-cols="3"] .bc-insp-quick-card {
 	padding: 7px 8px;
 }
 
@@ -1209,10 +1211,7 @@
 }
 
 /* Reclaim ~28px in tight 4-col cards so field names stay readable */
-.bc-insp-quick-grid[data-cols="4"] .bc-insp-type-icon {
-	display: none;
-}
-
+.bc-insp-quick-grid[data-cols="4"] .bc-insp-type-icon,
 .bc-insp-quick-grid[data-cols="4"] .bc-insp-quick-grip {
 	display: none;
 }
@@ -1231,8 +1230,8 @@
 	font-size: 10px;
 	color: var(--bc-accent);
 	background: var(--bc-accent-soft);
-	padding: 1px 5px;
-	border-radius: 3px;
+	padding: 1px 6px;
+	border-radius: var(--bc-radius-sm, 5px);
 	flex-shrink: 0;
 	white-space: nowrap;
 }
@@ -1251,7 +1250,7 @@
 	padding: 2px;
 	margin-right: 4px;
 	border: 1px solid var(--bc-border);
-	border-radius: var(--bc-radius);
+	border-radius: var(--bc-radius, 7px);
 	background: var(--bc-surface-subtle);
 }
 
@@ -1263,7 +1262,7 @@
 	color: var(--bc-ink-muted);
 	background: transparent;
 	border: none;
-	border-radius: calc(var(--bc-radius) - 1px);
+	border-radius: var(--bc-radius-sm, 5px);
 	box-shadow: none;
 	cursor: pointer;
 	transition: background-color 0.12s ease, color 0.12s ease;
@@ -1301,7 +1300,8 @@
 	color: var(--bc-accent);
 }
 
-.bc-insp-st-sec {
+.bc-insp-st-sec,
+.bc-insp-st-sec-body {
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
@@ -1370,12 +1370,6 @@
 	color: var(--bc-ink-faint);
 }
 
-.bc-insp-st-sec-body {
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-}
-
 /* 1. Action Bar (Searchable Dropdown Slots + Sharp 1px Flag Toggles) */
 .bc-insp-act-grid {
 	display: grid;
@@ -1391,11 +1385,11 @@
 	flex-direction: column;
 	align-items: stretch;
 	gap: 2px;
-	padding: 6px 8px;
-	min-height: 44px;
+	padding: 7px 10px;
+	min-height: 46px;
 	border: 1px solid var(--bc-border);
-	border-radius: var(--bc-radius);
-	background: var(--bc-surface-elevated);
+	border-radius: var(--bc-radius, 7px);
+	background: color-mix(in srgb, var(--bc-surface-elevated) 78%, var(--bc-bg));
 	text-align: left;
 	cursor: pointer;
 	box-shadow: none;
@@ -1403,8 +1397,8 @@
 }
 
 .curio-root.curio-root button.bc-insp-act-slot:hover {
-	border-color: var(--bc-accent);
-	background: var(--bc-surface-subtle);
+	border-color: color-mix(in srgb, var(--bc-accent) 55%, var(--bc-border));
+	background: var(--bc-surface-elevated);
 }
 
 .bc-insp-act-k {
@@ -1484,12 +1478,12 @@
 .curio-root.curio-root button.bc-insp-flag-btn {
 	flex: 1 1 0;
 	min-width: 92px;
-	height: 28px;
-	min-height: 28px;
-	padding: 0 9px;
+	height: 30px;
+	min-height: 30px;
+	padding: 0 10px;
 	border: 1px solid var(--bc-border);
-	border-radius: var(--bc-radius);
-	background: var(--bc-surface);
+	border-radius: var(--bc-radius, 7px);
+	background: color-mix(in srgb, var(--bc-surface-elevated) 72%, var(--bc-bg));
 	color: var(--bc-ink-faint);
 	font-size: 11px;
 	display: inline-flex;
@@ -1502,10 +1496,15 @@
 }
 
 .curio-root.curio-root button.bc-insp-flag-btn[data-active="true"] {
-	border-color: color-mix(in srgb, var(--bc-accent) 50%, var(--bc-border));
-	border-top: 2px solid var(--bc-accent);
+	border-color: color-mix(in srgb, var(--bc-accent) 45%, transparent);
 	background: var(--bc-accent-soft);
 	color: var(--bc-ink);
+}
+
+.curio-root.curio-root button.bc-insp-flag-btn[data-active="true"] .bc-insp-flag-ind {
+	color: var(--bc-accent);
+	font-weight: 600;
+	opacity: 1;
 }
 
 .curio-root.curio-root button.bc-insp-flag-btn:hover {
@@ -1534,12 +1533,13 @@
 	flex-direction: column;
 	align-items: flex-start;
 	gap: 3px;
-	padding: 7px 8px;
+	padding: 8px 10px;
 	min-height: 54px;
 	border: 1px solid var(--bc-border);
 	border-top-width: 2px;
-	border-radius: var(--bc-radius);
-	background: var(--bc-surface-elevated);
+	border-radius: var(--bc-radius-md, 10px);
+	background: color-mix(in srgb, var(--bc-surface-elevated) 78%, var(--bc-bg));
+	overflow: hidden;
 	text-align: left;
 	cursor: pointer;
 	box-shadow: none;
@@ -1547,7 +1547,7 @@
 }
 
 .curio-root.curio-root button.bc-insp-stat-cell:hover {
-	background: var(--bc-surface-subtle);
+	background: var(--bc-surface-elevated);
 	border-color: var(--bc-border-strong);
 }
 
@@ -1586,8 +1586,8 @@
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
 	border: 1px solid var(--bc-border);
-	border-radius: var(--bc-radius);
-	background: var(--bc-surface-elevated);
+	border-radius: var(--bc-radius-md, 10px);
+	background: color-mix(in srgb, var(--bc-surface-elevated) 78%, var(--bc-bg));
 	overflow: hidden;
 }
 
@@ -1659,10 +1659,10 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 2px;
-	padding: 2px 6px;
+	padding: 2px 7px;
 	border: 1px solid var(--bc-border);
-	border-radius: var(--bc-radius);
-	background: var(--bc-surface-elevated);
+	border-radius: var(--bc-radius, 7px);
+	background: color-mix(in srgb, var(--bc-surface-elevated) 78%, var(--bc-bg));
 	transition: border-color 0.12s ease;
 }
 
@@ -1748,13 +1748,13 @@
 	gap: 1px;
 	background: var(--bc-border);
 	border: 1px solid var(--bc-border);
-	border-radius: var(--bc-radius);
+	border-radius: var(--bc-radius-md, 10px);
 	overflow: hidden;
 }
 
 .bc-insp-meta-cell {
-	background: var(--bc-surface);
-	padding: 7px 9px;
+	background: color-mix(in srgb, var(--bc-surface-elevated) 72%, var(--bc-bg));
+	padding: 7px 10px;
 	display: flex;
 	flex-direction: column;
 	gap: 2px;
@@ -1796,7 +1796,7 @@
 .bc-insp-builder {
 	padding: 11px 12px;
 	border: 1px solid color-mix(in srgb, var(--bc-accent) 45%, var(--bc-border));
-	border-radius: var(--bc-radius);
+	border-radius: var(--bc-radius-md, 10px);
 	background: color-mix(in srgb, var(--bc-accent) 6%, var(--bc-surface));
 	display: flex;
 	flex-direction: column;
@@ -1840,7 +1840,8 @@
 	gap: 6px;
 }
 
-.bc-insp-builder-top {
+.bc-insp-builder-top,
+.bc-insp-builder-bot {
 	display: flex;
 	align-items: center;
 	gap: 6px;
@@ -1862,12 +1863,6 @@
 }
 
 .curio-root.curio-root button.bc-insp-builder-del:hover { color: var(--bc-danger); }
-
-.bc-insp-builder-bot {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-}
 
 .bc-insp-builder-style { flex: 1 1 0; min-width: 0; }
 
@@ -2239,15 +2234,14 @@
 	gap: 8px;
 	padding: 9px 11px;
 	border: 1px solid var(--bc-border);
-	border-top: 1px solid var(--bc-border);
-	border-radius: var(--bc-radius);
-	background: var(--bc-surface-elevated);
+	border-radius: var(--bc-radius-md, 10px);
+	background: color-mix(in srgb, var(--bc-surface-elevated) 78%, var(--bc-bg));
 	text-align: left;
 }
 
 .curio-root.curio-root button.bc-insp-stat-cell.is-editorial:hover {
-	border-color: var(--bc-accent);
-	background: var(--bc-surface-subtle);
+	border-color: color-mix(in srgb, var(--bc-accent) 55%, var(--bc-border));
+	background: var(--bc-surface-elevated);
 }
 
 .bc-insp-stat-main {
@@ -2284,8 +2278,8 @@
 /* Collapsible Addon Card Container */
 .bc-insp-addon-card {
 	border: 1px solid var(--bc-border);
-	border-radius: var(--bc-radius);
-	background: var(--bc-surface);
+	border-radius: var(--bc-radius-md, 10px);
+	background: color-mix(in srgb, var(--bc-surface-elevated) 78%, var(--bc-bg));
 	overflow: hidden;
 }
 
@@ -2295,8 +2289,8 @@
 	justify-content: space-between;
 	gap: 8px;
 	padding: 0 9px 0 0;
-	background: var(--bc-surface-subtle);
-	min-height: 32px;
+	background: color-mix(in srgb, var(--bc-surface-subtle) 65%, transparent);
+	min-height: 34px;
 }
 
 .curio-root.curio-root button.bc-insp-addon-head {
@@ -2348,7 +2342,7 @@
 .bc-insp-addon-pill {
 	font-size: 9.5px;
 	padding: 1px 6px;
-	border-radius: var(--bc-radius);
+	border-radius: var(--bc-radius-sm, 5px);
 	border: 1px solid var(--bc-border);
 	background: var(--bc-surface);
 	color: var(--bc-ink-faint);
@@ -2364,8 +2358,8 @@
 .bc-insp-note-preview {
 	padding: 10px 12px;
 	border: 1px solid var(--bc-border);
-	border-radius: var(--bc-radius);
-	background: var(--bc-surface-elevated);
+	border-radius: var(--bc-radius-md, 10px);
+	background: color-mix(in srgb, var(--bc-surface-elevated) 78%, var(--bc-bg));
 	display: flex;
 	flex-direction: column;
 	gap: 6px;

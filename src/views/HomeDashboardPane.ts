@@ -22,8 +22,6 @@ import { openWidgetBuilderModal } from '../ui/WidgetBuilderModal';
 import {
 	closePopoverForHost,
 	createAnchoredPopover,
-	createEditorialDropdown,
-	createEditorialToggle,
 	createIcon,
 } from '../ui/primitives';
 import { t, tList } from '../i18n';
@@ -39,7 +37,7 @@ import {
 	type DatedHit,
 	type InProgressHit,
 } from './home/HomeHelpers';
-import { openSpaceBlockConfigurePopover } from './home/HomeConfigPopovers';
+import { openSpaceBlockConfigurePopover, openYtdConfigPopover } from './home/HomeConfigPopovers';
 import { renderSpaceHeroBanner, renderYtdStrip } from './home/HomeHeroBanner';
 
 export interface HomeDashboardCallbacks {
@@ -262,65 +260,75 @@ export class HomeDashboardPane {
 		this.activeStreamEl = wrap;
 		applyHomePosterCssVars(wrap, resolveSpacePosterStyle(space, space.homePosterStyle));
 
-		// Edit Mode Toolbar (YTD toggle + Display card sizing + Deduped +Add Block)
+		// Edit Mode Studio Bar (Calm elevated bar: YTD popover, Display, Reset, +Block, +Widget, Done)
 		if (editMode) {
-			const eBar = wrap.createDiv('bc-edit-mode-bar');
+			const eBar = wrap.createDiv('bc-edit-mode-bar is-home-studio');
 			const eLeft = eBar.createDiv('bc-edit-mode-left');
-			createIcon(eLeft, 'sliders-horizontal', 14);
-			eLeft.createSpan({ text: t('edit_mode_banner'), cls: 'bc-mono' });
+			const editBadge = eLeft.createDiv('bc-edit-mode-badge bc-mono');
+			editBadge.createSpan('bc-edit-mode-dot');
+			const editBadgeText = t('edit_mode_banner').split('—')[0].trim();
+			editBadge.createSpan({ text: editBadgeText });
+			eLeft.createSpan({ text: t('edit_layout'), cls: 'bc-edit-mode-hint' });
 
 			const eRight = eBar.createDiv('bc-edit-mode-right');
 			if (ytdDateKey || ytdDateProps.length > 0) {
-				const ytdToggleWrap = eRight.createDiv('bc-edit-inline-toggle');
-				ytdToggleWrap.createSpan({ text: t('edit_block_ytd'), cls: 'bc-mono' });
-				createEditorialToggle({
-					parent: ytdToggleWrap,
-					checked: space.homeShowYtd !== false,
-					onChange: async (on) => {
-						space.homeShowYtd = on;
-						await saveAndRerender();
-					},
+				const ytdBtn = eRight.createEl('button', {
+					type: 'button',
+					cls: 'bc-btn bc-edit-bar-btn',
+					attr: { title: t('edit_block_ytd') },
 				});
-				if (space.homeShowYtd !== false && ytdDateProps.length > 0) {
-					createEditorialDropdown({
-						parent: ytdToggleWrap,
-						mono: true,
-						minWidth: '116px',
-						align: 'right',
-						value: space.homeYtdDateField ?? '',
-						options: [
-							{ value: '', label: t('ov_date_auto', { field: primaryDateKey ?? '—' }) },
-							...ytdDateProps.map(p => ({ value: p.key, label: p.key })),
-						],
-						onChange: async (val) => {
-							space.homeYtdDateField = val || undefined;
-							await saveAndRerender();
-						},
-					});
-				}
+				if (space.homeShowYtd !== false) ytdBtn.dataset.signal = 'true';
+				createIcon(ytdBtn, 'settings', 13);
+				ytdBtn.createSpan({ text: 'YTD' });
+				ytdBtn.onclick = () => openYtdConfigPopover({
+					anchor: ytdBtn,
+					space,
+					primaryDateKey,
+					dateProps: ytdDateProps,
+					onSaveAndRerender: saveAndRerender,
+				});
 			}
 
-			const dispBtn = eRight.createEl('button', { type: 'button', cls: 'bc-btn' });
-			createIcon(dispBtn, 'sliders-horizontal', 13);
+			const dispBtn = eRight.createEl('button', {
+				type: 'button',
+				cls: 'bc-btn bc-edit-bar-btn',
+				attr: { title: t('hist_display_btn') },
+			});
+			createIcon(dispBtn, 'layout-grid', 13);
 			dispBtn.createSpan({ text: t('hist_display_btn') });
 			dispBtn.onclick = () => this.openDisplayPopover(dispBtn);
 
 			if (space.homeHeroMetrics) {
-				const rstHero = eRight.createEl('button', { type: 'button', text: t('hdr_reset'), cls: 'bc-btn bc-btn-ghost bc-mono' });
+				const rstHero = eRight.createEl('button', {
+					type: 'button',
+					cls: 'bc-btn bc-btn-ghost bc-btn-icon bc-edit-bar-btn',
+					attr: { title: t('hdr_reset'), 'aria-label': t('hdr_reset') },
+				});
+				createIcon(rstHero, 'rotate-ccw', 13);
 				rstHero.onclick = async () => {
 					space.homeHeroMetrics = undefined;
 					await saveAndRerender();
 				};
 			}
 
-			const addBtn = eRight.createEl('button', { type: 'button', text: t('edit_add_block'), cls: 'bc-btn' });
+			eRight.createSpan('bc-edit-mode-sep');
+
+			const addBtn = eRight.createEl('button', {
+				type: 'button',
+				cls: 'bc-btn bc-edit-bar-btn',
+				attr: { title: t('edit_add_block') },
+			});
+			createIcon(addBtn, 'plus', 13);
+			addBtn.createSpan({ text: t('edit_add_block').replace(/^\+\s*/, '') });
 			addBtn.onclick = () => this.openAddBlockPopover(addBtn, space, saveAndRerender);
 
 			const addWidgetBtn = eRight.createEl('button', {
 				type: 'button',
-				text: t('add_widget'),
-				cls: 'bc-btn bc-btn-accent',
+				cls: 'bc-btn bc-edit-bar-btn',
+				attr: { title: t('add_widget') },
 			});
+			createIcon(addWidgetBtn, 'plus', 13);
+			addWidgetBtn.createSpan({ text: t('add_widget').replace(/^\+\s*/, '') });
 			addWidgetBtn.onclick = () => {
 				openWidgetBuilderModal({
 					studioRoot: this.cb.studioRoot,
@@ -338,7 +346,12 @@ export class HomeDashboardPane {
 				});
 			};
 
-			const doneBtn = eRight.createEl('button', { type: 'button', text: t('edit_done'), cls: 'bc-btn' });
+			const doneBtn = eRight.createEl('button', {
+				type: 'button',
+				cls: 'bc-btn bc-btn-accent bc-edit-bar-btn bc-edit-done-btn',
+			});
+			createIcon(doneBtn, 'check', 13);
+			doneBtn.createSpan({ text: t('edit_done') });
 			doneBtn.onclick = () => this.cb.onToggleEdit(false);
 		}
 
@@ -441,7 +454,7 @@ export class HomeDashboardPane {
 				const data = compute();
 				titleEl.setText(data.title);
 				metaEl.setText(data.meta ?? '');
-				metaEl.style.display = data.meta ? '' : 'none';
+				metaEl.classList.toggle('bc-hidden', !data.meta);
 
 				scrollSlot.empty();
 				linkSlot.empty();

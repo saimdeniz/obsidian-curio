@@ -13,6 +13,57 @@ import type { DiaryColumnMeta, ParsedDiaryRecord } from './DiaryIndex';
 
 const IN_PROGRESS_INITIAL_CAP = 12;
 const ON_THIS_DAY_LEDGER_CAP = 5;
+const MAX_MOBILE_ROW_META_PILLS = 2;
+
+/** Appends a compact mobile metadata pill for Letterboxd-style Diary rows; returns true when rendered. */
+export function appendDiaryMobileMetaPill(parent: HTMLElement, col: DiaryColumnMeta, raw: unknown): boolean {
+	if (col.type === 'boolean') {
+		const isTrue = raw === true || safeStr(raw).toLowerCase() === 'true';
+		if (!isTrue) return false;
+		const pill = parent.createSpan('bc-diary-mob-pill');
+		createIcon(pill, 'check', 10);
+		pill.createSpan({ text: col.key });
+		return true;
+	}
+	if (col.type === 'list' && Array.isArray(raw)) {
+		const items = raw.map(v => String(v ?? '').trim()).filter(Boolean);
+		if (!items.length) return false;
+		const text = items.length > 1 ? `${items[0]} +${items.length - 1}` : items[0];
+		parent.createSpan({ text, cls: 'bc-diary-mob-pill', attr: { title: items.join(', ') } });
+		return true;
+	}
+	if (isValueEmpty(raw)) return false;
+	const str = Array.isArray(raw) ? raw.join(', ') : String(raw).trim();
+	if (!str) return false;
+	const cls = col.type === 'number' ? 'bc-diary-mob-pill bc-mono' : 'bc-diary-mob-pill';
+	parent.createSpan({ text: str, cls, attr: { title: `${col.key}: ${str}` } });
+	return true;
+}
+
+function appendDiaryMobilePoster(
+	row: HTMLElement,
+	rec: VaultRecord,
+	coverKey: string | undefined,
+	spaceIndex: SpaceIndex,
+): void {
+	if (!coverKey) return;
+	const poster = row.createDiv('bc-diary-mob-poster');
+	const src = spaceIndex.resolveImageSrc(rec.fields[coverKey]);
+	if (src) {
+		const img = createEl('img', { cls: 'bc-diary-mob-poster-img' });
+		img.loading = 'lazy';
+		img.decoding = 'async';
+		img.alt = rec.title;
+		img.src = src;
+		poster.appendChild(img);
+	} else {
+		poster.classList.add('is-placeholder');
+		poster.createSpan({
+			text: rec.title.trim().charAt(0).toUpperCase() || '·',
+			cls: 'bc-diary-mob-poster-mono',
+		});
+	}
+}
 
 /** Appends a typed Diary ledger cell (boolean, list micro-tag, number, or text). */
 export function appendDiaryTypedCell(parent: HTMLElement, col: DiaryColumnMeta, raw: unknown): void {
@@ -79,6 +130,7 @@ export function renderDiaryInProgressSection(params: {
 	hasSpanCol: boolean;
 	hasRatingCol: boolean;
 	columns: DiaryColumnMeta[];
+	isMobileMode?: boolean;
 	onOpenInspector: (space: SpaceConfig, records: VaultRecord[], filePath: string) => void;
 	onConfigureRule?: (anchor: HTMLElement) => void;
 	onToggleCollapse?: () => void;
@@ -101,11 +153,15 @@ export function renderDiaryInProgressSection(params: {
 		hasSpanCol,
 		hasRatingCol,
 		columns,
+		isMobileMode,
 		onOpenInspector,
 		onConfigureRule,
 		onToggleCollapse,
 		onExpandAll,
 	} = params;
+
+	const mobile = isMobileMode
+		?? Boolean(parent.closest('.curio-studio[data-ui-mode="mobile"], .bc-mobile-mode'));
 
 	const ms = tList('months_short');
 	const daysShort = tList('days_short');
@@ -205,6 +261,81 @@ export function renderDiaryInProgressSection(params: {
 	appendRuleControls(headRight);
 
 	if (collapsed) return;
+
+	if (mobile) {
+		const mobList = sec.createDiv('bc-diary-mob-ledger');
+		const frag = createFragment();
+		for (const item of shown) {
+			const row = createDiv('bc-diary-mob-row');
+			row.setAttribute('role', 'button');
+			row.tabIndex = 0;
+			const openEntry = () => onOpenInspector(space, allOrdered, item.rec.filePath);
+			row.onclick = openEntry;
+			row.onkeydown = (e) => {
+				if (e.key === 'Enter' || e.key === ' ') {
+					e.preventDefault();
+					openEntry();
+				}
+			};
+
+			// 1. 38x38 Framed Date Box (MON / DD or NOW / ···)
+			const dayBox = row.createDiv('bc-diary-mob-day is-stacked');
+			if (item.start) {
+				dayBox.createSpan({ text: ms[item.start.getUTCMonth()].toUpperCase(), cls: 'bc-diary-mob-day-mo' });
+				dayBox.createSpan({ text: String(item.start.getUTCDate()).padStart(2, '0'), cls: 'bc-diary-mob-day-num' });
+			} else {
+				dayBox.createSpan({ text: t('diary_now_stamp'), cls: 'bc-diary-mob-day-mo' });
+				dayBox.createSpan({ text: '···', cls: 'bc-diary-mob-day-num' });
+			}
+
+			// 2. 36x52 Rounded Poster Thumbnail
+			appendDiaryMobilePoster(row, item.rec, coverKey, spaceIndex);
+
+			// 3. Compact 2-Line Stack: Title + Year | Day-N Pill + Rating + Meta
+			const body = row.createDiv('bc-diary-mob-body');
+			const line1 = body.createDiv('bc-diary-mob-line1');
+			line1.createSpan({
+				text: item.rec.title,
+				cls: 'bc-diary-mob-title',
+				attr: { title: item.rec.title },
+			});
+			if (item.start) {
+				line1.createSpan({ text: String(item.start.getUTCFullYear()), cls: 'bc-diary-mob-year bc-mono' });
+			}
+
+			const line2 = body.createDiv('bc-diary-mob-line2');
+			const dayCount = item.start ? daysBetweenInclusive(item.start, today) : null;
+			line2.createSpan({
+				text: dayCount !== null ? t('diary_day_n', { n: dayCount }) : t('diary_active'),
+				cls: 'bc-diary-mob-pill is-accent bc-mono',
+			});
+
+			if (hasRatingCol) {
+				const rating = extractRecordRating(item.rec, space);
+				if (rating) appendStarRating(line2, rating.raw, rating.scale, 12);
+			}
+
+			let pillCount = 0;
+			for (let ci = 0; ci < columns.length && pillCount < MAX_MOBILE_ROW_META_PILLS; ci++) {
+				if (appendDiaryMobileMetaPill(line2, columns[ci], item.colRawValues[ci])) {
+					pillCount++;
+				}
+			}
+
+			frag.appendChild(row);
+		}
+		mobList.appendChild(frag);
+
+		if (!showAllInProgress && inProgress.length > IN_PROGRESS_INITIAL_CAP) {
+			const expandBtn = sec.createEl('button', {
+				type: 'button',
+				cls: 'bc-load-sentinel',
+				text: t('diary_show_all', { count: inProgress.length }),
+			});
+			expandBtn.onclick = onExpandAll;
+		}
+		return;
+	}
 
 	const ledgerWrap = sec.createDiv('bc-diary-ledger-scroll bc-scroll');
 	const ledger = ledgerWrap.createDiv('bc-diary-ledger');
@@ -349,6 +480,7 @@ export function renderDiaryOnThisDaySection(params: {
 	hasSpanCol: boolean;
 	hasRatingCol: boolean;
 	columns: DiaryColumnMeta[];
+	isMobileMode?: boolean;
 	showAllOnThisDay: boolean;
 	onExpandAllOnThisDay: () => void;
 	onFilterMonth: (year: number, month: number) => void;
@@ -370,6 +502,7 @@ export function renderDiaryOnThisDaySection(params: {
 		hasSpanCol,
 		hasRatingCol,
 		columns,
+		isMobileMode,
 		showAllOnThisDay,
 		onExpandAllOnThisDay,
 		onFilterMonth,
@@ -378,6 +511,9 @@ export function renderDiaryOnThisDaySection(params: {
 		onOpenInspector,
 	} = params;
 	if (!hits.length) return;
+
+	const mobile = isMobileMode
+		?? Boolean(parent.closest('.curio-studio[data-ui-mode="mobile"], .bc-mobile-mode'));
 
 	const ms = tList('months_short');
 	const daysShort = tList('days_short');
@@ -435,11 +571,77 @@ export function renderDiaryOnThisDaySection(params: {
 
 	if (collapsed) return;
 
+	const shownHits = showAllOnThisDay ? hits : hits.slice(0, ON_THIS_DAY_LEDGER_CAP);
+
+	if (mobile) {
+		const mobList = sec.createDiv('bc-diary-mob-ledger');
+		const frag = createFragment();
+		for (const hit of shownHits) {
+			const row = createDiv('bc-diary-mob-row');
+			row.setAttribute('role', 'button');
+			row.tabIndex = 0;
+			const openEntry = () => onOpenInspector(space, pool, hit.rec.filePath);
+			row.onclick = openEntry;
+			row.onkeydown = (e) => {
+				if (e.key === 'Enter' || e.key === ' ') {
+					e.preventDefault();
+					openEntry();
+				}
+			};
+
+			const hitMonth = hit.date.getUTCMonth() + 1;
+			const dayBox = row.createDiv('bc-diary-mob-day is-stacked');
+			dayBox.createSpan({ text: ms[hitMonth - 1].toUpperCase(), cls: 'bc-diary-mob-day-mo' });
+			dayBox.createSpan({ text: String(hit.date.getUTCDate()).padStart(2, '0'), cls: 'bc-diary-mob-day-num' });
+
+			appendDiaryMobilePoster(row, hit.rec, coverKey, spaceIndex);
+
+			const body = row.createDiv('bc-diary-mob-body');
+			const line1 = body.createDiv('bc-diary-mob-line1');
+			line1.createSpan({
+				text: hit.rec.title,
+				cls: 'bc-diary-mob-title',
+				attr: { title: hit.rec.title },
+			});
+			line1.createSpan({ text: String(hit.year), cls: 'bc-diary-mob-year bc-mono' });
+
+			const line2 = body.createDiv('bc-diary-mob-line2');
+			line2.createSpan({
+				text: t('otd_years_ago', { n: hit.yearsAgo }),
+				cls: 'bc-diary-mob-pill is-accent bc-mono',
+			});
+
+			if (hasRatingCol) {
+				const rating = extractRecordRating(hit.rec, space);
+				if (rating) appendStarRating(line2, rating.raw, rating.scale, 12);
+			}
+
+			let pillCount = 0;
+			for (let ci = 0; ci < columns.length && pillCount < MAX_MOBILE_ROW_META_PILLS; ci++) {
+				if (appendDiaryMobileMetaPill(line2, columns[ci], hit.rec.fields[columns[ci].key])) {
+					pillCount++;
+				}
+			}
+
+			frag.appendChild(row);
+		}
+		mobList.appendChild(frag);
+
+		if (!showAllOnThisDay && hits.length > ON_THIS_DAY_LEDGER_CAP) {
+			const expandBtn = sec.createEl('button', {
+				type: 'button',
+				cls: 'bc-load-sentinel',
+				text: t('diary_show_all', { count: hits.length }),
+			});
+			expandBtn.onclick = onExpandAllOnThisDay;
+		}
+		return;
+	}
+
 	const ledgerWrap = sec.createDiv('bc-diary-ledger-scroll bc-scroll');
 	const ledger = ledgerWrap.createDiv('bc-diary-ledger');
 	const rowsHost = ledger.createDiv('bc-diary-ledger-rows');
 
-	const shownHits = showAllOnThisDay ? hits : hits.slice(0, ON_THIS_DAY_LEDGER_CAP);
 	for (const hit of shownHits) {
 		const row = createDiv();
 		row.className = 'bc-diary-ledger-row bc-otd-ledger-row';
@@ -532,7 +734,7 @@ export function renderDiaryOnThisDaySection(params: {
 			const rCell = createDiv();
 			rCell.className = 'bc-diary-rating-cell';
 			const rating = extractRecordRating(hit.rec, space);
-			if (rating) appendStarRating(rCell, rating.stars, 11);
+			if (rating) appendStarRating(rCell, rating.raw, rating.scale, 11);
 			else {
 				const dash = createSpan();
 				dash.className = 'bc-mono';

@@ -1,8 +1,36 @@
 /* Curio — Studio Shell, 48px Command Bar, Scrollable Workspace & Sub-Bar */
 
+/* Curio leaf: zero native .view-content padding so Studio is truly edge-to-edge on Desktop & Mobile */
+.workspace-leaf-content[data-type="curio"] > .view-content,
+.workspace-leaf-content.bc-curio-leaf > .view-content {
+	padding: 0;
+	margin: 0;
+	overflow: hidden;
+}
+
 /* Optional Full-Bleed Studio Mode: hides Obsidian's native .view-header ONLY on Curio tab */
-.workspace-leaf .workspace-leaf-content.bc-hide-view-header > .view-header {
+.workspace-leaf .workspace-leaf-content.bc-hide-view-header > .view-header,
+body.is-mobile .workspace-leaf .workspace-leaf-content.bc-hide-view-header > .view-header {
 	display: none;
+}
+
+/* Mobile Obsidian edge-to-edge top fix:
+   Collapses native top inset/padding on .workspace-leaf-content & .view-content when view-header is hidden
+   so no empty black gap appears above .bc-topbar, and extends .bc-topbar seamlessly into the status-bar safe area. */
+body.is-mobile .workspace-leaf-content.bc-curio-leaf.bc-hide-view-header,
+body.is-mobile .workspace-leaf-content.bc-curio-leaf.bc-hide-view-header > .view-content {
+	padding-top: 0;
+	margin-top: 0;
+}
+
+body.is-mobile .workspace-leaf-content.bc-curio-leaf.bc-hide-view-header > .view-content > .curio-studio > .bc-topbar-host > .bc-topbar {
+	height: auto;
+	min-height: calc(48px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
+	padding-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+}
+
+body.is-mobile .workspace-leaf-content.bc-curio-leaf.bc-hide-view-header .bc-mob-drawer-head {
+	padding-top: calc(12px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
 }
 
 .curio-studio {
@@ -29,6 +57,7 @@
 	background: var(--bc-surface);
 	flex-shrink: 0;
 	position: relative;
+	overflow: visible;
 	z-index: var(--bc-z-topbar, 20);
 }
 
@@ -47,6 +76,8 @@
 }
 
 .curio-root.curio-root button.bc-space-switcher {
+	position: relative;
+	overflow: visible;
 	min-width: 86px;
 	max-width: clamp(104px, 18cqi, 168px);
 }
@@ -149,10 +180,6 @@
 	box-shadow: none;
 }
 
-/* ── Addons Hover Dropdown (Only rendered when active Space has >=1 matching addon view) ── */
-
-/* Invisible hover bridge so moving mouse down into menu never closes it */
-
 .bc-topbar-right {
 	display: flex;
 	align-items: center;
@@ -174,6 +201,8 @@
 
 /* ── Main Scrollable Workspace ─────────────────────────────────────────────── */
 .bc-workspace {
+	position: relative;
+	z-index: 1;
 	flex: 1;
 	overflow-y: auto;
 	overflow-x: hidden;
@@ -367,11 +396,12 @@
 	margin-right: auto;
 }
 
-.curio-root.curio-root .bc-pane-slot.bc-pane-slot[data-active="false"] {
+.curio-root .bc-pane-slot[data-active="false"] {
 	display: none;
 }
 .bc-empty-state {
 	border: 1px dashed var(--bc-border);
+	border-radius: var(--bc-radius-md, 10px);
 	padding: 48px 24px;
 	text-align: center;
 	display: flex;
@@ -401,10 +431,10 @@
 	min-width: 170px;
 	gap: 2px;
 	padding: 6px;
-	background: var(--bc-surface-elevated);
-	border: 1px solid var(--bc-border);
-	border-radius: var(--bc-radius);
-	box-shadow: 0 8px 24px rgba(20, 19, 16, 0.16);
+	background: var(--bc-panel-solid);
+	border: 1px solid var(--bc-border-strong);
+	border-radius: var(--bc-radius-md, 10px);
+	box-shadow: var(--bc-shadow-popover);
 	color: var(--bc-ink);
 	font-size: 12px;
 }
