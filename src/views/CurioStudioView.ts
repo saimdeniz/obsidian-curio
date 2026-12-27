@@ -1416,8 +1416,7 @@ export class CurioStudioView extends ItemView {
 						.getAddonsWithSpaceViewsFor(activeSpace, ctx.records)
 						.find(g => g.addonId === ext.addonId);
 					if (grp && grp.views.length > 1) {
-						const pillBar = freshEl.ownerDocument.createElement('div');
-						pillBar.className = 'bc-sub-pill-bar bc-addon-pinned-pills';
+						const pillBar = freshEl.createDiv('bc-sub-pill-bar bc-addon-pinned-pills');
 						const leftGroup = pillBar.createDiv('bc-addon-pinned-pills-l');
 						for (const v of grp.views) {
 							const btn = leftGroup.createEl('button', {
