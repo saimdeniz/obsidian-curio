@@ -125,7 +125,7 @@ export function createShelfRowContext(params: {
 	const colorProp = shelfCfg?.colorProperty?.trim() || '';
 	const spineColorMode = normalizeShelfSpineColorMode(shelfCfg?.spineColorMode);
 	const showTitle = shelfCfg?.showTitleOnSpine !== false;
-	const imgProp = view.imageProperty || space.roles.coverImage || '';
+	const imgProp = view.imageProperty ?? space.roles.coverImage ?? '';
 	const material = normalizeShelfMaterial(shelfCfg?.material);
 	const spineFinish = normalizeShelfSpineFinish(shelfCfg?.spineFinish);
 	const leanEndBook = Boolean(shelfCfg?.leanEndBook);

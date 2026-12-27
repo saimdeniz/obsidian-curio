@@ -15,11 +15,35 @@ import {
 import { renderNumberFormatSection } from '../WidgetBuilderControls';
 import { t } from '../../i18n';
 import type { WidgetConfigTabsContext } from './WidgetConfigTabs';
-import { scrollBuilderSectionIntoView } from './WidgetDataTab';
+import { createBuilderGroupCard, scrollBuilderSectionIntoView } from './WidgetDataTab';
+
+const WIDGET_ACCENT_SWATCHES: readonly string[] = [
+	'#627CF4',
+	'#34D399',
+	'#F59E0B',
+	'#EC6C80',
+	'#A78BFA',
+	'#38BDF8',
+	'#FB7185',
+];
+
+const STYLE_ICONS: Record<DistributionChartStyle, string> = {
+	'bar-horizontal': 'align-left',
+	'bar-vertical': 'bar-chart-2',
+	donut: 'pie-chart',
+	pills: 'tags',
+	spotlight: 'star',
+	gauge: 'gauge',
+};
+
+const ACTIVITY_STYLE_ICONS: Record<ActivityChartStyle, string> = {
+	bar: 'bar-chart-2',
+	area: 'trending-up',
+};
 
 /**
- * Renders the "Display & Layout" tab inside WidgetBuilderModal
- * (Chart Style, Resolution, Column Span, Summary Strip, Top-N, Sort, Goal/Comparison, Histogram Bins, Number Formatting).
+ * Renders the "Display & Layout" tab inside WidgetBuilderModal using Curio Studio v3
+ * grouped cards, visual icon chart-style picker, 12-col span visual bar, and 1-click accent swatches.
  */
 export function renderWidgetDisplayTab(ctx: WidgetConfigTabsContext): void {
 	const {
@@ -39,88 +63,103 @@ export function renderWidgetDisplayTab(ctx: WidgetConfigTabsContext): void {
 		onSchedulePreview,
 	} = ctx;
 
-	// 1. Chart Style (Timeline: Bars/Area + Resolution; Categorical/Numeric: H-Bar/V-Bar/Donut/Pills)
-	if (draft.type === 'activity') {
-		const styleSec = formCol.createDiv();
-		makeLabel(styleSec, t('wb_chart_style'));
-		createEditorialSegmented<ActivityChartStyle>({
-			parent: styleSec,
-			fullWidth: true,
-			value: draft.activityStyle ?? 'bar',
-			options: [
+	// ── GROUP 1: Chart Style ────────────────────────────────────────────────
+	const multiStyleTypes: WidgetType[] = ['distribution', 'score_dist', 'ranking', 'histogram', 'weekday', 'funnel'];
+	const hasStyleControls = draft.type === 'activity' || multiStyleTypes.includes(draft.type);
+
+	if (hasStyleControls) {
+		const { body: styleBody } = createBuilderGroupCard(formCol, t('wb_grp_style'));
+
+		if (draft.type === 'activity') {
+			const curStyle: ActivityChartStyle = draft.activityStyle ?? 'bar';
+			const grid = styleBody.createDiv('bc-wb3-style-grid is-2');
+			const opts: { value: ActivityChartStyle; label: string }[] = [
 				{ value: 'bar', label: t('chart_bar') },
 				{ value: 'area', label: t('chart_area') },
-			],
-			onChange: (st) => {
-				draft.activityStyle = st;
-				onRenderPreview();
-			},
-		});
-
-		const fieldDesc = schema.find(p => p.key === draft.field);
-		if (fieldDesc?.type !== 'number') {
-			const resSec = formCol.createDiv();
-			makeLabel(resSec, `${t('wtype_activity')} · ${t('res_monthly')}/${t('res_yearly')}`);
-			createEditorialSegmented<ActivityResolution>({
-				parent: resSec,
-				fullWidth: true,
-				value: draft.resolution ?? 'monthly',
-				options: [
-					{ value: 'monthly', label: t('res_monthly') },
-					{ value: 'weekly', label: t('res_weekly') },
-					{ value: 'yearly', label: t('res_yearly') },
-				],
-				onChange: (res) => {
-					draft.resolution = res;
+			];
+			for (const opt of opts) {
+				const card = grid.createEl('button', { type: 'button', cls: 'bc-wb3-style-card' });
+				card.dataset.active = String(curStyle === opt.value);
+				createIcon(card, ACTIVITY_STYLE_ICONS[opt.value], 16);
+				card.createSpan({ text: opt.label });
+				card.onclick = () => {
+					draft.activityStyle = opt.value;
+					onRenderForm();
 					onRenderPreview();
-				},
-			});
+				};
+			}
+
+			const fieldDesc = schema.find(p => p.key === draft.field);
+			if (fieldDesc?.type !== 'number') {
+				const resSec = styleBody.createDiv();
+				makeLabel(resSec, `${t('wtype_activity')} · ${t('res_monthly')}/${t('res_yearly')}`);
+				createEditorialSegmented<ActivityResolution>({
+					parent: resSec,
+					fullWidth: true,
+					value: draft.resolution ?? 'monthly',
+					options: [
+						{ value: 'monthly', label: t('res_monthly') },
+						{ value: 'weekly', label: t('res_weekly') },
+						{ value: 'yearly', label: t('res_yearly') },
+					],
+					onChange: (res) => {
+						draft.resolution = res;
+						onRenderPreview();
+					},
+				});
+			}
+		}
+
+		if (multiStyleTypes.includes(draft.type)) {
+			const hasPills = draft.type === 'distribution' || draft.type === 'score_dist' || draft.type === 'ranking';
+			const defaultStyle: DistributionChartStyle = (draft.type === 'ranking' || draft.type === 'funnel')
+				? 'bar-horizontal'
+				: draft.type === 'distribution'
+				? 'donut'
+				: 'bar-vertical';
+			const styleOptions: { value: DistributionChartStyle; label: string }[] = [
+				{ value: 'bar-horizontal', label: t('chart_bar_h') },
+				{ value: 'bar-vertical', label: t('chart_bar_v') },
+				{ value: 'donut', label: t('chart_donut') },
+			];
+			if (hasPills) styleOptions.push({ value: 'pills', label: t('chart_pills') });
+			if (draft.type === 'ranking') styleOptions.push({ value: 'spotlight', label: t('chart_spotlight') });
+			if (draft.type === 'score_dist') styleOptions.push({ value: 'gauge', label: t('chart_gauge') });
+
+			const currentStyle = styleOptions.some(o => o.value === draft.chartStyle) ? draft.chartStyle! : defaultStyle;
+			const colsCls = styleOptions.length === 3 ? 'is-3' : styleOptions.length === 4 ? 'is-4' : 'is-5';
+			const grid = styleBody.createDiv(`bc-wb3-style-grid ${colsCls}`);
+
+			for (const opt of styleOptions) {
+				const card = grid.createEl('button', { type: 'button', cls: 'bc-wb3-style-card' });
+				card.dataset.active = String(currentStyle === opt.value);
+				createIcon(card, STYLE_ICONS[opt.value], 16);
+				card.createSpan({ text: opt.label });
+				card.onclick = () => {
+					draft.chartStyle = opt.value;
+					onRenderForm();
+					onRenderPreview();
+				};
+			}
 		}
 	}
 
-	const multiStyleTypes: WidgetType[] = ['distribution', 'score_dist', 'ranking', 'histogram', 'weekday', 'funnel'];
-	if (multiStyleTypes.includes(draft.type)) {
-		const styleSec = formCol.createDiv();
-		makeLabel(styleSec, t('wb_chart_style'));
-		const hasPills = draft.type === 'distribution' || draft.type === 'score_dist' || draft.type === 'ranking';
-		const defaultStyle: DistributionChartStyle = (draft.type === 'ranking' || draft.type === 'funnel')
-			? 'bar-horizontal'
-			: draft.type === 'distribution'
-			? 'donut'
-			: 'bar-vertical';
-		const styleOptions: { value: DistributionChartStyle; label: string }[] = [
-			{ value: 'bar-horizontal', label: t('chart_bar_h') },
-			{ value: 'bar-vertical', label: t('chart_bar_v') },
-			{ value: 'donut', label: t('chart_donut') },
-		];
-		if (hasPills) styleOptions.push({ value: 'pills', label: t('chart_pills') });
-		if (draft.type === 'ranking') styleOptions.push({ value: 'spotlight', label: t('chart_spotlight') });
-		if (draft.type === 'score_dist') styleOptions.push({ value: 'gauge', label: t('chart_gauge') });
-		const currentStyle = styleOptions.some(o => o.value === draft.chartStyle) ? draft.chartStyle! : defaultStyle;
-		createEditorialSegmented<DistributionChartStyle>({
-			parent: styleSec,
-			fullWidth: true,
-			value: currentStyle,
-			options: styleOptions,
-			onChange: (st) => {
-				draft.chartStyle = st;
-				onRenderForm();
-				onRenderPreview();
-			},
-		});
-	}
-
-	// 2. Column Span Presets
+	// ── GROUP 2: Grid Size & Density ────────────────────────────────────────
 	const rule = getWidgetRule(draft.type);
+	const { body: layoutBody } = createBuilderGroupCard(
+		formCol,
+		t('wb_grp_layout'),
+		rule ? t('allowed_spans', { spans: rule.allowedSpans.join(' · ') }) : undefined,
+	);
+
+	// 2a. 12-Col Visual Span Track + Chips
 	if (rule) {
-		const spanSec = formCol.createDiv();
-		const sHead = spanSec.createDiv('bc-wb-span-head');
-		sHead.createSpan({ text: t('wb_span'), cls: 'bc-mono bc-wb-field-lbl' }).classList.add('bc-u-mb-0');
-		const sRule = sHead.createSpan({
-			text: t('allowed_spans', { spans: rule.allowedSpans.join(' · ') }),
-			cls: 'bc-mono',
-		});
-		sRule.classList.add('bc-s-69');
+		const spanSec = layoutBody.createDiv();
+		const visTrack = spanSec.createDiv('bc-wb3-span-visual');
+		for (let i = 1; i <= 12; i++) {
+			const seg = visTrack.createDiv('bc-wb3-span-seg');
+			if (i <= draft.span) seg.classList.add('is-on');
+		}
 
 		const spanRow = spanSec.createDiv('bc-wb-span-row');
 		for (const sp of rule.allowedSpans) {
@@ -138,66 +177,9 @@ export function renderWidgetDisplayTab(ctx: WidgetConfigTabsContext): void {
 		}
 	}
 
-	// 2b. Per-Widget 16M Custom Accent Color (reuses Studio's Editorial Color Picker)
-	const colorBox = formCol.createDiv('bc-wb-subbox bc-wb-color-box');
-	const colorHead = colorBox.createDiv('bc-wb-color-head');
-	const colorToggle = colorHead.createEl('button', { type: 'button', cls: 'bc-wb-color-toggle' });
-	const colorLeft = colorToggle.createSpan('bc-wb-color-toggle-left');
-	const colorSwatch = colorLeft.createSpan('bc-wb-color-swatch');
-	colorSwatch.style.background = draft.accentColor || 'var(--bc-accent)';
-	colorLeft.createSpan({ text: t('wb_widget_color'), cls: 'bc-wb-color-title' });
-	const colorBadge = colorLeft.createSpan({
-		text: draft.accentColor ? draft.accentColor.toUpperCase() : t('wb_widget_color_default'),
-		cls: 'bc-wb-color-hex bc-mono',
-	});
-	createIcon(colorToggle, colorPickerExpanded ? 'chevron-down' : 'chevron-right', 13);
-	colorToggle.onclick = () => {
-		const next = !colorPickerExpanded;
-		onToggleColorPickerExpanded(next);
-		onRenderForm();
-		if (next) {
-			scrollBuilderSectionIntoView(formCol, '.bc-wb-color-box');
-		}
-	};
-
-	if (draft.accentColor) {
-		const resetBtn = colorHead.createEl('button', {
-			type: 'button',
-			text: t('wb_widget_color_reset'),
-			cls: 'bc-wb-color-reset bc-mono',
-		});
-		resetBtn.onclick = (e) => {
-			e.stopPropagation();
-			draft.accentColor = undefined;
-			onLiveColorPreview(undefined);
-			onRenderForm();
-			onRenderPreview();
-		};
-	}
-
-	if (colorPickerExpanded) {
-		const pickerHost = colorBox.createDiv('bc-wb-color-picker-host');
-		createEditorialColorPicker({
-			parent: pickerHost,
-			hex: draft.accentColor || '#627CF4',
-			themeMode,
-			onLiveChange: (hex) => {
-				draft.accentColor = hex;
-				colorSwatch.style.background = hex;
-				colorBadge.setText(hex.toUpperCase());
-				onLiveColorPreview(hex);
-			},
-			onCommit: (hex) => {
-				draft.accentColor = hex;
-				onRenderForm();
-				onRenderPreview();
-			},
-		});
-	}
-
-	// 3. Summary Footer Strip Toggle
+	// 2b. Summary Footer Strip Toggle
 	if (supportsSummaryStrip(draft.type)) {
-		const sumRow = formCol.createDiv('bc-wb-toggle-row');
+		const sumRow = layoutBody.createDiv('bc-wb-toggle-row');
 		const sumLbl = sumRow.createDiv();
 		sumLbl.createDiv({ text: t('wb_show_summary') }).classList.add('bc-u-text-sm');
 		const sumSub = sumLbl.createDiv({ text: t('wb_show_summary_desc'), cls: 'bc-mono' });
@@ -212,9 +194,9 @@ export function renderWidgetDisplayTab(ctx: WidgetConfigTabsContext): void {
 		});
 	}
 
-	// 4. Top N / Limit (Distribution, Treemap, Ranking, Cross-tab rows)
+	// 2c. Top N / Limit (Distribution, Treemap, Ranking, Cross-tab rows)
 	if (draft.type === 'distribution' || draft.type === 'treemap' || draft.type === 'ranking' || draft.type === 'crosstab') {
-		const topSec = formCol.createDiv();
+		const topSec = layoutBody.createDiv();
 		makeLabel(topSec, t('wb_top_n'));
 		const row = topSec.createDiv('bc-schema-chips');
 		const isRanking = draft.type === 'ranking';
@@ -256,9 +238,9 @@ export function renderWidgetDisplayTab(ctx: WidgetConfigTabsContext): void {
 		}
 	}
 
-	// 5. Sort Order (Ranking)
+	// 2d. Sort Order (Ranking)
 	if (draft.type === 'ranking') {
-		const sortSec = formCol.createDiv();
+		const sortSec = layoutBody.createDiv();
 		makeLabel(sortSec, t('base_sort'));
 		createEditorialSegmented<'desc' | 'asc'>({
 			parent: sortSec,
@@ -275,9 +257,9 @@ export function renderWidgetDisplayTab(ctx: WidgetConfigTabsContext): void {
 		});
 	}
 
-	// 6. Goal Target & Period Pacing (Metric, Progress) + Period Comparison (Metric)
+	// 2e. Goal Target & Period Pacing (Metric, Progress) + Period Comparison (Metric)
 	if (draft.type === 'metric' || draft.type === 'progress') {
-		const goalSec = formCol.createDiv();
+		const goalSec = layoutBody.createDiv();
 		makeLabel(goalSec, t('wb_goal'));
 		const goalIn = goalSec.createEl('input', {
 			type: 'number',
@@ -292,7 +274,7 @@ export function renderWidgetDisplayTab(ctx: WidgetConfigTabsContext): void {
 			onSchedulePreview();
 		};
 
-		const periodSec = formCol.createDiv();
+		const periodSec = layoutBody.createDiv();
 		makeLabel(periodSec, t('wb_goal_period'));
 		createEditorialSegmented<'auto' | 'year' | 'month'>({
 			parent: periodSec,
@@ -310,7 +292,7 @@ export function renderWidgetDisplayTab(ctx: WidgetConfigTabsContext): void {
 		});
 
 		if (draft.type === 'metric') {
-			const cmpRow = formCol.createDiv('bc-wb-toggle-row');
+			const cmpRow = layoutBody.createDiv('bc-wb-toggle-row');
 			const cmpLbl = cmpRow.createDiv();
 			cmpLbl.createDiv({ text: t('wb_compare_prev') }).classList.add('bc-u-text-sm');
 			cmpLbl.createDiv({ text: t('wb_compare_prev_desc'), cls: 'bc-mono' }).classList.add('bc-u-faint-xxs');
@@ -326,9 +308,9 @@ export function renderWidgetDisplayTab(ctx: WidgetConfigTabsContext): void {
 		}
 	}
 
-	// 7. Histogram Bins & Outlier Trimming
+	// 2f. Histogram Bins & Outlier Trimming
 	if (draft.type === 'histogram') {
-		const binSec = formCol.createDiv();
+		const binSec = layoutBody.createDiv();
 		makeLabel(binSec, `${t('wtype_histogram')} · ${t('agg_count')}`);
 		const binRow = binSec.createDiv('bc-schema-chips');
 		const curBins = draft.bucketCount ?? 6;
@@ -342,7 +324,7 @@ export function renderWidgetDisplayTab(ctx: WidgetConfigTabsContext): void {
 			};
 		}
 
-		const trimRow = formCol.createDiv('bc-wb-toggle-row');
+		const trimRow = layoutBody.createDiv('bc-wb-toggle-row');
 		const trimLbl = trimRow.createDiv();
 		trimLbl.createDiv({ text: t('wb_trim_outliers') }).classList.add('bc-u-text-sm');
 		const trimSub = trimLbl.createDiv({ text: t('wb_trim_outliers_desc'), cls: 'bc-mono' });
@@ -358,7 +340,7 @@ export function renderWidgetDisplayTab(ctx: WidgetConfigTabsContext): void {
 		});
 	}
 
-	// 8. Number / Duration Display Scaling
+	// 2g. Number / Duration Display Scaling
 	const activeFieldDesc = schema.find(p => p.key === draft.field);
 	const isNumericFormatApplicable =
 		draft.type === 'formula' ||
@@ -368,7 +350,7 @@ export function renderWidgetDisplayTab(ctx: WidgetConfigTabsContext): void {
 
 	if (isNumericFormatApplicable) {
 		renderNumberFormatSection({
-			parent: formCol,
+			parent: layoutBody,
 			space,
 			draft,
 			applyToSpace: applyFormatToSpace,
@@ -376,6 +358,83 @@ export function renderWidgetDisplayTab(ctx: WidgetConfigTabsContext): void {
 			onChange: onSchedulePreview,
 			onRebuildForm: onRenderForm,
 			makeLabel,
+		});
+	}
+
+	// ── GROUP 3: Widget Accent Color (1-Click Swatches + Expandable 16M Picker) ──
+	const curAccentUpper = draft.accentColor?.toUpperCase() ?? '';
+	const { body: colorBody, hintEl: accentHintEl } = createBuilderGroupCard(
+		formCol,
+		t('wb_grp_accent'),
+		curAccentUpper || t('wb_widget_color_default'),
+	);
+
+	const swatchRow = colorBody.createDiv('bc-wb3-swatch-row');
+
+	const defaultBtn = swatchRow.createEl('button', {
+		type: 'button',
+		text: t('wb_widget_color_default'),
+		cls: 'bc-wb3-swatch-default',
+	});
+	defaultBtn.dataset.active = String(!draft.accentColor);
+	defaultBtn.onclick = () => {
+		draft.accentColor = undefined;
+		onLiveColorPreview(undefined);
+		onRenderForm();
+		onRenderPreview();
+	};
+
+	for (const hex of WIDGET_ACCENT_SWATCHES) {
+		const sw = swatchRow.createEl('button', {
+			type: 'button',
+			cls: 'bc-wb3-swatch',
+			attr: { title: hex },
+		});
+		sw.setCssProps({ '--bc-sw-bg': hex });
+		sw.dataset.active = String(curAccentUpper === hex.toUpperCase());
+		sw.onclick = () => {
+			draft.accentColor = hex;
+			onLiveColorPreview(hex);
+			onRenderForm();
+			onRenderPreview();
+		};
+	}
+
+	const customBtn = swatchRow.createEl('button', {
+		type: 'button',
+		cls: 'bc-wb3-swatch-custom',
+	});
+	const customDot = customBtn.createSpan('bc-wb3-swatch-dot');
+	customDot.setCssProps({ '--bc-sw-bg': draft.accentColor || 'var(--bc-accent)' });
+	customBtn.createSpan({ text: t('wb_custom_color') });
+	createIcon(customBtn, colorPickerExpanded ? 'chevron-up' : 'chevron-down', 12);
+	customBtn.dataset.active = String(colorPickerExpanded);
+	customBtn.onclick = () => {
+		const next = !colorPickerExpanded;
+		onToggleColorPickerExpanded(next);
+		onRenderForm();
+		if (next) {
+			scrollBuilderSectionIntoView(formCol, '.bc-wb3-color-picker-host');
+		}
+	};
+
+	if (colorPickerExpanded) {
+		const pickerHost = colorBody.createDiv('bc-wb3-color-picker-host');
+		createEditorialColorPicker({
+			parent: pickerHost,
+			hex: draft.accentColor || '#627CF4',
+			themeMode,
+			onLiveChange: (hex) => {
+				draft.accentColor = hex;
+				customDot.setCssProps({ '--bc-sw-bg': hex });
+				accentHintEl?.setText(hex.toUpperCase());
+				onLiveColorPreview(hex);
+			},
+			onCommit: (hex) => {
+				draft.accentColor = hex;
+				onRenderForm();
+				onRenderPreview();
+			},
 		});
 	}
 }

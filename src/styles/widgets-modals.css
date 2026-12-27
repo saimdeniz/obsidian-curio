@@ -875,3 +875,808 @@
 	border: 1px solid var(--bc-border);
 	border-radius: var(--bc-radius-sm, 5px);
 }
+
+/* ── Widget Studio v3 Redesign (Unified Add / Edit Modal) ─────────────────── */
+.curio-root .bc-modal-box.bc-modal-builder.bc-wb-v3 {
+	width: min(1060px, 95%);
+	max-width: 100%;
+	height: min(720px, 92%);
+	max-height: 94%;
+	background: color-mix(in srgb, var(--bc-surface) 95%, transparent);
+	backdrop-filter: blur(20px) saturate(135%);
+	border: 1px solid var(--bc-border-strong);
+	border-radius: var(--bc-radius-lg, 14px);
+}
+
+.bc-wb3-head {
+	padding: 13px 20px;
+	border-bottom: 1px solid var(--bc-border);
+	background: color-mix(in srgb, var(--bc-surface-elevated) 55%, transparent);
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+	align-items: center;
+	gap: 14px;
+	flex-shrink: 0;
+}
+
+.bc-wb3-head-left {
+	display: flex;
+	align-items: center;
+	gap: 11px;
+	min-width: 0;
+	justify-self: start;
+}
+
+.bc-wb3-head-ico {
+	width: 32px;
+	height: 32px;
+	border-radius: 9px;
+	background: var(--bc-accent-soft);
+	border: 1px solid color-mix(in srgb, var(--bc-accent) 42%, transparent);
+	color: var(--bc-accent);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+}
+
+.bc-wb3-head-titles {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+	min-width: 0;
+}
+
+.bc-wb3-head-title {
+	font-size: 15.5px;
+	font-weight: 600;
+	letter-spacing: -0.01em;
+	color: var(--bc-ink);
+	line-height: 1.25;
+}
+
+.bc-wb3-head-sub {
+	font-size: 11.5px;
+	color: var(--bc-ink-muted);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.bc-wb3-steps {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	padding: 3px;
+	border-radius: 9px;
+	background: var(--bc-surface-subtle);
+	border: 1px solid var(--bc-border);
+	flex-shrink: 0;
+	justify-self: center;
+}
+
+.curio-root.curio-root button.bc-wb3-step-pill {
+	height: 28px;
+	min-height: 28px;
+	padding: 0 12px;
+	border: none;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--bc-ink-muted);
+	font-size: 12px;
+	font-weight: 500;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	cursor: pointer;
+	box-shadow: none;
+	transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.curio-root.curio-root button.bc-wb3-step-pill:hover {
+	color: var(--bc-ink);
+}
+
+.curio-root.curio-root button.bc-wb3-step-pill[data-active="true"] {
+	background: var(--bc-accent);
+	color: var(--bc-accent-fg, #ffffff);
+	font-weight: 600;
+}
+
+.bc-wb3-step-num {
+	font-size: 10px;
+	opacity: 0.75;
+}
+
+.curio-root.curio-root button.bc-wb3-close-btn {
+	width: 30px;
+	height: 30px;
+	min-width: 30px;
+	min-height: 30px;
+	padding: 0;
+	border-radius: 8px;
+	border: 1px solid transparent;
+	background: transparent;
+	color: var(--bc-ink-muted);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
+	box-shadow: none;
+	flex-shrink: 0;
+	justify-self: end;
+	transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.curio-root.curio-root button.bc-wb3-close-btn:hover {
+	background: var(--bc-surface-subtle);
+	border-color: var(--bc-border);
+	color: var(--bc-ink);
+}
+
+/* Split Body */
+.curio-root .bc-modal-builder.bc-wb-v3 .bc-modal-body.bc-wb3-body {
+	grid-template-columns: minmax(0, 1.24fr) minmax(370px, 0.92fr);
+	gap: 0;
+	padding: 0;
+	min-height: 0;
+	overflow: hidden;
+}
+
+.curio-root .bc-modal-builder.bc-wb-v3 .bc-modal-form-col.bc-wb3-left {
+	padding: 16px 20px 20px;
+	display: flex;
+	flex-direction: column;
+	gap: 13px;
+	border-right: 1px solid var(--bc-border);
+	min-height: 0;
+	overflow-y: auto;
+	overflow-x: hidden;
+}
+
+.curio-root .bc-modal-builder.bc-wb-v3 .bc-modal-preview-col.bc-wb3-right {
+	padding: 16px 20px 20px;
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	min-height: 0;
+	border: none;
+	border-radius: 0;
+	overflow-y: auto;
+	overflow-x: hidden;
+	background:
+		radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--bc-ink) 8%, transparent) 1px, transparent 0) 0 0 / 18px 18px,
+		color-mix(in srgb, var(--bc-surface-subtle) 75%, var(--bc-bg));
+}
+
+.curio-root .bc-modal-builder.bc-wb-v3 .bc-modal-foot.bc-wb3-foot {
+	height: auto;
+	min-height: 54px;
+	padding: 10px 20px;
+	background: color-mix(in srgb, var(--bc-surface-elevated) 55%, transparent);
+}
+
+/* Step 1: Search + Underline Category Strip + Spacious Cards */
+.bc-wb3-picker-toolbar {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	flex-shrink: 0;
+}
+
+.bc-wb3-search-wrap {
+	position: relative;
+	display: flex;
+	align-items: center;
+}
+
+.bc-wb3-search-ico {
+	position: absolute;
+	left: 11px;
+	color: var(--bc-ink-faint);
+	pointer-events: none;
+}
+
+.curio-root input.bc-wb3-search-input {
+	width: 100%;
+	height: 34px;
+	min-height: 34px;
+	padding-left: 33px;
+	padding-right: 30px;
+	border-radius: var(--bc-radius, 8px);
+	background: var(--bc-surface-subtle);
+	border: 1px solid var(--bc-border);
+	font-size: 12.5px;
+}
+
+.curio-root input.bc-wb3-search-input:focus {
+	border-color: var(--bc-accent);
+	background: var(--bc-surface-elevated);
+}
+
+.curio-root.curio-root button.bc-wb3-search-clear {
+	position: absolute;
+	right: 6px;
+	width: 22px;
+	height: 22px;
+	min-width: 22px;
+	min-height: 22px;
+	padding: 0;
+	border: none;
+	border-radius: 5px;
+	background: transparent;
+	color: var(--bc-ink-faint);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
+	box-shadow: none;
+}
+
+.curio-root.curio-root button.bc-wb3-search-clear:hover {
+	color: var(--bc-ink);
+	background: var(--bc-surface-subtle);
+}
+
+.bc-wb3-cat-strip {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	border-bottom: 1px solid var(--bc-border);
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+
+.curio-root.curio-root button.bc-wb3-cat-tab {
+	height: auto;
+	min-height: 30px;
+	padding: 6px 10px 8px;
+	border: none;
+	border-radius: 0;
+	background: transparent;
+	color: var(--bc-ink-muted);
+	font-size: 12px;
+	font-weight: 500;
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	white-space: nowrap;
+	position: relative;
+	cursor: pointer;
+	box-shadow: none;
+	transition: color 0.14s ease;
+}
+
+.curio-root.curio-root button.bc-wb3-cat-tab:hover {
+	color: var(--bc-ink);
+}
+
+.curio-root.curio-root button.bc-wb3-cat-tab[data-active="true"] {
+	color: var(--bc-ink);
+	font-weight: 600;
+}
+
+.curio-root.curio-root button.bc-wb3-cat-tab[data-active="true"]::after {
+	content: '';
+	position: absolute;
+	left: 8px;
+	right: 8px;
+	bottom: 0;
+	height: 2px;
+	border-radius: 99px;
+	background: var(--bc-accent);
+}
+
+.bc-wb3-cat-cnt {
+	font-size: 10px;
+	padding: 1px 5px;
+	border-radius: 999px;
+	background: var(--bc-surface-subtle);
+	color: var(--bc-ink-faint);
+}
+
+.curio-root.curio-root button.bc-wb3-cat-tab[data-active="true"] .bc-wb3-cat-cnt {
+	background: var(--bc-accent-soft);
+	color: var(--bc-accent);
+}
+
+.bc-wb3-type-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 9px;
+}
+
+.curio-root.curio-root button.bc-wb3-type-card {
+	height: auto;
+	min-height: 76px;
+	padding: 11px 12px;
+	border: 1px solid var(--bc-border);
+	border-radius: var(--bc-radius-md, 11px);
+	background: var(--bc-surface);
+	color: var(--bc-ink);
+	text-align: left;
+	display: flex;
+	align-items: flex-start;
+	gap: 11px;
+	cursor: pointer;
+	box-shadow: none;
+	transition: border-color 0.14s ease, background-color 0.14s ease, transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.curio-root.curio-root button.bc-wb3-type-card:hover {
+	border-color: var(--bc-border-strong);
+	background: var(--bc-surface-elevated);
+	transform: translateY(-1px);
+}
+
+.curio-root.curio-root button.bc-wb3-type-card[data-active="true"] {
+	border-color: var(--bc-accent);
+	background: color-mix(in srgb, var(--bc-accent-soft) 78%, var(--bc-surface));
+	box-shadow: 0 0 0 1px color-mix(in srgb, var(--bc-accent) 45%, transparent), 0 6px 18px rgba(0, 0, 0, 0.14);
+}
+
+.curio-root.curio-root button.bc-wb3-type-card.is-unavailable {
+	opacity: 0.5;
+}
+
+.bc-wb3-type-ico {
+	width: 32px;
+	height: 32px;
+	border-radius: 8px;
+	background: var(--bc-surface-subtle);
+	border: 1px solid var(--bc-border);
+	color: var(--bc-ink-muted);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	margin-top: 1px;
+	transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.curio-root.curio-root button.bc-wb3-type-card[data-active="true"] .bc-wb3-type-ico {
+	background: var(--bc-accent);
+	border-color: var(--bc-accent);
+	color: var(--bc-accent-fg, #ffffff);
+}
+
+.bc-wb3-type-body {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+}
+
+.bc-wb3-type-top {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px;
+}
+
+.bc-wb3-type-name {
+	font-size: 12.5px;
+	font-weight: 600;
+	color: var(--bc-ink);
+	line-height: 1.25;
+}
+
+.bc-wb3-type-badge {
+	font-size: 9.5px;
+	line-height: 1.2;
+	padding: 1.5px 6px;
+	border-radius: 5px;
+	background: var(--bc-surface-subtle);
+	border: 1px solid var(--bc-border);
+	color: var(--bc-ink-faint);
+	white-space: nowrap;
+	flex-shrink: 0;
+}
+
+.bc-wb3-type-desc {
+	font-size: 11px;
+	line-height: 1.38;
+	color: var(--bc-ink-muted);
+	white-space: normal;
+}
+
+.bc-wb3-empty {
+	grid-column: 1 / -1;
+	padding: 28px 16px;
+	text-align: center;
+	font-size: 12px;
+	color: var(--bc-ink-faint);
+	border: 1px dashed var(--bc-border);
+	border-radius: var(--bc-radius-md, 10px);
+}
+
+/* Step 2: Active Type Bar & Grouped Cards */
+.bc-wb3-type-bar {
+	display: flex;
+	align-items: center;
+	gap: 11px;
+	padding: 10px 12px;
+	border-radius: var(--bc-radius-md, 11px);
+	background: var(--bc-surface-elevated);
+	border: 1px solid var(--bc-border);
+	flex-shrink: 0;
+}
+
+.bc-wb3-type-bar-icon {
+	width: 32px;
+	height: 32px;
+	border-radius: 8px;
+	background: var(--bc-accent-soft);
+	border: 1px solid color-mix(in srgb, var(--bc-accent) 40%, transparent);
+	color: var(--bc-accent);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+}
+
+.bc-wb3-type-bar-info {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.bc-wb3-type-bar-head {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	min-width: 0;
+}
+
+.bc-wb3-type-bar-name {
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--bc-ink);
+}
+
+.bc-wb3-type-bar-desc {
+	font-size: 11px;
+	color: var(--bc-ink-muted);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.bc-wb3-group {
+	border: 1px solid var(--bc-border);
+	border-radius: var(--bc-radius-md, 11px);
+	background: var(--bc-surface);
+	overflow: visible;
+	flex-shrink: 0;
+}
+
+.bc-wb3-group-head {
+	padding: 8px 13px;
+	border-bottom: 1px solid var(--bc-border);
+	border-radius: 10px 10px 0 0;
+	background: var(--bc-surface-subtle);
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.bc-wb3-group-title {
+	font-size: 10px;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--bc-ink-faint);
+}
+
+.bc-wb3-group-hint {
+	font-size: 10px;
+	color: var(--bc-ink-faint);
+}
+
+.bc-wb3-group-body {
+	padding: 12px 13px;
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+/* Visual Chart Style Cards */
+.bc-wb3-style-grid {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 7px;
+}
+
+.bc-wb3-style-grid.is-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.bc-wb3-style-grid.is-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.bc-wb3-style-grid.is-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.bc-wb3-style-grid.is-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+.curio-root.curio-root button.bc-wb3-style-card {
+	height: auto;
+	min-height: 54px;
+	padding: 9px 6px 8px;
+	border: 1px solid var(--bc-border);
+	border-radius: 9px;
+	background: var(--bc-surface-subtle);
+	color: var(--bc-ink-muted);
+	font-size: 11px;
+	font-weight: 500;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 5px;
+	cursor: pointer;
+	box-shadow: none;
+	transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+.curio-root.curio-root button.bc-wb3-style-card:hover {
+	border-color: var(--bc-border-strong);
+	color: var(--bc-ink);
+}
+
+.curio-root.curio-root button.bc-wb3-style-card[data-active="true"] {
+	border-color: var(--bc-accent);
+	background: var(--bc-accent-soft);
+	color: var(--bc-accent);
+}
+
+/* 12-Col Visual Span Track */
+.bc-wb3-span-visual {
+	display: grid;
+	grid-template-columns: repeat(12, minmax(0, 1fr));
+	gap: 3px;
+	height: 8px;
+	margin-bottom: 9px;
+}
+
+.bc-wb3-span-seg {
+	border-radius: 3px;
+	background: var(--bc-surface-subtle);
+	border: 1px solid var(--bc-border);
+	transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.bc-wb3-span-seg.is-on {
+	background: var(--bc-accent);
+	border-color: var(--bc-accent);
+}
+
+/* 1-Click Accent Swatch Row */
+.bc-wb3-swatch-row {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 7px;
+}
+
+.curio-root.curio-root button.bc-wb3-swatch {
+	width: 24px;
+	height: 24px;
+	min-width: 24px;
+	min-height: 24px;
+	padding: 0;
+	border-radius: 7px;
+	border: 2px solid transparent;
+	background: var(--bc-sw-bg, var(--bc-accent));
+	cursor: pointer;
+	box-shadow: none;
+	transition: transform 0.13s ease, border-color 0.13s ease;
+}
+
+.curio-root.curio-root button.bc-wb3-swatch:hover {
+	transform: scale(1.1);
+}
+
+.curio-root.curio-root button.bc-wb3-swatch[data-active="true"] {
+	border-color: var(--bc-ink);
+	box-shadow: 0 0 0 2px var(--bc-surface);
+}
+
+.curio-root.curio-root button.bc-wb3-swatch-default,
+.curio-root.curio-root button.bc-wb3-swatch-custom {
+	height: 26px;
+	min-height: 26px;
+	padding: 0 9px;
+	border-radius: 7px;
+	border: 1px solid var(--bc-border);
+	background: var(--bc-surface-subtle);
+	color: var(--bc-ink-muted);
+	font-size: 11px;
+	font-weight: 500;
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	cursor: pointer;
+	box-shadow: none;
+	transition: border-color 0.13s ease, background-color 0.13s ease, color 0.13s ease;
+}
+
+.curio-root.curio-root button.bc-wb3-swatch-default:hover,
+.curio-root.curio-root button.bc-wb3-swatch-custom:hover {
+	border-color: var(--bc-border-strong);
+	color: var(--bc-ink);
+}
+
+.curio-root.curio-root button.bc-wb3-swatch-default[data-active="true"],
+.curio-root.curio-root button.bc-wb3-swatch-custom[data-active="true"] {
+	border-color: var(--bc-accent);
+	background: var(--bc-accent-soft);
+	color: var(--bc-ink);
+}
+
+.bc-wb3-swatch-dot {
+	width: 10px;
+	height: 10px;
+	border-radius: 3px;
+	background: var(--bc-sw-bg, var(--bc-accent));
+	border: 1px solid var(--bc-border-strong);
+	flex-shrink: 0;
+}
+
+.bc-wb3-color-picker-host {
+	padding-top: 8px;
+	border-top: 1px solid var(--bc-border);
+}
+
+.bc-wb3-color-picker-host .bc-color-picker {
+	grid-template-columns: minmax(0, 1fr);
+	gap: 10px;
+}
+
+.bc-wb3-color-picker-host .bc-sv-plane {
+	height: 112px;
+}
+
+/* Right Preview Column & Quick Setup Strip */
+.bc-wb3-preview-top {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	flex-shrink: 0;
+}
+
+.bc-wb3-preview-kicker {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 10.5px;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--bc-ink-faint);
+}
+
+.bc-wb3-live-dot {
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: #34d399;
+	box-shadow: 0 0 8px rgba(52, 211, 153, 0.65);
+}
+
+.bc-wb3-preview-stage {
+	flex: 1;
+	min-height: 220px;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	min-width: 0;
+}
+
+.curio-root .bc-modal-builder.bc-wb-v3 .bc-modal-preview-card.bc-wb3-preview-card {
+	flex: 0 1 auto;
+	min-height: 220px;
+	max-height: 100%;
+	padding: 16px 18px;
+	border-radius: var(--bc-radius-md, 12px);
+	background: var(--bc-surface);
+	box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
+}
+
+.curio-root[data-mode="light"] .bc-wb3-preview-card {
+	box-shadow: 0 10px 28px rgba(20, 24, 38, 0.09);
+}
+
+.bc-wb3-quick-strip {
+	border: 1px solid var(--bc-border);
+	border-radius: var(--bc-radius-md, 11px);
+	background: color-mix(in srgb, var(--bc-surface) 92%, transparent);
+	padding: 11px 13px;
+	flex-shrink: 0;
+}
+
+.bc-wb3-quick-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1.25fr) auto;
+	gap: 12px;
+	align-items: start;
+}
+
+.bc-wb3-quick-grid.is-single {
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.bc-wb3-quick-kicker {
+	font-size: 9.5px;
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+	color: var(--bc-ink-faint);
+	margin-bottom: 5px;
+}
+
+.bc-wb3-quick-spans {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 5px;
+}
+
+.curio-root.curio-root button.bc-wb3-quick-span-btn {
+	height: 30px;
+	min-height: 30px;
+	min-width: 30px;
+	padding: 0 8px;
+	border-radius: 7px;
+	border: 1px solid var(--bc-border);
+	background: var(--bc-surface-subtle);
+	color: var(--bc-ink-muted);
+	font-size: 11.5px;
+	cursor: pointer;
+	box-shadow: none;
+	transition: border-color 0.13s ease, background-color 0.13s ease, color 0.13s ease;
+}
+
+.curio-root.curio-root button.bc-wb3-quick-span-btn:hover {
+	border-color: var(--bc-border-strong);
+	color: var(--bc-ink);
+}
+
+.curio-root.curio-root button.bc-wb3-quick-span-btn[data-active="true"] {
+	border-color: var(--bc-accent);
+	background: var(--bc-accent-soft);
+	color: var(--bc-accent);
+	font-weight: 600;
+}
+
+.curio-root.curio-root button.bc-wb3-customize-btn {
+	gap: 5px;
+}
+
+@container curio (max-width: 820px) {
+	.bc-wb3-head {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		padding: 11px 14px;
+	}
+	.curio-root .bc-modal-builder.bc-wb-v3 .bc-modal-body.bc-wb3-body {
+		grid-template-columns: minmax(0, 1fr);
+		overflow-y: auto;
+	}
+	.curio-root .bc-modal-builder.bc-wb-v3 .bc-modal-form-col.bc-wb3-left {
+		border-right: none;
+		border-bottom: 1px solid var(--bc-border);
+		overflow: visible;
+		padding: 14px;
+	}
+	.curio-root .bc-modal-builder.bc-wb-v3 .bc-modal-preview-col.bc-wb3-right {
+		overflow: visible;
+		padding: 14px;
+	}
+}
+
+@container curio (max-width: 520px) {
+	.bc-wb3-type-grid,
+	.bc-wb3-quick-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.bc-wb3-style-grid.is-4 {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}

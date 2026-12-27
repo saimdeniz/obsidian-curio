@@ -66,9 +66,22 @@ export function scrollBuilderSectionIntoView(formCol: HTMLElement, selector: str
 	});
 }
 
+/** Creates a Curio Studio v3 grouped settings card inside the builder form column. */
+export function createBuilderGroupCard(
+	parent: HTMLElement,
+	title: string,
+	hint?: string,
+): { card: HTMLElement; body: HTMLElement; hintEl: HTMLSpanElement | null } {
+	const card = parent.createDiv('bc-wb3-group');
+	const head = card.createDiv('bc-wb3-group-head');
+	head.createSpan({ text: title, cls: 'bc-wb3-group-title bc-mono' });
+	const hintEl = hint ? head.createSpan({ text: hint, cls: 'bc-wb3-group-hint bc-mono' }) : null;
+	const body = card.createDiv('bc-wb3-group-body');
+	return { card, body, hintEl };
+}
+
 /**
- * Renders the "Data & Measure" tab inside WidgetBuilderModal
- * (Title, Property, Activity Measure, Alternate Fields, Type-Specific Data, Category Tools & Widget Filter).
+ * Renders the "Data & Measure" tab inside WidgetBuilderModal using grouped Curio Studio v3 cards.
  */
 export function renderWidgetDataTab(ctx: WidgetConfigTabsContext): void {
 	const {
@@ -91,8 +104,11 @@ export function renderWidgetDataTab(ctx: WidgetConfigTabsContext): void {
 		onSchedulePreview,
 	} = ctx;
 
+	// ── GROUP 1: Identity & Field ───────────────────────────────────────────
+	const { body: idBody } = createBuilderGroupCard(formCol, t('wb_grp_identity'));
+
 	// 1. Title
-	const titleSec = formCol.createDiv();
+	const titleSec = idBody.createDiv();
 	makeLabel(titleSec, t('wb_title'));
 	const titleInput = titleSec.createEl('input', {
 		type: 'text',
@@ -112,7 +128,7 @@ export function renderWidgetDataTab(ctx: WidgetConfigTabsContext): void {
 		: [];
 
 	if (draft.type !== 'coverage' && draft.type !== 'formula' && !isAddon) {
-		const propSec = formCol.createDiv();
+		const propSec = idBody.createDiv();
 		makeLabel(propSec, t('wb_property'));
 
 		if (!compatible.length) {
@@ -144,7 +160,7 @@ export function renderWidgetDataTab(ctx: WidgetConfigTabsContext): void {
 	// 2b. Cross-tab second field (columns: category or date)
 	if (draft.type === 'crosstab') {
 		const secondary = getSecondaryFieldCandidates(draft.type, draft.field, getCompatibleProperties);
-		const secSec = formCol.createDiv();
+		const secSec = idBody.createDiv();
 		makeLabel(secSec, t('wb_secondary_field'));
 		if (!secondary.length) {
 			const noneEl = secSec.createDiv({ text: t('wb_no_compat_props'), cls: 'bc-mono' });
@@ -172,9 +188,68 @@ export function renderWidgetDataTab(ctx: WidgetConfigTabsContext): void {
 		}
 	}
 
-	// 3. Timeline Measure (Y-Axis): Count | Average | Sum + Numeric Property
+	// 3. Switchable Fields (removable pills + searchable dropdown)
+	if (draft.type !== 'coverage' && draft.type !== 'formula' && !isAddon && compatible.length > 1) {
+		const altCandidates = compatible.filter(p => p.key !== draft.field);
+		if (altCandidates.length > 0) {
+			const altSec = idBody.createDiv();
+			makeLabel(altSec, t('wb_alt_fields'));
+
+			const selected = draft.alternateFields ?? [];
+			if (selected.length > 0) {
+				const selRow = altSec.createDiv('bc-schema-chips');
+				selRow.classList.add('bc-s-22');
+				for (const key of selected) {
+					const pill = selRow.createEl('button', {
+						type: 'button',
+						cls: 'bc-span-chip',
+						attr: { title: t('remove_widget') },
+					});
+					pill.dataset.active = 'true';
+					pill.classList.add('bc-u-inline-row');
+					pill.createSpan({ text: key });
+					createIcon(pill, 'x', 11);
+					pill.onclick = () => {
+						const next = selected.filter(k => k !== key);
+						draft.alternateFields = next.length ? next : undefined;
+						onRenderForm();
+						onRenderPreview();
+					};
+				}
+			}
+
+			const remaining = altCandidates.filter(c => !selected.includes(c.key));
+			if (selected.length < 4 && remaining.length > 0) {
+				createEditorialDropdown({
+					parent: altSec,
+					fullWidth: true,
+					mono: true,
+					searchable: true,
+					value: '',
+					placeholder: t('wb_alt_add'),
+					options: remaining.map(p => ({
+						value: p.key,
+						label: p.key,
+						icon: getPropertyTypeIcon(p),
+						meta: `${Math.round(p.coverage * 100)}%`,
+					})),
+					onChange: (val) => {
+						if (!val) return;
+						draft.alternateFields = [...selected, val].slice(0, 4);
+						onRenderForm();
+						onRenderPreview();
+					},
+				});
+			}
+		}
+	}
+
+	// ── GROUP 2: Metric & Type-Specific Options ─────────────────────────────
+	const { card: optCard, body: optBody } = createBuilderGroupCard(formCol, t('wb_grp_options'));
+
+	// Timeline Measure (Y-Axis): Count | Average | Sum + Numeric Property
 	if (draft.type === 'activity') {
-		const measureBox = formCol.createDiv('bc-wb-measure-box');
+		const measureBox = optBody.createDiv('bc-wb-measure-box');
 		makeLabel(measureBox, t('wb_measure'));
 
 		const curMeasure: ActivityMeasureMode = draft.activityMeasure ?? 'count';
@@ -233,67 +308,10 @@ export function renderWidgetDataTab(ctx: WidgetConfigTabsContext): void {
 		}
 	}
 
-	// 4. Switchable Fields (removable pills + searchable dropdown)
-	if (draft.type !== 'coverage' && draft.type !== 'formula' && !isAddon && compatible.length > 1) {
-		const altCandidates = compatible.filter(p => p.key !== draft.field);
-		if (altCandidates.length > 0) {
-			const altSec = formCol.createDiv();
-			makeLabel(altSec, t('wb_alt_fields'));
-
-			const selected = draft.alternateFields ?? [];
-			if (selected.length > 0) {
-				const selRow = altSec.createDiv('bc-schema-chips');
-				selRow.classList.add('bc-s-22');
-				for (const key of selected) {
-					const pill = selRow.createEl('button', {
-						type: 'button',
-						cls: 'bc-span-chip',
-						attr: { title: t('remove_widget') },
-					});
-					pill.dataset.active = 'true';
-					pill.classList.add('bc-u-inline-row');
-					pill.createSpan({ text: key });
-					createIcon(pill, 'x', 11);
-					pill.onclick = () => {
-						const next = selected.filter(k => k !== key);
-						draft.alternateFields = next.length ? next : undefined;
-						onRenderForm();
-						onRenderPreview();
-					};
-				}
-			}
-
-			const remaining = altCandidates.filter(c => !selected.includes(c.key));
-			if (selected.length < 4 && remaining.length > 0) {
-				createEditorialDropdown({
-					parent: altSec,
-					fullWidth: true,
-					mono: true,
-					searchable: true,
-					value: '',
-					placeholder: t('wb_alt_add'),
-					options: remaining.map(p => ({
-						value: p.key,
-						label: p.key,
-						icon: getPropertyTypeIcon(p),
-						meta: `${Math.round(p.coverage * 100)}%`,
-					})),
-					onChange: (val) => {
-						if (!val) return;
-						draft.alternateFields = [...selected, val].slice(0, 4);
-						onRenderForm();
-						onRenderPreview();
-					},
-				});
-			}
-		}
-	}
-
-	// 5. Type-Specific Data Controls
 	if (draft.type === 'metric') {
 		const desc = schema.find(p => p.key === draft.field);
 		const allowedAggs = getCompatibleAggregations(desc?.type);
-		const row = formCol.createDiv('bc-field-grid-2');
+		const row = optBody.createDiv('bc-field-grid-2');
 
 		const aggCol = row.createDiv();
 		makeLabel(aggCol, t('wb_aggregation'));
@@ -322,7 +340,7 @@ export function renderWidgetDataTab(ctx: WidgetConfigTabsContext): void {
 	}
 
 	if (draft.type === 'formula' || (draft.type === 'metric' && draft.aggregation === 'formula')) {
-		const fSec = formCol.createDiv();
+		const fSec = optBody.createDiv();
 		makeLabel(fSec, t('wb_formula_expr'));
 		const fIn = fSec.createEl('input', {
 			type: 'text',
@@ -353,7 +371,7 @@ export function renderWidgetDataTab(ctx: WidgetConfigTabsContext): void {
 		}
 
 		if (draft.type === 'formula') {
-			const row = formCol.createDiv('bc-field-grid-2');
+			const row = optBody.createDiv('bc-field-grid-2');
 			const aggCol = row.createDiv();
 			makeLabel(aggCol, t('wb_aggregation'));
 			createEditorialDropdown({
@@ -381,7 +399,7 @@ export function renderWidgetDataTab(ctx: WidgetConfigTabsContext): void {
 	}
 
 	if (draft.type === 'progress') {
-		const pSec = formCol.createDiv();
+		const pSec = optBody.createDiv();
 		makeLabel(pSec, t('wb_target_value'));
 		const fieldDesc = schema.find(p => p.key === draft.field);
 		const entries = draft.field
@@ -441,7 +459,7 @@ export function renderWidgetDataTab(ctx: WidgetConfigTabsContext): void {
 	}
 
 	if (draft.type === 'funnel') {
-		const fSec = formCol.createDiv();
+		const fSec = optBody.createDiv();
 		makeLabel(fSec, t('wb_funnel_stages'));
 		const fIn = fSec.createEl('input', {
 			type: 'text',
@@ -461,7 +479,7 @@ export function renderWidgetDataTab(ctx: WidgetConfigTabsContext): void {
 		const fieldDesc = schema.find(p => p.key === draft.field);
 		if (fieldDesc?.type === 'date') {
 			const dateProps = schema.filter(p => p.type === 'date');
-			const rSec = formCol.createDiv();
+			const rSec = optBody.createDiv();
 			makeLabel(rSec, t('wb_range_start'));
 			createEditorialDropdown({
 				parent: rSec,
@@ -480,7 +498,7 @@ export function renderWidgetDataTab(ctx: WidgetConfigTabsContext): void {
 
 	if (draft.type === 'treemap' || draft.type === 'heatmap') {
 		if (numericProps.length) {
-			const wSec = formCol.createDiv();
+			const wSec = optBody.createDiv();
 			makeLabel(wSec, t('wb_weight_field'));
 			createEditorialDropdown({
 				parent: wSec,
@@ -497,14 +515,13 @@ export function renderWidgetDataTab(ctx: WidgetConfigTabsContext): void {
 		}
 	}
 
-	// Stack By (hidden for Activity when Measure === 'avg' because averages don't stack linearly)
 	const allowStackBy =
 		draft.type === 'weekday' ||
 		(draft.type === 'activity' && draft.activityMeasure !== 'avg');
 	if (allowStackBy) {
 		const catProps = schema.filter(p => p.kind === 'note' && (p.type === 'text' || p.type === 'boolean'));
 		if (catProps.length) {
-			const sSec = formCol.createDiv();
+			const sSec = optBody.createDiv();
 			makeLabel(sSec, t('wb_stack_by'));
 			createEditorialDropdown({
 				parent: sSec,
@@ -521,10 +538,22 @@ export function renderWidgetDataTab(ctx: WidgetConfigTabsContext): void {
 		}
 	}
 
+	if (optBody.childElementCount === 0) {
+		optCard.remove();
+	}
+
+	// ── GROUP 3: Filtering & Values ─────────────────────────────────────────
+	const ruleCount = countFilterRules(draft.filter);
+	const { card: fltCard, body: fltBody } = createBuilderGroupCard(
+		formCol,
+		t('wb_grp_filters'),
+		ruleCount > 0 ? String(ruleCount) : undefined,
+	);
+
 	// Category Value Filter (Include / Exclude) for Distribution & Treemap
 	if (draft.type === 'distribution' || draft.type === 'treemap') {
 		renderCategoryToolsSection({
-			parent: formCol,
+			parent: fltBody,
 			draft,
 			records,
 			space,
@@ -537,8 +566,7 @@ export function renderWidgetDataTab(ctx: WidgetConfigTabsContext): void {
 
 	// Collapsible Widget-Level Filter
 	if (schema.length > 0) {
-		const ruleCount = countFilterRules(draft.filter);
-		const fBox = formCol.createDiv('bc-wb-subbox bc-wb-filter-box');
+		const fBox = fltBody.createDiv('bc-wb-subbox bc-wb-filter-box');
 		const fHead = fBox.createEl('button', { type: 'button', cls: 'bc-wb-filter-toggle' });
 		const fLeft = fHead.createSpan('bc-wb-filter-toggle-left');
 		createIcon(fLeft, 'filter', 13);
@@ -585,7 +613,7 @@ export function renderWidgetDataTab(ctx: WidgetConfigTabsContext): void {
 	if (!isAddon) {
 		const addonViews = curioExtensions.getSpaceViewsFor(space, records);
 		if (addonViews.length > 0) {
-			const targetSec = formCol.createDiv();
+			const targetSec = fltBody.createDiv();
 			makeLabel(targetSec, t('wb_click_opens'));
 			const tabView = ctx.tabDrillTarget ? addonViews.find(v => v.id === ctx.tabDrillTarget) : undefined;
 			if (tabView) {
@@ -631,5 +659,9 @@ export function renderWidgetDataTab(ctx: WidgetConfigTabsContext): void {
 				});
 			}
 		}
+	}
+
+	if (fltBody.childElementCount === 0) {
+		fltCard.remove();
 	}
 }

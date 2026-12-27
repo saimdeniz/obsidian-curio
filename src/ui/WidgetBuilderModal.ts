@@ -11,6 +11,7 @@ import {
 	clampWidgetSpan,
 	getCompatibleAggregations,
 	getCompatibleProperties,
+	getWidgetRule,
 	getWidgetTypeLabel,
 	isAddonWidgetType,
 } from '../widgets/WidgetRegistry';
@@ -21,9 +22,15 @@ import { curioExtensions } from '../core/ExtensionRegistry';
 import { toNumber } from '../core/DateUtils';
 import { FormulaEngine } from '../core/FormulaEngine';
 import { QueryEngine } from '../core/QueryEngine';
-import { createEditorialSegmented } from './primitives';
+import {
+	createEditorialDropdown,
+	createEditorialSegmented,
+	createIcon,
+	getPropertyTypeIcon,
+} from './primitives';
 import { createEditorialModal, createLivePreviewModalController } from './primitives/ModalShell';
 import { countFilterRules } from './FilterGroupEditor';
+import { getWidgetTypeMeta } from './WidgetBuilderControls';
 import {
 	renderActiveWidgetTypeBar,
 	renderWidgetTypePicker,
@@ -67,11 +74,11 @@ function isYearLikeNumericProperty(
 }
 
 /**
- * Widget Builder v2 — Categorized 2-State Picker + Clean Data / Display Tabs + Spacious Live Preview.
- * Enforces:
- * - Zero hardcoded property names or media-specific labels
- * - Strict Property-Type <-> Widget-Type compatibility matrix (+ 4-digit numeric years for Timeline)
- * - Constrained allowed spans per widget type
+ * Widget Studio v3 — Unified Add / Edit Widget Builder:
+ * - Frosted editorial header with live 2-step switcher (01 Type | 02 Configure)
+ * - Searchable gallery with underline category tabs & untruncated 2-col cards
+ * - Live Preview canvas with Quick Property & Width strip for 2-click widget creation
+ * - Grouped Settings Cards, visual Chart Style picker, 12-col span bar, and 1-click accent swatches
  */
 export function openWidgetBuilderModal(params: {
 	studioRoot: HTMLElement;
@@ -103,35 +110,67 @@ export function openWidgetBuilderModal(params: {
 		};
 
 	let pickingType = !editing;
-	let hasPickedOnce = Boolean(editing);
 	let activeCategory: BuilderCategory = 'all';
+	let searchQuery = '';
 	let activeTab: BuilderTab = 'data';
 	let filterExpanded = countFilterRules(draft.filter) > 0;
 	let colorPickerExpanded = false;
 	const filterSuggestionCache = new Map<string, string[]>();
 	const themeMode = studioRoot.dataset.mode === 'light' ? 'light' : 'dark';
 
+	const modalTitle = editing ? t('wb_edit_title') : t('wb_new_title');
 	const modal = createEditorialModal({
 		studioRoot,
-		boxClass: 'bc-modal-builder bc-wb-v2',
-		title: editing ? t('wb_edit_title') : t('wb_new_title'),
-		titleFontSize: '17px',
+		boxClass: 'bc-modal-builder bc-wb-v2 bc-wb-v3',
+		showHead: false,
 	});
 	const { box, close } = modal;
 
-	const body = box.createDiv('bc-modal-body');
-	const formCol = body.createDiv('bc-modal-form-col bc-scroll');
-	const previewCol = body.createDiv('bc-modal-preview-col');
+	// ── Studio v3 Header (Icon + Title/Subtitle | 01 Type / 02 Configure | Close) ──
+	const head = box.createDiv('bc-wb3-head');
+	const headLeft = head.createDiv('bc-wb3-head-left');
+	const headIco = headLeft.createDiv('bc-wb3-head-ico');
+	const headTitles = headLeft.createDiv('bc-wb3-head-titles');
+	const headTitleEl = headTitles.createDiv({ text: modalTitle, cls: 'bc-wb3-head-title' });
+	const headTitleId = `bc-wb3-title-${draft.id}`;
+	headTitleEl.id = headTitleId;
+	box.setAttribute('aria-labelledby', headTitleId);
+	const headSub = headTitles.createDiv({ cls: 'bc-wb3-head-sub' });
 
-	const foot = box.createDiv('bc-modal-foot');
-	const footMeta = foot.createSpan({ cls: 'bc-mono' });
-	footMeta.classList.add('bc-u-faint-xs');
+	const stepToggle = head.createDiv('bc-wb3-steps');
+	const stepPickBtn = stepToggle.createEl('button', { type: 'button', cls: 'bc-wb3-step-pill' });
+	stepPickBtn.createSpan({ text: '01', cls: 'bc-wb3-step-num bc-mono' });
+	stepPickBtn.createSpan({ text: t('wb_step_type') });
 
-	const footActions = foot.createDiv();
-	footActions.classList.add('bc-s-86');
+	const stepConfigBtn = stepToggle.createEl('button', { type: 'button', cls: 'bc-wb3-step-pill' });
+	stepConfigBtn.createSpan({ text: '02', cls: 'bc-wb3-step-num bc-mono' });
+	stepConfigBtn.createSpan({ text: t('wb_step_configure') });
 
-	const cancelBtn = footActions.createEl('button', { type: 'button', text: t('cancel'), cls: 'bc-btn' });
+	const closeBtn = head.createEl('button', {
+		type: 'button',
+		cls: 'bc-wb3-close-btn',
+		attr: { title: 'Esc' },
+	});
+	createIcon(closeBtn, 'x', 16);
+	closeBtn.onclick = close;
+
+	// ── Split Body ──────────────────────────────────────────────────────────
+	const body = box.createDiv('bc-modal-body bc-wb3-body');
+	const formCol = body.createDiv('bc-modal-form-col bc-wb3-left bc-scroll');
+	const previewCol = body.createDiv('bc-modal-preview-col bc-wb3-right bc-scroll');
+
+	// ── Footer ──────────────────────────────────────────────────────────────
+	const foot = box.createDiv('bc-modal-foot bc-wb3-foot');
+	const footMeta = foot.createSpan({ cls: 'bc-mono bc-u-faint-xs' });
+
+	const footActions = foot.createDiv('bc-s-86');
+
+	const cancelBtn = footActions.createEl('button', { type: 'button', text: t('cancel'), cls: 'bc-btn bc-btn-ghost' });
 	cancelBtn.onclick = close;
+
+	const customizeBtn = footActions.createEl('button', { type: 'button', cls: 'bc-btn bc-wb3-customize-btn' });
+	customizeBtn.createSpan({ text: t('wb_customize_btn') });
+	createIcon(customizeBtn, 'arrow-right', 13);
 
 	const saveBtn = footActions.createEl('button', {
 		type: 'button',
@@ -165,6 +204,17 @@ export function openWidgetBuilderModal(params: {
 
 	const isBivariateMissingSecondary = () =>
 		draft.type === 'crosstab' && !draft.secondaryField;
+
+	const applyDefaultStyleForType = (wt: WidgetType) => {
+		if (editing) return;
+		if (wt === 'score_dist' || wt === 'histogram' || wt === 'weekday') draft.chartStyle = 'bar-vertical';
+		else if (wt === 'ranking' || wt === 'funnel') draft.chartStyle = 'bar-horizontal';
+		else if (wt === 'distribution') draft.chartStyle = 'donut';
+		else if (wt === 'activity') {
+			draft.activityStyle = draft.activityStyle ?? 'bar';
+			draft.resolution = draft.resolution ?? 'monthly';
+		}
+	};
 
 	saveBtn.onclick = async () => {
 		if (draft.type === 'formula' && !FormulaEngine.validateSyntax(draft.formulaExpr ?? '').valid) {
@@ -231,7 +281,6 @@ export function openWidgetBuilderModal(params: {
 		} else if (!compatible.length && draft.type !== 'formula') {
 			draft.field = '';
 		}
-		// Keep alternateFields strictly compatible and distinct from primary field
 		if (draft.alternateFields?.length) {
 			const compatKeys = new Set(compatible.map(p => p.key));
 			const filtered = draft.alternateFields.filter(k => k !== draft.field && compatKeys.has(k));
@@ -295,19 +344,38 @@ export function openWidgetBuilderModal(params: {
 		saveBtn.disabled = isFormulaInvalid || isFieldMissing || isActivityMeasureMissingField() || isBivariateMissingSecondary();
 	};
 
+	const syncHeaderAndFooterChrome = () => {
+		stepPickBtn.dataset.active = String(pickingType);
+		stepConfigBtn.dataset.active = String(!pickingType);
+		customizeBtn.classList.toggle('bc-hidden', !pickingType);
+
+		headIco.empty();
+		const icoName = pickingType ? 'layout-grid' : getWidgetTypeMeta(draft.type).icon;
+		createIcon(headIco, icoName, 16);
+
+		headSub.setText(
+			pickingType
+				? t('wb_sub_pick', { space: space.name, count: records.length.toLocaleString() })
+				: t('wb_sub_config', { type: getWidgetTypeLabel(draft.type) }),
+		);
+	};
+
 	const previewCtrl = createLivePreviewModalController(previewCol, (host) => {
 		previewTitleEl = null;
 		previewCardEl = null;
 
-		const previewTop = host.createDiv('bc-wb-preview-head');
-		const lbl = previewTop.createSpan({ text: t('wb_preview'), cls: 'bc-mono bc-wb-field-lbl' });
-		lbl.classList.add('bc-u-mb-0');
+		const previewTop = host.createDiv('bc-wb3-preview-top');
+		const kicker = previewTop.createSpan('bc-wb3-preview-kicker bc-mono');
+		kicker.createSpan('bc-wb3-live-dot');
+		kicker.createSpan({ text: t('wb_preview') });
+
 		previewTop.createSpan({
-			text: t('cols_unit', { n: draft.span }),
+			text: t('cols_unit', { n: `${draft.span} / 12` }),
 			cls: 'bc-wb-span-badge bc-mono',
 		});
 
-		const card = host.createDiv('bc-modal-preview-card bc-scroll');
+		const stage = host.createDiv('bc-wb3-preview-stage');
+		const card = stage.createDiv('bc-modal-preview-card bc-wb3-preview-card bc-scroll');
 		previewCardEl = card;
 		applyWidgetAccentVars(card, draft.accentColor, themeMode);
 
@@ -347,6 +415,62 @@ export function openWidgetBuilderModal(params: {
 			timeScope,
 		}, false);
 
+		// Quick-Setup Strip while in Type Gallery step (2-click Add to Grid!)
+		if (pickingType) {
+			const isAddon = isAddonWidgetType(draft.type);
+			const compat = draft.type !== 'coverage' && draft.type !== 'formula' && !isAddon
+				? getBuilderCompatibleProperties(draft.type)
+				: [];
+			const rule = getWidgetRule(draft.type);
+
+			if (compat.length > 0 || (rule && rule.allowedSpans.length > 1)) {
+				const qStrip = host.createDiv('bc-wb3-quick-strip');
+				const qGrid = qStrip.createDiv(compat.length > 0 ? 'bc-wb3-quick-grid' : 'bc-wb3-quick-grid is-single');
+
+				if (compat.length > 0) {
+					const propCol = qGrid.createDiv();
+					propCol.createDiv({ text: t('wb_quick_property'), cls: 'bc-wb3-quick-kicker bc-mono' });
+					createEditorialDropdown({
+						parent: propCol,
+						fullWidth: true,
+						mono: true,
+						searchable: true,
+						value: draft.field,
+						options: compat.map(p => ({
+							value: p.key,
+							label: p.key,
+							icon: getPropertyTypeIcon(p),
+							meta: `${Math.round(p.coverage * 100)}%`,
+						})),
+						onChange: (val) => {
+							draft.field = val;
+							syncCompatibleField();
+							renderPreview();
+						},
+					});
+				}
+
+				if (rule && rule.allowedSpans.length > 0) {
+					const widthCol = qGrid.createDiv();
+					widthCol.createDiv({ text: t('wb_quick_width'), cls: 'bc-wb3-quick-kicker bc-mono' });
+					const chips = widthCol.createDiv('bc-wb3-quick-spans');
+					for (const sp of rule.allowedSpans) {
+						const btn = chips.createEl('button', {
+							type: 'button',
+							text: String(sp),
+							cls: 'bc-wb3-quick-span-btn bc-mono',
+							attr: { title: t('cols_unit', { n: sp }) },
+						});
+						btn.dataset.active = String(draft.span === sp);
+						btn.onclick = () => {
+							draft.span = sp;
+							renderPreview();
+						};
+					}
+				}
+			}
+		}
+
 		syncSaveState();
 		footMeta.setText(`${getWidgetTypeLabel(draft.type)} · ${t('cols_unit', { n: `${draft.span} / 12` })}`);
 	}, 150);
@@ -355,9 +479,22 @@ export function openWidgetBuilderModal(params: {
 	const renderPreview = () => previewCtrl.renderNow();
 	const schedulePreview = () => previewCtrl.schedule();
 
+	const switchStep = (nextPicking: boolean) => {
+		if (pickingType === nextPicking) return;
+		pickingType = nextPicking;
+		formCol.scrollTop = 0;
+		renderForm();
+		renderPreview();
+	};
+
+	stepPickBtn.onclick = () => switchStep(true);
+	stepConfigBtn.onclick = () => switchStep(false);
+	customizeBtn.onclick = () => switchStep(false);
+
 	const renderForm = () => {
 		const prevScrollTop = formCol.scrollTop;
 		formCol.empty();
+		syncHeaderAndFooterChrome();
 
 		if (pickingType) {
 			const addonWidgets = curioExtensions.getWidgetsFor(space, records);
@@ -365,30 +502,34 @@ export function openWidgetBuilderModal(params: {
 				parent: formCol,
 				activeType: draft.type,
 				activeCategory,
-				hasPickedOnce,
+				searchQuery,
 				addonWidgets,
 				getCompatibleProperties: getBuilderCompatibleProperties,
 				onSelectCategory: (cat) => {
 					activeCategory = cat;
 					renderForm();
 				},
-				onBack: () => {
-					pickingType = false;
-					formCol.scrollTop = 0;
-					renderForm();
+				onSearchChange: (q) => {
+					searchQuery = q;
 				},
 				onSelectType: (wt) => {
 					draft.type = wt;
-					if (!editing) {
-						if (wt === 'score_dist' || wt === 'histogram' || wt === 'weekday') draft.chartStyle = 'bar-vertical';
-						else if (wt === 'ranking' || wt === 'funnel') draft.chartStyle = 'bar-horizontal';
-						else if (wt === 'distribution') draft.chartStyle = 'donut';
-						else if (wt === 'activity') {
-							draft.activityStyle = draft.activityStyle ?? 'bar';
-							draft.resolution = draft.resolution ?? 'monthly';
-						}
+					applyDefaultStyleForType(wt);
+					const defRule = getWidgetRule(wt);
+					if (!editing && defRule) {
+						draft.span = defRule.defaultSpan;
 					}
-					hasPickedOnce = true;
+					syncCompatibleField();
+					renderForm();
+					renderPreview();
+				},
+				onCommitType: (wt) => {
+					draft.type = wt;
+					applyDefaultStyleForType(wt);
+					const defRule = getWidgetRule(wt);
+					if (!editing && defRule) {
+						draft.span = defRule.defaultSpan;
+					}
 					pickingType = false;
 					activeTab = 'data';
 					formCol.scrollTop = 0;
@@ -401,15 +542,11 @@ export function openWidgetBuilderModal(params: {
 			return;
 		}
 
-		// Compact Active Type Bar (single-row, zero 14-card wall!)
+		// Compact Active Type Card
 		renderActiveWidgetTypeBar({
 			parent: formCol,
 			type: draft.type,
-			onChangeType: () => {
-				pickingType = true;
-				formCol.scrollTop = 0;
-				renderForm();
-			},
+			onChangeType: () => switchStep(true),
 		});
 
 		// Clean 2-Tab Config Switcher (Data & Measure | Display & Layout)

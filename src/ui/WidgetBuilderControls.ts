@@ -37,7 +37,7 @@ export const WIDGET_TYPE_META: Record<BuiltinWidgetType, { icon: string; typesBa
 	weekday:      { icon: 'calendar-days',   typesBadge: 'date' },
 	histogram:    { icon: 'bar-chart-2',     typesBadge: 'num · date' },
 	funnel:       { icon: 'filter',          typesBadge: 'text · list' },
-	heatmap:      { icon: 'grid-3x3',        typesBadge: 'date' },
+	heatmap:      { icon: 'grid',            typesBadge: 'date' },
 	coverage:     { icon: 'check-circle-2',  typesBadge: 'schema' },
 	ranking:      { icon: 'list-ordered',    typesBadge: 'num · text' },
 	streak:       { icon: 'flame',           typesBadge: 'date' },

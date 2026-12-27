@@ -16,6 +16,7 @@ interface ActiveModalEntry {
 
 const modalStack: ActiveModalEntry[] = [];
 const modalLifecycleListeners = new Set<ModalLifecycleListener>();
+let modalTitleSeq = 0;
 
 export function registerModalLifecycleListener(cb: ModalLifecycleListener): () => void {
 	modalLifecycleListeners.add(cb);
@@ -120,9 +121,6 @@ export function createEditorialModal(opts: EditorialModalOptions): EditorialModa
 	const box = overlay.createDiv(boxClass ? `bc-modal-box ${boxClass}` : 'bc-modal-box');
 	box.setAttribute('role', 'dialog');
 	box.setAttribute('aria-modal', 'true');
-	if (ariaLabel || title) {
-		box.setAttribute('aria-label', ariaLabel ?? title!);
-	}
 	box.tabIndex = -1;
 	if (maxWidth) {
 		box.style.maxWidth = maxWidth;
@@ -228,12 +226,28 @@ export function createEditorialModal(opts: EditorialModalOptions): EditorialModa
 			titleEl.style.fontSize = titleFontSize;
 		}
 
+		if (titleEl) {
+			const titleId = `bc-modal-title-${++modalTitleSeq}`;
+			titleEl.id = titleId;
+			box.setAttribute('aria-labelledby', titleId);
+		} else if (ariaLabel) {
+			const srId = `bc-modal-title-${++modalTitleSeq}`;
+			const srTitle = box.createSpan({ text: ariaLabel, cls: 'bc-sr-only' });
+			srTitle.id = srId;
+			box.setAttribute('aria-labelledby', srId);
+		}
+
 		headerExtra?.(head);
 
 		if (showEscButton) {
 			const escBtn = head.createEl('button', { type: 'button', text: 'ESC', cls: 'bc-btn bc-mono' });
 			escBtn.onclick = close;
 		}
+	} else if (ariaLabel || title) {
+		const srId = `bc-modal-title-${++modalTitleSeq}`;
+		const srTitle = box.createSpan({ text: ariaLabel ?? title!, cls: 'bc-sr-only' });
+		srTitle.id = srId;
+		box.setAttribute('aria-labelledby', srId);
 	}
 
 	modalStack.push({ overlay, studioRoot, close });

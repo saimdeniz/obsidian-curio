@@ -1,10 +1,12 @@
 import type { App } from 'obsidian';
 import type {
 	CurioSettings,
+	IndexMetricConfig,
 	PropertyDescriptor,
 	SpaceConfig,
 	SpaceSourceMode,
 	VaultRecord,
+	WidgetConfig,
 } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { extractDate, toFiniteNumber } from '../../core/DateUtils';
@@ -116,7 +118,10 @@ export function inferWizardRoles(
 	let diaryStartDate = '';
 	let diaryEndDate = '';
 
-	if (dateProps.length === 1) {
+	if (dateProps.length === 0) {
+		primaryDate = 'file.mtime';
+		diaryEndDate = 'file.mtime';
+	} else if (dateProps.length === 1) {
 		primaryDate = dateProps[0].key;
 		diaryEndDate = dateProps[0].key;
 	} else if (dateProps.length >= 2) {
@@ -194,6 +199,22 @@ export function inferWizardRoles(
 		}
 	}
 
+	if (!coverImage && imgSample.length > 0) {
+		let embeddedHits = 0;
+		for (const r of imgSample) {
+			const rawCover = r.fileFields?.['file.cover'];
+			if (typeof rawCover === 'string' && rawCover.trim().length > 0) {
+				embeddedHits++;
+			}
+		}
+		if (
+			(imgSample.length <= 5 && embeddedHits >= 1) ||
+			(imgSample.length > 5 && embeddedHits / imgSample.length >= 0.15)
+		) {
+			coverImage = 'file.cover';
+		}
+	}
+
 	// 3. Rating field: bounded non-negative numeric scale (0..5, 0..10, 0..100) with regular score increments
 	let diaryRatingField = '';
 	let diaryRatingScale = 10;
@@ -247,6 +268,80 @@ export function inferWizardRoles(
 		diaryRatingField,
 		diaryRatingScale,
 	};
+}
+
+/**
+ * Configures a 0-YAML plain Markdown Space with sensible writing/knowledge modules
+ * and a starter dashboard powered by built-in `file.*` virtual metrics.
+ */
+export function applyPlainNotesStarter(sp: SpaceConfig, roles: DetectedWizardRoles): void {
+	sp.features.ratingsEnabled = false;
+	sp.features.awardsEnabled = false;
+	sp.features.notesEnabled = true;
+	sp.features.notesSourceMode = 'body';
+	sp.features.diaryEnabled = true;
+	sp.features.diaryEndDate = roles.diaryEndDate || 'file.mtime';
+
+	const starterStrip: IndexMetricConfig[] = [
+		{ id: uid('ix'), label: 'Total Notes', field: 'file.name', aggregation: 'count' },
+		{ id: uid('ix'), label: 'Total Words', field: 'file.words', aggregation: 'sum' },
+		{ id: uid('ix'), label: 'Backlinks', field: 'file.backlinks', aggregation: 'sum' },
+		{ id: uid('ix'), label: 'Open Tasks', field: 'file.tasksOpen', aggregation: 'sum' },
+	];
+
+	const starterWidgets: WidgetConfig[] = [
+		{
+			id: uid('w'),
+			type: 'heatmap',
+			title: 'Activity Heatmap',
+			field: 'file.mtime',
+			span: 12,
+		},
+		{
+			id: uid('w'),
+			type: 'activity',
+			title: 'Monthly Notes',
+			field: 'file.mtime',
+			resolution: 'monthly',
+			activityStyle: 'bar',
+			span: 6,
+		},
+		{
+			id: uid('w'),
+			type: 'distribution',
+			title: 'Top Tags',
+			field: 'file.tags',
+			chartStyle: 'bar-horizontal',
+			topN: 8,
+			span: 6,
+		},
+		{
+			id: uid('w'),
+			type: 'ranking',
+			title: 'Longest Notes',
+			field: 'file.words',
+			chartStyle: 'bar-horizontal',
+			topN: 8,
+			unit: 'w',
+			span: 6,
+		},
+		{
+			id: uid('w'),
+			type: 'ranking',
+			title: 'Most Linked Notes',
+			field: 'file.backlinks',
+			chartStyle: 'bar-horizontal',
+			topN: 8,
+			span: 6,
+		},
+	];
+
+	sp.indexStrip = starterStrip;
+	sp.widgets = starterWidgets;
+	if (sp.dashboardTabs?.[0]) {
+		sp.dashboardTabs[0].indexStrip = starterStrip.map(m => ({ ...m }));
+		sp.dashboardTabs[0].widgets = starterWidgets.map(w => ({ ...w }));
+	}
 }
 
 /** 2-Step Guided Space Wizard Modal (Step 1: Name + Source + Live Count -> Step 2: Confirm Auto-Detected Roles). */
@@ -532,15 +627,17 @@ export function openSpaceWizardModal(params: SpaceWizardModalParams): void {
 
 			const colCover = grid1.createDiv();
 			mkLbl(colCover, t('set_role_cover'));
+			const hasFileCover = schema.some(p => p.key === 'file.cover') || roles.coverImage === 'file.cover';
 			createEditorialDropdown({
 				parent: colCover,
 				fullWidth: true,
 				mono: true,
-				searchable: textProps.length > 6,
+				searchable: textProps.length + (hasFileCover ? 1 : 0) > 6,
 				value: roles.coverImage,
 				options: [
 					{ value: '', label: t('none') },
 					...textProps.map(p => ({ value: p.key, label: p.key, meta: `${Math.round(p.coverage * 100)}%` })),
+					...(hasFileCover ? [{ value: 'file.cover', label: 'file.cover', meta: 'file' }] : []),
 				],
 				onChange: (v) => { roles.coverImage = v; },
 			});
@@ -629,6 +726,10 @@ export function openSpaceWizardModal(params: SpaceWizardModalParams): void {
 					if (roles.diaryRatingField) {
 						sp.features.diaryRatingField = roles.diaryRatingField;
 						sp.features.diaryRatingScale = roles.diaryRatingScale || 10;
+					}
+					const isPlainNotesSpace = records.length > 0 && noteProps.length === 0;
+					if (isPlainNotesSpace) {
+						applyPlainNotesStarter(sp, roles);
 					}
 					settings.spaces.push(sp);
 					onSelectSpace(sp.id);

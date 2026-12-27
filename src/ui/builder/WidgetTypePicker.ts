@@ -57,111 +57,159 @@ export function getWidgetDescription(type: WidgetType): string {
 }
 
 /**
- * Renders the categorized Widget Type Picker grid/cards inside WidgetBuilderModal.
+ * Renders the Widget Studio v3 gallery picker:
+ * inline search + underline category tabs with counts + spacious 2-col untruncated cards.
  */
 export function renderWidgetTypePicker(params: {
 	parent: HTMLElement;
 	activeType: WidgetType;
 	activeCategory: BuilderCategory;
-	hasPickedOnce: boolean;
+	searchQuery: string;
 	addonWidgets?: CurioWidgetExtension[];
 	getCompatibleProperties: (type: WidgetType) => PropertyDescriptor[];
 	onSelectCategory: (cat: BuilderCategory) => void;
-	onBack: () => void;
+	onSearchChange: (q: string) => void;
 	onSelectType: (type: WidgetType) => void;
+	onCommitType: (type: WidgetType) => void;
 }): void {
 	const {
 		parent,
 		activeType,
 		activeCategory,
-		hasPickedOnce,
+		searchQuery,
 		addonWidgets = [],
 		getCompatibleProperties,
 		onSelectCategory,
-		onBack,
+		onSearchChange,
 		onSelectType,
+		onCommitType,
 	} = params;
-
-	const headRow = parent.createDiv('bc-wb-picker-head');
-	const heading = headRow.createSpan({ text: t('wb_type'), cls: 'bc-mono bc-wb-field-lbl' });
-	heading.classList.add('bc-u-mb-0');
-
-	if (hasPickedOnce) {
-		const backBtn = headRow.createEl('button', { type: 'button', cls: 'bc-btn bc-wb-back-btn' });
-		createIcon(backBtn, 'arrow-left', 13);
-		backBtn.createSpan({ text: t('nav_back') });
-		backBtn.onclick = onBack;
-	}
 
 	const addonTypes = addonWidgets.map(w => w.id as WidgetType);
 	const effectiveCat: BuilderCategory = activeCategory === 'addons' && addonTypes.length === 0 ? 'all' : activeCategory;
 
-	const pills = parent.createDiv('bc-wb-cat-pills');
+	const toolbar = parent.createDiv('bc-wb3-picker-toolbar');
+
+	// Inline search bar
+	const searchWrap = toolbar.createDiv('bc-wb3-search-wrap');
+	createIcon(searchWrap, 'search', 14, 'bc-wb3-search-ico');
+	const searchInput = searchWrap.createEl('input', {
+		type: 'text',
+		cls: 'bc-input bc-wb3-search-input',
+		placeholder: t('wb_search_widgets'),
+		value: searchQuery,
+	});
+	const clearBtn = searchWrap.createEl('button', {
+		type: 'button',
+		cls: 'bc-wb3-search-clear',
+		attr: { title: t('dp_clear') },
+	});
+	createIcon(clearBtn, 'x', 12);
+	clearBtn.classList.toggle('bc-hidden', !searchQuery);
+
+	// Underline category tabs
+	const catStrip = toolbar.createDiv('bc-wb3-cat-strip');
+	const buildCatTab = (catKey: BuilderCategory, label: string, count: number) => {
+		const tab = catStrip.createEl('button', {
+			type: 'button',
+			cls: 'bc-wb3-cat-tab',
+		});
+		tab.dataset.active = String(effectiveCat === catKey);
+		tab.createSpan({ text: label });
+		tab.createSpan({ text: String(count), cls: 'bc-wb3-cat-cnt bc-mono' });
+		tab.onclick = () => onSelectCategory(catKey);
+	};
+
 	for (const cat of CATEGORY_TABS) {
 		const count = cat.key === 'all'
 			? WIDGET_TYPE_ORDER.length + addonTypes.length
 			: WIDGET_CATEGORY_GROUPS[cat.key].length;
-		const label = cat.key === 'all' ? `${t(cat.labelKey)} (${count})` : t(cat.labelKey);
-		const pill = pills.createEl('button', {
-			type: 'button',
-			text: label,
-			cls: 'bc-wb-cat-pill',
-		});
-		pill.dataset.active = String(effectiveCat === cat.key);
-		pill.onclick = () => onSelectCategory(cat.key);
+		buildCatTab(cat.key, t(cat.labelKey), count);
 	}
 	if (addonTypes.length > 0) {
-		const addonPill = pills.createEl('button', {
-			type: 'button',
-			text: `${t('wb_cat_addons')} (${addonTypes.length})`,
-			cls: 'bc-wb-cat-pill',
-		});
-		addonPill.dataset.active = String(effectiveCat === 'addons');
-		addonPill.onclick = () => onSelectCategory('addons');
+		buildCatTab('addons', t('wb_cat_addons'), addonTypes.length);
 	}
 
-	const visibleTypes: readonly WidgetType[] = effectiveCat === 'all'
-		? [...WIDGET_TYPE_ORDER, ...addonTypes]
-		: effectiveCat === 'addons'
-		? addonTypes
-		: WIDGET_CATEGORY_GROUPS[effectiveCat];
+	const typeGrid = parent.createDiv('bc-wb3-type-grid');
 
-	const typeGrid = parent.createDiv('bc-wb-type-grid');
-	for (const wt of visibleTypes) {
-		const isAddon = isAddonWidgetType(wt);
-		const compatibleCount = wt === 'formula' || isAddon ? 1 : getCompatibleProperties(wt).length;
-		const unavailable = isWidgetTypeUnavailable(wt, compatibleCount);
-		const meta = getWidgetTypeMeta(wt);
+	const drawGrid = (queryText: string) => {
+		typeGrid.empty();
+		const q = queryText.trim().toLowerCase();
 
-		const btn = typeGrid.createEl('button', {
-			type: 'button',
-			cls: 'bc-wb-type-card',
-		});
-		btn.dataset.active = String(activeType === wt);
-		if (unavailable) {
-			// Dimmed + labelled, but still clickable (the builder shows its own empty-state for the property picker).
-			btn.addClass('is-unavailable');
-			btn.dataset.disabled = 'true';
-			btn.setAttribute('title', t('wb_no_compat_props'));
+		const pool: readonly WidgetType[] = effectiveCat === 'all'
+			? [...WIDGET_TYPE_ORDER, ...addonTypes]
+			: effectiveCat === 'addons'
+			? addonTypes
+			: WIDGET_CATEGORY_GROUPS[effectiveCat];
+
+		const visibleTypes = q
+			? pool.filter((wt) => {
+				const lbl = getWidgetTypeLabel(wt).toLowerCase();
+				const desc = getWidgetDescription(wt).toLowerCase();
+				const badge = getWidgetTypeMeta(wt).typesBadge.toLowerCase();
+				return lbl.includes(q) || desc.includes(q) || badge.includes(q);
+			})
+			: pool;
+
+		if (visibleTypes.length === 0) {
+			typeGrid.createDiv({ text: t('wb_no_search_match'), cls: 'bc-wb3-empty bc-mono' });
+			return;
 		}
 
-		const topRow = btn.createDiv('bc-wb-type-top');
-		const titleWrap = topRow.createDiv('bc-wb-type-title-wrap');
-		createIcon(titleWrap, meta.icon, 14);
-		titleWrap.createSpan({ text: getWidgetTypeLabel(wt), cls: 'bc-wb-type-name' });
-		topRow.createSpan({ text: meta.typesBadge, cls: 'bc-wb-type-badge bc-mono' });
+		for (const wt of visibleTypes) {
+			const isAddon = isAddonWidgetType(wt);
+			const compatibleCount = wt === 'formula' || isAddon ? 1 : getCompatibleProperties(wt).length;
+			const unavailable = isWidgetTypeUnavailable(wt, compatibleCount);
+			const meta = getWidgetTypeMeta(wt);
 
-		btn.createDiv({ text: getWidgetDescription(wt), cls: 'bc-wb-type-desc' });
-		if (unavailable) {
-			btn.createSpan({ text: t('wb_no_compat_props'), cls: 'bc-wb-type-unavail-badge bc-mono' });
+			const btn = typeGrid.createEl('button', {
+				type: 'button',
+				cls: 'bc-wb3-type-card',
+			});
+			btn.dataset.active = String(activeType === wt);
+			if (unavailable) {
+				btn.addClass('is-unavailable');
+				btn.setAttribute('title', t('wb_no_compat_props'));
+			}
+
+			const icoBox = btn.createDiv('bc-wb3-type-ico');
+			createIcon(icoBox, meta.icon, 16);
+
+			const cardBody = btn.createDiv('bc-wb3-type-body');
+			const topRow = cardBody.createDiv('bc-wb3-type-top');
+			topRow.createSpan({ text: getWidgetTypeLabel(wt), cls: 'bc-wb3-type-name' });
+			topRow.createSpan({ text: meta.typesBadge, cls: 'bc-wb3-type-badge bc-mono' });
+
+			cardBody.createDiv({ text: getWidgetDescription(wt), cls: 'bc-wb3-type-desc' });
+			if (unavailable) {
+				cardBody.createSpan({ text: t('wb_no_compat_props'), cls: 'bc-wb-type-unavail-badge bc-mono' });
+			}
+
+			btn.onclick = () => onSelectType(wt);
+			btn.ondblclick = () => onCommitType(wt);
 		}
+	};
 
-		btn.onclick = () => onSelectType(wt);
-	}
+	searchInput.oninput = () => {
+		const v = searchInput.value;
+		clearBtn.classList.toggle('bc-hidden', !v);
+		onSearchChange(v);
+		drawGrid(v);
+	};
+
+	clearBtn.onclick = () => {
+		searchInput.value = '';
+		clearBtn.classList.add('bc-hidden');
+		onSearchChange('');
+		drawGrid('');
+		searchInput.focus();
+	};
+
+	drawGrid(searchQuery);
 }
 
 /**
- * Renders the compact single-row Active Widget Type header bar with a "Change Type" action.
+ * Renders the compact Active Widget Type header card inside the Configure step.
  */
 export function renderActiveWidgetTypeBar(params: {
 	parent: HTMLElement;
@@ -170,15 +218,15 @@ export function renderActiveWidgetTypeBar(params: {
 }): void {
 	const { parent, type, onChangeType } = params;
 	const meta = getWidgetTypeMeta(type);
-	const typeBar = parent.createDiv('bc-wb-type-bar');
-	const iconBox = typeBar.createDiv('bc-wb-type-bar-icon');
-	createIcon(iconBox, meta.icon, 15);
+	const typeBar = parent.createDiv('bc-wb3-type-bar');
+	const iconBox = typeBar.createDiv('bc-wb3-type-bar-icon');
+	createIcon(iconBox, meta.icon, 16);
 
-	const info = typeBar.createDiv('bc-wb-type-bar-info');
-	const infoHead = info.createDiv('bc-wb-type-bar-head');
-	infoHead.createSpan({ text: getWidgetTypeLabel(type), cls: 'bc-wb-type-bar-name' });
-	infoHead.createSpan({ text: meta.typesBadge, cls: 'bc-wb-type-bar-badge bc-mono' });
-	info.createDiv({ text: getWidgetDescription(type), cls: 'bc-wb-type-bar-desc' });
+	const info = typeBar.createDiv('bc-wb3-type-bar-info');
+	const infoHead = info.createDiv('bc-wb3-type-bar-head');
+	infoHead.createSpan({ text: getWidgetTypeLabel(type), cls: 'bc-wb3-type-bar-name' });
+	infoHead.createSpan({ text: meta.typesBadge, cls: 'bc-wb3-type-badge bc-mono' });
+	info.createDiv({ text: getWidgetDescription(type), cls: 'bc-wb3-type-bar-desc' });
 
 	const changeBtn = typeBar.createEl('button', {
 		type: 'button',

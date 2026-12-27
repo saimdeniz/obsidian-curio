@@ -423,8 +423,8 @@ export function renderInspectorHero(params: InspectorHeroParams): HTMLElement {
 	});
 	void h2;
 
-	// Fallback Favorite Heart next to title when note has no cover image
-	if (!coverSrc) {
+	// Fallback Favorite Heart next to title when note has no cover image and topMetaBar did not already render one
+	if (!coverSrc && !showHeroFavBtn) {
 		const favBtn = titleRow.createEl('button', {
 			type: 'button',
 			cls: 'bc-insp-ico-btn bc-fav-heart-btn',

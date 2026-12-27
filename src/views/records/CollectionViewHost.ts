@@ -475,7 +475,7 @@ export function renderSharedCollectionView(
 
 			// Unified O(log N) Windowed Virtualizer for Cards layout (flat & grouped!)
 			if (effectiveLayout !== 'table' && !usePagination) {
-				const imgProp = renderView.imageProperty || space.roles.coverImage || '';
+				const imgProp = renderView.imageProperty ?? space.roles.coverImage ?? '';
 				const extraProps = (renderView.visibleProperties ?? []).filter(k => k && k !== imgProp);
 				const buildCard = createAddonCardBuilder(poolPaths, imgProp, extraProps);
 				const extraRowHeight = (opts.cardFooterHeight ?? (opts.renderCardFooter ? 46 : 0))
@@ -683,7 +683,7 @@ export function renderSharedCollectionView(
 			view: SavedBaseView,
 			poolPaths: string[],
 		) => {
-			const imgProp = view.imageProperty || space.roles.coverImage || '';
+			const imgProp = view.imageProperty ?? space.roles.coverImage ?? '';
 			const extraProps = (view.visibleProperties ?? []).filter(k => k && k !== imgProp);
 			const buildCard = createAddonCardBuilder(poolPaths, imgProp, extraProps);
 

@@ -8,6 +8,7 @@ import {
 	createEditorialSegmented,
 	createEditorialSlider,
 	createIcon,
+	getPropertyTypeIcon,
 	setButtonContent,
 } from '../../ui/primitives';
 import { applyPosterDisplayVars } from '../../ui/primitives/PosterDisplayPopover';
@@ -276,13 +277,17 @@ export function renderViewSwitcherButton(params: {
 			if (supportsCoverDisplay) {
 				const imgLbl = sec.createDiv({ text: t('base_image_prop') });
 				imgLbl.classList.add('bc-s-15');
-				const textProps = schema.filter(p => p.kind === 'note' && p.type === 'text');
+				const textProps = schema.filter(p => (p.kind === 'note' && p.type === 'text') || p.key === 'file.cover');
 				createEditorialDropdown({
 					parent: sec,
 					fullWidth: true,
 					mono: true,
+					searchable: true,
 					value: v.imageProperty,
-					options: [{ value: '', label: t('none') }, ...textProps.map(p => ({ value: p.key, label: p.key }))],
+					options: [
+						{ value: '', label: t('none') },
+						...textProps.map(p => ({ value: p.key, label: p.key, icon: getPropertyTypeIcon(p) })),
+					],
 					onChange: async (val) => { v.imageProperty = val; await onSave(false); rerender(); showConfigure(v); },
 				});
 

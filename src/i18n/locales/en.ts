@@ -1429,6 +1429,24 @@ export const en = {
 	set_preset_studio_desc: 'Adaptive banner, rich tonal bands, and seasonal atmosphere.',
 	set_preset_native: 'Obsidian Native',
 	set_preset_native_desc: 'Zero decorative chrome; inherits your active Obsidian theme natively.',
+
+	// Widget Studio v3
+	wb_step_type: 'Type',
+	wb_step_configure: 'Configure',
+	wb_search_widgets: 'Search widgets…',
+	wb_no_search_match: 'No widgets match your search.',
+	wb_customize_btn: 'Customize',
+	wb_quick_property: 'Quick Property',
+	wb_quick_width: 'Width',
+	wb_grp_identity: 'Identity & Field',
+	wb_grp_options: 'Metric & Options',
+	wb_grp_filters: 'Filtering & Values',
+	wb_grp_style: 'Chart Style',
+	wb_grp_layout: 'Grid Size & Density',
+	wb_grp_accent: 'Widget Accent',
+	wb_custom_color: 'Custom…',
+	wb_sub_pick: '{space} · {count} records',
+	wb_sub_config: 'Configuring {type}',
 } as const;
 
 export type I18nKey = keyof typeof en;

@@ -20,11 +20,140 @@ import { safeStr } from './utils';
 export type { BatchPropertyOp } from './SpaceMutationQueue';
 
 const IMAGE_EXT_RE = /\.(png|jpg|jpeg|webp|gif|avif|svg)$/i;
+const COVER_IMAGE_EXT_RE = /\.(png|jpe?g|webp|gif|avif)$/i;
 const MD_EXT_RE = /\.md$/i;
 const LOOKUP_FN_RE = /\blookup\s*\(/;
 const MAX_SCOPED_CACHE = 64;
 const MAX_IMAGE_SRC_CACHE = 4096;
+const MAX_EXCERPT_CACHE = 1000;
 const EMPTY_STRING_ARRAY: readonly string[] = [];
+
+export interface CacheFileMetrics {
+	words: number;
+	readingMin: number;
+	headings: number;
+	embeds: number;
+	tasks: number;
+	tasksDone: number;
+	tasksOpen: number;
+	cover: string;
+}
+
+export interface CleanMarkdownExcerpt {
+	excerpt: string;
+	exactWords: number;
+}
+
+/**
+ * Computes zero-disk-I/O virtual file metrics directly from Obsidian's in-memory `CachedMetadata`
+ * and `TFile.stat`. Safe to run synchronously across 10,000+ notes during Space indexing.
+ */
+export function extractCacheFileMetrics(
+	file: TFile,
+	fileCache: CachedMetadata | null | undefined,
+): CacheFileMetrics {
+	const headings = fileCache?.headings?.length ?? 0;
+	const embedsArr = fileCache?.embeds ?? [];
+	const embeds = embedsArr.length;
+
+	let tasks = 0;
+	let tasksDone = 0;
+	const listItems = fileCache?.listItems;
+	if (listItems) {
+		for (let i = 0; i < listItems.length; i++) {
+			const item = listItems[i];
+			if (typeof item.task === 'string') {
+				tasks++;
+				if (item.task !== ' ') tasksDone++;
+			}
+		}
+	}
+	const tasksOpen = tasks - tasksDone;
+
+	let cover = '';
+	for (let i = 0; i < embedsArr.length; i++) {
+		const rawLink = embedsArr[i]?.link;
+		if (typeof rawLink !== 'string' || !rawLink) continue;
+		const target = rawLink.split(/[|#]/)[0].trim();
+		if (COVER_IMAGE_EXT_RE.test(target)) {
+			cover = `[[${rawLink}]]`;
+			break;
+		}
+	}
+
+	const fmEnd = fileCache?.frontmatterPosition?.end?.offset ?? 0;
+	const bodyBytes = Math.max(0, (file.stat?.size ?? 0) - fmEnd);
+	const words = bodyBytes > 0 ? Math.max(1, Math.round(bodyBytes / 5.8)) : 0;
+	const readingMin = words > 0 ? Math.max(1, Math.round(words / 220)) : 0;
+
+	return {
+		words,
+		readingMin,
+		headings,
+		embeds,
+		tasks,
+		tasksDone,
+		tasksOpen,
+		cover,
+	};
+}
+
+/**
+ * Strips YAML frontmatter, fenced code blocks, embeds, and markdown formatting to produce a clean
+ * plain-text excerpt (truncated on a word boundary) and an exact body word count.
+ */
+export function extractCleanMarkdownExcerpt(
+	rawMarkdown: string,
+	maxLen = 160,
+): CleanMarkdownExcerpt {
+	if (!rawMarkdown) return { excerpt: '', exactWords: 0 };
+
+	let text = rawMarkdown.replace(/^\uFEFF?---\r?\n(?:[\s\S]*?\r?\n)?---(?:\r?\n|$)/, '');
+	text = text.replace(/```[\s\S]*?```/g, ' ');
+	text = text.replace(/~~~[\s\S]*?~~~/g, ' ');
+	text = text.replace(/!\[\[[^\]]*\]\]/g, ' ');
+	text = text.replace(/!\[[^\]]*\]\([^)]*\)/g, ' ');
+	text = text.replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2');
+	text = text.replace(/\[\[([^\]]+)\]\]/g, '$1');
+	text = text.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
+	text = text.replace(/^[ \t]*(?:>[ \t]?)+/gm, '');
+	text = text.replace(/^[ \t]*#{1,6}[ \t]+/gm, '');
+	text = text.replace(/^[ \t]*(?:[-*+]|\d+[.)])[ \t]+\[[^\]]\][ \t]*/gm, '');
+	text = text.replace(/^[ \t]*(?:[-*+]|\d+[.)])[ \t]+/gm, '');
+	text = text.replace(/^[ \t]*(?:[-*_][ \t]*){3,}$/gm, '');
+	text = text.replace(/`([^`]+)`/g, '$1');
+	text = text.replace(/`/g, '');
+	text = text.replace(/\*\*\*([^*\n]+)\*\*\*/g, '$1');
+	text = text.replace(/\*\*([^*\n]+)\*\*/g, '$1');
+	text = text.replace(/\*([^*\n]+)\*/g, '$1');
+	text = text.replace(/~~([^~\n]+)~~/g, '$1');
+	text = text.replace(/(^|[^\w])___([^_\n]+)___(?=[^\w]|$)/g, '$1$2');
+	text = text.replace(/(^|[^\w])__([^_\n]+)__(?=[^\w]|$)/g, '$1$2');
+	text = text.replace(/(^|[^\w])_([^_\n]+)_(?=[^\w]|$)/g, '$1$2');
+
+	const cleaned = text.replace(/\s+/g, ' ').trim();
+	const exactWords = cleaned ? cleaned.split(/\s+/).length : 0;
+
+	if (maxLen <= 0 || !cleaned) {
+		return { excerpt: '', exactWords };
+	}
+	if (cleaned.length <= maxLen) {
+		return { excerpt: cleaned, exactWords };
+	}
+	if (maxLen === 1) {
+		return { excerpt: '…', exactWords };
+	}
+
+	const limit = maxLen - 1;
+	let slice = cleaned.slice(0, limit);
+	if (cleaned[limit] !== ' ') {
+		const lastSpace = slice.lastIndexOf(' ');
+		if (lastSpace > 0) {
+			slice = slice.slice(0, lastSpace);
+		}
+	}
+	return { excerpt: `${slice.trimEnd()}…`, exactWords };
+}
 
 interface LinkGraphSnapshot {
 	resolvedRef: Record<string, Record<string, number>> | null;
@@ -249,6 +378,7 @@ export class SpaceIndex {
 	private cache = new Map<string, CachedSpaceData>();
 	private scopedCache = new Map<string, VaultRecord[]>();
 	private imageSrcCache = new Map<string, string | null>();
+	private excerptCache = new Map<string, { mtime: number; excerpt: string; exactWords: number }>();
 	private mutations: SpaceMutationQueue;
 	private linkGraphCache: LinkGraphSnapshot | null = null;
 	private version = 0;
@@ -382,7 +512,52 @@ export class SpaceIndex {
 		else {
 			this.cache.clear();
 			this.imageSrcCache.clear();
+			this.excerptCache.clear();
 		}
+	}
+
+	/**
+	 * Lazily reads and caches a clean plain-text excerpt for a single note (keyed by mtime, bounded FIFO to 1,000 entries),
+	 * and refines `file.words` / `file.readingMin` in-place on any cached `VaultRecord` for `filePath`.
+	 */
+	async getNoteExcerpt(filePath: string): Promise<string> {
+		if (!filePath) return '';
+		const file = this.app.vault.getAbstractFileByPath(filePath);
+		if (!(file instanceof TFile)) return '';
+
+		const mtime = file.stat?.mtime ?? 0;
+		const applyRefinedWords = (exactWords: number): void => {
+			const readingMin = exactWords > 0 ? Math.max(1, Math.round(exactWords / 220)) : 0;
+			for (const entry of this.cache.values()) {
+				const rec = entry.byPath.get(filePath);
+				if (rec) {
+					rec.fileFields['file.words'] = exactWords;
+					rec.fileFields['file.readingMin'] = readingMin;
+				}
+			}
+		};
+
+		const cached = this.excerptCache.get(filePath);
+		if (cached && cached.mtime === mtime) {
+			applyRefinedWords(cached.exactWords);
+			return cached.excerpt;
+		}
+
+		let raw: string;
+		try {
+			raw = await this.app.vault.cachedRead(file);
+		} catch {
+			return '';
+		}
+
+		const { excerpt, exactWords } = extractCleanMarkdownExcerpt(raw);
+		if (this.excerptCache.size >= MAX_EXCERPT_CACHE && !this.excerptCache.has(filePath)) {
+			const oldest = this.excerptCache.keys().next().value;
+			if (oldest !== undefined) this.excerptCache.delete(oldest);
+		}
+		this.excerptCache.set(filePath, { mtime, excerpt, exactWords });
+		applyRefinedWords(exactWords);
+		return excerpt;
 	}
 
 	/** Invalidates cached Space records & scoped queries while preserving resolved cover `imageSrcCache`. */
@@ -459,6 +634,7 @@ export class SpaceIndex {
 				fields[k] = v;
 			}
 			const allTags = fileCache ? (getAllTags(fileCache) ?? []) : [];
+			const metrics = extractCacheFileMetrics(file, fileCache);
 			const candidate: VaultRecord = {
 				filePath: file.path,
 				basename: file.basename,
@@ -474,6 +650,14 @@ export class SpaceIndex {
 					'file.mtime': formatDateUTC(new Date(file.stat.mtime)),
 					'file.tags': Array.from(new Set(allTags)),
 					'file.links': fileCache?.links?.length ?? 0,
+					'file.words': metrics.words,
+					'file.readingMin': metrics.readingMin,
+					'file.headings': metrics.headings,
+					'file.embeds': metrics.embeds,
+					'file.tasks': metrics.tasks,
+					'file.tasksDone': metrics.tasksDone,
+					'file.tasksOpen': metrics.tasksOpen,
+					'file.cover': metrics.cover,
 				},
 			};
 			const passesExtra = QueryEngine.filterRecords([candidate], {
@@ -496,6 +680,7 @@ export class SpaceIndex {
 		}
 
 		const allTags = fileCache ? (getAllTags(fileCache) ?? []) : [];
+		const metrics = extractCacheFileMetrics(file, fileCache);
 		const nextTitle = (typeof fm['title'] === 'string' && fm['title'].trim()) ? fm['title'].trim() : file.basename;
 		const nextFileFields: Record<string, unknown> = {
 			...existing.fileFields,
@@ -503,6 +688,14 @@ export class SpaceIndex {
 			'file.mtime': formatDateUTC(new Date(file.stat.mtime)),
 			'file.tags': Array.from(new Set(allTags)),
 			'file.links': fileCache?.links?.length ?? 0,
+			'file.words': metrics.words,
+			'file.readingMin': metrics.readingMin,
+			'file.headings': metrics.headings,
+			'file.embeds': metrics.embeds,
+			'file.tasks': metrics.tasks,
+			'file.tasksDone': metrics.tasksDone,
+			'file.tasksOpen': metrics.tasksOpen,
+			'file.cover': metrics.cover,
 		};
 
 		if (entry.hasExtraFilters) {
@@ -675,6 +868,7 @@ export class SpaceIndex {
 			}
 			const allTags = fileCache ? (getAllTags(fileCache) ?? []) : [];
 			const outLinks = fileCache?.links?.length ?? 0;
+			const metrics = extractCacheFileMetrics(file, fileCache);
 			rawRecords[i] = {
 				filePath: file.path,
 				basename: file.basename,
@@ -692,6 +886,14 @@ export class SpaceIndex {
 					'file.links': outLinks,
 					'file.backlinks': linkCounts.incoming.get(file.path) ?? 0,
 					'file.outlinks': linkCounts.outgoing.get(file.path) ?? 0,
+					'file.words': metrics.words,
+					'file.readingMin': metrics.readingMin,
+					'file.headings': metrics.headings,
+					'file.embeds': metrics.embeds,
+					'file.tasks': metrics.tasks,
+					'file.tasksDone': metrics.tasksDone,
+					'file.tasksOpen': metrics.tasksOpen,
+					'file.cover': metrics.cover,
 				},
 			};
 		}
@@ -910,6 +1112,7 @@ export class SpaceIndex {
 
 			const allTags = fileCache ? (getAllTags(fileCache) ?? []) : [];
 			const outLinks = fileCache?.links?.length ?? 0;
+			const metrics = extractCacheFileMetrics(file, fileCache);
 
 			const fileFields: Record<string, unknown> = {
 				'file.name': file.basename,
@@ -924,6 +1127,14 @@ export class SpaceIndex {
 				'file.backlinks': linkCounts.incoming.get(file.path) ?? 0,
 				'file.outlinks': linkCounts.outgoing.get(file.path) ?? 0,
 				'file.favorite': isRecordFavorite(space, { filePath: file.path, fields }),
+				'file.words': metrics.words,
+				'file.readingMin': metrics.readingMin,
+				'file.headings': metrics.headings,
+				'file.embeds': metrics.embeds,
+				'file.tasks': metrics.tasks,
+				'file.tasksDone': metrics.tasksDone,
+				'file.tasksOpen': metrics.tasksOpen,
+				'file.cover': metrics.cover,
 			};
 
 			rawRecords.push({
@@ -1024,6 +1235,14 @@ export class SpaceIndex {
 			{ key: 'file.backlinks', kind: 'file', type: 'number', coverage: 1, sampleValues: [] },
 			{ key: 'file.outlinks',  kind: 'file', type: 'number', coverage: 1, sampleValues: [] },
 			{ key: 'file.size',   kind: 'file', type: 'number', coverage: 1, sampleValues: [] },
+			{ key: 'file.words',      kind: 'file', type: 'number', coverage: 1, sampleValues: [] },
+			{ key: 'file.readingMin', kind: 'file', type: 'number', coverage: 1, sampleValues: [] },
+			{ key: 'file.headings',   kind: 'file', type: 'number', coverage: 1, sampleValues: [] },
+			{ key: 'file.embeds',     kind: 'file', type: 'number', coverage: 1, sampleValues: [] },
+			{ key: 'file.tasks',      kind: 'file', type: 'number', coverage: 1, sampleValues: [] },
+			{ key: 'file.tasksDone',  kind: 'file', type: 'number', coverage: 1, sampleValues: [] },
+			{ key: 'file.tasksOpen',  kind: 'file', type: 'number', coverage: 1, sampleValues: [] },
+			{ key: 'file.cover',      kind: 'file', type: 'text',   coverage: 1, sampleValues: [] },
 			{ key: 'file.favorite', kind: 'file', type: 'boolean', coverage: 1, sampleValues: ['true', 'false'] },
 		];
 

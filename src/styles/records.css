@@ -1106,6 +1106,96 @@
 	color: var(--bc-accent);
 }
 
+/* Rich Plain-Note Card Fallback (0 cover + 0 visible YAML properties) */
+.bc-card.is-plain-note-card {
+	min-height: 132px;
+}
+
+.bc-card.is-plain-note-card .bc-card-body {
+	padding: 13px 14px 12px;
+	gap: 8px;
+}
+
+.bc-card.is-plain-note-card .bc-card-title {
+	font-weight: 500;
+}
+
+.bc-card-excerpt {
+	font-family: var(--bc-font-ui);
+	font-size: 12px;
+	line-height: 1.5;
+	color: var(--bc-ink-muted);
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+	overflow: hidden;
+	word-break: break-word;
+}
+
+.bc-card-excerpt:empty {
+	display: none;
+}
+
+.bc-card-note-meta {
+	margin-top: auto;
+	padding-top: 8px;
+	border-top: 1px solid color-mix(in srgb, var(--bc-border) 68%, transparent);
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 5px 6px;
+	font-size: 10.5px;
+	line-height: 1.2;
+	color: var(--bc-ink-faint);
+	min-width: 0;
+}
+
+.bc-card-note-date {
+	flex-shrink: 0;
+	white-space: nowrap;
+}
+
+.bc-card-note-words {
+	flex-shrink: 0;
+	padding: 1px 5px;
+	border-radius: var(--bc-radius-sm, 5px);
+	background: var(--bc-surface-subtle);
+	border: 1px solid color-mix(in srgb, var(--bc-border) 85%, transparent);
+	color: var(--bc-ink-muted);
+	white-space: nowrap;
+}
+
+.bc-card-note-tags {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+	overflow: hidden;
+}
+
+.bc-card-note-tag {
+	display: inline-flex;
+	align-items: center;
+	max-width: 96px;
+	padding: 1px 5px;
+	border-radius: var(--bc-radius-sm, 5px);
+	background: var(--bc-accent-soft);
+	color: var(--bc-accent);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.curio-root.curio-studio[data-visual-preset='native'] .bc-card.is-plain-note-card {
+	background: var(--bc-surface);
+	border-color: var(--bc-border);
+}
+
+.curio-root.curio-studio[data-visual-preset='native'] .bc-card.is-plain-note-card:hover {
+	background: var(--bc-surface-elevated);
+	border-color: var(--bc-border-strong);
+}
+
 /* Filter / Sort / Properties Popover Internals */
 .bc-pop-section {
 	padding: 10px 12px;
@@ -1581,9 +1671,15 @@
 	box-shadow: 0 0 0 1px var(--bc-accent), 0 4px 14px color-mix(in srgb, var(--bc-accent) 16%, transparent);
 }
 
-.bc-records-results[data-selecting="true"] .bc-card.is-no-media .bc-card-title,
-.bc-card.is-no-media:hover .bc-card-title {
-	padding-left: 24px;
+/* On text-only / plain-note cards, anchor selection dot at top-right so hover NEVER shifts the title */
+.curio-root.curio-root .bc-card.is-no-media button.bc-card-sel-dot {
+	top: 10px;
+	left: auto;
+	right: 10px;
+}
+
+.bc-records-results[data-selecting="true"] .bc-card.is-no-media .bc-card-title {
+	padding-right: 26px;
 }
 
 /* ── Floating Bottom Editorial Bulk Action Pill ────────────────────────────── */

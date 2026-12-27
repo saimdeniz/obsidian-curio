@@ -1431,4 +1431,22 @@ export const tr: LocaleDictionary = {
 	set_preset_studio_desc: 'Uyarlanabilir banner, zengin tonlu şeritler ve tema atmosferi.',
 	set_preset_native: 'Obsidian Native',
 	set_preset_native_desc: 'Dekoratif şeritler gizlenir; aktif Obsidian temanı doğal olarak devralır.',
+
+	// Widget Stüdyo v3
+	wb_step_type: 'Tür',
+	wb_step_configure: 'Yapılandır',
+	wb_search_widgets: 'Widget ara…',
+	wb_no_search_match: 'Aramanızla eşleşen widget yok.',
+	wb_customize_btn: 'Özelleştir',
+	wb_quick_property: 'Hızlı Özellik',
+	wb_quick_width: 'Genişlik',
+	wb_grp_identity: 'Kimlik & Alan',
+	wb_grp_options: 'Ölçüm & Seçenekler',
+	wb_grp_filters: 'Filtre & Değerler',
+	wb_grp_style: 'Grafik Stili',
+	wb_grp_layout: 'Izgara & Yoğunluk',
+	wb_grp_accent: 'Widget Vurgu Rengi',
+	wb_custom_color: 'Özel…',
+	wb_sub_pick: '{space} · {count} kayıt',
+	wb_sub_config: '{type} yapılandırılıyor',
 };

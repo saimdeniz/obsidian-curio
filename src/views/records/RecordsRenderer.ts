@@ -165,10 +165,10 @@ export function createRecordCardElement(params: {
 	titleEl.title = rec.title;
 	body.appendChild(titleEl);
 
+	let addedProps = 0;
 	if (visibleKeys.length > 0) {
 		const propsEl = createDiv();
 		propsEl.className = 'bc-card-props';
-		let addedProps = 0;
 		for (const pk of visibleKeys) {
 			const raw = FormulaEngine.getRecordValue(rec, pk, space.formulas);
 			const formatted = formatRecordCellValue(raw, resolvePropertyFormat(space, pk));
@@ -194,6 +194,88 @@ export function createRecordCardElement(params: {
 		}
 		if (addedProps > 0) body.appendChild(propsEl);
 	}
+
+	const isPlainNoteCard = !hasMedia && addedProps === 0;
+	if (isPlainNoteCard) {
+		card.classList.add('is-plain-note-card');
+
+		const excerptEl = createDiv('bc-card-excerpt');
+		body.appendChild(excerptEl);
+
+		const rawMtime = rec.fileFields?.['file.mtime'];
+		const mtimeFormatted = typeof rawMtime === 'string' && rawMtime.trim()
+			? rawMtime.trim().slice(0, 10)
+			: (rawMtime ? formatRecordCellValue(rawMtime) : '');
+		const mtimeText = mtimeFormatted && mtimeFormatted !== '—' ? mtimeFormatted : '';
+
+		const rawWords = rec.fileFields?.['file.words'];
+		const wordsNum = typeof rawWords === 'number' && Number.isFinite(rawWords) && rawWords > 0
+			? Math.round(rawWords)
+			: 0;
+
+		const rawTags = rec.fileFields?.['file.tags'];
+		const tags: string[] = [];
+		if (Array.isArray(rawTags)) {
+			for (let i = 0; i < rawTags.length && tags.length < 2; i++) {
+				const rawTag: unknown = rawTags[i];
+				if (typeof rawTag !== 'string') continue;
+				const trimmed = rawTag.trim();
+				if (!trimmed) continue;
+				tags.push(trimmed.startsWith('#') ? trimmed : `#${trimmed}`);
+			}
+		}
+
+		let wordsEl: HTMLSpanElement | null = null;
+		if (mtimeText || wordsNum > 0 || tags.length > 0) {
+			const metaEl = createDiv('bc-card-note-meta bc-mono');
+			if (mtimeText) {
+				const dateEl = createSpan('bc-card-note-date');
+				dateEl.textContent = mtimeText;
+				metaEl.appendChild(dateEl);
+			}
+			if (wordsNum > 0) {
+				wordsEl = createSpan('bc-card-note-words');
+				wordsEl.textContent = `${wordsNum}w`;
+				metaEl.appendChild(wordsEl);
+			}
+			if (tags.length > 0) {
+				const tagsWrap = createSpan('bc-card-note-tags');
+				for (const tag of tags) {
+					const chip = createSpan('bc-card-note-tag');
+					chip.textContent = tag;
+					chip.title = tag;
+					tagsWrap.appendChild(chip);
+				}
+				metaEl.appendChild(tagsWrap);
+			}
+			body.appendChild(metaEl);
+		}
+
+		if (typeof spaceIndex.getNoteExcerpt === 'function') {
+			void spaceIndex.getNoteExcerpt(rec.filePath).then((txt) => {
+				if (!excerptEl.isConnected) return;
+				if (txt) {
+					excerptEl.textContent = txt;
+				} else {
+					excerptEl.remove();
+				}
+				const refinedWords = rec.fileFields?.['file.words'];
+				if (
+					wordsEl?.isConnected &&
+					typeof refinedWords === 'number' &&
+					Number.isFinite(refinedWords) &&
+					refinedWords > 0
+				) {
+					wordsEl.textContent = `${Math.round(refinedWords)}w`;
+				}
+			}).catch(() => {
+				if (excerptEl.isConnected) excerptEl.remove();
+			});
+		} else {
+			excerptEl.remove();
+		}
+	}
+
 	card.appendChild(body);
 	return card;
 }
