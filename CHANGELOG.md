@@ -6,6 +6,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [1.1.6] - 2026-12-27
+
+### Added
+- **Widget Studio v3 Redesign (`Add Widget` & `Edit Widget`):** Unified frosted-glass modal with a centered `Type | Configure` step bar, searchable 2-column widget gallery, underline category tabs, live preview with **Quick Property & Width** 2-click setup, grouped settings cards, icon-based visual Chart Style cards, 12-column visual span track, and 1-click accent color swatches.
+- **Virtual File Metrics & Plain-Notes UX:** Added 8 zero-disk-I/O `file.*` metrics (`file.words`, `file.readingMin`, `file.headings`, `file.embeds`, `file.tasks`, `file.tasksDone`, `file.tasksOpen`, `file.cover`), bounded mtime-cached note excerpts for 0-YAML plain-note cards, and automatic 0-YAML Space Wizard setup.
+- **Multi-Source Spaces & Folder Exclusions:** Combine multiple folders, tags, or property values with OR matching and exclude specific folders per Space.
+- **Library Exploded & 2-Level Nested Grouping:** Split multi-value list properties across matching groups (`Split list values`) and nest a secondary `Then by (Sub-group)` level.
+- **Obsidian Native Theme Preset:** Built-in minimalist theme card inside `Appearance → Themes` inheriting active Obsidian theme variables natively with smart archive-bar deduplication when the banner is hidden.
+- **Generic Addon `Pin to Archive Bar` & In-Addon Nav History:** Addons can pin directly to the Archive Bar with automatic sub-view pill bars and full Back/Forward navigation history.
+
+### Changed
+- **Performance & Modularity:** Direct `TFolder` indexing, `DateUtils` parsing cache, `VaultSuggester` TTL cache (removing the 120-image cap and prioritizing upload folder), and modular splits for `CurioStudioView` and `CalendarPane`.
+
+### Fixed
+- Fixed `Image property: None` not hiding covers on Shelf/Collection views and added search + `file.cover` to the `Image property` dropdown.
+- Fixed hover title shift on plain-note Library cards, duplicate favorite button on coverless Side Inspector notes, missing Heatmap widget icon (`grid`), and stray modal hover tooltips (`aria-labelledby`).
+
+---
+
 ## [1.1.5] - 2026-12-26
 
 ### Added
