@@ -130,22 +130,38 @@ export function getVaultPropertyValues(app: App, propKey: string): string[] {
 const IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'svg']);
 
 /** Lists image files inside the vault for Avatar / Banner pickers (zero base64 bloat in data.json). */
-export function getVaultImages(app: App): string[] {
+export function getVaultImages(app: App, preferredFolder?: string): string[] {
 	const cache = getAppCache(app);
 	const now = Date.now();
-	const hit = readFreshCopy(cache.images, now);
-	if (hit) return hit;
+	let all = readFreshCopy(cache.images, now);
+	if (!all) {
+		const out: string[] = [];
+		for (const f of app.vault.getFiles()) {
+			if (f instanceof TFile && IMAGE_EXTS.has(f.extension.toLowerCase())) {
+				out.push(f.path);
+			}
+		}
+		out.sort((a, b) => a.localeCompare(b));
+		cache.images = { at: now, value: out };
+		all = [...out];
+	}
 
-	const out: string[] = [];
-	for (const f of app.vault.getFiles()) {
-		if (f instanceof TFile && IMAGE_EXTS.has(f.extension.toLowerCase())) {
-			out.push(f.path);
+	const clean = preferredFolder
+		? preferredFolder.trim().replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')
+		: '';
+	if (!clean) return all;
+
+	const prefix = `${clean.toLowerCase()}/`;
+	const preferred: string[] = [];
+	const rest: string[] = [];
+	for (const p of all) {
+		if (p.toLowerCase().startsWith(prefix)) {
+			preferred.push(p);
+		} else {
+			rest.push(p);
 		}
 	}
-	out.sort((a, b) => a.localeCompare(b));
-	const trimmed = out.slice(0, 120);
-	cache.images = { at: now, value: trimmed };
-	return [...trimmed];
+	return preferred.length > 0 ? [...preferred, ...rest] : all;
 }
 
 /** Discovers common Markdown headings across a list of file paths (e.g. "Notes", "Review", "Highlights"). */

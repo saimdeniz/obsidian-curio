@@ -261,6 +261,8 @@ export interface CurioAddonManifest {
 	getStatusText?: () => string;
 	/** Default Space matcher used before the user explicitly configures Linked Spaces in Settings -> Addons. */
 	defaultMatchesSpace?: (space: SpaceConfig, records: VaultRecord[]) => boolean;
+	/** When true, pins this addon directly into the Space Archive Bar by default (user can override in Settings -> Addons). */
+	defaultPinToArchiveBar?: boolean;
 	/** Renders addon-specific settings inside Curio's Settings -> Addons detail card. */
 	renderSettings?: (ctx: CurioAddonSettingsContext) => (() => void) | void;
 }
@@ -279,6 +281,8 @@ export interface CurioSpaceViewContext {
 	onNavigateView: (view: StudioViewMode) => void;
 	onOpenAddonSettings: (addonId?: string) => void;
 	onRefreshStudio: () => void;
+	/** Pushes internal addon sub-navigation state into Curio's Back/Forward history stack without tearing down the pane. */
+	onPushNavState?: (params: Record<string, string>) => void;
 	/** Renders a Space's Stats Dashboard Tab inline inside the addon's own host container. */
 	renderStatsTab?: (container: HTMLElement, dashboardTabId: string) => boolean;
 }
@@ -707,6 +711,13 @@ class CurioExtensionRegistry {
 		return cfg ? cfg.enabled !== false : true;
 	}
 
+	isAddonPinnedToArchiveBar(addonId: string): boolean {
+		if (!this.isAddonEnabled(addonId)) return false;
+		const cfg = this.addonConfigGetter(addonId);
+		if (typeof cfg?.pinToArchiveBar === 'boolean') return cfg.pinToArchiveBar;
+		return Boolean(this.addons.get(addonId)?.defaultPinToArchiveBar);
+	}
+
 	/**
 	 * Central Curio-owned Space resolution for any addon:
 	 * 1. If disabled in Curio Settings -> Addons: returns false everywhere.
@@ -767,6 +778,24 @@ class CurioExtensionRegistry {
 			group.views.push(v);
 		}
 		return Array.from(byAddon.values());
+	}
+
+	getPinnedArchiveAddonsFor(
+		space: SpaceConfig | null,
+		records: VaultRecord[],
+	): { addonId: string; addonName: string; icon: string; views: CurioSpaceViewExtension[] }[] {
+		const groups = this.getAddonsWithSpaceViewsFor(space, records);
+		if (!groups.length) return [];
+		const out: { addonId: string; addonName: string; icon: string; views: CurioSpaceViewExtension[] }[] = [];
+		for (const grp of groups) {
+			if (!this.isAddonPinnedToArchiveBar(grp.addonId)) continue;
+			const manifest = this.addons.get(grp.addonId);
+			out.push({
+				...grp,
+				icon: manifest?.icon || grp.views[0]?.icon || 'puzzle',
+			});
+		}
+		return out;
 	}
 
 	getSpaceViewById(id: string | null | undefined): CurioSpaceViewExtension | undefined {

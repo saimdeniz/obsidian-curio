@@ -9,7 +9,7 @@ import {
 	type VaultRecord,
 	type WikilinkModifierKey,
 } from '../../types';
-import type { SpaceIndex } from '../../core/SpaceIndex';
+import { normalizeFolderPath, resolveSourceValues, type SpaceIndex } from '../../core/SpaceIndex';
 import {
 	attachEditorialSuggester,
 	closePopoverForHost,
@@ -55,9 +55,13 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 	const syncLivePill = () => {
 		const nextMatched = spaceIndex.getBaseRecords(activeSpace).length;
 		const nextProps = spaceIndex.getSchema(activeSpace).filter(p => p.kind === 'note').length;
+		const srcVals = resolveSourceValues(activeSpace.source);
+		const multiSummary = srcVals.length > 1
+			? `${srcVals[0]} +${srcVals.length - 1}`
+			: (srcVals[0] ?? '');
 		const srcSummary = activeSpace.source.mode === 'property'
-			? `${activeSpace.source.propertyKey ?? ''}=${activeSpace.source.propertyValue ?? ''}`
-			: (activeSpace.source.value || '—');
+			? `${activeSpace.source.propertyKey ?? ''}=${multiSummary}`
+			: (multiSummary || '—');
 		livePill.setText(
 			`${t('set_live_count', { notes: nextMatched, props: nextProps })} · ${activeSpace.source.mode}: ${srcSummary}`,
 		);
@@ -138,11 +142,102 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 	createTraktSectionHead(cardBody, t('set_source'));
 	const srcGroup = cardBody.createDiv('bc-trakt-group');
 
+	const renderMultiValueEditor = (opts: {
+		parent: HTMLElement;
+		values: string[];
+		placeholder: string;
+		chipIcon: string;
+		chipTone?: 'accent' | 'exclude';
+		getCandidates: () => string[];
+		normalizeValue: (raw: string) => string;
+		onCommit: (nextValues: string[]) => Promise<void>;
+	}) => {
+		const {
+			parent, values, placeholder, chipIcon, chipTone = 'accent',
+			getCandidates, normalizeValue, onCommit,
+		} = opts;
+
+		if (values.length > 0) {
+			const chipsEl = parent.createDiv('bc-addon-space-chips bc-src-chips');
+			for (let i = 0; i < values.length; i++) {
+				const itemVal = values[i];
+				const chip = chipsEl.createEl('button', {
+					type: 'button',
+					cls: 'bc-addon-space-chip bc-src-chip bc-mono',
+					attr: {
+						'aria-label': `${t('remove_btn')}: ${itemVal}`,
+						title: `${t('remove_btn')}: ${itemVal}`,
+					},
+				});
+				chip.dataset.active = 'true';
+				chip.dataset.tone = chipTone;
+
+				const ico = chip.createSpan('bc-src-chip-ico');
+				createIcon(ico, chipIcon, 12);
+				chip.createSpan({ text: itemVal, cls: 'bc-src-chip-lbl' });
+				const rm = chip.createSpan('bc-src-chip-rm');
+				createIcon(rm, 'x', 11);
+
+				chip.onclick = async () => {
+					const nextValues = values.filter((_, idx) => idx !== i);
+					await onCommit(nextValues);
+				};
+			}
+		}
+
+		const addRow = parent.createDiv('bc-src-add-row');
+		const addInput = addRow.createEl('input', {
+			type: 'text',
+			cls: 'bc-input bc-mono bc-src-add-in',
+			placeholder,
+		});
+		const addBtn = addRow.createEl('button', {
+			type: 'button',
+			cls: 'bc-btn bc-src-add-btn',
+		});
+		setButtonContent(addBtn, 'plus', t('set_src_add_btn'), 13);
+
+		const addValue = async (raw: string) => {
+			const clean = normalizeValue(raw);
+			if (!clean) return;
+			if (values.some(v => v.toLowerCase() === clean.toLowerCase())) {
+				addInput.value = '';
+				return;
+			}
+			addInput.value = '';
+			await onCommit([...values, clean]);
+		};
+
+		addBtn.onclick = () => { void addValue(addInput.value); };
+		addInput.addEventListener('keydown', (ev) => {
+			if (ev.key === 'Enter') {
+				ev.preventDefault();
+				void addValue(addInput.value);
+			}
+		});
+
+		attachEditorialSuggester({
+			input: addInput,
+			cacheCandidates: true,
+			getCandidates: () => {
+				const activeSet = new Set(values.map(v => v.toLowerCase()));
+				return getCandidates().filter(cand => {
+					const norm = normalizeValue(cand);
+					return Boolean(norm) && !activeSet.has(norm.toLowerCase());
+				});
+			},
+			onSelect: (picked) => {
+				void addValue(picked);
+			},
+		});
+	};
+
 	const srcRow = createTraktRow({
 		parent: srcGroup,
 		icon: 'folder',
 		activeIcon: true,
 		title: t('set_source'),
+		desc: t('set_src_multi_hint'),
 		anchor: 'sp-source',
 		withSubpanel: true,
 	});
@@ -156,7 +251,10 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 			{ value: 'property', label: t('set_source_property') },
 		],
 		onChange: async (mode) => {
-			activeSpace.source.mode = mode;
+			if (mode !== activeSpace.source.mode) {
+				activeSpace.source.mode = mode;
+				activeSpace.source.values = undefined;
+			}
 			spaceIndex.invalidate(activeSpace.id);
 			await onSave(true);
 			rerender();
@@ -165,8 +263,8 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 
 	const srcSub = srcRow.subpanel!;
 	if (activeSpace.source.mode === 'property') {
-		const propPair = srcSub.createDiv('bc-field-grid-2');
-		const pkInput = propPair.createEl('input', {
+		const propStack = srcSub.createDiv('bc-src-prop-stack');
+		const pkInput = propStack.createEl('input', {
 			type: 'text',
 			cls: 'bc-input bc-mono bc-w-full',
 			placeholder: t('set_source_prop_key_ph'),
@@ -175,6 +273,7 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 		const commitKey = async (val: string) => {
 			activeSpace.source.propertyKey = val.trim();
 			spaceIndex.invalidate(activeSpace.id);
+			syncLivePill();
 			await onSave(true);
 			rerender();
 		};
@@ -186,46 +285,94 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 			onSelect: (v) => { pkInput.value = v; void commitKey(v); },
 		});
 
-		const pvInput = propPair.createEl('input', {
-			type: 'text',
-			cls: 'bc-input bc-mono bc-w-full',
-			placeholder: t('set_source_prop_val_ph'),
-			value: activeSpace.source.propertyValue ?? '',
-		});
-		const commitVal = async (val: string) => {
-			activeSpace.source.propertyValue = val.trim();
-			spaceIndex.invalidate(activeSpace.id);
-			await onSave(true);
-			rerender();
-		};
-		pvInput.addEventListener('change', () => { void commitVal(pvInput.value); });
-		attachEditorialSuggester({
-			input: pvInput,
-			cacheCandidates: true,
+		const propValues = resolveSourceValues(activeSpace.source);
+		renderMultiValueEditor({
+			parent: propStack,
+			values: propValues,
+			placeholder: t('set_src_add_val'),
+			chipIcon: 'tag',
 			getCandidates: () => getVaultPropertyValues(app, activeSpace.source.propertyKey ?? ''),
-			onSelect: (v) => { pvInput.value = v; void commitVal(v); },
+			normalizeValue: (raw) => raw.trim(),
+			onCommit: async (nextValues) => {
+				activeSpace.source.propertyValue = nextValues[0] ?? '';
+				activeSpace.source.values = nextValues;
+				spaceIndex.invalidate(activeSpace.id);
+				syncLivePill();
+				await onSave(true);
+				rerender();
+			},
+		});
+	} else if (activeSpace.source.mode === 'tag') {
+		const tagValues = resolveSourceValues(activeSpace.source);
+		renderMultiValueEditor({
+			parent: srcSub,
+			values: tagValues,
+			placeholder: t('set_src_add_tag'),
+			chipIcon: 'hash',
+			getCandidates: () => getVaultTags(app),
+			normalizeValue: (raw) => {
+				const s = raw.trim();
+				if (!s || s === '#') return '';
+				return s.startsWith('#') ? s : `#${s}`;
+			},
+			onCommit: async (nextValues) => {
+				activeSpace.source.value = nextValues[0] ?? '';
+				activeSpace.source.values = nextValues;
+				spaceIndex.invalidate(activeSpace.id);
+				syncLivePill();
+				await onSave(true);
+				rerender();
+			},
 		});
 	} else {
-		const valInput = srcSub.createEl('input', {
-			type: 'text',
-			cls: 'bc-input bc-mono bc-w-full',
-			placeholder: activeSpace.source.mode === 'folder' ? t('set_source_folder_ph') : t('set_source_tag_ph'),
-			value: activeSpace.source.value,
-		});
-		const commitSrc = async (val: string) => {
-			activeSpace.source.value = val.trim();
-			spaceIndex.invalidate(activeSpace.id);
-			await onSave(true);
-			rerender();
-		};
-		valInput.addEventListener('change', () => { void commitSrc(valInput.value); });
-		attachEditorialSuggester({
-			input: valInput,
-			cacheCandidates: true,
-			getCandidates: () => activeSpace.source.mode === 'folder' ? getVaultFolders(app) : getVaultTags(app),
-			onSelect: (v) => { valInput.value = v; void commitSrc(v); },
+		const folderValues = resolveSourceValues(activeSpace.source);
+		renderMultiValueEditor({
+			parent: srcSub,
+			values: folderValues,
+			placeholder: t('set_src_add_folder'),
+			chipIcon: 'folder',
+			getCandidates: () => getVaultFolders(app),
+			normalizeValue: (raw) => normalizeFolderPath(raw),
+			onCommit: async (nextValues) => {
+				activeSpace.source.value = nextValues[0] ?? '';
+				activeSpace.source.values = nextValues;
+				spaceIndex.invalidate(activeSpace.id);
+				syncLivePill();
+				await onSave(true);
+				rerender();
+			},
 		});
 	}
+
+	// Exclude Folders row
+	const excludedFolders = (activeSpace.source.excludeFolders ?? [])
+		.map(normalizeFolderPath)
+		.filter(Boolean);
+	const excludeRow = createTraktRow({
+		parent: srcGroup,
+		icon: 'folder-x',
+		activeIcon: excludedFolders.length > 0,
+		title: t('set_src_exclude_folders'),
+		desc: t('set_src_exclude_folders_desc'),
+		anchor: 'sp-exclude-folders',
+		withSubpanel: true,
+	});
+	renderMultiValueEditor({
+		parent: excludeRow.subpanel!,
+		values: excludedFolders,
+		placeholder: t('set_src_exclude_ph'),
+		chipIcon: 'folder-minus',
+		chipTone: 'exclude',
+		getCandidates: () => getVaultFolders(app),
+		normalizeValue: (raw) => normalizeFolderPath(raw),
+		onCommit: async (nextValues) => {
+			activeSpace.source.excludeFolders = nextValues.length > 0 ? nextValues : undefined;
+			spaceIndex.invalidate(activeSpace.id);
+			syncLivePill();
+			await onSave(true);
+			rerender();
+		},
+	});
 
 	// Inline Collapsible Extra Source Filters
 	const extraGroup: FilterGroup = activeSpace.source.extraFilters ?? { logic: 'and', rules: [] };

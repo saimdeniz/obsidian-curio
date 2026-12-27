@@ -24,6 +24,13 @@ import {
 } from '../../ui/primitives';
 import { renderCoverStudioOverlays } from '../../ui/CoverStudioRenderer';
 import { applyRecordsCardVars, renderViewSwitcherButton } from './RecordsViewConfig';
+import {
+	buildGroupedRecords,
+	makePrimaryGroupKey,
+	makeSubGroupKey,
+	paginateGroupedRecordsBuckets,
+	type GroupedRecordsBucket,
+} from './LibraryGrouping';
 import { mountBasesSearchControl } from './BasesSearchControl';
 import {
 	renderFilterPopoverButton,
@@ -403,6 +410,7 @@ export function renderSharedCollectionView(
 		};
 
 		let updateBelowToolbar: ((visible: VaultRecord[]) => void) | null = null;
+		let latestGroups: GroupedRecordsBucket[] = [];
 
 		const paintResults = () => {
 			clearObservers();
@@ -413,6 +421,7 @@ export function renderSharedCollectionView(
 
 			resultsHost.empty();
 			if (!visible.length) {
+				latestGroups = [];
 				resultsHost.createDiv('bc-empty-state').createDiv({
 					text: opts.emptyText ?? t('empty_records'),
 					cls: 'bc-empty-desc',
@@ -424,6 +433,10 @@ export function renderSharedCollectionView(
 				activeView.id,
 				effectiveLayout,
 				activeView.groupBy?.property ?? '',
+				activeView.groupBy?.direction ?? '',
+				String(Boolean(activeView.groupBy?.splitList)),
+				activeView.groupBy?.subProperty ?? '',
+				activeView.groupBy?.subDirection ?? '',
 				activeScope ?? '',
 				JSON.stringify(opts.globalFilters ?? null),
 				JSON.stringify(activeView.filters),
@@ -439,14 +452,15 @@ export function renderSharedCollectionView(
 			const usePagination = settings.listNavigationMode === 'pagination';
 			const pageSize = Math.max(12, settings.listPageSize ?? 48);
 			const isGrouped = Boolean(effectiveGroupBy?.property);
-			const allGroups = QueryEngine.groupRecords(visible, effectiveGroupBy, t('base_empty_group'), space.formulas);
+			const allGroups = buildGroupedRecords(visible, effectiveGroupBy, space, t('base_empty_group'));
+			latestGroups = allGroups;
 
-			let groups: { key: string; records: VaultRecord[]; totalInGroup?: number }[] = allGroups;
+			let groups: GroupedRecordsBucket[] = allGroups;
 			let paginationTotalItems = visible.length;
 			let totalPages = Math.max(1, Math.ceil(visible.length / pageSize));
 			if (usePagination) {
 				if (isGrouped) {
-					const paged = QueryEngine.paginateGroupedRecords(allGroups, currentPage, pageSize);
+					const paged = paginateGroupedRecordsBuckets(allGroups, currentPage, pageSize);
 					currentPage = paged.clampedPage;
 					groups = paged.groups;
 					paginationTotalItems = paged.totalItems;
@@ -510,9 +524,49 @@ export function renderSharedCollectionView(
 				}
 			};
 
+			const subPropName = effectiveGroupBy?.subProperty?.trim();
+
+			const renderGroupContent = (target: HTMLElement, grp: GroupedRecordsBucket, gKey: string) => {
+				if (isGrouped && effectiveGroupBy?.property && subPropName && grp.subGroups?.length) {
+					const subList = target.createDiv('bc-subgroup-list');
+					for (const sub of grp.subGroups) {
+						const subSec = subList.createDiv('bc-subgroup-section');
+						const subKey = makeSubGroupKey(activeView.id, effectiveGroupBy.property, grp.key, subPropName, sub.subKey);
+						let subCollapsed = collapsedGroups.has(subKey);
+						const sh = subSec.createEl('button', { type: 'button', cls: 'bc-subgroup-hdr' });
+						sh.dataset.collapsed = String(subCollapsed);
+						const tw = sh.createDiv('bc-subgroup-title-wrap');
+						const sChev = createIcon(tw, subCollapsed ? 'chevron-right' : 'chevron-down', 13, 'bc-subgroup-chev');
+						tw.createSpan({ text: subPropName, cls: 'bc-mono bc-subgroup-prop' });
+						tw.createSpan({ text: sub.subKey, cls: 'bc-subgroup-val' });
+						const subCnt = sub.totalInSubGroup && sub.totalInSubGroup > sub.records.length
+							? `${sub.records.length} / ${sub.totalInSubGroup}`
+							: String(sub.records.length);
+						sh.createSpan({ text: subCnt, cls: 'bc-mono bc-subgroup-cnt' });
+						const subBody = subSec.createDiv('bc-subgroup-body');
+						sh.onclick = () => {
+							subCollapsed = !subCollapsed;
+							if (subCollapsed) collapsedGroups.add(subKey);
+							else collapsedGroups.delete(subKey);
+							sh.dataset.collapsed = String(subCollapsed);
+							setLucideIcon(sChev, subCollapsed ? 'chevron-right' : 'chevron-down', 13);
+							if (subCollapsed) {
+								clearGroupObs(subKey);
+								subBody.empty();
+							} else {
+								renderItemsInto(subBody, sub.records, subKey);
+							}
+						};
+						if (!subCollapsed) renderItemsInto(subBody, sub.records, subKey);
+					}
+					return;
+				}
+				renderItemsInto(target, grp.records, gKey);
+			};
+
 			for (const grp of groups) {
 				const sec = listWrap.createDiv('bc-group-section');
-				const grpKey = `${activeView.id}|${effectiveGroupBy?.property ?? ''}|${grp.key}`;
+				const grpKey = makePrimaryGroupKey(activeView.id, effectiveGroupBy?.property ?? '', grp.key);
 				const grpBody = createDiv();
 
 				if (isGrouped) {
@@ -534,13 +588,18 @@ export function renderSharedCollectionView(
 						setLucideIcon(chev, collapsed ? 'chevron-right' : 'chevron-down', 13);
 						if (collapsed) {
 							clearGroupObs(grpKey);
+							if (effectiveGroupBy?.property && subPropName && grp.subGroups?.length) {
+								for (const sub of grp.subGroups) {
+									clearGroupObs(makeSubGroupKey(activeView.id, effectiveGroupBy.property, grp.key, subPropName, sub.subKey));
+								}
+							}
 							grpBody.empty();
 						} else {
-							renderItemsInto(grpBody, grp.records, grpKey);
+							renderGroupContent(grpBody, grp, grpKey);
 						}
 					};
 					sec.appendChild(grpBody);
-					if (!collapsed) renderItemsInto(grpBody, grp.records, grpKey);
+					if (!collapsed) renderGroupContent(grpBody, grp, grpKey);
 				} else {
 					sec.appendChild(grpBody);
 					renderItemsInto(grpBody, grp.records, grpKey);
@@ -771,11 +830,46 @@ export function renderSharedCollectionView(
 			opts.renderToolbarActions(right, paintResults);
 		}
 
+		const collapseAllGroups = () => {
+			if (!effectiveGroupBy?.property) return;
+			if (virtualController) {
+				virtualController.collapseAll();
+				return;
+			}
+			const prop = effectiveGroupBy.property;
+			for (const g of latestGroups) {
+				collapsedGroups.add(makePrimaryGroupKey(activeView.id, prop, g.key));
+			}
+			paintResults();
+		};
+
+		const expandAllGroups = () => {
+			if (!effectiveGroupBy?.property) return;
+			if (virtualController) {
+				virtualController.expandAll();
+				return;
+			}
+			const prop = effectiveGroupBy.property;
+			const subProp = effectiveGroupBy.subProperty?.trim();
+			for (const g of latestGroups) {
+				collapsedGroups.delete(makePrimaryGroupKey(activeView.id, prop, g.key));
+				if (subProp && g.subGroups?.length) {
+					for (const sub of g.subGroups) {
+						collapsedGroups.delete(makeSubGroupKey(activeView.id, prop, g.key, subProp, sub.subKey));
+					}
+				}
+			}
+			paintResults();
+		};
+
 		renderSortPopoverButton(right, activeView, schema, saveAndRedraw);
 		renderGroupPopoverButton(right, activeView, schema, async () => {
 			allowGroupDuringDrill = true;
 			await saveAndRedraw();
-		}, hasTransientFilter && !allowGroupDuringDrill);
+		}, hasTransientFilter && !allowGroupDuringDrill, {
+			onCollapseAll: collapseAllGroups,
+			onExpandAll: expandAllGroups,
+		});
 		renderFilterPopoverButton(right, proxySpace, activeView, schema, records, saveAndRedraw, {
 			hideGlobalFilters: !opts.globalFilters,
 		});

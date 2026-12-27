@@ -63,8 +63,8 @@ function clamp(val: number, min: number, max: number): number {
 	return Math.max(min, Math.min(max, val));
 }
 
-function getVaultThemeMedia(app: App): string[] {
-	const images = getVaultImages(app);
+function getVaultThemeMedia(app: App, preferredFolder?: string): string[] {
+	const images = getVaultImages(app, preferredFolder);
 	const videos: string[] = [];
 	for (const f of app.vault.getFiles()) {
 		if (f instanceof TFile && VAULT_VIDEO_EXTS.has(f.extension.toLowerCase())) {
@@ -72,7 +72,26 @@ function getVaultThemeMedia(app: App): string[] {
 		}
 	}
 	if (videos.length === 0) return images;
-	return [...images, ...videos].sort((a, b) => a.localeCompare(b)).slice(0, 160);
+	const combined = [...images, ...videos];
+	const clean = preferredFolder
+		? preferredFolder.trim().replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')
+		: '';
+	if (!clean) {
+		return combined.sort((a, b) => a.localeCompare(b));
+	}
+	const prefix = `${clean.toLowerCase()}/`;
+	const preferred: string[] = [];
+	const rest: string[] = [];
+	for (const p of combined) {
+		if (p.toLowerCase().startsWith(prefix)) {
+			preferred.push(p);
+		} else {
+			rest.push(p);
+		}
+	}
+	preferred.sort((a, b) => a.localeCompare(b));
+	rest.sort((a, b) => a.localeCompare(b));
+	return [...preferred, ...rest];
 }
 
 /**
@@ -492,8 +511,9 @@ export function renderCustomThemeStudio(params: CustomThemeStudioParams): void {
 	});
 	attachEditorialSuggester({
 		input: backdropIn,
-		cacheCandidates: true,
-		getCandidates: () => getVaultThemeMedia(app),
+		maxItems: 24,
+		cacheCandidates: false,
+		getCandidates: () => getVaultThemeMedia(app, settings.profile?.mediaFolder),
 		onSelect: (path) => {
 			draft.backdropPath = path;
 			backdropIn.value = path;
@@ -590,8 +610,9 @@ export function renderCustomThemeStudio(params: CustomThemeStudioParams): void {
 			});
 			attachEditorialSuggester({
 				input: sepIn,
-				cacheCandidates: true,
-				getCandidates: () => getVaultThemeMedia(app),
+				maxItems: 24,
+				cacheCandidates: false,
+				getCandidates: () => getVaultThemeMedia(app, settings.profile?.mediaFolder),
 				onSelect: (path) => {
 					draft.topBarPath = path;
 					sepIn.value = path;

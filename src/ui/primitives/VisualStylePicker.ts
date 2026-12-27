@@ -368,8 +368,9 @@ function renderVisualStyleTabs(opts: VisualStyleTabsOptions): { repaint: (nextTa
 			if (app) {
 				attachEditorialSuggester({
 					input: imgIn,
-					cacheCandidates: true,
-					getCandidates: () => getVaultImages(app),
+					maxItems: 24,
+					cacheCandidates: false,
+					getCandidates: () => getVaultImages(app, mediaFolder),
 					onSelect: (path) => {
 						imgIn.value = path;
 						onImageChange(path);

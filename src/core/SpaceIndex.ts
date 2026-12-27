@@ -4,6 +4,7 @@ import type {
 	PropertyDescriptor,
 	PropertyType,
 	SpaceConfig,
+	SpaceSourceConfig,
 	TimeScope,
 	VaultRecord,
 } from '../types';
@@ -119,13 +120,117 @@ interface CachedSpaceData {
 	schemaByKeyFormulasSig: string;
 	timestamp: number;
 	sourceMode: SpaceConfig['source']['mode'];
-	folderPrefix: string;
+	folderPrefixes: string[];
+	excludePrefixes: string[];
 	hasLookupFormula: boolean;
 	hasExtraFilters: boolean;
 	hasAddonFields: boolean;
 }
 
 export type FileChangeStatus = 'none' | 'quiet' | 'changed';
+
+/** Normalizes a vault folder path by trimming whitespace, unifying separators, and stripping outer slashes. */
+export function normalizeFolderPath(raw: string): string {
+	return raw.trim().replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+}
+
+/**
+ * Resolves the active source values for a Space (supporting both multi-value `source.values`
+ * and legacy single-value `source.value` / `source.propertyValue` configurations).
+ * Returns normalized, deduplicated, non-empty strings preserving first-seen casing.
+ */
+export function resolveSourceValues(source: SpaceSourceConfig): string[] {
+	const rawList: string[] = source.values && source.values.length > 0
+		? source.values
+		: source.mode === 'property'
+			? (() => {
+				const fallback = (
+					source.propertyValue
+					?? (source.value && source.value.includes('=')
+						? source.value.split('=').slice(1).join('=')
+						: '')
+				).trim();
+				return fallback ? [fallback] : [];
+			})()
+			: (source.value?.trim() ? [source.value.trim()] : []);
+
+	const seen = new Set<string>();
+	const out: string[] = [];
+	for (let i = 0; i < rawList.length; i++) {
+		const raw = rawList[i];
+		if (typeof raw !== 'string') continue;
+		let clean: string;
+		if (source.mode === 'folder') {
+			clean = normalizeFolderPath(raw);
+		} else if (source.mode === 'tag') {
+			const trimmed = raw.trim();
+			if (!trimmed || trimmed === '#') continue;
+			clean = trimmed.startsWith('#') ? trimmed : `#${trimmed}`;
+		} else {
+			clean = raw.trim();
+		}
+		if (!clean) continue;
+		const key = clean.toLowerCase();
+		if (seen.has(key)) continue;
+		seen.add(key);
+		out.push(clean);
+	}
+	return out;
+}
+
+/**
+ * Checks whether a vault file/folder path falls under any excluded folder prefix
+ * (exact match or nested child path, case-insensitive).
+ */
+export function isPathExcluded(filePath: string, excludeFolders?: string[]): boolean {
+	if (!filePath || !excludeFolders || excludeFolders.length === 0) return false;
+	const normFile = normalizeFolderPath(filePath).toLowerCase();
+	if (!normFile) return false;
+	for (let i = 0; i < excludeFolders.length; i++) {
+		const raw = excludeFolders[i];
+		if (typeof raw !== 'string') continue;
+		const clean = normalizeFolderPath(raw).toLowerCase();
+		if (!clean) continue;
+		if (normFile === clean || normFile.startsWith(`${clean}/`)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+function isNormalizedPathExcluded(normLowerPath: string, excludePrefixes: readonly string[]): boolean {
+	if (!normLowerPath || excludePrefixes.length === 0) return false;
+	for (let i = 0; i < excludePrefixes.length; i++) {
+		const ex = excludePrefixes[i];
+		if (!ex) continue;
+		const bare = ex.endsWith('/') ? ex.slice(0, -1) : ex;
+		if (normLowerPath === bare || normLowerPath.startsWith(`${bare}/`)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+function matchesSpaceFolder(
+	filePath: string,
+	folderPrefixes: readonly string[],
+	excludePrefixes: readonly string[],
+): boolean {
+	if (!filePath) return false;
+	const norm = normalizeFolderPath(filePath).toLowerCase();
+	if (!norm) return false;
+	if (isNormalizedPathExcluded(norm, excludePrefixes)) return false;
+	if (folderPrefixes.length === 0) return true;
+	for (let i = 0; i < folderPrefixes.length; i++) {
+		const fp = folderPrefixes[i];
+		if (!fp) continue;
+		const bare = fp.endsWith('/') ? fp.slice(0, -1) : fp;
+		if (norm === bare || norm.startsWith(`${bare}/`)) {
+			return true;
+		}
+	}
+	return false;
+}
 
 export function hasActiveFilterGroup(group?: FilterGroup | null): group is FilterGroup {
 	if (!group) return false;
@@ -290,31 +395,47 @@ export class SpaceIndex {
 	}
 
 	private matchesSourceFile(space: SpaceConfig, file: TFile, fileCache: CachedMetadata | null): boolean {
-		const { mode, value, propertyKey, propertyValue } = space.source;
+		const { mode, value, propertyKey, excludeFolders } = space.source;
+		if (isPathExcluded(file.path, excludeFolders)) return false;
+
 		if (mode === 'folder') {
-			const clean = (value ?? '').trim().replace(/^\/+|\/+$/g, '');
-			if (!clean) return true;
-			const prefix = `${clean}/`;
-			return file.path.startsWith(prefix) || file.parent?.path === clean;
+			const folders = resolveSourceValues(space.source);
+			if (folders.length === 0) return true;
+			const normFile = normalizeFolderPath(file.path).toLowerCase();
+			const normParent = file.parent?.path ? normalizeFolderPath(file.parent.path).toLowerCase() : '';
+			return folders.some(clean => {
+				const low = clean.toLowerCase();
+				return normFile === low || normFile.startsWith(`${low}/`) || normParent === low;
+			});
 		}
+
 		if (mode === 'tag') {
-			const rawTag = (value ?? '').trim().toLowerCase();
-			if (!rawTag || !fileCache) return false;
-			const normalized = rawTag.startsWith('#') ? rawTag : `#${rawTag}`;
+			const rawTags = resolveSourceValues(space.source);
+			if (rawTags.length === 0 || !fileCache) return false;
+			const normalizedTags = rawTags.map(tg => (tg.startsWith('#') ? tg : `#${tg}`).toLowerCase());
 			const tags = getAllTags(fileCache) ?? [];
-			return tags.some(tg => tg.toLowerCase() === normalized || tg.toLowerCase().startsWith(`${normalized}/`));
+			return tags.some(tg => {
+				const low = tg.toLowerCase();
+				return normalizedTags.some(nt => low === nt || low.startsWith(`${nt}/`));
+			});
 		}
+
 		const pKey = (propertyKey ?? value?.split('=')[0] ?? '').trim();
-		const pVal = (propertyValue ?? value?.split('=').slice(1).join('=') ?? '').trim().toLowerCase();
 		if (!pKey) return false;
 		const fm = fileCache?.frontmatter;
 		if (!fm || !(pKey in fm)) return false;
-		if (!pVal) return fm[pKey] !== null && fm[pKey] !== undefined && fm[pKey] !== '';
+		const targetVals = resolveSourceValues(space.source).map(v => v.toLowerCase());
+		if (targetVals.length === 0) {
+			const rawVal: unknown = fm[pKey];
+			if (rawVal === null || rawVal === undefined || rawVal === '') return false;
+			if (Array.isArray(rawVal)) return rawVal.length > 0;
+			return true;
+		}
 		const actual: unknown = fm[pKey];
 		if (Array.isArray(actual)) {
-			return actual.some(v => safeStr(v).trim().toLowerCase() === pVal);
+			return actual.some(v => targetVals.includes(safeStr(v).trim().toLowerCase()));
 		}
-		return safeStr(actual).trim().toLowerCase() === pVal;
+		return targetVals.includes(safeStr(actual).trim().toLowerCase());
 	}
 
 	/**
@@ -488,13 +609,23 @@ export class SpaceIndex {
 					continue;
 				}
 				if (entry.sourceMode !== 'folder') {
-					this.cache.delete(spaceId);
-					changed = true;
-					membershipMayHaveChanged = true;
+					const normNewLower = normalizeFolderPath(normNew).toLowerCase();
+					const normPrevLower = normalizeFolderPath(normPrev).toLowerCase();
+					const newExcluded = normNewLower !== '' && isNormalizedPathExcluded(normNewLower, entry.excludePrefixes);
+					const prevExcluded = normPrevLower !== '' && isNormalizedPathExcluded(normPrevLower, entry.excludePrefixes);
+					const affectsSpace = (normNewLower !== '' && !newExcluded)
+						|| (normPrevLower !== '' && !prevExcluded)
+						|| (normNewLower === '' && normPrevLower === '');
+					if (affectsSpace) {
+						this.cache.delete(spaceId);
+						changed = true;
+						membershipMayHaveChanged = true;
+					} else if (entry.hasLookupFormula) {
+						changed = true;
+					}
 				} else if (
-					!entry.folderPrefix
-					|| (normNew !== '' && normNew.startsWith(entry.folderPrefix))
-					|| (normPrev !== '' && normPrev.startsWith(entry.folderPrefix))
+					matchesSpaceFolder(normNew, entry.folderPrefixes, entry.excludePrefixes)
+					|| matchesSpaceFolder(normPrev, entry.folderPrefixes, entry.excludePrefixes)
 				) {
 					this.cache.delete(spaceId);
 					changed = true;
@@ -896,9 +1027,13 @@ export class SpaceIndex {
 			{ key: 'file.favorite', kind: 'file', type: 'boolean', coverage: 1, sampleValues: ['true', 'false'] },
 		];
 
-		const folderClean = space.source.mode === 'folder'
-			? (space.source.value ?? '').trim().replace(/^\/+|\/+$/g, '')
-			: '';
+		const folderPrefixes = space.source.mode === 'folder'
+			? resolveSourceValues(space.source).map(clean => `${clean.toLowerCase()}/`)
+			: [];
+		const excludePrefixes = (space.source.excludeFolders ?? [])
+			.map(raw => (typeof raw === 'string' ? normalizeFolderPath(raw).toLowerCase() : ''))
+			.filter(Boolean)
+			.map(clean => `${clean}/`);
 		const hasLookupFormula = Object.values(space.formulas ?? {}).some(
 			expr => typeof expr === 'string' && LOOKUP_FN_RE.test(expr),
 		);
@@ -914,7 +1049,8 @@ export class SpaceIndex {
 			schemaByKeyFormulasSig,
 			timestamp: Date.now(),
 			sourceMode: space.source.mode,
-			folderPrefix: folderClean ? `${folderClean}/` : '',
+			folderPrefixes,
+			excludePrefixes,
 			hasLookupFormula,
 			hasExtraFilters: hasActiveFilterGroup(space.source.extraFilters),
 			hasAddonFields: addonFieldProviders.length > 0,
@@ -931,83 +1067,132 @@ export class SpaceIndex {
 		folder: TFolder,
 		out: TFile[],
 		folderCtor: typeof TFolder,
+		seen: Set<string>,
+		excludeFolders?: string[],
 	): void {
+		if (excludeFolders?.length && isPathExcluded(folder.path, excludeFolders)) return;
 		const children = folder.children;
 		if (!Array.isArray(children)) return;
 		for (let i = 0; i < children.length; i++) {
 			const child = children[i];
 			if (child instanceof TFile) {
-				if (child.extension.toLowerCase() === 'md') {
+				if (
+					child.extension.toLowerCase() === 'md'
+					&& !seen.has(child.path)
+					&& !isPathExcluded(child.path, excludeFolders)
+				) {
+					seen.add(child.path);
 					out.push(child);
 				}
 			} else if (child instanceof folderCtor) {
-				this.collectFolderMarkdownFiles(child, out, folderCtor);
+				this.collectFolderMarkdownFiles(child, out, folderCtor, seen, excludeFolders);
 			}
 		}
 	}
 
 	private matchSourceFiles(space: SpaceConfig): TFile[] {
-		const { mode, value, propertyKey, propertyValue } = space.source;
+		const { mode, value, propertyKey, excludeFolders } = space.source;
 
 		if (mode === 'folder') {
-			const clean = (value ?? '').trim().replace(/^\/+|\/+$/g, '');
-			if (!clean) return this.app.vault.getMarkdownFiles();
+			const folders = resolveSourceValues(space.source);
+			if (folders.length === 0) {
+				const all = this.app.vault.getMarkdownFiles();
+				return excludeFolders?.length
+					? all.filter(f => !isPathExcluded(f.path, excludeFolders))
+					: all;
+			}
 			let folderCtor: (typeof TFolder) | null;
 			try {
 				folderCtor = typeof TFolder === 'function' ? TFolder : null;
 			} catch {
 				folderCtor = null;
 			}
-			if (
-				folderCtor
-				&& typeof this.app.vault.getAbstractFileByPath === 'function'
-			) {
-				const rootFolder = this.app.vault.getAbstractFileByPath(clean);
-				if (rootFolder instanceof folderCtor) {
-					const out: TFile[] = [];
-					this.collectFolderMarkdownFiles(rootFolder, out, folderCtor);
-					return out;
+			const canLookupByPath = Boolean(
+				folderCtor && typeof this.app.vault.getAbstractFileByPath === 'function',
+			);
+			const seen = new Set<string>();
+			const out: TFile[] = [];
+			let allVaultMd: TFile[] | null = null;
+
+			for (let i = 0; i < folders.length; i++) {
+				const clean = folders[i];
+				if (canLookupByPath && folderCtor) {
+					const rootFolder = this.app.vault.getAbstractFileByPath(clean);
+					if (rootFolder instanceof folderCtor) {
+						this.collectFolderMarkdownFiles(rootFolder, out, folderCtor, seen, excludeFolders);
+						continue;
+					}
+					if (rootFolder instanceof TFile) {
+						if (
+							rootFolder.extension.toLowerCase() === 'md'
+							&& !seen.has(rootFolder.path)
+							&& !isPathExcluded(rootFolder.path, excludeFolders)
+						) {
+							seen.add(rootFolder.path);
+							out.push(rootFolder);
+						}
+						continue;
+					}
+					if (rootFolder === null) {
+						continue;
+					}
 				}
-				if (rootFolder instanceof TFile) {
-					return rootFolder.extension.toLowerCase() === 'md' ? [rootFolder] : [];
+				if (allVaultMd === null) {
+					allVaultMd = this.app.vault.getMarkdownFiles();
 				}
-				if (rootFolder === null) {
-					return [];
+				const cleanLow = clean.toLowerCase();
+				const prefixLow = `${cleanLow}/`;
+				for (let j = 0; j < allVaultMd.length; j++) {
+					const f = allVaultMd[j];
+					if (seen.has(f.path) || isPathExcluded(f.path, excludeFolders)) continue;
+					const normFile = normalizeFolderPath(f.path).toLowerCase();
+					const normParent = f.parent?.path ? normalizeFolderPath(f.parent.path).toLowerCase() : '';
+					if (normFile === cleanLow || normFile.startsWith(prefixLow) || normParent === cleanLow) {
+						seen.add(f.path);
+						out.push(f);
+					}
 				}
 			}
-			const prefix = `${clean}/`;
-			return this.app.vault.getMarkdownFiles().filter(
-				f => f.path.startsWith(prefix) || f.parent?.path === clean,
-			);
+			return out;
 		}
 
 		const allFiles = this.app.vault.getMarkdownFiles();
 
 		if (mode === 'tag') {
-			const rawTag = (value ?? '').trim().toLowerCase();
-			if (!rawTag) return [];
-			const normalized = rawTag.startsWith('#') ? rawTag : `#${rawTag}`;
+			const rawTags = resolveSourceValues(space.source);
+			if (rawTags.length === 0) return [];
+			const normalizedTags = rawTags.map(tg => (tg.startsWith('#') ? tg : `#${tg}`).toLowerCase());
 			return allFiles.filter(f => {
+				if (isPathExcluded(f.path, excludeFolders)) return false;
 				const cache = this.app.metadataCache.getFileCache(f);
 				if (!cache) return false;
 				const tags = getAllTags(cache) ?? [];
-				return tags.some(tg => tg.toLowerCase() === normalized || tg.toLowerCase().startsWith(normalized + '/'));
+				return tags.some(tg => {
+					const low = tg.toLowerCase();
+					return normalizedTags.some(nt => low === nt || low.startsWith(`${nt}/`));
+				});
 			});
 		}
 
 		// mode === 'property'
 		const pKey = (propertyKey ?? value?.split('=')[0] ?? '').trim();
-		const pVal = (propertyValue ?? value?.split('=').slice(1).join('=') ?? '').trim().toLowerCase();
 		if (!pKey) return [];
+		const targetVals = resolveSourceValues(space.source).map(v => v.toLowerCase());
 		return allFiles.filter(f => {
+			if (isPathExcluded(f.path, excludeFolders)) return false;
 			const fm = this.app.metadataCache.getFileCache(f)?.frontmatter;
 			if (!fm || !(pKey in fm)) return false;
-			if (!pVal) return fm[pKey] !== null && fm[pKey] !== undefined && fm[pKey] !== '';
+			if (targetVals.length === 0) {
+				const rawVal: unknown = fm[pKey];
+				if (rawVal === null || rawVal === undefined || rawVal === '') return false;
+				if (Array.isArray(rawVal)) return rawVal.length > 0;
+				return true;
+			}
 			const actual: unknown = fm[pKey];
 			if (Array.isArray(actual)) {
-				return actual.some(v => safeStr(v).trim().toLowerCase() === pVal);
+				return actual.some(v => targetVals.includes(safeStr(v).trim().toLowerCase()));
 			}
-			return safeStr(actual).trim().toLowerCase() === pVal;
+			return targetVals.includes(safeStr(actual).trim().toLowerCase());
 		});
 	}
 

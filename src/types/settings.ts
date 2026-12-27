@@ -98,6 +98,7 @@ export type NotesSourceMode = 'heading' | 'property' | 'body';
 export type ListPaginationMode = 'scroll' | 'pagination';
 export type PageWidthMode = 'full' | 'centered';
 export type ArchiveBannerMode = 'default' | 'profile_only' | 'hidden';
+export type VisualPreset = 'studio' | 'native';
 export type NotesLayoutMode = 'feed' | 'grid' | 'board';
 export type TagsViewMode = 'dense' | 'cards';
 export type HomeBlockType = 'ytd' | 'custom_shelf' | 'in_progress' | 'upcoming' | 'recent' | 'on_this_day' | 'last_30_days' | 'pinned_view' | 'pinned_widget' | 'widget';
@@ -215,7 +216,11 @@ export type SpaceSourceMode = 'folder' | 'tag' | 'property';
 
 export interface SpaceSourceConfig {
 	mode: SpaceSourceMode;
-	value: string;                 // e.g. "Work/Projects", "#journal", or "type=invoice"
+	value: string;                 // Legacy/primary value (e.g. "Work/Projects", "#journal")
+	/** Optional multi-value OR sources (multiple folders, multiple tags, or multiple property values). */
+	values?: string[];
+	/** Optional vault folder paths excluded from this Space (applies to folder, tag, and property modes). */
+	excludeFolders?: string[];
 	propertyKey?: string;          // Used when mode === 'property'
 	propertyValue?: string;        // Used when mode === 'property'
 	extraFilters?: FilterGroup;
@@ -539,6 +544,8 @@ export interface AddonUserConfig {
 	enabled: boolean;
 	/** When undefined, Curio uses the addon's default space matcher; when set, explicitly restricts to these space IDs. */
 	linkedSpaceIds?: string[];
+	/** When undefined, falls back to the addon manifest's `defaultPinToArchiveBar`; when boolean, overrides pinning in the Space Archive Bar. */
+	pinToArchiveBar?: boolean;
 }
 
 export interface CurioSettings {
@@ -551,6 +558,7 @@ export interface CurioSettings {
 	hideViewHeader: boolean;       // Hide Obsidian's native .view-header bar on Curio leaf
 	pageWidth?: PageWidthMode;     // 'full' (edge-to-edge) | 'centered' (editorial max-width, Calendar & Banner stay full-bleed)
 	archiveBannerMode?: ArchiveBannerMode; // 'default' (Profile+sub-tabs) | 'profile_only' | 'hidden'
+	visualPreset?: VisualPreset;   // 'studio' (Editorial Studio default) | 'native' (Obsidian Native minimal preset)
 	inspectorSortMode?: InspectorSortMode; // Side Inspector property ordering ('note' | 'type' | 'alpha')
 	inspectorViewMode?: InspectorViewMode; // Side Inspector mode ('studio' | 'yaml')
 	listNavigationMode?: ListPaginationMode; // 'scroll' (default) | 'pagination'

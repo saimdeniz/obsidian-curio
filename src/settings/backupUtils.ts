@@ -15,6 +15,7 @@ import {
 	DEFAULT_OVERVIEW_BUILTINS,
 	DEFAULT_PROFILE,
 	DEFAULT_SETTINGS,
+	type AddonUserConfig,
 	type AmbientConfig,
 	type AtmosphereIntensity,
 	type AtmosphereScope,
@@ -117,6 +118,22 @@ function sanitizeStringArray(val: unknown, maxLen?: number): string[] | undefine
 	if (!Array.isArray(val)) return undefined;
 	const out = val.filter((x): x is string => typeof x === 'string' && x.trim().length > 0);
 	return maxLen !== undefined ? out.slice(0, maxLen) : out;
+}
+
+function sanitizeSourceStringArray(val: unknown): string[] | undefined {
+	if (!Array.isArray(val)) return undefined;
+	const seen = new Set<string>();
+	const out: string[] = [];
+	for (const item of val) {
+		if (typeof item !== 'string') continue;
+		const trimmed = item.trim();
+		if (!trimmed) continue;
+		const key = trimmed.toLowerCase();
+		if (seen.has(key)) continue;
+		seen.add(key);
+		out.push(trimmed);
+	}
+	return out.length > 0 ? out : undefined;
 }
 
 function sanitizePosterStyle(
@@ -669,6 +686,29 @@ function sanitizeCoverStudio(val: unknown): CoverStudioConfig | undefined {
 	return out;
 }
 
+function sanitizeAddonConfig(val: unknown): Record<string, AddonUserConfig> | undefined {
+	if (!isPlainObject(val)) return undefined;
+	const out: Record<string, AddonUserConfig> = {};
+	let count = 0;
+	for (const [addonId, raw] of Object.entries(val)) {
+		if (FORBIDDEN_KEYS.has(addonId) || !addonId.trim() || !isPlainObject(raw)) continue;
+		const cfg: AddonUserConfig = {
+			enabled: typeof raw.enabled === 'boolean' ? raw.enabled : true,
+		};
+		if (Array.isArray(raw.linkedSpaceIds)) {
+			cfg.linkedSpaceIds = raw.linkedSpaceIds.filter(
+				(id): id is string => typeof id === 'string' && id.trim().length > 0,
+			);
+		}
+		if (typeof raw.pinToArchiveBar === 'boolean') {
+			cfg.pinToArchiveBar = raw.pinToArchiveBar;
+		}
+		out[addonId.trim()] = cfg;
+		count++;
+	}
+	return count > 0 ? out : undefined;
+}
+
 function sanitizePinnedLinkProperties(val: unknown): PinnedLinkConfig[] | undefined {
 	if (!Array.isArray(val)) return undefined;
 	return val
@@ -718,6 +758,9 @@ export function sanitizeImportedSettings(rawJson: string): CurioSettings {
 				)
 			: undefined;
 
+		const sourceValues = sanitizeSourceStringArray(sp.source.values);
+		const excludeFolders = sanitizeSourceStringArray(sp.source.excludeFolders);
+
 		validSpaces.push({
 			id: sp.id.trim(),
 			name: sp.name.trim() || 'Space',
@@ -725,6 +768,8 @@ export function sanitizeImportedSettings(rawJson: string): CurioSettings {
 			source: {
 				mode: sp.source.mode === 'tag' || sp.source.mode === 'property' ? sp.source.mode : 'folder',
 				value: typeof sp.source.value === 'string' ? sp.source.value : '',
+				...(sourceValues ? { values: sourceValues } : {}),
+				...(excludeFolders ? { excludeFolders } : {}),
 				propertyKey: typeof sp.source.propertyKey === 'string' ? sp.source.propertyKey : undefined,
 				propertyValue: typeof sp.source.propertyValue === 'string' ? sp.source.propertyValue : undefined,
 				extraFilters: sanitizeFilterGroup(sp.source.extraFilters),
@@ -872,6 +917,7 @@ export function sanitizeImportedSettings(rawJson: string): CurioSettings {
 			validSpaces.some(s => s.id === parsed.activeSpaceId)
 				? parsed.activeSpaceId
 				: (validSpaces[0]?.id ?? ''),
+		addonConfig: sanitizeAddonConfig(parsed.addonConfig),
 		activeView,
 		activeTimeScope:
 			parsed.activeTimeScope === 'library' || parsed.activeTimeScope === 'month'

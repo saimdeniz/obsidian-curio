@@ -68,6 +68,7 @@
 }
 
 .bc-pane-slot > .bc-page-band:first-child,
+.bc-pane-slot > .bc-sub-pill-bar:first-child,
 .bc-pane-slot > .bc-arch-page:first-child > .bc-page-band:first-child,
 .bc-pane-slot > .bc-arch-page:first-child > .bc-sub-pill-bar:first-child,
 .bc-pane-slot > .bc-addon-page:first-child > .bc-page-band:first-child,
@@ -87,7 +88,8 @@
 }
 
 .bc-arch-page > .bc-page-band,
-.bc-col-body > .bc-page-band {
+.bc-col-body > .bc-page-band,
+.bc-addon-page > .bc-page-band {
 	margin-bottom: 0;
 }
 
@@ -205,7 +207,7 @@
 	background: transparent;
 	color: var(--bc-ink-muted);
 	font-size: 12.5px;
-	font-weight: 500;
+	font-weight: 600;
 	display: inline-flex;
 	align-items: center;
 	gap: 7px;
@@ -222,11 +224,29 @@
 .curio-root.curio-root button.bc-sub-pill[data-active='true'] {
 	background: var(--bc-pill-c, var(--bc-accent));
 	color: var(--bc-accent-fg, #fff);
-	font-weight: 600;
 }
 
 .bc-sub-pill-bar.bc-col-pills-below {
 	margin-top: -18px;
+}
+
+.bc-sub-pill-bar.bc-addon-pinned-pills {
+	justify-content: space-between;
+	gap: 8px 12px;
+}
+
+.bc-addon-pinned-pills-l,
+.bc-addon-pinned-pills-actions {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px;
+	min-width: 0;
+}
+
+.bc-addon-pinned-pills-actions {
+	flex-shrink: 0;
+	margin-left: auto;
 }
 
 /* Unified Layer 4 Full-Bleed Action / Toolbar Strip (Library, History, Deals) */
@@ -247,8 +267,27 @@
 }
 
 .bc-addon-page > .bc-page-band + .bc-action-band,
-.bc-addon-page > .bc-page-band + .bc-stats-kpi-band {
-	margin-top: -14px;
+.bc-addon-page > .bc-page-band + .bc-stats-kpi-band,
+.bc-addon-page > .bc-page-band + .bc-sub-pill-bar,
+.bc-addon-page > .bc-page-band + * > .bc-action-band:first-child,
+.bc-addon-page > .bc-sub-pill-bar + .bc-action-band,
+.bc-addon-page > .bc-sub-pill-bar + * > .bc-action-band:first-child {
+	margin-top: 0;
+}
+
+.bc-page-band.has-pinned-pills-after {
+	margin-bottom: 0;
+}
+
+.bc-page-band.has-pinned-pills-after + .bc-sub-pill-bar.bc-addon-pinned-pills {
+	margin-top: 0;
+	margin-bottom: 16px;
+}
+
+.bc-page-band.has-pinned-pills-after + .bc-sub-pill-bar.bc-addon-pinned-pills + .bc-stats-kpi-band,
+.bc-page-band.has-pinned-pills-after + .bc-sub-pill-bar.bc-addon-pinned-pills + .bc-action-band,
+.bc-page-band.has-pinned-pills-after + .bc-sub-pill-bar.bc-addon-pinned-pills + * > .bc-action-band:first-child {
+	margin-top: -16px;
 }
 
 .bc-diary-container > .bc-diary-subbar.bc-action-band {

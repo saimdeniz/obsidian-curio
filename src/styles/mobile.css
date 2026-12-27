@@ -1340,6 +1340,11 @@ body.is-mobile .curio-studio[data-ui-mode="mobile"] .bc-mob-drawer-foot {
 	display: none;
 }
 
+.curio-studio[data-ui-mode="mobile"] .bc-addon-pinned-pills-l,
+.curio-studio[data-ui-mode="mobile"] .bc-addon-pinned-pills-actions {
+	flex-wrap: nowrap;
+}
+
 .curio-root.curio-studio[data-ui-mode="mobile"] button.bc-sub-pill {
 	flex-shrink: 0;
 	white-space: nowrap;

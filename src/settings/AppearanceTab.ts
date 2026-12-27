@@ -78,6 +78,7 @@ export function renderAppearanceTab(params: AppearanceTabParams): void {
 			: t('set_theme_dark');
 
 	const resolveActiveThemeName = (): string => {
+		if (settings.visualPreset === 'native') return t('set_preset_native');
 		const season = ambient.season ?? 'default';
 		if (season === 'default') return t('set_season_default');
 		if (season === 'auto') {
@@ -102,7 +103,7 @@ export function renderAppearanceTab(params: AppearanceTabParams): void {
 
 	// Underline Sub-Tab Bar matching SpacesTab 1:1 (.bc-space-utabs / .bc-space-utab)
 	const totalThemeCount =
-		2
+		3
 		+ listAtmosphereThemes('season').length
 		+ listAtmosphereThemes('atmosphere').length
 		+ (ambient.customThemes?.length ?? 0);

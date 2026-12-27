@@ -224,6 +224,74 @@
 	background-color: color-mix(in srgb, var(--bc-ink) 8%, transparent);
 }
 
+/* Group Popover: Split list toggle, Then by Sub-group & Collapse/Expand All */
+.bc-group-pop-divider {
+	margin-top: 6px;
+	padding-top: 8px;
+	border-top: 1px solid var(--bc-border);
+}
+
+.bc-group-pop-toggle-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	padding: 2px;
+}
+
+.bc-group-pop-toggle-meta {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+	flex: 1 1 0;
+}
+
+.bc-group-pop-toggle-lbl {
+	font-size: 12px;
+	font-weight: 500;
+	color: var(--bc-ink);
+	line-height: 1.25;
+}
+
+.bc-group-pop-toggle-desc {
+	font-size: 11px;
+	color: var(--bc-ink-faint);
+	line-height: 1.35;
+}
+
+.bc-group-pop-sub-sec {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.bc-group-pop-actions {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.curio-root.curio-root button.bc-group-pop-act-btn {
+	flex: 1 1 0;
+	justify-content: center;
+	height: 28px;
+	min-height: 28px;
+	padding: 0 8px;
+	gap: 5px;
+	font-size: 11.5px;
+	color: var(--bc-ink-muted);
+	border: 1px solid var(--bc-border);
+	border-radius: var(--bc-radius, 7px);
+	background: transparent;
+}
+
+.curio-root.curio-root button.bc-group-pop-act-btn:hover {
+	color: var(--bc-ink);
+	background-color: var(--bc-surface-subtle);
+	border-color: var(--bc-border-strong);
+}
+
 @container curio (max-width: 780px) {
 	.bc-bases-toolbar {
 		gap: 8px;
@@ -299,6 +367,135 @@
 	display: flex;
 	align-items: center;
 	gap: 8px;
+}
+
+/* 2-Level Collapsible Sub-Group Header (Cards, Shelf, Paginated & Table) */
+.bc-virt-subgroup-hdr-wrap {
+	padding: 4px 0 8px;
+	box-sizing: border-box;
+}
+
+.bc-subgroup-list {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+
+.bc-subgroup-section {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.curio-root.curio-root button.bc-subgroup-hdr {
+	width: calc(100% - 18px);
+	margin-left: 18px;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 6px 2px 6px 10px;
+	min-height: 28px;
+	background: transparent;
+	border: none;
+	border-left: 2px solid color-mix(in srgb, var(--bc-accent) 42%, var(--bc-border));
+	border-bottom: 1px solid color-mix(in srgb, var(--bc-border) 55%, transparent);
+	border-radius: 0;
+	cursor: pointer;
+	box-shadow: none;
+	text-align: left;
+	transition: border-left-color 0.14s ease, color 0.14s ease;
+}
+
+.curio-root.curio-root button.bc-subgroup-hdr:hover {
+	background: transparent;
+	border-left-color: var(--bc-accent);
+}
+
+.curio-root.curio-root button.bc-subgroup-hdr:hover .bc-subgroup-chev {
+	color: var(--bc-accent);
+}
+
+.bc-subgroup-title-wrap {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	min-width: 0;
+	flex: 1 1 0;
+}
+
+.bc-subgroup-chev {
+	color: var(--bc-ink-faint);
+	flex-shrink: 0;
+	transition: color 0.14s ease;
+}
+
+.bc-subgroup-prop {
+	font-size: 10px;
+	color: var(--bc-ink-faint);
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	flex-shrink: 0;
+}
+
+.bc-subgroup-val {
+	font-size: 12.5px;
+	font-weight: 500;
+	color: var(--bc-ink-muted);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	min-width: 0;
+}
+
+.curio-root.curio-root button.bc-subgroup-hdr:hover .bc-subgroup-val {
+	color: var(--bc-ink);
+}
+
+.bc-subgroup-cnt {
+	font-size: 11px;
+	color: var(--bc-ink-faint);
+	flex-shrink: 0;
+}
+
+.bc-bt-group-row.bc-subgroup-hdr.is-table-subgroup {
+	height: 30px;
+	min-height: 30px;
+	width: 100%;
+	margin-left: 0;
+	padding: 0;
+	border-top: none;
+	border-left: none;
+	border-radius: 0;
+	border-bottom: 1px solid color-mix(in srgb, var(--bc-border) 60%, transparent);
+	background: transparent;
+}
+
+.bc-bt-group-row.bc-subgroup-hdr.is-table-subgroup:hover {
+	background: color-mix(in srgb, var(--bc-surface-subtle) 45%, transparent);
+}
+
+.curio-root.curio-root button.bc-bt-subgroup-toggle {
+	padding-left: 16px;
+	border-left: 2px solid color-mix(in srgb, var(--bc-accent) 48%, var(--bc-border-strong));
+	margin-left: 10px;
+}
+
+.bc-bt-group-row.bc-subgroup-hdr.is-table-subgroup:hover .bc-bt-subgroup-toggle {
+	border-left-color: var(--bc-accent);
+}
+
+@container curio (max-width: 600px) {
+	.curio-root.curio-root button.bc-subgroup-hdr {
+		width: calc(100% - 8px);
+		margin-left: 8px;
+		padding: 5px 8px 5px 9px;
+	}
+
+	.curio-root.curio-root button.bc-bt-subgroup-toggle {
+		padding-left: 12px;
+		margin-left: 6px;
+	}
 }
 
 /* Bases Cards Grid (driven live via --bc-card-min & --bc-card-aspect for 60fps slider preview) */

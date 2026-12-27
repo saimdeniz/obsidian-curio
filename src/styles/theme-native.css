@@ -1,0 +1,176 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   Curio — Obsidian Native (Minimal) Visual Preset
+   Maps Curio tokens directly to Obsidian's live theme CSS variables so Curio
+   blends seamlessly with Default, Minimal, Things, and any community theme.
+   Scoped strictly to `.curio-root.curio-studio[data-visual-preset='native']`.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.curio-root.curio-studio[data-visual-preset='native'] {
+	--bc-bg: var(--background-primary);
+	--bc-surface: var(--background-secondary);
+	--bc-surface-elevated: var(--background-primary-alt, var(--background-secondary));
+	--bc-panel-solid: var(--background-primary-alt, var(--background-secondary));
+	--bc-surface-subtle: var(--background-secondary-alt, var(--background-secondary));
+	--bc-surface-hover: var(--background-modifier-hover);
+	--bc-border: var(--background-modifier-border);
+	--bc-border-strong: var(--background-modifier-border-hover, var(--background-modifier-border));
+	--bc-ink: var(--text-normal);
+	--bc-ink-muted: var(--text-muted);
+	--bc-ink-faint: var(--text-faint);
+	--bc-accent: var(--interactive-accent);
+	--bc-accent-soft: color-mix(in srgb, var(--interactive-accent) 14%, transparent);
+	--bc-accent-fg: var(--text-on-accent, #fff);
+	--bc-s1: var(--interactive-accent);
+	--bc-heat-0: var(--background-secondary-alt, var(--background-secondary));
+	--bc-heat-1: color-mix(in srgb, var(--interactive-accent) 24%, var(--background-primary));
+	--bc-heat-2: color-mix(in srgb, var(--interactive-accent) 48%, var(--background-primary));
+	--bc-heat-3: color-mix(in srgb, var(--interactive-accent) 72%, var(--background-primary));
+	--bc-heat-4: var(--interactive-accent);
+	--bc-radius: var(--radius-s, 6px);
+	--bc-radius-sm: var(--radius-s, 4px);
+	--bc-radius-md: var(--radius-m, 8px);
+	--bc-radius-lg: var(--radius-l, 12px);
+	--bc-font-display: var(--font-interface, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif);
+	background: var(--background-primary);
+	background-image: none;
+}
+
+/* Suppress decorative ambient canvas & seasonal topbar ornaments cleanly */
+.curio-root.curio-studio[data-visual-preset='native'] .bc-ambient-canvas,
+.curio-root.curio-studio[data-visual-preset='native'] .bc-topbar-festive-sky,
+.curio-root.curio-studio[data-visual-preset='native'] .bc-topbar-season-trim,
+.curio-root.curio-studio[data-visual-preset='native'] .bc-avatar-charm {
+	display: none;
+}
+
+/* Flat Native Obsidian Topbar */
+.curio-root.curio-studio[data-visual-preset='native'] .bc-topbar {
+	background: var(--background-secondary);
+	background-image: none;
+	border-bottom: 1px solid var(--background-modifier-border);
+	box-shadow: none;
+	height: 42px;
+	min-height: 42px;
+}
+
+.curio-root.curio-studio[data-visual-preset='native'] .bc-nav button.bc-nav-tab {
+	height: 42px;
+	min-height: 42px;
+}
+
+/* Clean Archive Bar directly under Topbar */
+.curio-root.curio-studio[data-visual-preset='native'] .bc-archive-bar {
+	background: var(--background-primary);
+	background-image: none;
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+/* Clean Minimal Flat Page Hero Band */
+.curio-root.curio-studio[data-visual-preset='native'] .bc-page-band {
+	background: transparent;
+	background-image: none;
+	border-bottom: 1px solid var(--background-modifier-border);
+	padding-top: 12px;
+	padding-bottom: 12px;
+}
+
+.curio-root.curio-studio[data-visual-preset='native'] .bc-page-band-bar {
+	width: 2px;
+	opacity: 0.6;
+}
+
+/* Flat Sub-Pill Bar, Action Band & Unified Stats Header */
+.curio-root.curio-studio[data-visual-preset='native'] .bc-sub-pill-bar,
+.curio-root.curio-studio[data-visual-preset='native'] .bc-action-band {
+	background: var(--background-secondary);
+	background-image: none;
+	border-bottom: 1px solid var(--background-modifier-border);
+	box-shadow: none;
+}
+
+.curio-root.curio-studio[data-visual-preset='native'] .bc-stats-unified-header {
+	background: transparent;
+	background-image: none;
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+/* Softened Native KPI Tiles (crisp contrast in both Dark & Light Obsidian themes) */
+.curio-root.curio-studio[data-visual-preset='native'] button.bc-wt-tile {
+	border: 1px solid var(--background-modifier-border);
+	border-left: 3px solid var(--bc-tile-c, var(--interactive-accent));
+	border-radius: var(--radius-m, 8px);
+	background: var(--background-secondary);
+	background-image: none;
+	color: var(--text-normal);
+	box-shadow: none;
+}
+
+.curio-root.curio-studio[data-visual-preset='native'] button.bc-wt-tile:hover {
+	transform: none;
+	filter: none;
+	background: var(--background-modifier-hover);
+	border-color: var(--background-modifier-border-hover, var(--background-modifier-border));
+	border-left-color: var(--bc-tile-c, var(--interactive-accent));
+}
+
+.curio-root.curio-studio[data-visual-preset='native'] button.bc-wt-tile[data-active='true'] {
+	border-color: var(--interactive-accent);
+	border-left-color: var(--bc-tile-c, var(--interactive-accent));
+	box-shadow: 0 0 0 1px color-mix(in srgb, var(--interactive-accent) 32%, transparent);
+}
+
+.curio-root.curio-studio[data-visual-preset='native'] .bc-wt-tile-top {
+	color: var(--text-muted);
+}
+
+.curio-root.curio-studio[data-visual-preset='native'] .bc-wt-tile-big {
+	color: var(--text-normal);
+}
+
+.curio-root.curio-studio[data-visual-preset='native'] .bc-wt-tile-unit {
+	color: var(--text-faint);
+}
+
+/* Native Flat Home Hero & Dashboard Surfaces */
+.curio-root.curio-studio[data-visual-preset='native'] .bc-home-hero-bleed {
+	min-height: 0;
+	background: var(--background-primary);
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.curio-root.curio-studio[data-visual-preset='native'] .bc-home-hero-bg {
+	background: var(--background-primary);
+	background-image: none;
+}
+
+.curio-root.curio-studio[data-visual-preset='native'] .bc-hero-glass-ribbon {
+	background: var(--background-secondary);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m, 8px);
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
+	box-shadow: none;
+}
+
+.curio-root.curio-studio[data-visual-preset='native'] .bc-hero-glass-cell,
+.curio-root.curio-studio[data-visual-preset='native'] button.bc-hero-glass-cell {
+	border-right-color: var(--background-modifier-border);
+}
+
+.curio-root.curio-studio[data-visual-preset='native'] .bc-hero-glass-cell:hover,
+.curio-root.curio-studio[data-visual-preset='native'] button.bc-hero-glass-cell:hover {
+	background: var(--background-modifier-hover);
+}
+
+.curio-root.curio-studio[data-visual-preset='native'] .bc-cell,
+.curio-root.curio-studio[data-visual-preset='native'] .bc-index-cell {
+	background: var(--background-secondary);
+	border-color: var(--background-modifier-border);
+	box-shadow: none;
+}
+
+.curio-root.curio-studio[data-visual-preset='native'] .bc-cell:hover,
+.curio-root.curio-studio[data-visual-preset='native'] .bc-index-cell.is-clickable:hover {
+	background: var(--background-primary-alt, var(--background-secondary));
+	border-color: var(--background-modifier-border-hover, var(--background-modifier-border));
+}

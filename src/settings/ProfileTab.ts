@@ -333,8 +333,9 @@ export function renderProfileTab(params: ProfileTabParams): void {
 		if (suggestImages) {
 			attachEditorialSuggester({
 				input: inp,
-				cacheCandidates: true,
-				getCandidates: () => getVaultImages(app),
+				maxItems: 24,
+				cacheCandidates: false,
+				getCandidates: () => getVaultImages(app, profile.mediaFolder),
 				onSelect: (v) => { inp.value = v; onLive(v); void onCommit(v); },
 			});
 		}

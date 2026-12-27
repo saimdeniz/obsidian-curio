@@ -1,5 +1,5 @@
 import type { CurioSettings, SpaceConfig, StudioViewMode } from '../../types';
-import { DEFAULT_PROFILE } from '../../types';
+import { DEFAULT_HEADER_TABS, DEFAULT_PROFILE } from '../../types';
 import type { ResolvedUiMode } from '../../core/UiMode';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { curioExtensions, type CurioSpaceViewExtension } from '../../core/ExtensionRegistry';
@@ -69,8 +69,10 @@ export class PersistentArchiveBanner {
 	private avatarWrapEl: HTMLElement | null = null;
 	private avatarEl: HTMLElement | null = null;
 	private nameEl: HTMLElement | null = null;
+	private barEl: HTMLElement | null = null;
 	private barInnerEl: HTMLElement | null = null;
 	private addonActionsHostEl: HTMLElement | null = null;
+	private hasVisibleSubnav = true;
 	private tabBtns = new Map<string, HTMLButtonElement>();
 	private structuralKey = '';
 	private subnavKey = '';
@@ -85,7 +87,7 @@ export class PersistentArchiveBanner {
 		this.hostEl = parent.createDiv('bc-shared-archive-shell bc-hidden');
 	}
 
-	/** Returns the right-hand actions slot inside `.bc-archive-bar-inner` when an Addon Shell is active. */
+	/** Returns the right-hand actions slot inside `.bc-archive-bar-inner` (Addon Shell mode). */
 	getAddonActionsHost(): HTMLElement | null {
 		return this.addonActionsHostEl;
 	}
@@ -108,22 +110,28 @@ export class PersistentArchiveBanner {
 
 		const wasHidden = this.hostEl.classList.contains('bc-hidden');
 		this.hostEl.classList.remove('bc-hidden');
+		const isNative = settings.visualPreset === 'native';
 		const profile = { ...DEFAULT_PROFILE, ...(settings.profile ?? {}) };
 		const bannerMode = settings.archiveBannerMode ?? 'default';
 		const showBanner =
 			profile.showBanner !== false &&
 			bannerMode !== 'hidden' &&
 			(bannerMode === 'default' || activeView === 'profile');
+		const rawHeaderTabs = settings.headerTabs?.length ? settings.headerTabs : DEFAULT_HEADER_TABS;
+		const topBarTabs = new Set<StudioViewMode>(
+			rawHeaderTabs.map(id => (id === 'profile_stats' ? 'dashboard' : id)),
+		);
+		const headerTabsKey = [...topBarTabs].join(',');
 		const records = spaceIndex.getBaseRecords(space);
 		const recordCount = records.length;
 
 		const isAddonMode = activeView === 'addon';
-		this.hostEl.dataset.addonMode = String(isAddonMode);
 		if (params.uiMode) {
 			this.hostEl.dataset.uiMode = params.uiMode;
 		} else {
 			delete this.hostEl.dataset.uiMode;
 		}
+		const pinnedAddons = curioExtensions.getPinnedArchiveAddonsFor(space, records);
 		let activeAddonId = '';
 		let activeAddonName = '';
 		let addonGroupViews: CurioSpaceViewExtension[] = [];
@@ -138,6 +146,13 @@ export class PersistentArchiveBanner {
 				addonGroupViews = matchedGroup.views;
 			}
 		}
+
+		const isPinnedActiveAddon =
+			isAddonMode &&
+			Boolean(activeAddonId) &&
+			pinnedAddons.some(g => g.addonId === activeAddonId);
+		const useAddonShell = isAddonMode && !isPinnedActiveAddon;
+		this.hostEl.dataset.addonMode = String(useAddonShell);
 
 		const effectiveSeason = resolveEffectiveSeason(settings.ambient?.season);
 		const seasonDecor = resolveSeasonDecor(settings.ambient);
@@ -159,10 +174,13 @@ export class PersistentArchiveBanner {
 			JSON.stringify(profile.bannerSticker ?? null),
 		].join('|');
 
+		const pinnedKey = pinnedAddons
+			.map(g => `${g.addonId}:${g.addonName}:${g.icon}:${g.views[0]?.id ?? ''}`)
+			.join(';');
 		const customOrderKey = (settings.profileTabOrder ?? []).join(',');
-		const nextSubnavKey = isAddonMode
+		const nextSubnavKey = useAddonShell
 			? `addon|${activeAddonId}|${allAddonGroups.map(g => `${g.addonId}:${g.addonName}`).join(';')}|${addonGroupViews.map(v => `${v.id}:${v.label}:${v.icon}`).join(',')}`
-			: `archive|${settings.locale}|${customOrderKey}|${space.features.diaryEnabled ? '1' : '0'}|${space.features.notesEnabled ? '1' : '0'}|${space.features.tagsEnabled !== false ? '1' : '0'}|${space.features.ratingsEnabled !== false ? '1' : '0'}|${space.features.awardsEnabled !== false ? '1' : '0'}|${space.features.listsEnabled !== false ? '1' : '0'}|${space.features.activityEnabled !== false ? '1' : '0'}`;
+			: `archive|${settings.locale}|${showBanner ? '1' : '0'}|${isNative ? 'native' : 'studio'}|${headerTabsKey}|${customOrderKey}|${space.features.diaryEnabled ? '1' : '0'}|${space.features.notesEnabled ? '1' : '0'}|${space.features.tagsEnabled !== false ? '1' : '0'}|${space.features.ratingsEnabled !== false ? '1' : '0'}|${space.features.awardsEnabled !== false ? '1' : '0'}|${space.features.listsEnabled !== false ? '1' : '0'}|${space.features.activityEnabled !== false ? '1' : '0'}|${pinnedKey}`;
 
 		const isExpanded = activeView === 'profile';
 
@@ -174,7 +192,11 @@ export class PersistentArchiveBanner {
 
 		if (this.subnavKey !== nextSubnavKey) {
 			this.subnavKey = nextSubnavKey;
-			this.buildSubNav(settings, space, isAddonMode, activeAddonId, activeAddonName, addonGroupViews, allAddonGroups);
+			this.buildSubNav(settings, space, showBanner, topBarTabs, useAddonShell, activeAddonId, activeAddonName, addonGroupViews, allAddonGroups, pinnedAddons);
+		}
+
+		if (!showBanner && !this.hasVisibleSubnav) {
+			this.hostEl.classList.add('bc-hidden');
 		}
 
 		// Smoothly animate height & avatar size on the SAME DOM nodes when both tabs are at scrollTop=0;
@@ -226,8 +248,10 @@ export class PersistentArchiveBanner {
 		}
 
 		const collectionSubViews = new Set<StudioViewMode>(['ratings', 'lists', 'notes', 'tags']);
-		const activeKey = isAddonMode
+		const activeKey = useAddonShell
 			? (activeAddonViewId ?? addonGroupViews[0]?.id ?? '')
+			: isAddonMode && activeAddonId
+			? `addon:${activeAddonId}`
 			: collectionSubViews.has(activeView)
 			? 'collection'
 			: activeView === 'profile_stats'
@@ -254,6 +278,7 @@ export class PersistentArchiveBanner {
 		this.avatarWrapEl = null;
 		this.avatarEl = null;
 		this.nameEl = null;
+		this.barEl = null;
 		this.barInnerEl = null;
 		this.addonActionsHostEl = null;
 		this.tabBtns.clear();
@@ -340,17 +365,21 @@ export class PersistentArchiveBanner {
 
 		// Pixel-locked Archive / Addon Sub-Nav Bar (Full width aligned with Topbar & Library!)
 		const bar = this.hostEl.createDiv('bc-archive-bar');
+		this.barEl = bar;
 		this.barInnerEl = bar.createDiv('bc-archive-bar-inner');
 	}
 
 	private buildSubNav(
 		settings: CurioSettings,
 		space: SpaceConfig,
-		isAddonMode: boolean,
+		showBanner: boolean,
+		topBarTabs: ReadonlySet<StudioViewMode>,
+		useAddonShell: boolean,
 		activeAddonId: string,
 		addonName: string,
 		addonViews: CurioSpaceViewExtension[],
 		allAddonGroups: { addonId: string; addonName: string; views: CurioSpaceViewExtension[] }[],
+		pinnedAddons: { addonId: string; addonName: string; icon: string; views: CurioSpaceViewExtension[] }[],
 	): void {
 		if (!this.barInnerEl) return;
 		this.barInnerEl.empty();
@@ -359,7 +388,9 @@ export class PersistentArchiveBanner {
 
 		const tabsWrap = this.barInnerEl.createDiv('bc-archive-tabs');
 
-		if (isAddonMode) {
+		if (useAddonShell) {
+			this.hasVisibleSubnav = true;
+			this.barEl?.classList.remove('bc-hidden');
 			if (addonName) {
 				if (allAddonGroups.length > 1) {
 					const swBtn = tabsWrap.createEl('button', {
@@ -441,10 +472,14 @@ export class PersistentArchiveBanner {
 			if (!orderedIds.includes(id)) orderedIds.push(id);
 		}
 
+		const dedupeTopBar = !showBanner;
+		let renderedTabCount = 0;
 		let draggedTabId: string | null = null;
 		for (const id of orderedIds) {
 			const tab = tabDefs.get(id);
 			if (!tab || !tab.visible) continue;
+			if (dedupeTopBar && topBarTabs.has(id)) continue;
+			renderedTabCount++;
 			const btn = tabsWrap.createEl('button', {
 				type: 'button',
 				cls: 'bc-archive-tab',
@@ -471,5 +506,27 @@ export class PersistentArchiveBanner {
 			});
 			this.tabBtns.set(tab.id, btn);
 		}
+
+		if (pinnedAddons.length > 0) {
+			if (renderedTabCount > 0) {
+				tabsWrap.createSpan({ cls: 'bc-archive-addon-sep', attr: { 'aria-hidden': 'true' } });
+			}
+			for (const grp of pinnedAddons) {
+				const firstView = grp.views[0];
+				if (!firstView) continue;
+				const btn = tabsWrap.createEl('button', {
+					type: 'button',
+					cls: 'bc-archive-tab is-pinned-addon',
+					attr: { 'aria-label': grp.addonName },
+				});
+				createIcon(btn, grp.icon, 13);
+				btn.createSpan({ text: grp.addonName, cls: 'bc-archive-tab-lbl' });
+				btn.onclick = () => this.onOpenAddon(firstView.id);
+				this.tabBtns.set(`addon:${grp.addonId}`, btn);
+			}
+		}
+
+		this.hasVisibleSubnav = renderedTabCount > 0 || pinnedAddons.length > 0;
+		this.barEl?.classList.toggle('bc-hidden', !this.hasVisibleSubnav);
 	}
 }

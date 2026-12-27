@@ -14,6 +14,7 @@ export interface NavSubState {
 	dashboardTabId?: string;
 	statsOverviewMode?: boolean;
 	addonViewId?: string | null;
+	addonViewParams?: Record<string, string>;
 }
 
 export interface NavSnapshot {

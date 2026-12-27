@@ -266,6 +266,31 @@ export function renderAddonsTab(params: AddonsTabParams): (() => void) | null {
 				rerender();
 			};
 		}
+
+		const rawCfg = settings.addonConfig?.[activeAddon.id];
+		const isPinned =
+			typeof rawCfg?.pinToArchiveBar === 'boolean'
+				? rawCfg.pinToArchiveBar
+				: Boolean(activeAddon.defaultPinToArchiveBar);
+		const pinRow = createTraktRow({
+			parent: linkGroup,
+			icon: 'pin',
+			activeIcon: isPinned,
+			title: t('set_addon_pin_archive'),
+			desc: t('set_addon_pin_archive_desc'),
+		});
+		createEditorialToggle({
+			parent: pinRow.ctrl,
+			checked: isPinned,
+			ariaLabel: `${activeAddon.name} · ${t('set_addon_pin_archive')}`,
+			onChange: async (on) => {
+				const cfg = ensureAddonCfg(activeAddon.id);
+				cfg.pinToArchiveBar = on;
+				await onSave(true);
+				curioExtensions.emitChange();
+				rerender();
+			},
+		});
 	};
 
 	// Fallback host sits above bodyHost only when the addon does not claim mountLinkedSpaces

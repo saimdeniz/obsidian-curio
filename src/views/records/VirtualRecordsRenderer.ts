@@ -13,11 +13,18 @@ import {
 } from '../../ui/primitives';
 import { createRecordCardElement, type RecordsSelectionContext } from './RecordsRenderer';
 import { createShelfRowContext, packRecordsForShelfMode, renderShelfRowElement } from './ShelfRenderer';
+import {
+	buildSubGroupsForBucket,
+	makePrimaryGroupKey,
+	makeSubGroupKey,
+	type SubGroupedRecordsBucket,
+} from './LibraryGrouping';
 
 export interface VirtualRecordsGroup {
 	key: string;
 	records: VaultRecord[];
 	totalInGroup?: number;
+	subGroups?: SubGroupedRecordsBucket[];
 }
 
 export interface VirtualRecordsRenderParams {
@@ -46,6 +53,10 @@ export interface VirtualRecordsRenderParams {
 export interface VirtualRecordsController {
 	/** Recomputes columns/rows after live Card Size or Aspect Ratio slider changes. */
 	relayout: () => void;
+	/** Collapses all primary groups and updates virtual rows in-place. */
+	collapseAll: () => void;
+	/** Expands all primary groups (and nested sub-groups) and updates virtual rows in-place. */
+	expandAll: () => void;
 	disconnect: () => void;
 }
 
@@ -159,9 +170,63 @@ export function renderVirtualRecordsView(params: VirtualRecordsRenderParams): Vi
 			return Math.round(colW * Math.max(0.4, view.aspectRatio || 1.35)) + 84;
 		})();
 
+		const subProp = effectiveGroupBy?.subProperty?.trim();
+		const hasSubGrouping = isGrouped && Boolean(subProp && subProp !== effectiveGroupBy?.property);
+
+		const pushRecordRows = (recs: VaultRecord[], keyPrefix: string) => {
+			if (isShelf && shelfCtx) {
+				const shelfRows = packRecordsForShelfMode(shelfCtx, recs, shelfAvailW);
+				const estH = shelfCtx.mode === 'gameshelf_box' ? shelfBoxRowEst : 256;
+				for (let rIdx = 0; rIdx < shelfRows.length; rIdx++) {
+					const rowItems = shelfRows[rIdx];
+					rows.push({
+						key: `sh:${keyPrefix}::${rIdx}:${rowItems.length}`,
+						estimatedHeight: estH,
+						heightGroup: shelfCtx.mode === 'gameshelf_box' ? 'shelf-box' : 'shelf',
+						render: () => {
+							const el = renderShelfRowElement(shelfCtx, rowItems);
+							el.classList.add('bc-virt-shelf-row');
+							return el;
+						},
+					});
+				}
+				return;
+			}
+
+			for (let start = 0, rIdx = 0; start < recs.length; start += cols, rIdx++) {
+				const slice = recs.slice(start, start + cols);
+				rows.push({
+					key: `row:${keyPrefix}::${cols}:${rIdx}`,
+					estimatedHeight: cardRowEst,
+					heightGroup: 'card',
+					render: () => {
+						const rowEl = createDiv('bc-virt-card-row');
+						for (let i = 0; i < slice.length; i++) {
+							rowEl.appendChild(
+								renderCustomCard
+									? renderCustomCard(slice[i], items)
+									: createRecordCardElement({
+										rec: slice[i],
+										space,
+										view,
+										allSorted: items,
+										spaceIndex,
+										visibleKeys,
+										imgProp,
+										onOpenInspector,
+										selection,
+									}),
+							);
+						}
+						return rowEl;
+					},
+				});
+			}
+		};
+
 		for (let gIdx = 0; gIdx < groups.length; gIdx++) {
 			const grp = groups[gIdx];
-			const groupKey = `${view.id}|${effectiveGroupBy?.property ?? ''}|${grp.key}`;
+			const groupKey = makePrimaryGroupKey(view.id, effectiveGroupBy?.property ?? '', grp.key);
 			const isCollapsed = isGrouped && collapsedGroups.has(groupKey);
 
 			if (isGrouped && effectiveGroupBy?.property) {
@@ -171,7 +236,7 @@ export function renderVirtualRecordsView(params: VirtualRecordsRenderParams): Vi
 					: String(grp.records.length);
 
 				rows.push({
-					key: `hdr:${gIdx}:${grp.key}:${isCollapsed ? 'c' : 'o'}`,
+					key: `hdr:${grp.key}:${isCollapsed ? 'c' : 'o'}`,
 					estimatedHeight: gIdx === 0 ? 44 : 58,
 					heightGroup: gIdx === 0 ? undefined : 'hdr',
 					render: () => {
@@ -187,15 +252,7 @@ export function renderVirtualRecordsView(params: VirtualRecordsRenderParams): Vi
 							const nextCollapsed = !collapsedGroups.has(groupKey);
 							if (nextCollapsed) collapsedGroups.add(groupKey);
 							else collapsedGroups.delete(groupKey);
-							const nextW = measureHostWidth(parent);
-							lastWidth = nextW;
-							const rebuilt = buildVirtualRows(nextW);
-							lastCols = rebuilt.cols;
-							lastGap = rebuilt.gap;
-							if (!isShelf && virt) {
-								virt.stage.style.setProperty('--bc-virt-cols', String(lastCols));
-							}
-							virt?.setRows(rebuilt.rows, true);
+							relayout();
 							onGroupToggle?.(groupKey, nextCollapsed);
 							onGroupCollapsedChanged?.();
 						};
@@ -206,55 +263,46 @@ export function renderVirtualRecordsView(params: VirtualRecordsRenderParams): Vi
 
 			if (isCollapsed) continue;
 
-			if (isShelf && shelfCtx) {
-				const shelfRows = packRecordsForShelfMode(shelfCtx, grp.records, shelfAvailW);
-				const estH = shelfCtx.mode === 'gameshelf_box' ? shelfBoxRowEst : 256;
-				for (let rIdx = 0; rIdx < shelfRows.length; rIdx++) {
-					const rowItems = shelfRows[rIdx];
-					const firstPath = rowItems[0]?.filePath ?? String(rIdx);
+			if (hasSubGrouping && effectiveGroupBy && subProp) {
+				const subGroups = grp.subGroups ?? buildSubGroupsForBucket(grp.records, grp.key, effectiveGroupBy, space) ?? [];
+				for (let sIdx = 0; sIdx < subGroups.length; sIdx++) {
+					const sub = subGroups[sIdx];
+					const subCollapseKey = makeSubGroupKey(view.id, effectiveGroupBy.property, grp.key, subProp, sub.subKey);
+					const isSubCollapsed = collapsedGroups.has(subCollapseKey);
+					const subCountLabel = allowGroupCountFraction && sub.totalInSubGroup && sub.totalInSubGroup > sub.records.length
+						? `${sub.records.length} / ${sub.totalInSubGroup}`
+						: String(sub.records.length);
+
 					rows.push({
-						key: `sh:${gIdx}:${rIdx}:${rowItems.length}:${firstPath}`,
-						estimatedHeight: estH,
-						heightGroup: shelfCtx.mode === 'gameshelf_box' ? 'shelf-box' : 'shelf',
+						key: `subhdr:${grp.key}::${sub.subKey}:${isSubCollapsed ? 'c' : 'o'}`,
+						estimatedHeight: 38,
+						heightGroup: 'subhdr',
 						render: () => {
-							const el = renderShelfRowElement(shelfCtx, rowItems);
-							el.classList.add('bc-virt-shelf-row');
-							return el;
+							const wrap = createDiv('bc-virt-subgroup-hdr-wrap');
+							const sh = wrap.createEl('button', { type: 'button', cls: 'bc-subgroup-hdr' });
+							sh.dataset.collapsed = String(isSubCollapsed);
+							const tw = sh.createDiv('bc-subgroup-title-wrap');
+							createIcon(tw, isSubCollapsed ? 'chevron-right' : 'chevron-down', 13, 'bc-subgroup-chev');
+							tw.createSpan({ text: subProp, cls: 'bc-mono bc-subgroup-prop' });
+							tw.createSpan({ text: sub.subKey, cls: 'bc-subgroup-val' });
+							sh.createSpan({ text: subCountLabel, cls: 'bc-mono bc-subgroup-cnt' });
+							sh.onclick = () => {
+								const nextCollapsed = !collapsedGroups.has(subCollapseKey);
+								if (nextCollapsed) collapsedGroups.add(subCollapseKey);
+								else collapsedGroups.delete(subCollapseKey);
+								relayout();
+								onGroupToggle?.(subCollapseKey, nextCollapsed);
+								onGroupCollapsedChanged?.();
+							};
+							return wrap;
 						},
 					});
+
+					if (isSubCollapsed) continue;
+					pushRecordRows(sub.records, `${grp.key}::${sub.subKey}`);
 				}
 			} else {
-				const recs = grp.records;
-				for (let start = 0, rIdx = 0; start < recs.length; start += cols, rIdx++) {
-					const slice = recs.slice(start, start + cols);
-					const firstPath = slice[0]?.filePath ?? String(rIdx);
-					rows.push({
-						key: `cr:${gIdx}:${cols}:${rIdx}:${firstPath}`,
-						estimatedHeight: cardRowEst,
-						heightGroup: 'card',
-						render: () => {
-							const rowEl = createDiv('bc-virt-card-row');
-							for (let i = 0; i < slice.length; i++) {
-								rowEl.appendChild(
-									renderCustomCard
-										? renderCustomCard(slice[i], items)
-										: createRecordCardElement({
-											rec: slice[i],
-											space,
-											view,
-											allSorted: items,
-											spaceIndex,
-											visibleKeys,
-											imgProp,
-											onOpenInspector,
-											selection,
-										}),
-								);
-							}
-							return rowEl;
-						},
-					});
-				}
+				pushRecordRows(grp.records, `${grp.key}::`);
 			}
 		}
 
@@ -285,6 +333,34 @@ export function renderVirtualRecordsView(params: VirtualRecordsRenderParams): Vi
 			virt.stage.style.setProperty('--bc-virt-cols', String(lastCols));
 		}
 		virt.setRows(rebuilt.rows, true);
+	};
+
+	const collapseAll = () => {
+		if (!isGrouped || !effectiveGroupBy?.property) return;
+		const prop = effectiveGroupBy.property;
+		for (let i = 0; i < groups.length; i++) {
+			collapsedGroups.add(makePrimaryGroupKey(view.id, prop, groups[i].key));
+		}
+		relayout();
+		onGroupCollapsedChanged?.();
+	};
+
+	const expandAll = () => {
+		if (!isGrouped || !effectiveGroupBy?.property) return;
+		const prop = effectiveGroupBy.property;
+		const subProp = effectiveGroupBy.subProperty?.trim();
+		for (let i = 0; i < groups.length; i++) {
+			const grp = groups[i];
+			collapsedGroups.delete(makePrimaryGroupKey(view.id, prop, grp.key));
+			if (subProp && subProp !== prop) {
+				const subs = grp.subGroups ?? buildSubGroupsForBucket(grp.records, grp.key, effectiveGroupBy, space) ?? [];
+				for (let s = 0; s < subs.length; s++) {
+					collapsedGroups.delete(makeSubGroupKey(view.id, prop, grp.key, subProp, subs[s].subKey));
+				}
+			}
+		}
+		relayout();
+		onGroupCollapsedChanged?.();
 	};
 
 	const keepAliveObs = observeVirtualKeepAlive(
@@ -325,5 +401,5 @@ export function renderVirtualRecordsView(params: VirtualRecordsRenderParams): Vi
 
 	registerObserver({ disconnect });
 
-	return { relayout, disconnect };
+	return { relayout, collapseAll, expandAll, disconnect };
 }

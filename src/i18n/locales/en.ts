@@ -939,6 +939,8 @@ export const en = {
 	set_addon_disabled: 'Disabled',
 	set_addon_linked_spaces: 'Linked Spaces',
 	set_addon_linked_spaces_desc: 'Choose which Spaces show this addon\'s views, widgets, metrics, and Side Inspector blocks.',
+	set_addon_pin_archive: 'Pin to Archive Bar',
+	set_addon_pin_archive_desc: 'Show this add-on directly inside the Space Archive sub-navigation bar alongside Profile, Library, and Collection.',
 	set_addon_no_settings: 'This addon has no additional configuration options.',
 	set_addon_filter_ph: 'Filter installed addons…',
 	set_addon_linked_count: '{count} linked',
@@ -1405,6 +1407,28 @@ export const en = {
 	set_ts_prev_sub: 'TopBar & Full Canvas',
 	set_ts_prev_card_a: 'Archive',
 	set_ts_prev_card_b: 'Streak',
+
+	// Multi-Source Spaces, Library Exploded/Sub-Grouping & Obsidian Native Preset
+	set_src_add_folder: 'Add folder path…',
+	set_src_add_tag: 'Add tag (e.g. #books)…',
+	set_src_add_val: 'Add value…',
+	set_src_add_btn: 'Add',
+	set_src_exclude_folders: 'Exclude Folders',
+	set_src_exclude_folders_desc: 'Skip notes located inside any of these vault folders.',
+	set_src_exclude_ph: 'Folder to exclude (e.g. Templates)…',
+	set_src_multi_hint: 'Combine multiple sources with OR matching.',
+	lib_group_split_list: 'Split list values',
+	lib_group_split_list_desc: 'Show notes with multiple list items under every matching group.',
+	lib_group_sub: 'Then by (Sub-group)',
+	lib_group_sub_none: 'None',
+	lib_group_collapse_all: 'Collapse all',
+	lib_group_expand_all: 'Expand all',
+	set_visual_preset: 'Interface Style',
+	set_visual_preset_desc: 'Switch between Curio Editorial Studio and a minimal Obsidian Native look.',
+	set_preset_studio: 'Editorial Studio',
+	set_preset_studio_desc: 'Adaptive banner, rich tonal bands, and seasonal atmosphere.',
+	set_preset_native: 'Obsidian Native',
+	set_preset_native_desc: 'Zero decorative chrome; inherits your active Obsidian theme natively.',
 } as const;
 
 export type I18nKey = keyof typeof en;

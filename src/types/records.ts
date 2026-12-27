@@ -70,6 +70,12 @@ export interface SortRule {
 export interface GroupByConfig {
 	property: string;
 	direction: 'asc' | 'desc';
+	/** Explode list/array values so a record appears under every individual list element. */
+	splitList?: boolean;
+	/** Optional secondary nested sub-group property (2-level collapsible grouping). */
+	subProperty?: string;
+	/** Sort direction for the secondary sub-group (defaults to 'asc'). */
+	subDirection?: 'asc' | 'desc';
 }
 
 export type TableSummaryType = 'none' | 'count' | 'sum' | 'avg' | 'min' | 'max' | 'filled' | 'empty';

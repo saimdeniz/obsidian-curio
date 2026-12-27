@@ -10,6 +10,7 @@ import {
 	createAnchoredPopover,
 	createEditorialCheckbox,
 	createEditorialDropdown,
+	createEditorialToggle,
 	createIcon,
 	getPropertyTypeIcon,
 	getSortDirectionLabel,
@@ -120,13 +121,17 @@ export function renderSortPopoverButton(
 	};
 }
 
-/** Group-By Popover Button (Obsidian Bases compact single-row style: zero-shift button + property icon + smart direction). */
+/** Group-By Popover Button (primary group, Split list values, 2-level Then by Sub-group, Collapse/Expand all). */
 export function renderGroupPopoverButton(
 	parent: HTMLElement,
 	view: SavedBaseView,
 	schema: PropertyDescriptor[],
 	onChanged: () => Promise<void>,
 	pausedByDrill = false,
+	opts?: {
+		onCollapseAll?: () => void;
+		onExpandAll?: () => void;
+	},
 ): void {
 	const wrap = parent.createDiv('bc-dropdown');
 	const hasSavedGroup = Boolean(view.groupBy?.property);
@@ -138,7 +143,7 @@ export function renderGroupPopoverButton(
 	btn.onclick = (e) => {
 		e.stopPropagation();
 		if (closePopoverForHost(wrap, 'records-group')) return;
-		const pop = createAnchoredPopover({ host: wrap, key: 'records-group', align: 'right', width: '328px' });
+		const pop = createAnchoredPopover({ host: wrap, key: 'records-group', align: 'right', width: '348px' });
 		const schemaMap = new Map(schema.map(p => [p.key, p]));
 
 		const draw = () => {
@@ -161,7 +166,14 @@ export function renderGroupPopoverButton(
 				placeholder: t('base_pick_prop'),
 				options: schema.map(p => ({ value: p.key, label: p.key, icon: getPropertyTypeIcon(p) })),
 				onChange: async (prop) => {
-					view.groupBy = { property: prop, direction: curDir };
+					const prev = view.groupBy;
+					const keepSub = prev?.subProperty && prev.subProperty !== prop;
+					view.groupBy = {
+						property: prop,
+						direction: prev?.direction ?? curDir,
+						...(prev?.splitList ? { splitList: true } : {}),
+						...(keepSub ? { subProperty: prev.subProperty, subDirection: prev.subDirection ?? 'asc' } : {}),
+					};
 					await onChanged();
 					draw();
 				},
@@ -199,6 +211,100 @@ export function renderGroupPopoverButton(
 				await onChanged();
 				draw();
 			};
+
+			if (curProp) {
+				// 1. Split list values toggle (exploded multi-value grouping)
+				const splitWrap = sec.createDiv('bc-group-pop-divider');
+				const toggleRow = splitWrap.createDiv('bc-group-pop-toggle-row');
+				const toggleMeta = toggleRow.createDiv('bc-group-pop-toggle-meta');
+				toggleMeta.createDiv({ text: t('lib_group_split_list'), cls: 'bc-group-pop-toggle-lbl' });
+				toggleMeta.createDiv({ text: t('lib_group_split_list_desc'), cls: 'bc-group-pop-toggle-desc' });
+				createEditorialToggle({
+					parent: toggleRow,
+					checked: Boolean(view.groupBy?.splitList),
+					ariaLabel: t('lib_group_split_list'),
+					onChange: async (checked) => {
+						if (!view.groupBy) return;
+						if (checked) view.groupBy.splitList = true;
+						else delete view.groupBy.splitList;
+						await onChanged();
+						draw();
+					},
+				});
+
+				// 2. Then by (Sub-group) 2-level nested grouping
+				const subWrap = sec.createDiv('bc-group-pop-divider bc-group-pop-sub-sec');
+				subWrap.createDiv({ text: t('lib_group_sub'), cls: 'bc-pop-title' });
+
+				const curSubProp = view.groupBy?.subProperty && view.groupBy.subProperty !== curProp
+					? view.groupBy.subProperty
+					: '';
+				const curSubDir: 'asc' | 'desc' = view.groupBy?.subDirection ?? 'asc';
+				const subPropDesc = curSubProp ? schemaMap.get(curSubProp) : undefined;
+
+				const subRow = subWrap.createDiv('bc-sort-row');
+				const subPropHost = subRow.createDiv('bc-sort-prop-col');
+				createEditorialDropdown({
+					parent: subPropHost,
+					fullWidth: true,
+					mono: true,
+					searchable: true,
+					value: curSubProp,
+					placeholder: t('lib_group_sub_none'),
+					options: [
+						{ value: '', label: t('lib_group_sub_none') },
+						...schema
+							.filter(p => p.key !== curProp)
+							.map(p => ({ value: p.key, label: p.key, icon: getPropertyTypeIcon(p) })),
+					],
+					onChange: async (subProp) => {
+						if (!view.groupBy) return;
+						if (!subProp) {
+							delete view.groupBy.subProperty;
+							delete view.groupBy.subDirection;
+						} else {
+							view.groupBy.subProperty = subProp;
+							view.groupBy.subDirection = view.groupBy.subDirection ?? 'asc';
+						}
+						await onChanged();
+						draw();
+					},
+				});
+
+				if (curSubProp) {
+					const subDirHost = subRow.createDiv('bc-sort-dir-col');
+					createEditorialDropdown<'asc' | 'desc'>({
+						parent: subDirHost,
+						fullWidth: true,
+						align: 'right',
+						value: curSubDir,
+						options: [
+							{ value: 'asc', label: getSortDirectionLabel(subPropDesc?.type, 'asc') },
+							{ value: 'desc', label: getSortDirectionLabel(subPropDesc?.type, 'desc') },
+						],
+						onChange: async (dir) => {
+							if (!view.groupBy?.subProperty) return;
+							view.groupBy.subDirection = dir;
+							await onChanged();
+							draw();
+						},
+					});
+
+					const clrSubBtn = subRow.createEl('button', {
+						type: 'button',
+						cls: 'bc-btn bc-btn-ghost bc-btn-icon bc-sort-del-btn',
+						attr: { 'aria-label': t('dp_clear') },
+					});
+					createIcon(clrSubBtn, 'x', 13);
+					clrSubBtn.onclick = async () => {
+						if (!view.groupBy) return;
+						delete view.groupBy.subProperty;
+						delete view.groupBy.subDirection;
+						await onChanged();
+						draw();
+					};
+				}
+			}
 		};
 		draw();
 	};

@@ -25,12 +25,19 @@ import {
 	type VirtualListRow,
 } from '../../ui/primitives';
 import { isWritableField, parseCellInput, type RecordsSelectionContext } from './RecordsRenderer';
+import {
+	buildSubGroupsForBucket,
+	makePrimaryGroupKey,
+	makeSubGroupKey,
+	type SubGroupedRecordsBucket,
+} from './LibraryGrouping';
 import { t, type I18nKey } from '../../i18n';
 
 export interface VirtualTableGroup {
 	key: string;
 	records: VaultRecord[];
 	totalInGroup?: number;
+	subGroups?: SubGroupedRecordsBucket[];
 }
 
 export interface VirtualTableRenderParams {
@@ -56,6 +63,10 @@ export interface VirtualTableRenderParams {
 export interface VirtualTableController {
 	/** Syncs row/header/group checkbox & `[data-selected]` DOM states in-place without rebuilding virtual rows. */
 	syncSelection: () => void;
+	/** Collapses all primary groups and updates virtual rows in-place. */
+	collapseAll: () => void;
+	/** Expands all primary groups (and nested sub-groups) and updates virtual rows in-place. */
+	expandAll: () => void;
 }
 
 const SUMMARY_OPTIONS: readonly { type: TableSummaryType; key: I18nKey }[] = [
@@ -72,6 +83,7 @@ const SUMMARY_OPTIONS: readonly { type: TableSummaryType; key: I18nKey }[] = [
 const SUGGEST_POOL_CAP = 1500;
 const TABLE_ROW_HEIGHT = 34;
 const TABLE_GROUP_HEIGHT = 36;
+const TABLE_SUBGROUP_HEIGHT = 32;
 const MIN_COL_WIDTH = 76;
 const MAX_COL_WIDTH = 640;
 const SELECT_COL_WIDTH = 32;
@@ -236,6 +248,21 @@ export function renderVirtualTableView(params: VirtualTableRenderParams): Virtua
 	const descByKey = new Map<string, PropertyDescriptor>(schema.map(d => [d.key, d]));
 	const allItemPaths = items.map(r => r.filePath);
 	const groupPathsList = groups.map(g => g.records.map(r => r.filePath));
+	const subProp = effectiveGroupBy?.subProperty?.trim();
+	const hasSubGrouping = isGrouped && Boolean(subProp && subProp !== effectiveGroupBy?.property);
+	const resolvedSubGroups: (SubGroupedRecordsBucket[] | undefined)[] = groups.map(g =>
+		hasSubGrouping && effectiveGroupBy
+			? (g.subGroups ?? buildSubGroupsForBucket(g.records, g.key, effectiveGroupBy, space))
+			: undefined,
+	);
+	const subGroupPathsMap = new Map<string, string[]>();
+	for (let gIdx = 0; gIdx < resolvedSubGroups.length; gIdx++) {
+		const subs = resolvedSubGroups[gIdx];
+		if (!subs) continue;
+		for (let sIdx = 0; sIdx < subs.length; sIdx++) {
+			subGroupPathsMap.set(`${gIdx}:${sIdx}`, subs[sIdx].records.map(r => r.filePath));
+		}
+	}
 
 	const schemaTypeLookup = (field: string): PropertyType =>
 		schemaTypes.get(field) ?? descByKey.get(field)?.type ?? 'text';
@@ -644,7 +671,7 @@ export function renderVirtualTableView(params: VirtualTableRenderParams): Virtua
 		const out: VirtualListRow[] = [];
 		for (let gIdx = 0; gIdx < groups.length; gIdx++) {
 			const grp = groups[gIdx];
-			const groupKey = `${view.id}|${effectiveGroupBy?.property ?? ''}|${grp.key}`;
+			const groupKey = makePrimaryGroupKey(view.id, effectiveGroupBy?.property ?? '', grp.key);
 			const isCollapsed = isGrouped && collapsedGroups.has(groupKey);
 
 			if (isGrouped && effectiveGroupBy?.property) {
@@ -655,7 +682,7 @@ export function renderVirtualTableView(params: VirtualTableRenderParams): Virtua
 				const grpPaths = groupPathsList[gIdx];
 
 				out.push({
-					key: `tgh:${gIdx}:${grp.key}:${isCollapsed ? 'c' : 'o'}`,
+					key: `hdr:${grp.key}:${isCollapsed ? 'c' : 'o'}`,
 					estimatedHeight: TABLE_GROUP_HEIGHT,
 					heightGroup: 'tgh',
 					render: () => {
@@ -702,14 +729,85 @@ export function renderVirtualTableView(params: VirtualTableRenderParams): Virtua
 
 			if (isCollapsed) continue;
 
-			for (let i = 0; i < grp.records.length; i++) {
-				const rec = grp.records[i];
-				out.push({
-					key: `tr:${gIdx}:${rec.filePath}`,
-					estimatedHeight: TABLE_ROW_HEIGHT,
-					heightGroup: 'tr',
-					render: () => renderRecordRow(rec),
-				});
+			const subs = resolvedSubGroups[gIdx];
+			if (hasSubGrouping && effectiveGroupBy?.property && subProp && subs) {
+				for (let sIdx = 0; sIdx < subs.length; sIdx++) {
+					const sub = subs[sIdx];
+					const subCollapseKey = makeSubGroupKey(view.id, effectiveGroupBy.property, grp.key, subProp, sub.subKey);
+					const isSubCollapsed = collapsedGroups.has(subCollapseKey);
+					const subId = `${gIdx}:${sIdx}`;
+					const subPaths = subGroupPathsMap.get(subId) ?? [];
+					const subCountLbl = sub.totalInSubGroup && sub.totalInSubGroup > sub.records.length
+						? `${sub.records.length} / ${sub.totalInSubGroup}`
+						: String(sub.records.length);
+
+					out.push({
+						key: `subhdr:${grp.key}::${sub.subKey}:${isSubCollapsed ? 'c' : 'o'}`,
+						estimatedHeight: TABLE_SUBGROUP_HEIGHT,
+						heightGroup: 'tsgh',
+						render: () => {
+							const sRow = createDiv('bc-bt-group-row bc-subgroup-hdr is-table-subgroup');
+							sRow.dataset.collapsed = String(isSubCollapsed);
+
+							if (selection) {
+								const chkSlot = sRow.createDiv('bc-bt-group-chk-slot');
+								const sChk = chkSlot.createEl('button', {
+									type: 'button',
+									cls: 'bc-bt-chk bc-bt-subgroup-chk',
+									attr: {
+										role: 'checkbox',
+										'aria-label': `${t('bulk_select_group')}: ${sub.subKey}`,
+										title: t('bulk_select_group'),
+									},
+								});
+								sChk.dataset.subgroupId = subId;
+								applyCheckButtonState(sChk, computeCheckState(subPaths, selection.selectedPaths));
+								sChk.onclick = (e: MouseEvent) => {
+									e.stopPropagation();
+									const st = computeCheckState(subPaths, selection.selectedPaths);
+									selection.onToggleMany(subPaths, st !== 'all');
+								};
+							}
+
+							const toggleBtn = sRow.createEl('button', {
+								type: 'button',
+								cls: 'bc-bt-group-toggle bc-bt-subgroup-toggle',
+							});
+							createIcon(toggleBtn, isSubCollapsed ? 'chevron-right' : 'chevron-down', 12, 'bc-subgroup-chev');
+							toggleBtn.createSpan({ text: subProp, cls: 'bc-bt-group-prop bc-subgroup-prop' });
+							toggleBtn.createSpan({ text: sub.subKey, cls: 'bc-bt-group-val bc-subgroup-val' });
+							toggleBtn.createSpan({ text: subCountLbl, cls: 'bc-bt-group-cnt bc-subgroup-cnt bc-mono' });
+							toggleBtn.onclick = () => {
+								if (collapsedGroups.has(subCollapseKey)) collapsedGroups.delete(subCollapseKey);
+								else collapsedGroups.add(subCollapseKey);
+								virt?.setRows(buildVirtualRows(), true);
+							};
+							return sRow;
+						},
+					});
+
+					if (isSubCollapsed) continue;
+
+					for (let i = 0; i < sub.records.length; i++) {
+						const rec = sub.records[i];
+						out.push({
+							key: `row:${grp.key}::${sub.subKey}::${i}:${rec.filePath}`,
+							estimatedHeight: TABLE_ROW_HEIGHT,
+							heightGroup: 'tr',
+							render: () => renderRecordRow(rec),
+						});
+					}
+				}
+			} else {
+				for (let i = 0; i < grp.records.length; i++) {
+					const rec = grp.records[i];
+					out.push({
+						key: `row:${grp.key}::::${i}:${rec.filePath}`,
+						estimatedHeight: TABLE_ROW_HEIGHT,
+						heightGroup: 'tr',
+						render: () => renderRecordRow(rec),
+					});
+				}
 			}
 		}
 		return out;
@@ -818,7 +916,41 @@ export function renderVirtualTableView(params: VirtualTableRenderParams): Virtua
 				applyCheckButtonState(gChk, computeCheckState(gPaths, sel));
 			}
 		}
+		const mountedSubChks = bodyHost.querySelectorAll<HTMLButtonElement>('.bc-bt-subgroup-chk[data-subgroup-id]');
+		for (let i = 0; i < mountedSubChks.length; i++) {
+			const sChk = mountedSubChks[i];
+			const subId = sChk.dataset.subgroupId ?? '';
+			const sPaths = subGroupPathsMap.get(subId);
+			if (sPaths) {
+				applyCheckButtonState(sChk, computeCheckState(sPaths, sel));
+			}
+		}
 	};
 
-	return { syncSelection };
+	const collapseAll = () => {
+		if (!isGrouped || !effectiveGroupBy?.property) return;
+		const prop = effectiveGroupBy.property;
+		for (let i = 0; i < groups.length; i++) {
+			collapsedGroups.add(makePrimaryGroupKey(view.id, prop, groups[i].key));
+		}
+		virt?.setRows(buildVirtualRows(), true);
+	};
+
+	const expandAll = () => {
+		if (!isGrouped || !effectiveGroupBy?.property) return;
+		const prop = effectiveGroupBy.property;
+		for (let i = 0; i < groups.length; i++) {
+			const grp = groups[i];
+			collapsedGroups.delete(makePrimaryGroupKey(view.id, prop, grp.key));
+			const subs = resolvedSubGroups[i];
+			if (subProp && subs) {
+				for (let s = 0; s < subs.length; s++) {
+					collapsedGroups.delete(makeSubGroupKey(view.id, prop, grp.key, subProp, subs[s].subKey));
+				}
+			}
+		}
+		virt?.setRows(buildVirtualRows(), true);
+	};
+
+	return { syncSelection, collapseAll, expandAll };
 }

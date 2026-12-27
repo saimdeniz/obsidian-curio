@@ -728,6 +728,7 @@ export interface CurioSharedUI {
 	/** Mounts Curio's full Library-parity explorer (Saved Views, Display sliders, Sort/Group/Filter/Properties, Cards + Table). */
 	renderCollectionView: (opts: CurioSharedCollectionViewOptions) => () => void;
 	renderPaginationBar: (params: CurioPaginationBarParams) => void;
+	/** @deprecated Prefer renderVirtualPosterGrid or createVirtualList for large datasets. */
 	attachBatchLoader: (params: CurioBatchLoaderParams) => void;
 	getListPaginationConfig: () => { mode: 'scroll' | 'pagination'; pageSize: number };
 	renderCoverStudioOverlays: (mediaEl: HTMLElement, rec: CurioVaultRecord, space: CurioSpaceConfig) => void;
@@ -766,6 +767,8 @@ export interface CurioAddonManifest {
 	getStatusText?: () => string;
 	/** Default Space matcher used before the user explicitly configures Linked Spaces in Settings -> Addons. */
 	defaultMatchesSpace?: (space: CurioSpaceConfig, records: CurioVaultRecord[]) => boolean;
+	/** When true, pins this addon directly into the Space Archive Bar by default (user can override in Settings -> Addons). */
+	defaultPinToArchiveBar?: boolean;
 	/** Renders addon-specific settings inside Curio's Settings -> Addons detail card. */
 	renderSettings?: (ctx: CurioAddonSettingsContext) => (() => void) | void;
 }
@@ -787,6 +790,8 @@ export interface CurioSpaceViewContext {
 	onNavigateView: (view: CurioStudioViewMode) => void;
 	onOpenAddonSettings: (addonId?: string) => void;
 	onRefreshStudio: () => void;
+	/** Pushes internal addon sub-navigation state into Curio's Back/Forward history stack without tearing down the pane. */
+	onPushNavState?: (params: Record<string, string>) => void;
 	/** Renders a Space's Stats Dashboard Tab inline inside the addon's own host container. */
 	renderStatsTab?: (container: HTMLElement, dashboardTabId: string) => boolean;
 }

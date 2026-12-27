@@ -8,7 +8,7 @@ import type {
 	SeasonDecorMode,
 	SeasonTheme,
 } from '../../types';
-import { DEFAULT_AMBIENT } from '../../types';
+import { DEFAULT_AMBIENT, DEFAULT_PROFILE } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { downloadJsonFile, pickJsonFileText } from '../../core/ExportUtils';
 import {
@@ -251,6 +251,7 @@ export function renderThemesSubTab(params: ThemesSubTabParams): void {
 	};
 
 	// ── Gallery Card Host ───────────────────────────────────────────────────
+	createTraktSectionHead(parent, t('set_app_subtab_themes'));
 	const galleryGroup = parent.createDiv('bc-trakt-group bc-trakt-group-pad');
 	const customThemes = ambient.customThemes ?? [];
 
@@ -263,9 +264,11 @@ export function renderThemesSubTab(params: ThemesSubTabParams): void {
 
 	const customGrid = customSec.createDiv('bc-season-grid bc-custom-themes-grid');
 
+	const isNativePreset = settings.visualPreset === 'native';
+
 	for (const ct of customThemes) {
 		const seasonId = toCustomThemeSeasonId(ct.id);
-		const isActive = ambient.season === seasonId;
+		const isActive = !isNativePreset && ambient.season === seasonId;
 
 		const card = customGrid.createDiv('bc-custom-theme-card');
 		card.setAttribute('role', 'button');
@@ -274,10 +277,12 @@ export function renderThemesSubTab(params: ThemesSubTabParams): void {
 		card.dataset.season = seasonId;
 
 		const selectCustomTheme = async () => {
+			const presetChanged = settings.visualPreset === 'native';
+			settings.visualPreset = 'studio';
 			ambient.season = seasonId;
 			syncCustomThemesToRegistry(app, ambient.customThemes);
 			applyLiveTheme();
-			await onSave(false);
+			await onSave(presetChanged);
 			rerender();
 		};
 
@@ -409,13 +414,14 @@ export function renderThemesSubTab(params: ThemesSubTabParams): void {
 	const builtInGroups: {
 		anchor?: string;
 		heading: string;
-		items: { id: SeasonTheme; label: string; sub: string }[];
+		items: { id: SeasonTheme | 'obsidian_native'; label: string; sub: string }[];
 	}[] = [
 		{
 			anchor: 'app-season',
 			heading: t('set_season_grp_seasons'),
 			items: [
 				{ id: 'default', label: t('set_season_default'), sub: t('set_season_default_sub') },
+				{ id: 'obsidian_native', label: t('set_preset_native'), sub: t('set_preset_native_desc') },
 				{ id: 'auto', label: t('set_season_auto'), sub: t('set_season_auto_sub', { season: autoSeasonLabel }) },
 				...listAtmosphereThemes('season').map((def) => ({
 					id: def.id as SeasonTheme,
@@ -443,13 +449,13 @@ export function renderThemesSubTab(params: ThemesSubTabParams): void {
 		const seasonGrid = grpWrap.createDiv('bc-season-grid');
 
 		for (const s of group.items) {
-			const isActive = ambient.season === s.id;
+			const isActive = s.id === 'obsidian_native' ? isNativePreset : (!isNativePreset && ambient.season === s.id);
 			const tile = seasonGrid.createEl('button', { type: 'button', cls: 'bc-season-tile' });
 			tile.dataset.active = String(isActive);
-			tile.dataset.season = s.id;
+			tile.dataset.season = s.id === 'obsidian_native' ? 'default' : s.id;
 
 			const preview = tile.createDiv('bc-theme-card-preview');
-			mountSeasonThumbnail(preview, s.id);
+			mountSeasonThumbnail(preview, s.id === 'obsidian_native' ? 'default' : s.id);
 			if (isActive) {
 				const checkBadge = preview.createSpan('bc-theme-card-check');
 				createIcon(checkBadge, 'check', 11);
@@ -462,9 +468,21 @@ export function renderThemesSubTab(params: ThemesSubTabParams): void {
 
 			tile.onclick = () => {
 				void (async () => {
-					ambient.season = s.id;
+					const prevPreset = settings.visualPreset ?? 'studio';
+					if (s.id === 'obsidian_native') {
+						settings.visualPreset = 'native';
+						if (prevPreset !== 'native') {
+							settings.profile = { ...DEFAULT_PROFILE, ...(settings.profile ?? {}), showBanner: false };
+							if (settings.profile.bannerSticker) {
+								settings.profile.bannerSticker = { ...settings.profile.bannerSticker, enabled: false };
+							}
+						}
+					} else {
+						settings.visualPreset = 'studio';
+						ambient.season = s.id;
+					}
 					applyLiveTheme();
-					await onSave(false);
+					await onSave(prevPreset !== settings.visualPreset);
 					rerender();
 				})();
 			};

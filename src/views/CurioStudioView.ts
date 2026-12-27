@@ -2,7 +2,7 @@ import { ItemView, Menu, TFile, WorkspaceLeaf, type ViewStateResult } from 'obsi
 import type CurioPlugin from '../main';
 import type { CurioSettings, DrilldownFilter, FilterOperator, SpaceConfig, StudioViewMode, TimeScope, VaultRecord } from '../types';
 import { DEFAULT_AMBIENT } from '../types';
-import { applyStudioTheme } from '../core/ColorEngine';
+import { applyStudioTheme, resolveThemeMode } from '../core/ColorEngine';
 import { AmbientEngine } from '../core/AmbientEngine';
 import { resolveEffectiveSeason } from '../core/SeasonalDecor';
 import {
@@ -12,7 +12,7 @@ import {
 } from '../core/themes';
 import { curioExtensions, type CurioActiveSelection } from '../core/ExtensionRegistry';
 import { isObsidianMobile, resolveEffectiveUiMode, type ResolvedUiMode } from '../core/UiMode';
-import { closeAllPopovers, hasOpenPopovers, onPopoversDrained } from '../ui/primitives';
+import { closeAllPopovers, createIcon, hasOpenPopovers, onPopoversDrained } from '../ui/primitives';
 import { CurioQuickSwitcherModal } from '../ui/QuickSwitcherModal';
 import { SideInspector } from '../ui/SideInspector';
 import type { SettingsTabId } from '../settings/SettingsRenderer';
@@ -141,6 +141,13 @@ export class CurioStudioView extends ItemView {
 			onOpenAddonSettings: (addonId?: string) => this.openAddonSettings(addonId),
 			onOpenInspector: (sp, rList, fp) => this.openInspectorForRecord(sp, rList, fp),
 			onRefreshStudio: () => this.refresh(),
+			onPushAddonNavState: (params) => {
+				this.addonHost.addonViewParams = { ...params };
+				this.nav.pushSnapshot();
+				const activeSpace = this.viewSettings.spaces.find(s => s.id === this.viewSettings.activeSpaceId) ?? null;
+				this.renderTopBar(activeSpace);
+				this.androidBackBridge?.sync();
+			},
 		});
 		this.nav = new StudioNavigationController({
 			getSettings: () => this.viewSettings,
@@ -160,7 +167,12 @@ export class CurioStudioView extends ItemView {
 						statsOverviewMode: this.statsOverviewMode,
 					};
 				}
-				if (v === 'addon') return { addonViewId: this.addonHost.activeAddonViewId };
+				if (v === 'addon') {
+					return {
+						addonViewId: this.addonHost.activeAddonViewId,
+						addonViewParams: this.addonHost.addonViewParams ? { ...this.addonHost.addonViewParams } : undefined,
+					};
+				}
 				return undefined;
 			},
 			applyDrilldownTarget: (target) => {
@@ -197,6 +209,7 @@ export class CurioStudioView extends ItemView {
 				}
 				if (sub.addonViewId !== undefined) {
 					this.addonHost.activeAddonViewId = sub.addonViewId;
+					this.addonHost.addonViewParams = sub.addonViewParams ? { ...sub.addonViewParams } : undefined;
 				}
 				this.dataVersion++;
 			},
@@ -509,6 +522,40 @@ export class CurioStudioView extends ItemView {
 		settings: CurioSettings,
 		allowAnimation: boolean,
 	): void {
+		const isNative = settings.visualPreset === 'native';
+		root.dataset.visualPreset = isNative ? 'native' : 'studio';
+		if (isNative) {
+			root.dataset.mode = resolveThemeMode('system', root.ownerDocument);
+			root.dataset.bgMode = 'default';
+			root.dataset.customTheme = 'false';
+			root.dataset.customTopbarMode = '';
+			root.setCssProps({
+				'--bc-accent': '',
+				'--bc-accent-soft': '',
+				'--bc-accent-fg': '',
+				'--bc-s1': '',
+				'--bc-s2': '',
+				'--bc-s3': '',
+				'--bc-s4': '',
+				'--bc-s5': '',
+				'--bc-s6': '',
+				'--bc-heat-1': '',
+				'--bc-heat-2': '',
+				'--bc-heat-3': '',
+				'--bc-heat-4': '',
+				'--bc-canvas-bg': '',
+				'--bc-bg': '',
+				'--bc-surface': '',
+				'--bc-surface-elevated': '',
+				'--bc-surface-subtle': '',
+				'--bc-panel-solid': '',
+				'--bc-border': '',
+				'--bc-custom-tint': '',
+				'--bc-custom-topbar-y': '',
+			});
+			this.ambientEngine?.update('default', false, 'particles', 'topbar', 'balanced');
+			return;
+		}
 		const amb = settings.ambient ?? DEFAULT_AMBIENT;
 		syncCustomThemesToRegistry(this.app, amb.customThemes);
 		const effectiveSeason = resolveEffectiveSeason(amb.season);
@@ -1359,8 +1406,52 @@ export class CurioStudioView extends ItemView {
 					freshEl.createDiv({ text: t('addon_unavailable'), cls: 'bc-empty-state' });
 					break;
 				}
-				const cleanup = resolved.ext.render(resolved.ctx);
-				if (typeof cleanup === 'function') this.addonHost.setAddonCleanup(cleanup);
+				const { ext, ctx } = resolved;
+				const cleanups: (() => void)[] = [];
+				const cleanup = ext.render(ctx);
+				if (typeof cleanup === 'function') cleanups.push(cleanup);
+
+				if (activeSpace && curioExtensions.isAddonPinnedToArchiveBar(ext.addonId)) {
+					const grp = curioExtensions
+						.getAddonsWithSpaceViewsFor(activeSpace, ctx.records)
+						.find(g => g.addonId === ext.addonId);
+					if (grp && grp.views.length > 1) {
+						const pillBar = freshEl.ownerDocument.createElement('div');
+						pillBar.className = 'bc-sub-pill-bar bc-addon-pinned-pills';
+						const leftGroup = pillBar.createDiv('bc-addon-pinned-pills-l');
+						for (const v of grp.views) {
+							const btn = leftGroup.createEl('button', {
+								type: 'button',
+								cls: 'bc-sub-pill',
+								attr: { 'aria-label': v.label },
+							});
+							btn.dataset.active = String(v.id === ext.id);
+							if (v.icon) createIcon(btn, v.icon, 13);
+							btn.createSpan({ text: v.label });
+							btn.onclick = () => this.openAddonView(v.id);
+						}
+						if (ext.renderHeaderActions && !this.archiveBanner?.getAddonActionsHost()) {
+							const actionsEl = pillBar.createDiv('bc-addon-pinned-pills-actions');
+							const actionsCleanup = ext.renderHeaderActions(actionsEl, ctx);
+							if (typeof actionsCleanup === 'function') cleanups.push(actionsCleanup);
+						}
+						const heroBand = freshEl.querySelector('.bc-page-band');
+						if (heroBand) {
+							heroBand.classList.add('has-pinned-pills-after');
+							heroBand.insertAdjacentElement('afterend', pillBar);
+						} else {
+							(freshEl.querySelector(':scope > .bc-addon-page') ?? freshEl).prepend(pillBar);
+						}
+					}
+				}
+
+				if (cleanups.length > 0) {
+					this.addonHost.setAddonCleanup(() => {
+						for (const fn of cleanups) {
+							try { fn(); } catch { /* ignore addon teardown error */ }
+						}
+					});
+				}
 				break;
 			}
 		}
@@ -1369,10 +1460,17 @@ export class CurioStudioView extends ItemView {
 	private renderTopBar(activeSpace: SpaceConfig | null): void {
 		if (!this.topbarHostEl) return;
 		const settings = this.viewSettings;
+		const topBarSettings = settings.visualPreset === 'native'
+			? new Proxy(settings, {
+				get: (target, prop, receiver) => (
+					prop === 'ambient' ? DEFAULT_AMBIENT : Reflect.get(target, prop, receiver) as unknown
+				),
+			})
+			: settings;
 		renderStudioTopBar({
 			app: this.app,
 			host: this.topbarHostEl,
-			settings,
+			settings: topBarSettings,
 			spaceIndex: this.plugin.spaceIndex,
 			activeSpace,
 			editMode: this.editMode,
@@ -1423,6 +1521,9 @@ export class CurioStudioView extends ItemView {
 			onHeaderTabsChanged: async () => {
 				await this.plugin.saveSettings(false);
 				this.renderTopBar(activeSpace);
+				if (this.viewSettings.activeView !== 'settings') {
+					this.renderWorkspaceOnly(false);
+				}
 			},
 			mountAddonTopBarActions: (utilsContainer) => {
 				const resolved = this.addonHost.resolveActiveAddonView(activeSpace, utilsContainer);

@@ -1080,6 +1080,15 @@
 	border-bottom-color: var(--bc-accent);
 }
 
+.bc-archive-addon-sep {
+	width: 1px;
+	height: 16px;
+	margin: 0 4px;
+	background: var(--bc-border);
+	align-self: center;
+	flex-shrink: 0;
+}
+
 .bc-archive-addon-tag {
 	font-size: 10.5px;
 	letter-spacing: 0.08em;

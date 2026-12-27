@@ -14,6 +14,16 @@ import { applyPosterDisplayVars } from '../../ui/primitives/PosterDisplayPopover
 import { createDefaultBaseView } from '../../settings/SettingsRenderer';
 import { t } from '../../i18n';
 
+export {
+	buildGroupedRecords,
+	buildSubGroupsForBucket,
+	makePrimaryGroupKey,
+	makeSubGroupKey,
+	paginateGroupedRecordsBuckets,
+	type GroupedRecordsBucket,
+	type SubGroupedRecordsBucket,
+} from './LibraryGrouping';
+
 function cloneBaseView(src: SavedBaseView): SavedBaseView {
 	return {
 		...src,

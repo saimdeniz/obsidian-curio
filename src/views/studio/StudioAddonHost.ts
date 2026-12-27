@@ -33,6 +33,7 @@ export interface StudioAddonHostCallbacks {
 	onOpenAddonSettings: (addonId?: string) => void;
 	onOpenInspector: (space: SpaceConfig, records: VaultRecord[], filePath: string) => void;
 	onRefreshStudio: () => void;
+	onPushAddonNavState: (params: Record<string, string>) => void;
 }
 
 /**
@@ -140,6 +141,7 @@ export class StudioAddonHost {
 				onNavigateView: (v: StudioViewMode) => this.cb.onNavigateTo(activeSpace.id, v),
 				onOpenAddonSettings: (addonId?: string) => this.cb.onOpenAddonSettings(addonId ?? ext.addonId),
 				onRefreshStudio: () => this.cb.onRefreshStudio(),
+				onPushNavState: (params: Record<string, string>) => this.cb.onPushAddonNavState(params),
 				renderStatsTab: (targetContainer: HTMLElement, dashboardTabId: string) => {
 					const s = this.cb.getSettings();
 					const pane = new DashboardPane({

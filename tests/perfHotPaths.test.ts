@@ -330,4 +330,60 @@ describe('VaultSuggester — WeakMap + 5s TTL memoization with fresh array copie
 		expect(getMarkdownFiles).toHaveBeenCalledTimes(6);
 		expect(getFiles).toHaveBeenCalledTimes(2);
 	});
+
+	it('getVaultImages does not truncate past 120 images and prioritizes preferredFolder ahead of other vault paths', () => {
+		const filesState: TFile[] = [];
+		for (let i = 0; i < 80; i++) {
+			const idx = String(i).padStart(3, '0');
+			filesState.push(new MockTFile(`attachments/cover-${idx}.jpg`));
+		}
+		for (let i = 0; i < 80; i++) {
+			const idx = String(i).padStart(3, '0');
+			filesState.push(new MockTFile(`database/images/item-${idx}.webp`));
+		}
+		filesState.push(new MockTFile('folio/zeta.png'));
+		filesState.push(new MockTFile('folio/alpha.png'));
+		filesState.push(new MockTFile('folio/sub/banner.avif'));
+		filesState.push(new MockTFile('folio/readme.md')); // non-image ignored
+
+		const getFiles = vi.fn(() => filesState);
+		const app = {
+			vault: {
+				getAllLoadedFiles: () => filesState,
+				getMarkdownFiles: () => [],
+				getFiles,
+			},
+			metadataCache: {
+				getFileCache: () => null,
+			},
+		} as unknown as App;
+
+		// Without preferredFolder: returns all 163 images (no 120-item truncation), alphabetically sorted
+		const all = getVaultImages(app);
+		expect(all).toHaveLength(163);
+		expect(all[0]).toBe('attachments/cover-000.jpg');
+		expect(all).toContain('folio/alpha.png');
+		expect(all).toContain('folio/zeta.png');
+		expect(all).toContain('folio/sub/banner.avif');
+
+		// With preferredFolder='folio': ranks folio/* first alphabetically, ahead of attachments/* and database/images/*
+		const prioritized = getVaultImages(app, 'folio');
+		expect(prioritized).toHaveLength(163);
+		expect(prioritized.slice(0, 3)).toEqual([
+			'folio/alpha.png',
+			'folio/sub/banner.avif',
+			'folio/zeta.png',
+		]);
+		expect(prioritized[3]).toBe('attachments/cover-000.jpg');
+		expect(prioritized[83]).toBe('database/images/item-000.webp');
+
+		// Handles trailing/leading slashes and still reuses the 5s vault file scan cache
+		const slashNormalized = getVaultImages(app, '/folio/');
+		expect(slashNormalized.slice(0, 3)).toEqual([
+			'folio/alpha.png',
+			'folio/sub/banner.avif',
+			'folio/zeta.png',
+		]);
+		expect(getFiles).toHaveBeenCalledTimes(1);
+	});
 });
