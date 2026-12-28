@@ -5,6 +5,7 @@ import type {
 	VaultRecord,
 } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
+import { hasSpaceCoverRole, resolveRecordCoverSrc } from '../../core/CoverResolver';
 import {
 	contrastInkForHex,
 	getValueStyle,
@@ -176,13 +177,11 @@ export function renderCoverPreviewPanel(
 
 	const sampleShelfRecords = (count: number): { title: string; rec: VaultRecord | null; coverSrc: string | null }[] => {
 		const demoTitles = ['Chronicle I', 'Odyssey', 'Vanguard', 'Solstice'];
-		const imgProp = activeSpace.roles.coverImage || '';
 		const out: { title: string; rec: VaultRecord | null; coverSrc: string | null }[] = [];
 		const pool = baseRecords.length ? baseRecords : [];
 		for (let i = 0; i < count; i++) {
 			const rec = pool.length ? pool[(state.sampleCycle * 3 + i) % pool.length] : null;
-			const rawImg = rec && imgProp ? rec.fields[imgProp] : null;
-			const coverSrc = rawImg ? spaceIndex.resolveImageSrc(rawImg) : null;
+			const coverSrc = rec ? resolveRecordCoverSrc(activeSpace, rec, spaceIndex) : null;
 			out.push({ title: rec?.title ?? demoTitles[i % demoTitles.length], rec, coverSrc });
 		}
 		return out;
@@ -220,11 +219,12 @@ export function renderCoverPreviewPanel(
 
 			// If Face-Out Favorites is active, prefer a real favorited cover (or any cover) for slot 0
 			if (showPreviewFaceOut && samples.length > 0 && !samples[0].coverSrc) {
-				const imgProp = activeSpace.roles.coverImage || '';
-				if (imgProp) {
-					const favWithCover = baseRecords.find(r => isRecordFavorite(activeSpace, r) && r.fields[imgProp]);
-					const anyWithCover = favWithCover ?? baseRecords.find(r => Boolean(r.fields[imgProp]));
-					const resolvedSrc = anyWithCover ? spaceIndex.resolveImageSrc(anyWithCover.fields[imgProp]) : null;
+				if (hasSpaceCoverRole(activeSpace)) {
+					const favWithCover = baseRecords.find(
+						r => isRecordFavorite(activeSpace, r) && Boolean(resolveRecordCoverSrc(activeSpace, r, spaceIndex)),
+					);
+					const anyWithCover = favWithCover ?? baseRecords.find(r => Boolean(resolveRecordCoverSrc(activeSpace, r, spaceIndex)));
+					const resolvedSrc = anyWithCover ? resolveRecordCoverSrc(activeSpace, anyWithCover, spaceIndex) : null;
 					if (anyWithCover && resolvedSrc) {
 						samples[0] = { title: anyWithCover.title, rec: anyWithCover, coverSrc: resolvedSrc };
 					}

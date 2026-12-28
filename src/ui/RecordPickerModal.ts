@@ -1,6 +1,6 @@
 import type { SpaceConfig, VaultRecord } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
-import { FormulaEngine } from '../core/FormulaEngine';
+import { resolveRecordCoverSrc } from '../core/CoverResolver';
 import { createIcon } from './primitives';
 import { t } from '../i18n';
 
@@ -43,7 +43,6 @@ export function openRecordPickerModal(opts: RecordPickerModalOptions): void {
 		onRemove,
 	} = opts;
 
-	const coverKey = space.roles.coverImage;
 	const backdrop = studioRoot.createDiv('bc-rec-picker-backdrop bc-modal-overlay');
 	const modal = backdrop.createDiv('bc-rec-picker-modal');
 
@@ -124,8 +123,7 @@ export function openRecordPickerModal(opts: RecordPickerModalOptions): void {
 				attr: { role: 'button', tabindex: '0', title: rec.title },
 			});
 			const media = card.createDiv('bc-rec-picker-media');
-			const rawImg = coverKey ? FormulaEngine.getRecordValue(rec, coverKey, space.formulas) : null;
-			const src = rawImg ? spaceIndex.resolveImageSrc(rawImg) : null;
+			const src = resolveRecordCoverSrc(space, rec, spaceIndex);
 			if (src) {
 				media.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: rec.title, src } });
 			} else {

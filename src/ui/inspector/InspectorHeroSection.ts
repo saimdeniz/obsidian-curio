@@ -1,6 +1,7 @@
 import type { TFile } from 'obsidian';
 import type { InspectorViewMode, SpaceConfig, SpaceListConfig, SpaceQuickAction, VaultRecord } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
+import { resolveRecordCoverSrc } from '../../core/CoverResolver';
 import { isRecordFavorite, isYamlFavorite } from '../../core/FavoritesUtils';
 import { FormulaEngine } from '../../core/FormulaEngine';
 import { toFiniteNumber } from '../../core/DateUtils';
@@ -177,8 +178,7 @@ export function renderInspectorHero(params: InspectorHeroParams): HTMLElement {
 	};
 
 	const hero = body.createDiv('bc-insp-hero');
-	const coverKey = space.roles.coverImage;
-	const coverSrc = coverKey ? spaceIndex.resolveImageSrc(rec.fields[coverKey]) : null;
+	const coverSrc = resolveRecordCoverSrc(space, rec, spaceIndex);
 	const glow = hero.createDiv('bc-insp-hero-glow');
 	const favPropKey = space.features.favoriteProperty?.trim().toLowerCase();
 	const hasFavCoverBadge = Boolean(

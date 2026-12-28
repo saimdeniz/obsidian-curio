@@ -2,6 +2,7 @@ import type { CurioSettings, SpaceConfig, VaultRecord } from '../../types';
 import { DEFAULT_PROFILE } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { FormulaEngine } from '../../core/FormulaEngine';
+import { resolveRecordCoverSrc } from '../../core/CoverResolver';
 import { extractDate } from '../../core/DateUtils';
 import { renderPageHeroBand } from '../../ui/PageHeroBand';
 import { openRecordPickerModal } from '../../ui/RecordPickerModal';
@@ -179,7 +180,7 @@ export class AwardsPane {
 			const yrMap = space.awardsByYear[yr] ?? {};
 			const mainPath = yrMap[mainCat]?.[0];
 			const mainRec = mainPath ? recByPath.get(mainPath) : null;
-			const mainImg = mainRec && coverKey ? spaceIndex.resolveImageSrc(FormulaEngine.getRecordValue(mainRec, coverKey, space.formulas)) : null;
+			const mainImg = mainRec ? resolveRecordCoverSrc(space, mainRec, spaceIndex) : null;
 
 			const card = dirGrid.createEl('article', { cls: 'bc-aw-yr-showcase' });
 			card.onclick = () => {
@@ -213,7 +214,7 @@ export class AwardsPane {
 				const slot = strip.createDiv('bc-aw-mini-slot');
 				const p = yrMap[cat]?.[0];
 				const rec = p ? recByPath.get(p) : null;
-				const imgSrc = rec && coverKey ? spaceIndex.resolveImageSrc(FormulaEngine.getRecordValue(rec, coverKey, space.formulas)) : null;
+				const imgSrc = rec ? resolveRecordCoverSrc(space, rec, spaceIndex) : null;
 				const poster = slot.createDiv('bc-aw-mini-poster');
 				if (imgSrc) {
 					poster.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: rec?.title ?? cat, src: imgSrc } });
@@ -275,7 +276,7 @@ export class AwardsPane {
 		};
 
 		const mainRec = yearAwards[mainCat]?.[0] ? recByPath.get(yearAwards[mainCat][0]) : null;
-		const mainSrc = mainRec && coverKey ? spaceIndex.resolveImageSrc(FormulaEngine.getRecordValue(mainRec, coverKey, space.formulas)) : null;
+		const mainSrc = mainRec ? resolveRecordCoverSrc(space, mainRec, spaceIndex) : null;
 
 		const stage = wrap.createDiv('bc-aw-stage-shell');
 
@@ -408,7 +409,7 @@ export class AwardsPane {
 
 			const p = yearAwards[cat]?.[0];
 			const rec = p ? recByPath.get(p) : null;
-			const src = rec && coverKey ? spaceIndex.resolveImageSrc(FormulaEngine.getRecordValue(rec, coverKey, space.formulas)) : null;
+			const src = rec ? resolveRecordCoverSrc(space, rec, spaceIndex) : null;
 
 			const posterBtn = col.createEl('button', { type: 'button', cls: 'bc-aw-cat-poster' });
 			if (src) {

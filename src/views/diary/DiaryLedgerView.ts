@@ -1,6 +1,7 @@
 import type { SpaceConfig, VaultRecord } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { daysBetweenInclusive, formatDateUTC, getIsoWeekdayIndex } from '../../core/DateUtils';
+import { hasSpaceCoverRole, resolveRecordCoverSrc } from '../../core/CoverResolver';
 import { appendStarRating } from '../../core/RatingUtils';
 import { createIcon, createVirtualList, observeVirtualKeepAlive } from '../../ui/primitives';
 import { t, tList } from '../../i18n';
@@ -187,8 +188,8 @@ export function renderDiaryLedgerView(params: DiaryLedgerViewParams): void {
 		// 3. ENTRY
 		const entryCell = createDiv();
 		entryCell.className = 'bc-diary-entry-cell';
-		if (coverKey) {
-			const src = spaceIndex.resolveImageSrc(ev.rec.fields[coverKey]);
+		if (coverKey || hasSpaceCoverRole(space)) {
+			const src = resolveRecordCoverSrc(space, ev.rec, spaceIndex);
 			if (src) {
 				const img = createEl('img');
 				img.className = 'bc-diary-thumb';

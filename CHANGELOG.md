@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [1.1.7] - 2026-12-29
+
+### Added
+- **Fallback Cover Properties:** Configure ordered fallback cover properties (`Settings → Spaces → General → Property Roles`) so Curio automatically chains fields (e.g., `poster` → `coverUrl` → `file.cover`) across Library, Shelf, Side Inspector, Calendar, Diary, Collection, Lists, Awards, Ratings, Profile, Notes, Tags, Dashboard, and Random/Record pickers without renaming YAML keys.
+- **Available Addons Catalog:** Added a local, zero-network **Available Addons** section inside `Settings → Addons` highlighting companion Curio addons (**Folio** and **Lootar**) with installation status and direct GitHub links.
+
+---
+
 ## [1.1.6] - 2026-12-27
 
 ### Added

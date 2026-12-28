@@ -471,6 +471,15 @@ function sanitizeRoles(val: unknown): SpaceFieldRoles {
 	if (typeof val.primaryDate === 'string') roles.primaryDate = val.primaryDate;
 	if (typeof val.rangeStartDate === 'string') roles.rangeStartDate = val.rangeStartDate;
 	if (typeof val.coverImage === 'string') roles.coverImage = val.coverImage;
+	if (Array.isArray(val.coverImageFallbacks)) {
+		const fbs = Array.from(new Set(
+			val.coverImageFallbacks
+				.filter((x): x is string => typeof x === 'string')
+				.map(x => x.trim())
+				.filter(x => Boolean(x) && x !== roles.coverImage),
+		)).slice(0, 6);
+		if (fbs.length > 0) roles.coverImageFallbacks = fbs;
+	}
 	if (isPlainObject(val.periodFilter)) {
 		roles.periodFilter = { ...val.periodFilter } as unknown as SpaceFieldRoles['periodFilter'];
 	}

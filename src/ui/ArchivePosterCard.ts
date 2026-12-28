@@ -1,6 +1,6 @@
 import type { SpaceConfig, VaultRecord } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
-import { FormulaEngine } from '../core/FormulaEngine';
+import { resolveRecordCoverSrc } from '../core/CoverResolver';
 import { appendStarRating } from '../core/RatingUtils';
 import { renderCoverStudioOverlays } from './CoverStudioRenderer';
 import { createIcon } from './primitives';
@@ -45,8 +45,7 @@ export function renderArchivePosterCard(params: ArchivePosterCardParams): HTMLEl
 	const media = card.createDiv('bc-rat-media bc-card-media');
 	if (clickTarget === 'media') media.onclick = onOpen;
 
-	const rawImg = coverKey ? FormulaEngine.getRecordValue(rec, coverKey, space.formulas) : null;
-	const src = rawImg ? spaceIndex.resolveImageSrc(rawImg) : null;
+	const src = resolveRecordCoverSrc(space, rec, spaceIndex, coverKey);
 	if (src) {
 		media.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: rec.title, src } });
 	} else {

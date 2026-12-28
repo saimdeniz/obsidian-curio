@@ -1,6 +1,7 @@
 import type { SpaceConfig, VaultRecord } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { formatDateUTC } from '../../core/DateUtils';
+import { hasSpaceCoverRole } from '../../core/CoverResolver';
 import { t, tList } from '../../i18n';
 import { applyCalendarSecondaryBadge, extractMetaSnippets, matchesDimRule, renderPosterCard } from './CalendarHelpers';
 
@@ -329,7 +330,7 @@ function renderDayEntries(
 			dateField,
 		};
 
-		if (showCovers && sp.roles.coverImage) {
+		if (showCovers && hasSpaceCoverRole(sp)) {
 			const meta = isOverview ? '' : extractMetaSnippets(r, sp, metaFields).join(' · ');
 			const card = renderPosterCard({
 				parent,

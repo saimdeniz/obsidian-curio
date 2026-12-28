@@ -41,6 +41,7 @@ import {
 import { closePopoverForHost, createAnchoredPopover, createIcon, setButtonContent } from '../ui/primitives';
 import { renderPageHeroBand } from '../ui/PageHeroBand';
 import { FormulaEngine } from '../core/FormulaEngine';
+import { hasSpaceCoverRole, resolveRecordCoverSrc } from '../core/CoverResolver';
 import { extractDate } from '../core/DateUtils';
 import { t, tList } from '../i18n';
 
@@ -768,8 +769,7 @@ export class DashboardPane {
 			tabName: tabFilter ? ownerTab?.name : undefined,
 			tabDrillTarget,
 			resolveCover: (fp) => {
-				const coverKey = space.roles.coverImage;
-				if (!coverKey) return null;
+				if (!hasSpaceCoverRole(space)) return null;
 				let byPath = this.recordMapCache.get(spaceRecords);
 				if (!byPath) {
 					byPath = new Map<string, VaultRecord>(spaceRecords.map(r => [r.filePath, r]));
@@ -777,8 +777,7 @@ export class DashboardPane {
 				}
 				const rec = byPath.get(fp);
 				if (!rec) return null;
-				const raw = FormulaEngine.getRecordValue(rec, coverKey, space.formulas);
-				return raw ? this.cb.spaceIndex.resolveImageSrc(raw) : null;
+				return resolveRecordCoverSrc(space, rec, this.cb.spaceIndex);
 			},
 			dragReorder: {
 				getDraggedId: () => this.draggedWidgetId,

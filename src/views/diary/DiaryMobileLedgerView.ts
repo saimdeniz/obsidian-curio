@@ -1,5 +1,6 @@
 import type { VaultRecord } from '../../types';
 import { extractDate } from '../../core/DateUtils';
+import { hasSpaceCoverRole, resolveRecordCoverSrc } from '../../core/CoverResolver';
 import { appendStarRating } from '../../core/RatingUtils';
 import {
 	createIcon,
@@ -120,9 +121,9 @@ export function renderDiaryMobileLedgerView(params: DiaryLedgerViewParams): void
 		dayBox.createSpan({ text: dayStr, cls: 'bc-diary-mob-day-num' });
 
 		// 2. 36x52 Rounded Poster Thumbnail (when Space configures a cover property)
-		if (coverKey) {
+		if (coverKey || hasSpaceCoverRole(space)) {
 			const poster = row.createDiv('bc-diary-mob-poster');
-			const src = spaceIndex.resolveImageSrc(ev.rec.fields[coverKey]);
+			const src = resolveRecordCoverSrc(space, ev.rec, spaceIndex);
 			if (src) {
 				const img = createEl('img', { cls: 'bc-diary-mob-poster-img' });
 				img.loading = 'lazy';

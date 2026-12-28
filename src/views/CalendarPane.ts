@@ -3,6 +3,7 @@ import type { CurioSettings, CalendarDimMode, CalendarLayoutMode, PosterDisplayC
 import type { SpaceIndex } from '../core/SpaceIndex';
 import type { CurioActiveSelectionSource } from '../core/ExtensionRegistry';
 import { FormulaEngine } from '../core/FormulaEngine';
+import { hasSpaceCoverRole } from '../core/CoverResolver';
 import { extractDate, formatDateUTC } from '../core/DateUtils';
 import { scrollElementInsideContainer } from '../core/utils';
 import { closeAllPopovers, createCompactUtilButton, createEditorialSegmented } from '../ui/primitives';
@@ -263,7 +264,7 @@ export class CalendarPane {
 			? space.secondaryDateField
 			: '';
 
-		const hasCoverRole = Boolean(space.roles.coverImage);
+		const hasCoverRole = hasSpaceCoverRole(space);
 		const showCovers = space.calendarShowCovers ?? hasCoverRole;
 		const layout: CalendarLayoutMode = space.calendarLayout ?? 'grid';
 		const hideEmptyDays = space.calendarHideEmptyDays ?? false;

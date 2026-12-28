@@ -451,6 +451,11 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 		onChange: async (v) => { activeSpace.roles.primaryDate = v || undefined; await onSave(false); rerender(); },
 	});
 
+	const textCoverProps = [
+		...noteProps.filter(p => p.type === 'text').map(p => ({ value: p.key, label: p.key, meta: `${Math.round(p.coverage * 100)}%` })),
+		...schema.filter(p => p.key === 'file.cover').map(p => ({ value: p.key, label: p.key, meta: `${Math.round(p.coverage * 100)}%` })),
+	];
+
 	const coverRow = createTraktRow({
 		parent: rolesGroup,
 		icon: 'image',
@@ -462,20 +467,84 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 		align: 'right',
 		minWidth: '180px',
 		mono: true,
-		searchable: noteProps.length > 6,
+		searchable: textCoverProps.length > 6,
 		value: activeSpace.roles.coverImage ?? '',
 		options: [
 			{ value: '', label: t('none') },
-			...noteProps.filter(p => p.type === 'text').map(p => ({ value: p.key, label: p.key, meta: `${Math.round(p.coverage * 100)}%` })),
+			...textCoverProps,
 		],
 		onChange: async (v) => {
 			activeSpace.roles.coverImage = v || undefined;
+			if (v && activeSpace.roles.coverImageFallbacks?.length) {
+				const pruned = activeSpace.roles.coverImageFallbacks.filter(k => k !== v);
+				activeSpace.roles.coverImageFallbacks = pruned.length ? pruned : undefined;
+			}
 			const firstView = activeSpace.baseViews[0];
 			if (firstView && !firstView.imageProperty) firstView.imageProperty = v;
 			await onSave(false);
 			rerender();
 		},
 	});
+
+	// Fallback Cover Image Properties (ordered chain used when primary coverImage is empty/missing)
+	const coverFallbacks = (activeSpace.roles.coverImageFallbacks ?? []).filter(
+		k => Boolean(k) && k !== activeSpace.roles.coverImage,
+	);
+	const fallbackCandidates = textCoverProps.filter(
+		opt => opt.value !== activeSpace.roles.coverImage && !coverFallbacks.includes(opt.value),
+	);
+	const coverFallbackRow = createTraktRow({
+		parent: rolesGroup,
+		icon: 'layers',
+		activeIcon: coverFallbacks.length > 0,
+		title: t('set_role_cover_fallbacks'),
+		desc: t('set_role_cover_fallbacks_desc'),
+		withSubpanel: coverFallbacks.length > 0,
+	});
+	if (coverFallbacks.length < 6 && fallbackCandidates.length > 0) {
+		createEditorialDropdown({
+			parent: coverFallbackRow.ctrl,
+			align: 'right',
+			minWidth: '180px',
+			mono: true,
+			searchable: fallbackCandidates.length > 6,
+			value: '',
+			placeholder: t('set_role_cover_fallback_add'),
+			options: fallbackCandidates,
+			onChange: async (v) => {
+				const clean = v.trim();
+				if (!clean || coverFallbacks.includes(clean)) return;
+				activeSpace.roles.coverImageFallbacks = [...coverFallbacks, clean].slice(0, 6);
+				await onSave(false);
+				rerender();
+			},
+		});
+	}
+	if (coverFallbackRow.subpanel && coverFallbacks.length > 0) {
+		const chipsEl = coverFallbackRow.subpanel.createDiv('bc-addon-space-chips bc-src-chips');
+		coverFallbacks.forEach((fbKey, idx) => {
+			const chip = chipsEl.createEl('button', {
+				type: 'button',
+				cls: 'bc-addon-space-chip bc-src-chip bc-mono',
+				attr: {
+					'aria-label': `${t('remove_btn')}: ${fbKey}`,
+					title: `${t('remove_btn')}: ${fbKey}`,
+				},
+			});
+			chip.dataset.active = 'true';
+			chip.dataset.tone = 'accent';
+			chip.createSpan({ text: `${idx + 1}.`, cls: 'bc-src-chip-ico' });
+			chip.createSpan({ text: fbKey, cls: 'bc-src-chip-lbl' });
+			const rm = chip.createSpan('bc-src-chip-rm');
+			createIcon(rm, 'x', 11);
+			chip.onclick = async () => {
+				const next = coverFallbacks.filter((_, i) => i !== idx);
+				activeSpace.roles.coverImageFallbacks = next.length ? next : undefined;
+				await onSave(false);
+				rerender();
+			};
+		});
+	}
 
 	// Rating Property + Scale Max
 	const ratingOpts = buildTypedPropertyOptions(noteProps, 'number', {

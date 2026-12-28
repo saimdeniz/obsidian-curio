@@ -1,6 +1,7 @@
 import type { PropertyType, SavedBaseView, SpaceConfig, VaultRecord } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { FormulaEngine } from '../../core/FormulaEngine';
+import { resolveRecordCoverSrc } from '../../core/CoverResolver';
 import { curioExtensions } from '../../core/ExtensionRegistry';
 import { isWritableFrontmatterKey } from '../../core/utils';
 import { renderCoverStudioOverlays } from '../../ui/CoverStudioRenderer';
@@ -138,8 +139,7 @@ export function createRecordCardElement(params: {
 
 	let hasMedia = false;
 	if (imgProp) {
-		const rawImg = FormulaEngine.getRecordValue(rec, imgProp, space.formulas);
-		const src = spaceIndex.resolveImageSrc(rawImg);
+		const src = resolveRecordCoverSrc(space, rec, spaceIndex, imgProp);
 		if (src) {
 			const media = createDiv();
 			media.className = 'bc-card-media';

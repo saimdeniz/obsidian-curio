@@ -3,6 +3,7 @@ import type { SpaceIndex } from '../../core/SpaceIndex';
 import { formatDateUTC, getIsoWeekdayIndex } from '../../core/DateUtils';
 import { safeStr } from '../../core/utils';
 import { FormulaEngine } from '../../core/FormulaEngine';
+import { resolveRecordCoverSrc } from '../../core/CoverResolver';
 import { appendStarRating, extractRecordRating } from '../../core/RatingUtils';
 import { t, tList } from '../../i18n';
 import { applyCalendarSecondaryBadge, extractMetaSnippets, matchesDimRule, renderPosterCard } from './CalendarHelpers';
@@ -229,7 +230,7 @@ export function renderCalendarAgendaListView(params: CalendarAgendaListParams): 
 
 				if (showCovers) {
 					const thumbWrap = item.createDiv('bc-cal-agenda-thumb');
-					const src = space.roles.coverImage ? spaceIndex.resolveImageSrc(r.fields[space.roles.coverImage]) : null;
+					const src = resolveRecordCoverSrc(space, r, spaceIndex);
 					if (src) {
 						const img = thumbWrap.createEl('img', {
 							attr: { loading: 'lazy', decoding: 'async', alt: r.title, src },

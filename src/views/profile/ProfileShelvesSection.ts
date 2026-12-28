@@ -12,6 +12,7 @@ import type {
 	VaultRecord,
 } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
+import { resolveRecordCoverSrc } from '../../core/CoverResolver';
 import { FormulaEngine } from '../../core/FormulaEngine';
 import { QueryEngine } from '../../core/QueryEngine';
 import { getSpaceFavorites } from '../../core/FavoritesUtils';
@@ -532,7 +533,7 @@ export function renderProfileShelvesSection(ctx: ProfileShelvesContext): void {
 				cardWrap.onclick = () => onOpenInspector(space, shelfRecs, r.filePath);
 
 				const media = cardWrap.createDiv('bc-lst-sh-media bc-card-media');
-				const src = coverKey ? spaceIndex.resolveImageSrc(r.fields[coverKey]) : null;
+				const src = resolveRecordCoverSrc(space, r, spaceIndex);
 				if (src) {
 					const img = media.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: r.title, src } });
 					img.setCssStyles({ objectFit: posterStyle.imageFit });

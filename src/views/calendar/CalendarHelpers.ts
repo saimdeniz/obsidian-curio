@@ -1,6 +1,7 @@
 import type { CalendarDimRule, PosterDisplayConfig, SpaceConfig, VaultRecord } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { FormulaEngine } from '../../core/FormulaEngine';
+import { resolveRecordCoverSrc } from '../../core/CoverResolver';
 import { appendStarRating } from '../../core/RatingUtils';
 import { safeStr } from '../../core/utils';
 import { renderCoverStudioOverlays } from '../../ui/CoverStudioRenderer';
@@ -106,8 +107,7 @@ export function renderPosterCard(params: {
 	if (aspectRatio && Number.isFinite(aspectRatio)) {
 		frame.style.aspectRatio = `${(1 / aspectRatio).toFixed(4)}`;
 	}
-	const coverKey = space.roles.coverImage;
-	const src = coverKey ? spaceIndex.resolveImageSrc(record.fields[coverKey]) : null;
+	const src = resolveRecordCoverSrc(space, record, spaceIndex);
 	if (src) {
 		const img = frame.createEl('img', {
 			cls: 'bc-poster-img',

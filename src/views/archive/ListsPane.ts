@@ -1,6 +1,6 @@
 import type { CurioSettings, FilterGroup, FilterOperator, SpaceConfig, SpaceListConfig, VaultRecord } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
-import { FormulaEngine } from '../../core/FormulaEngine';
+import { resolveRecordCoverSrc } from '../../core/CoverResolver';
 import { QueryEngine } from '../../core/QueryEngine';
 import { extractRecordRating, getSpaceRatingConfig } from '../../core/RatingUtils';
 import { isRecordFavorite } from '../../core/FavoritesUtils';
@@ -366,8 +366,7 @@ export class ListsPane {
 					card.onclick = () => this.cb.onOpenInspector(space, items, rec.filePath);
 
 					const media = card.createDiv('bc-lst-sh-media bc-card-media');
-					const rawImg = coverKey ? FormulaEngine.getRecordValue(rec, coverKey, space.formulas) : null;
-					const src = rawImg ? spaceIndex.resolveImageSrc(rawImg) : null;
+					const src = resolveRecordCoverSrc(space, rec, spaceIndex);
 					if (src) {
 						media.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: rec.title, src } });
 					} else {
@@ -412,9 +411,8 @@ export class ListsPane {
 			for (let i = 0; i < 5; i++) {
 				const slot = fan.createDiv('bc-lst-fan-slot');
 				const rec = thumbs[i];
-				if (rec && coverKey) {
-					const rawImg = FormulaEngine.getRecordValue(rec, coverKey, space.formulas);
-					const src = spaceIndex.resolveImageSrc(rawImg);
+				if (rec) {
+					const src = resolveRecordCoverSrc(space, rec, spaceIndex);
 					if (src) {
 						slot.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: '', src } });
 						continue;
@@ -484,8 +482,7 @@ export class ListsPane {
 
 		// ── Full-Bleed Blurred-Cover Hero (Integrated Item Count & Progress Track — Zero Extra Strip!) ──
 		const hero = wrap.createDiv('bc-lst-detail-hero bc-fullbleed-band');
-		const firstCoverRaw = items[0] && coverKey ? FormulaEngine.getRecordValue(items[0], coverKey, space.formulas) : null;
-		const firstCoverSrc = firstCoverRaw ? spaceIndex.resolveImageSrc(firstCoverRaw) : null;
+		const firstCoverSrc = items[0] ? resolveRecordCoverSrc(space, items[0], spaceIndex) : null;
 		if (firstCoverSrc) {
 			hero.createEl('img', { cls: 'bc-lst-detail-bg', attr: { loading: 'lazy', decoding: 'async', alt: '', src: firstCoverSrc } });
 		}

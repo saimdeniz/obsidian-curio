@@ -2,6 +2,7 @@ import { requireApiVersion, type App } from 'obsidian';
 import type { SpaceConfig, VaultRecord } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
 import { FormulaEngine } from '../core/FormulaEngine';
+import { getSpaceCoverKeys, resolveRecordCoverSrc } from '../core/CoverResolver';
 import { appendStarRating, extractRecordRating, getSpaceRatingConfig } from '../core/RatingUtils';
 import { resolvePropertyFormat } from '../core/NumberFormat';
 import { SVG_NS } from '../core/utils';
@@ -217,15 +218,12 @@ export function openRandomPickerModal(params: RandomPickerModalParams): void {
 	const doc = modal.box.ownerDocument ?? activeDocument;
 	const win = doc.defaultView ?? window;
 	const prefersReduced = win.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-	const coverKey = space.roles.coverImage;
+	const coverKeySet = new Set(getSpaceCoverKeys(space));
 	const ratingField = getSpaceRatingConfig(space).field;
 	const schemaByKey = new Map(spaceIndex.getSchema(space).map(s => [s.key, s]));
 
-	const resolveCover = (rec: VaultRecord): string | null => {
-		if (!coverKey) return null;
-		const rawImg = FormulaEngine.getRecordValue(rec, coverKey, space.formulas);
-		return rawImg ? spaceIndex.resolveImageSrc(rawImg) : null;
-	};
+	const resolveCover = (rec: VaultRecord): string | null =>
+		resolveRecordCoverSrc(space, rec, spaceIndex);
 
 	// Atmospheric blurred backdrop mounted behind all modal content
 	const bgLayer = modal.box.createDiv('bc-rand-backdrop');
@@ -401,7 +399,7 @@ export function openRandomPickerModal(params: RandomPickerModalParams): void {
 
 	const extractTraitCards = (rec: VaultRecord): TraitCardData[] => {
 		const isUseful = (k: string): boolean => {
-			if (!k || k === coverKey || (ratingField && k === ratingField)) return false;
+			if (!k || coverKeySet.has(k) || (ratingField && k === ratingField)) return false;
 			return !TECHNICAL_META_RE.test(k.replace(/[^a-zA-Z0-9]/g, ''));
 		};
 

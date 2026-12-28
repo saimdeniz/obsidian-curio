@@ -8,6 +8,7 @@ import type {
 } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { Aggregator } from '../../core/Aggregator';
+import { resolveRecordCoverSrc } from '../../core/CoverResolver';
 import { FormulaEngine } from '../../core/FormulaEngine';
 import { extractDate, formatDateUTC, formatNumberCompact, toNumber } from '../../core/DateUtils';
 import { formatScaledNumber, resolvePropertyFormat } from '../../core/NumberFormat';
@@ -389,7 +390,7 @@ export function renderProfileShowcaseModules(ctx: ProfileShowcaseContext): void 
 				// Left: Dramatic #1 Hero Backdrop Card
 				const hero = split.createDiv('bc-prof-spot-hero bc-clickable');
 				hero.onclick = () => onOpenInspector(space, pool, top1.rec.filePath);
-				const topSrc = coverKey ? spaceIndex.resolveImageSrc(FormulaEngine.getRecordValue(top1.rec, coverKey, space.formulas)) : null;
+				const topSrc = resolveRecordCoverSrc(space, top1.rec, spaceIndex);
 				if (topSrc) {
 					hero.createEl('img', { cls: 'bc-spot-bg', attr: { loading: 'lazy', decoding: 'async', alt: '', src: topSrc } });
 				}
@@ -406,7 +407,7 @@ export function renderProfileShowcaseModules(ctx: ProfileShowcaseContext): void 
 					mini.onclick = () => onOpenInspector(space, pool, item.rec.filePath);
 					mini.createSpan({ text: String(idx + 2), cls: 'bc-prof-spot-rnum bc-display' });
 					const thumb = mini.createDiv('bc-prof-spot-thumb');
-					const s = coverKey ? spaceIndex.resolveImageSrc(FormulaEngine.getRecordValue(item.rec, coverKey, space.formulas)) : null;
+					const s = resolveRecordCoverSrc(space, item.rec, spaceIndex);
 					if (s) thumb.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: '', src: s } });
 					else thumb.createSpan({ text: item.rec.title.slice(0, 2).toUpperCase(), cls: 'bc-mono' });
 					const inf = mini.createDiv('bc-prof-spot-rinf');

@@ -1,6 +1,7 @@
 import type { CurioSettings, FilterOperator, PropertyDescriptor, SpaceConfig, TagsViewMode, VaultRecord } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
 import { FormulaEngine } from '../core/FormulaEngine';
+import { resolveRecordCoverSrc } from '../core/CoverResolver';
 import {
 	closePopoverForHost,
 	computeCardGridColumns,
@@ -736,7 +737,6 @@ export class TagsPane {
 		const isTagMode = propKey === 'file.tags';
 
 		const records = spaceIndex.getBaseRecords(sp);
-		const coverKey = sp.roles.coverImage;
 
 		for (const rec of records) {
 			const rawVal = FormulaEngine.getRecordValue(rec, propKey, sp.formulas);
@@ -756,7 +756,7 @@ export class TagsPane {
 			let resolvedCover: string | null | undefined;
 			const getCover = (): string | null => {
 				if (resolvedCover === undefined) {
-					resolvedCover = coverKey ? spaceIndex.resolveImageSrc(rec.fields[coverKey]) : null;
+					resolvedCover = resolveRecordCoverSrc(sp, rec, spaceIndex);
 				}
 				return resolvedCover;
 			};

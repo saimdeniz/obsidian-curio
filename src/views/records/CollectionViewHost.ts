@@ -10,6 +10,7 @@ import type {
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { QueryEngine, cloneFilterGroup, getRecordSearchHaystack } from '../../core/QueryEngine';
 import { FormulaEngine } from '../../core/FormulaEngine';
+import { resolveRecordCoverSrc } from '../../core/CoverResolver';
 import { resolvePropertyFormat } from '../../core/NumberFormat';
 import { uid } from '../../core/utils';
 import { createDefaultBaseView } from '../../settings/SettingsRenderer';
@@ -634,8 +635,7 @@ export function renderSharedCollectionView(
 			card.onclick = () => opts.onOpenInspector(rec.filePath, poolPaths);
 
 			const media = card.createDiv('bc-card-media');
-			const rawImg = imgProp ? FormulaEngine.getRecordValue(rec, imgProp, space.formulas) : null;
-			const src = rawImg ? spaceIndex.resolveImageSrc(rawImg) : null;
+			const src = imgProp ? resolveRecordCoverSrc(space, rec, spaceIndex, imgProp) : null;
 			if (src) {
 				const img = media.createEl('img', { attr: { alt: rec.title } });
 				img.loading = 'lazy';

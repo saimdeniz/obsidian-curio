@@ -9,6 +9,7 @@ import type {
 } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { FormulaEngine } from '../../core/FormulaEngine';
+import { resolveRecordCoverSrc } from '../../core/CoverResolver';
 import { toFiniteNumber } from '../../core/DateUtils';
 import { isRecordFavorite } from '../../core/FavoritesUtils';
 import {
@@ -152,8 +153,7 @@ export function createShelfRowContext(params: {
 	if (mode === 'bookshelf') {
 		for (const r of items) {
 			if (faceOutFavorites && imgProp && isRecordFavorite(space, r)) {
-				const rawImg = FormulaEngine.getRecordValue(r, imgProp, space.formulas);
-				const coverSrc = rawImg ? spaceIndex.resolveImageSrc(rawImg) : null;
+				const coverSrc = resolveRecordCoverSrc(space, r, spaceIndex, imgProp);
 				if (coverSrc) {
 					faceOutByPath.set(r.filePath, coverSrc);
 					widthByPath.set(r.filePath, SHELF_FACEOUT_WIDTH_PX);
@@ -295,10 +295,11 @@ export function renderShelfRowElement(ctx: ShelfRowRenderContext, rowItems: Vaul
 		const faceOutCoverSrc = mode === 'bookshelf' && faceOutFavorites
 			? (faceOutByPath.get(rec.filePath) ?? null)
 			: null;
-		const rawImg = !faceOutCoverSrc && imgProp && (mode === 'gameshelf_box' || spineColorMode === 'cover')
-			? FormulaEngine.getRecordValue(rec, imgProp, space.formulas)
-			: null;
-		const coverSrc = faceOutCoverSrc ?? (rawImg ? spaceIndex.resolveImageSrc(rawImg) : null);
+		const coverSrc = faceOutCoverSrc ?? (
+			imgProp && (mode === 'gameshelf_box' || spineColorMode === 'cover')
+				? resolveRecordCoverSrc(space, rec, spaceIndex, imgProp)
+				: null
+		);
 
 		if (mode === 'bookshelf' && faceOutCoverSrc) {
 			const faceOut = rowEl.createEl('button', {

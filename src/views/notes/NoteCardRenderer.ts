@@ -2,6 +2,7 @@ import { Component, MarkdownRenderer, type App } from 'obsidian';
 import type { CurioSettings, SpaceConfig, VaultRecord } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { formatDateUTC } from '../../core/DateUtils';
+import { resolveRecordCoverSrc } from '../../core/CoverResolver';
 import { appendStarRating } from '../../core/RatingUtils';
 import { HEX_COLOR_RE } from '../../core/utils';
 import {
@@ -288,7 +289,6 @@ export function buildNoteCard(item: ExtractedNoteEntry, ctx: NoteCardRenderConte
 		orderedRecs,
 		activeHeadingTab,
 		srcLabel,
-		coverKey,
 		showCovers,
 		isBoard,
 		isCompactBoard,
@@ -307,7 +307,7 @@ export function buildNoteCard(item: ExtractedNoteEntry, ctx: NoteCardRenderConte
 	} = ctx;
 
 	const expandKey = `${activeHeadingTab}::${item.rec.filePath}`;
-	const coverSrc = coverKey ? spaceIndex.resolveImageSrc(item.rec.fields[coverKey]) : null;
+	const coverSrc = resolveRecordCoverSrc(space, item.rec, spaceIndex);
 	const savedColor = getSavedNoteColor(space, item.rec.filePath);
 	const hasRating = Boolean(ratingKey && item.ratingRaw !== null && Number.isFinite(item.ratingRaw));
 	const hasDate = Boolean(item.entryDate);

@@ -1,6 +1,7 @@
 import type { DiaryLayoutMode, SpaceConfig, VaultRecord } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { daysBetweenInclusive, getIsoWeekdayIndex } from '../../core/DateUtils';
+import { hasSpaceCoverRole, resolveRecordCoverSrc } from '../../core/CoverResolver';
 import { safeStr } from '../../core/utils';
 import { isValueEmpty } from '../../core/QueryEngine';
 import { appendStarRating, extractRecordRating } from '../../core/RatingUtils';
@@ -43,12 +44,13 @@ export function appendDiaryMobileMetaPill(parent: HTMLElement, col: DiaryColumnM
 function appendDiaryMobilePoster(
 	row: HTMLElement,
 	rec: VaultRecord,
+	space: SpaceConfig,
 	coverKey: string | undefined,
 	spaceIndex: SpaceIndex,
 ): void {
-	if (!coverKey) return;
+	if (!coverKey && !hasSpaceCoverRole(space)) return;
 	const poster = row.createDiv('bc-diary-mob-poster');
-	const src = spaceIndex.resolveImageSrc(rec.fields[coverKey]);
+	const src = resolveRecordCoverSrc(space, rec, spaceIndex);
 	if (src) {
 		const img = createEl('img', { cls: 'bc-diary-mob-poster-img' });
 		img.loading = 'lazy';
@@ -290,7 +292,7 @@ export function renderDiaryInProgressSection(params: {
 			}
 
 			// 2. 36x52 Rounded Poster Thumbnail
-			appendDiaryMobilePoster(row, item.rec, coverKey, spaceIndex);
+			appendDiaryMobilePoster(row, item.rec, space, coverKey, spaceIndex);
 
 			// 3. Compact 2-Line Stack: Title + Year | Day-N Pill + Rating + Meta
 			const body = row.createDiv('bc-diary-mob-body');
@@ -389,8 +391,8 @@ export function renderDiaryInProgressSection(params: {
 		// 3. ENTRY (Thumb + Title + Day-N / Active micro-pill)
 		const entryCell = createDiv();
 		entryCell.className = 'bc-diary-entry-cell';
-		if (coverKey) {
-			const src = spaceIndex.resolveImageSrc(item.rec.fields[coverKey]);
+		if (coverKey || hasSpaceCoverRole(space)) {
+			const src = resolveRecordCoverSrc(space, item.rec, spaceIndex);
 			if (src) {
 				const img = createEl('img');
 				img.className = 'bc-diary-thumb';
@@ -596,7 +598,7 @@ export function renderDiaryOnThisDaySection(params: {
 			dayBox.createSpan({ text: ms[hitMonth - 1].toUpperCase(), cls: 'bc-diary-mob-day-mo' });
 			dayBox.createSpan({ text: String(hit.date.getUTCDate()).padStart(2, '0'), cls: 'bc-diary-mob-day-num' });
 
-			appendDiaryMobilePoster(row, hit.rec, coverKey, spaceIndex);
+			appendDiaryMobilePoster(row, hit.rec, space, coverKey, spaceIndex);
 
 			const body = row.createDiv('bc-diary-mob-body');
 			const line1 = body.createDiv('bc-diary-mob-line1');
@@ -695,8 +697,8 @@ export function renderDiaryOnThisDaySection(params: {
 		// 3. ENTRY (Thumb + Title + Years-Ago Pill)
 		const entryCell = createDiv();
 		entryCell.className = 'bc-diary-entry-cell';
-		if (coverKey) {
-			const src = spaceIndex.resolveImageSrc(hit.rec.fields[coverKey]);
+		if (coverKey || hasSpaceCoverRole(space)) {
+			const src = resolveRecordCoverSrc(space, hit.rec, spaceIndex);
 			if (src) {
 				const img = createEl('img');
 				img.className = 'bc-diary-thumb';

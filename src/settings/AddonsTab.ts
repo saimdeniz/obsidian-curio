@@ -7,8 +7,36 @@ import {
 	createEditorialToggle,
 	createIcon,
 } from '../ui/primitives';
-import { formatLocaleNumber, t } from '../i18n';
-import { createSettingsContextBar, createTraktRow } from './SettingsRenderer';
+import { formatLocaleNumber, t, type I18nKey } from '../i18n';
+import { createSettingsContextBar, createTraktRow, createTraktSectionHead } from './SettingsRenderer';
+
+interface OfficialAddonEntry {
+	id: string;
+	name: string;
+	icon: string;
+	descKey: I18nKey;
+	repoUrl: string;
+	tag: string;
+}
+
+const OFFICIAL_ADDONS: readonly OfficialAddonEntry[] = [
+	{
+		id: 'folio',
+		name: 'Folio',
+		icon: 'image',
+		descKey: 'set_addons_folio_desc',
+		repoUrl: 'https://github.com/saimdeniz/obsidian-folio',
+		tag: 'Gallery · Local Media',
+	},
+	{
+		id: 'lootar',
+		name: 'Lootar',
+		icon: 'tag',
+		descKey: 'set_addons_lootar_desc',
+		repoUrl: 'https://github.com/saimdeniz/obsidian-lootar',
+		tag: 'Steam · ITAD Deals',
+	},
+];
 
 export interface AddonsTabParams {
 	parent: HTMLElement;
@@ -34,6 +62,64 @@ export function renderAddonsTab(params: AddonsTabParams): (() => void) | null {
 	const sec = parent.createDiv('bc-settings-section');
 
 	const addons = curioExtensions.getAddons();
+	const installedIds = new Set(addons.map(a => a.id));
+
+	const renderAvailableAddonsSection = (target: HTMLElement, selectedAddonId?: string) => {
+		const catWrap = target.createDiv('bc-addon-catalog-wrap');
+		const headRow = catWrap.createDiv('bc-addon-catalog-head');
+		createTraktSectionHead(headRow, t('set_addons_discover_heading'));
+		headRow.createSpan({
+			text: t('set_addons_discover_hint'),
+			cls: 'bc-addon-catalog-hint bc-mono',
+		});
+
+		const grid = catWrap.createDiv('bc-addon-catalog-grid');
+		for (const item of OFFICIAL_ADDONS) {
+			const isInstalled = installedIds.has(item.id);
+			const isSelected = isInstalled && selectedAddonId === item.id;
+			const card = grid.createDiv('bc-addon-catalog-card');
+			if (isInstalled) card.dataset.installed = 'true';
+			if (isSelected) card.dataset.selected = 'true';
+
+			const top = card.createDiv('bc-addon-catalog-top');
+			const titleGrp = top.createDiv('bc-addon-catalog-title-grp');
+			const icoBox = titleGrp.createDiv('bc-addon-catalog-ico');
+			createIcon(icoBox, item.icon, 15);
+			const nameStack = titleGrp.createDiv('bc-addon-catalog-names');
+			nameStack.createDiv({ text: item.name, cls: 'bc-addon-catalog-name' });
+			nameStack.createDiv({ text: item.tag, cls: 'bc-addon-catalog-tag bc-mono' });
+
+			const rightGrp = top.createDiv('bc-addon-catalog-actions');
+			if (isInstalled) {
+				const badge = rightGrp.createSpan('bc-addon-catalog-installed bc-mono');
+				createIcon(badge, 'check', 11);
+				badge.createSpan({ text: t('set_addons_installed_badge') });
+			}
+			const ghLink = rightGrp.createEl('a', {
+				cls: isInstalled ? 'bc-addon-catalog-gh is-subtle' : 'bc-addon-catalog-gh',
+				attr: {
+					href: item.repoUrl,
+					target: '_blank',
+					rel: 'noopener noreferrer',
+					title: item.repoUrl,
+				},
+			});
+			ghLink.createSpan({ text: t('set_addons_open_github') });
+			createIcon(ghLink, 'external-link', 12);
+			ghLink.onclick = (e) => { e.stopPropagation(); };
+
+			card.createDiv({ text: t(item.descKey), cls: 'bc-addon-catalog-desc' });
+
+			if (isInstalled && !isSelected) {
+				card.classList.add('is-clickable');
+				card.onclick = () => {
+					onSelectAddon(item.id);
+					rerender();
+				};
+			}
+		}
+	};
+
 	if (!addons.length) {
 		createSettingsContextBar({
 			parent: sec,
@@ -47,6 +133,7 @@ export function renderAddonsTab(params: AddonsTabParams): (() => void) | null {
 		createIcon(ico, 'puzzle', 22);
 		empty.createDiv({ text: t('set_addons_heading'), cls: 'bc-empty-title' });
 		empty.createDiv({ text: t('set_addons_empty'), cls: 'bc-empty-desc' });
+		renderAvailableAddonsSection(sec);
 		return null;
 	}
 
@@ -332,6 +419,8 @@ export function renderAddonsTab(params: AddonsTabParams): (() => void) | null {
 		fallbackLinkedHost.remove();
 		bodyHost.dataset.linkedClaimed = 'true';
 	}
+
+	renderAvailableAddonsSection(sec, activeAddon.id);
 
 	return addonSettingsCleanup;
 }

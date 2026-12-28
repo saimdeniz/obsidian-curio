@@ -1447,6 +1447,19 @@ export const en = {
 	wb_custom_color: 'Custom…',
 	wb_sub_pick: '{space} · {count} records',
 	wb_sub_config: 'Configuring {type}',
+
+	// Fallback Cover Properties
+	set_role_cover_fallbacks: 'Fallback Cover Properties',
+	set_role_cover_fallbacks_desc: 'Checked in order when the primary cover property is empty or missing.',
+	set_role_cover_fallback_add: '+ Add fallback…',
+
+	// Official Addons Catalog (Settings -> Addons)
+	set_addons_discover_heading: 'Available Addons',
+	set_addons_discover_hint: 'Install via BRAT or GitHub Releases',
+	set_addons_installed_badge: 'Installed',
+	set_addons_open_github: 'GitHub',
+	set_addons_folio_desc: 'Lossless local screenshots, video clips, and artwork galleries linked to your Space notes.',
+	set_addons_lootar_desc: 'Steam & IsThereAnyDeal price tracker, historic lows, subscription monitor, and HLTB value analytics.',
 } as const;
 
 export type I18nKey = keyof typeof en;

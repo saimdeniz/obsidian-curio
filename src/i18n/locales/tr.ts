@@ -1449,4 +1449,17 @@ export const tr: LocaleDictionary = {
 	wb_custom_color: 'Özel…',
 	wb_sub_pick: '{space} · {count} kayıt',
 	wb_sub_config: '{type} yapılandırılıyor',
+
+	// Yedek Kapak Özellikleri
+	set_role_cover_fallbacks: 'Yedek Kapak Özellikleri',
+	set_role_cover_fallbacks_desc: 'Ana kapak özelliği boş veya eksikse sırayla bu özellikler denenir.',
+	set_role_cover_fallback_add: '+ Yedek ekle…',
+
+	// Resmi Addon Kataloğu (Ayarlar -> Eklentiler)
+	set_addons_discover_heading: 'Mevcut Eklentiler',
+	set_addons_discover_hint: 'BRAT veya GitHub Releases üzerinden kurulur',
+	set_addons_installed_badge: 'Kurulu',
+	set_addons_open_github: 'GitHub',
+	set_addons_folio_desc: 'Space notlarına bağlı kayıpsız yerel ekran görüntüsü, video klip ve görsel galerisi.',
+	set_addons_lootar_desc: 'Steam & IsThereAnyDeal fiyat takibi, en düşük fiyatlar, abonelik izleme ve HLTB değer analizi.',
 };

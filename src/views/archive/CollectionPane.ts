@@ -2,6 +2,7 @@ import { TFile, type App } from 'obsidian';
 import type { CurioSettings, SpaceConfig, VaultRecord } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { FormulaEngine } from '../../core/FormulaEngine';
+import { resolveRecordCoverSrc } from '../../core/CoverResolver';
 import { extractDate, formatDateUTC } from '../../core/DateUtils';
 import { extractRecordRating, getSpaceRatingConfig } from '../../core/RatingUtils';
 import { isRecordFavorite } from '../../core/FavoritesUtils';
@@ -522,8 +523,7 @@ export class CollectionPane {
 					card.onclick = () => this.cb.onOpenInspector(space, notePool, entry.rec.filePath);
 
 					const thumb = card.createDiv('bc-col-note-thumb');
-					const rawImg = coverKey ? FormulaEngine.getRecordValue(entry.rec, coverKey, space.formulas) : null;
-					const src = rawImg ? spaceIndex.resolveImageSrc(rawImg) : null;
+					const src = resolveRecordCoverSrc(space, entry.rec, spaceIndex);
 					if (src) {
 						thumb.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: entry.rec.title, src } });
 					} else {

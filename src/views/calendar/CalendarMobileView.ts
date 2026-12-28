@@ -8,6 +8,7 @@ import type {
 	VaultRecord,
 } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
+import { resolveRecordCoverSrc } from '../../core/CoverResolver';
 import { formatDateUTC, getIsoWeekdayIndex } from '../../core/DateUtils';
 import { FormulaEngine } from '../../core/FormulaEngine';
 import { appendStarRating, extractRecordRating } from '../../core/RatingUtils';
@@ -650,8 +651,7 @@ export function renderCalendarMobileView(params: CalendarMobileViewParams): Cale
 
 	const appendThumb = (host: HTMLElement, record: VaultRecord, cls: string) => {
 		const wrap = host.createDiv(cls);
-		const coverKey = space.roles.coverImage;
-		const src = coverKey ? spaceIndex.resolveImageSrc(record.fields[coverKey]) : null;
+		const src = resolveRecordCoverSrc(space, record, spaceIndex);
 		if (src) {
 			const img = wrap.createEl('img', {
 				cls: 'bc-cal-mob-thumb-img',

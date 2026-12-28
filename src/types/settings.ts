@@ -230,6 +230,7 @@ export interface SpaceFieldRoles {
 	primaryDate?: string;          // Discovered date property (default for Year/Month, Calendar, Diary)
 	rangeStartDate?: string;       // Optional start date property (unlocks spans, proration, Diary In Progress)
 	coverImage?: string;           // Discovered cover/image property (default for Cards & Inspector)
+	coverImageFallbacks?: string[]; // Ordered fallback cover properties used when coverImage is empty/missing
 	periodFilter?: FilterRule;     // Optional inclusion filter for Year/Month scopes
 }
 

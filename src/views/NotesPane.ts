@@ -2,6 +2,7 @@ import { Component, Notice, type App } from 'obsidian';
 import type { CurioSettings, NotesLayoutMode, PosterDisplayConfig, SpaceConfig, VaultRecord } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
 import { clamp } from '../core/utils';
+import { resolveRecordCoverSrc } from '../core/CoverResolver';
 import {
 	attachBatchLoader,
 	closePopoverForHost,
@@ -719,7 +720,7 @@ export class NotesPane {
 					for (let i = startIdx; i < endIdx; i++) {
 						const entry = filtered[i];
 						const expandKey = `${this.activeHeadingTab}::${entry.rec.filePath}`;
-						const hasCover = Boolean(coverKey && spaceIndex.resolveImageSrc(entry.rec.fields[coverKey]));
+						const hasCover = Boolean(resolveRecordCoverSrc(space, entry.rec, spaceIndex));
 						const weight = estimateCardWeight(
 							entry,
 							showCovers,
