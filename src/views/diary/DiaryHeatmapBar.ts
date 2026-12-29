@@ -303,7 +303,7 @@ export function renderDiaryHeatmapBar(params: DiaryHeatmapBarParams): void {
 		const mBtn = moStrip.createEl('button', {
 			type: 'button',
 			cls: 'bc-diary-hm-mo-pill',
-			attr: { title: `${monthsFull[m]} ${activeYear}: ${cnt}` },
+			attr: { 'aria-label': `${monthsFull[m]} ${activeYear}: ${cnt}` },
 		});
 		mBtn.createSpan({ text: `${monthsShort[m]} ${yrShort}`, cls: 'bc-diary-hm-mo-txt-full' });
 		mBtn.createSpan({ text: monthsShort[m], cls: 'bc-diary-hm-mo-txt-short' });

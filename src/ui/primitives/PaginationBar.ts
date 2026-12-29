@@ -59,7 +59,6 @@ export function renderPaginationBar(params: PaginationBarParams): void {
 		type: 'button',
 		cls: 'bc-page-btn bc-page-nav',
 		attr: {
-			title: t('inspector_prev'),
 			'aria-label': t('inspector_prev'),
 		},
 	});
@@ -93,7 +92,6 @@ export function renderPaginationBar(params: PaginationBarParams): void {
 		type: 'button',
 		cls: 'bc-page-btn bc-page-nav',
 		attr: {
-			title: t('inspector_next'),
 			'aria-label': t('inspector_next'),
 		},
 	});

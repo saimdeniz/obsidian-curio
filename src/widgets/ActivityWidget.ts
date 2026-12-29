@@ -117,7 +117,7 @@ export function renderActivityWidget(ctx: WidgetRenderContext): number {
 		resWrap.createSpan({
 			text: `${prefix}(${measureField})`,
 			cls: 'bc-act-measure-tag bc-mono',
-			attr: { title: `${measure === 'avg' ? t('wb_measure_avg') : t('wb_measure_sum')} · ${measureField}` },
+			attr: { 'aria-label': `${measure === 'avg' ? t('wb_measure_avg') : t('wb_measure_sum')} · ${measureField}` },
 		});
 	}
 

@@ -193,7 +193,7 @@ export function renderCalendarAgendaListView(params: CalendarAgendaListParams): 
 						});
 						pill.onclick = (e) => { e.stopPropagation(); onOpenInspector(space, dayItems, r.filePath); };
 						const body = pill.createDiv('bc-poster-body');
-						body.createDiv({ text: r.title, cls: 'bc-poster-title', attr: { title: r.title } });
+						body.createDiv({ text: r.title, cls: 'bc-poster-title', attr: { 'aria-label': r.title } });
 						if (meta) body.createDiv({ text: meta, cls: 'bc-poster-sub bc-mono' });
 						return pill;
 					})();
@@ -262,7 +262,7 @@ export function renderCalendarAgendaListView(params: CalendarAgendaListParams): 
 						const el = chipWrap.createSpan({
 							text: chip.label,
 							cls: 'bc-cal-meta-chip bc-mono',
-							attr: { title: chip.label },
+							attr: { 'aria-label': chip.label },
 						});
 						el.dataset.hue = String(chip.hue);
 					}

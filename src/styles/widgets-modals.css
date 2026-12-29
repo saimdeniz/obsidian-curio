@@ -399,41 +399,6 @@
 	gap: 4px;
 }
 
-.bc-wb-cat-pills {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 5px;
-}
-
-.curio-root.curio-root button.bc-wb-cat-pill {
-	height: 26px;
-	min-height: 26px;
-	padding: 0 11px;
-	display: inline-flex;
-	align-items: center;
-	font-family: var(--bc-font-mono);
-	font-size: 11px;
-	line-height: 1;
-	color: var(--bc-ink-muted);
-	background: var(--bc-surface);
-	border: 1px solid var(--bc-border);
-	border-radius: 999px;
-	cursor: pointer;
-	box-shadow: none;
-	transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease;
-}
-
-.curio-root.curio-root button.bc-wb-cat-pill:hover {
-	border-color: var(--bc-border-strong);
-	color: var(--bc-ink);
-}
-
-.curio-root.curio-root button.bc-wb-cat-pill[data-active="true"] {
-	border-color: var(--bc-accent);
-	background: var(--bc-accent);
-	color: var(--bc-accent-fg);
-}
-
 .bc-wb-v2 .bc-wb-type-grid {
 	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: 7px;
@@ -614,14 +579,6 @@
 	border-radius: var(--bc-radius-md, 10px);
 }
 
-.bc-wb-span-head {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 8px;
-	margin-bottom: 6px;
-}
-
 .bc-wb-span-row {
 	display: flex;
 	flex-wrap: wrap;
@@ -677,104 +634,6 @@
 
 .bc-wb-filter-editor-host .bc-pop-section {
 	padding: 6px 10px;
-}
-
-/* Per-Widget 16M Custom Accent Color Row (Widget Builder -> Display tab) */
-.bc-wb-color-box {
-	padding: 0;
-	overflow: hidden;
-}
-
-.bc-wb-color-head {
-	display: flex;
-	align-items: center;
-	gap: 4px;
-	padding-right: 8px;
-}
-
-.curio-root.curio-root button.bc-wb-color-toggle {
-	flex: 1;
-	min-width: 0;
-	height: 36px;
-	min-height: 36px;
-	padding: 0 11px;
-	border: none;
-	border-radius: 0;
-	background: transparent;
-	color: var(--bc-ink-muted);
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 8px;
-	cursor: pointer;
-	box-shadow: none;
-	font-size: 12px;
-}
-
-.curio-root.curio-root button.bc-wb-color-toggle:hover {
-	color: var(--bc-ink);
-	background: var(--bc-surface-subtle);
-}
-
-.bc-wb-color-toggle-left {
-	display: inline-flex;
-	align-items: center;
-	gap: 8px;
-	min-width: 0;
-}
-
-.bc-wb-color-swatch {
-	width: 14px;
-	height: 14px;
-	border-radius: var(--bc-radius-sm, 5px);
-	border: 1px solid var(--bc-border-strong);
-	flex-shrink: 0;
-}
-
-.bc-wb-color-title {
-	color: var(--bc-ink);
-	white-space: nowrap;
-}
-
-.bc-wb-color-hex {
-	font-size: 10.5px;
-	color: var(--bc-ink-faint);
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.curio-root.curio-root button.bc-wb-color-reset {
-	height: 22px;
-	min-height: 22px;
-	padding: 0 7px;
-	font-size: 10px;
-	border-radius: var(--bc-radius-sm, 5px);
-	border: 1px solid var(--bc-border);
-	background: var(--bc-surface-elevated);
-	color: var(--bc-ink-muted);
-	cursor: pointer;
-	box-shadow: none;
-	flex-shrink: 0;
-}
-
-.curio-root.curio-root button.bc-wb-color-reset:hover {
-	border-color: var(--bc-accent);
-	color: var(--bc-ink);
-}
-
-.bc-wb-color-picker-host {
-	border-top: 1px solid var(--bc-border);
-	padding: 10px 11px 12px;
-}
-
-.bc-wb-color-picker-host .bc-color-picker {
-	grid-template-columns: minmax(0, 1fr);
-	gap: 10px;
-}
-
-.bc-wb-color-picker-host .bc-sv-plane {
-	height: 112px;
 }
 
 /* Spacious Right Live Preview Column Header */
@@ -888,6 +747,13 @@
 	border-radius: var(--bc-radius-lg, 14px);
 }
 
+.curio-root .bc-modal-box.bc-wb3-dialog {
+	background: color-mix(in srgb, var(--bc-surface) 95%, transparent);
+	backdrop-filter: blur(20px) saturate(135%);
+	border: 1px solid var(--bc-border-strong);
+	border-radius: var(--bc-radius-lg, 14px);
+}
+
 .bc-wb3-head {
 	padding: 13px 20px;
 	border-bottom: 1px solid var(--bc-border);
@@ -897,6 +763,10 @@
 	align-items: center;
 	gap: 14px;
 	flex-shrink: 0;
+}
+
+.bc-wb3-head.is-simple {
+	grid-template-columns: minmax(0, 1fr) auto;
 }
 
 .bc-wb3-head-left {

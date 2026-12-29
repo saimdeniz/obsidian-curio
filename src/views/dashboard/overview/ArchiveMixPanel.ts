@@ -40,7 +40,7 @@ export function renderArchiveMixPanel(params: ArchiveMixPanelParams): void {
 	const mixTitle = timeScope === 'library'
 		? t('ov_space_share')
 		: `${t('ov_space_share')} (${scopeBadgeText})`;
-	titleGroup.createSpan({ text: mixTitle, cls: 'bc-cell-title', attr: { title: mixTitle } });
+	titleGroup.createSpan({ text: mixTitle, cls: 'bc-cell-title', attr: { 'aria-label': mixTitle } });
 
 	const mode = cfg.viewMode ?? 'donut';
 	const rightHead = head.createDiv('bc-ov-head-right');

@@ -1,5 +1,5 @@
 import type { App } from 'obsidian';
-import type { CurioSettings, SavedBaseView, SpaceConfig } from '../types';
+import type { CurioSettings, DrilldownFilter, SavedBaseView, SpaceConfig } from '../types';
 import { DEFAULT_BACKGROUND } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
 import { applyStudioTheme } from '../core/ColorEngine';
@@ -69,7 +69,7 @@ export function createSettingsContextBar(opts: SettingsContextBarOptions): Setti
 	const left = head.createDiv('bc-space-ctx-left');
 	const pill = left.createDiv('bc-space-picker-btn');
 	pill.dataset.static = 'true';
-	pill.setAttr('title', tooltip ?? (meta ? `${title} · ${meta}` : title));
+	pill.setAttr('aria-label', tooltip ?? (meta ? `${title} · ${meta}` : title));
 
 	const iconEl = pill.createSpan('bc-space-picker-ico');
 	createIcon(iconEl, icon, 14);
@@ -82,7 +82,7 @@ export function createSettingsContextBar(opts: SettingsContextBarOptions): Setti
 	const setMeta = (nextMeta: string) => {
 		metaEl.setText(nextMeta);
 		metaEl.classList.toggle('bc-hidden', !nextMeta);
-		pill.setAttr('title', nextMeta ? `${title} · ${nextMeta}` : title);
+		pill.setAttr('aria-label', nextMeta ? `${title} · ${nextMeta}` : title);
 	};
 
 	return { head, left, pill, iconEl, titleEl, metaEl, right, setMeta };
@@ -178,7 +178,16 @@ function buildQuickJumpEntries(): QuickJumpEntry[] {
 			anchor: 'sp-roles',
 			title: t('set_core_roles_rating'),
 			crumb: `${spTab} · ${t('set_subtab_general')}`,
-			keywords: 'rating score stars primary date cover image favorite yaml wikilink period filter role',
+			keywords: 'rating score stars primary date cover image favorite yaml wikilink period filter role convert scale',
+		},
+		{
+			id: 'sp-tools',
+			tab: 'spaces',
+			spaceSubTab: 'general',
+			anchor: 'sp-tools',
+			title: t('set_space_tools'),
+			crumb: `${spTab} · ${t('set_subtab_general')}`,
+			keywords: 'health audit missing cover date out of range duplicate titles quality check tools',
 		},
 		{
 			id: 'sp-wiki',
@@ -530,6 +539,7 @@ export interface SettingsHostCallbacks {
 	onSave: (fullRefresh?: boolean) => Promise<void>;
 	onLiveThemeChange?: () => void;
 	onCloseSettings?: () => void;
+	onDrillRulesToRecords?: (spaceId: string, filter: DrilldownFilter) => void;
 }
 
 /**
@@ -710,6 +720,7 @@ export class SettingsRenderer {
 				onSelectSpace: (id) => { this.editingSpaceId = id; },
 				rerender: rerenderLocal,
 				onSave,
+				onDrillRulesToRecords: this.cb.onDrillRulesToRecords,
 			});
 		} else if (this.activeTab === 'profile') {
 			renderProfileTab({

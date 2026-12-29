@@ -312,7 +312,6 @@ export function renderVirtualTableView(params: VirtualTableRenderParams): Virtua
 				attr: {
 					role: 'checkbox',
 					'aria-label': t('bulk_select_all'),
-					title: t('bulk_select_all'),
 				},
 			});
 			applyCheckButtonState(headChkBtn, computeCheckState(allItemPaths, selection.selectedPaths));
@@ -340,7 +339,7 @@ export function renderVirtualTableView(params: VirtualTableRenderParams): Virtua
 			const sortBtn = th.createEl('button', {
 				type: 'button',
 				cls: 'bc-bt-th-btn',
-				attr: { 'aria-label': hint, title: colLabel },
+				attr: { 'aria-label': hint },
 			});
 			sortBtn.dataset.sorted = String(isSorted);
 			if (sortDir) sortBtn.dataset.dir = sortDir;
@@ -425,20 +424,20 @@ export function renderVirtualTableView(params: VirtualTableRenderParams): Virtua
 			const chips = cell.createDiv('bc-bt-chips');
 			const maxShow = 3;
 			for (let i = 0; i < Math.min(maxShow, tokens.length); i++) {
-				chips.createSpan({ text: tokens[i], cls: 'bc-bt-chip', attr: { title: tokens[i] } });
+				chips.createSpan({ text: tokens[i], cls: 'bc-bt-chip', attr: { 'aria-label': tokens[i] } });
 			}
 			if (tokens.length > maxShow) {
 				chips.createSpan({
 					text: `+${tokens.length - maxShow}`,
 					cls: 'bc-bt-chip is-more',
-					attr: { title: tokens.join(', ') },
+					attr: { 'aria-label': tokens.join(', ') },
 				});
 			}
 			return;
 		}
 		const formatted = formatRecordCellValue(raw, fmt);
 		if (!formatted || formatted === '—') return;
-		const txt = cell.createSpan({ text: formatted, cls: 'bc-bt-val', attr: { title: formatted } });
+		const txt = cell.createSpan({ text: formatted, cls: 'bc-bt-val', attr: { 'aria-label': formatted } });
 		if (c.startsWith('formula.')) txt.classList.add('is-formula');
 	};
 
@@ -499,7 +498,6 @@ export function renderVirtualTableView(params: VirtualTableRenderParams): Virtua
 					attr: {
 						role: 'checkbox',
 						'aria-label': rec.title,
-						title: t('bulk_hint'),
 					},
 				});
 				applyCheckButtonState(chk, isSelected ? 'all' : 'none');
@@ -524,7 +522,7 @@ export function renderVirtualTableView(params: VirtualTableRenderParams): Virtua
 
 			if (c === '__title__') {
 				cell.classList.add('is-title');
-				cell.createSpan({ text: rec.title, cls: 'bc-bt-title-txt', attr: { title: rec.title } });
+				cell.createSpan({ text: rec.title, cls: 'bc-bt-title-txt', attr: { 'aria-label': rec.title } });
 				continue;
 			}
 
@@ -540,7 +538,7 @@ export function renderVirtualTableView(params: VirtualTableRenderParams): Virtua
 
 			if (onInlineEdit && isWritableField(c)) {
 				cell.classList.add('is-editable');
-				cell.title = t('inline_edit_hint');
+				cell.setAttribute('aria-label', t('inline_edit_hint'));
 
 				if (propType === 'boolean') {
 					let boolState = Boolean(raw);
@@ -697,7 +695,6 @@ export function renderVirtualTableView(params: VirtualTableRenderParams): Virtua
 								attr: {
 									role: 'checkbox',
 									'aria-label': `${t('bulk_select_group')}: ${grp.key}`,
-									title: t('bulk_select_group'),
 								},
 							});
 							gChk.dataset.groupIdx = String(gIdx);
@@ -757,7 +754,6 @@ export function renderVirtualTableView(params: VirtualTableRenderParams): Virtua
 									attr: {
 										role: 'checkbox',
 										'aria-label': `${t('bulk_select_group')}: ${sub.subKey}`,
-										title: t('bulk_select_group'),
 									},
 								});
 								sChk.dataset.subgroupId = subId;

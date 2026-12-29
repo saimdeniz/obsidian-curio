@@ -60,7 +60,7 @@ export function renderSpaceFormulasSubTab(ctx: SpaceFormulasSubTabContext): void
 			info.classList.add('bc-s-27');
 			const nEl = info.createDiv({ text: `formula.${fmName}`, cls: 'bc-mono' });
 			nEl.classList.add('bc-s-28');
-			const eEl = info.createDiv({ text: fmExpr, cls: 'bc-mono', attr: { title: fmExpr } });
+			const eEl = info.createDiv({ text: fmExpr, cls: 'bc-mono', attr: { 'aria-label': fmExpr } });
 			eEl.classList.add('bc-s-29');
 
 			const acts = row.createDiv();

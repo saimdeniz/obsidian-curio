@@ -108,7 +108,7 @@ export function renderSpaceQuickActionsSubTab(params: SpaceQuickActionsSubTabPar
 				const item = listEl.createEl('button', {
 					type: 'button',
 					cls: 'bc-qa-cmd-opt',
-					attr: { title: cmd.id },
+					attr: { 'aria-label': cmd.id },
 				});
 				item.createSpan({ text: title || cmd.name, cls: 'bc-qa-cmd-opt-title' });
 				const metaWrap = item.createSpan('bc-qa-cmd-opt-meta');
@@ -186,7 +186,7 @@ export function renderSpaceQuickActionsSubTab(params: SpaceQuickActionsSubTabPar
 			const iconBtn = row.createEl('button', {
 				type: 'button',
 				cls: 'bc-qa-line-icon',
-				attr: { 'aria-label': 'Choose icon', title: `lucide: ${action.icon || defaultIcon}` },
+				attr: { 'aria-label': 'Choose icon' },
 			});
 			createIcon(iconBtn, action.icon || defaultIcon, 14);
 			iconBtn.onclick = (e) => {
@@ -223,7 +223,7 @@ export function renderSpaceQuickActionsSubTab(params: SpaceQuickActionsSubTabPar
 				cls: 'bc-qa-line-input',
 				placeholder: cmdTitle || liveCmdName,
 				value: action.label ?? '',
-				attr: { title: `${liveCmdName} (${action.commandId})` },
+				attr: { 'aria-label': `${liveCmdName} (${action.commandId})` },
 			});
 			lblIn.addEventListener('change', () => {
 				action.label = lblIn.value.trim() || undefined;
@@ -235,7 +235,7 @@ export function renderSpaceQuickActionsSubTab(params: SpaceQuickActionsSubTabPar
 				row.createSpan({
 					text: source,
 					cls: 'bc-qa-line-src bc-mono',
-					attr: { title: `${liveCmdName} · ${action.commandId}` },
+					attr: { 'aria-label': `${liveCmdName} · ${action.commandId}` },
 				});
 			}
 
@@ -247,7 +247,6 @@ export function renderSpaceQuickActionsSubTab(params: SpaceQuickActionsSubTabPar
 					cls: 'bc-qa-pill-toggle',
 					attr: {
 						'aria-label': t('qa_group_in_menu'),
-						title: t('qa_group_in_menu_tip'),
 					},
 				});
 				grpBtn.dataset.active = String(Boolean(action.groupInMenu));
@@ -265,7 +264,6 @@ export function renderSpaceQuickActionsSubTab(params: SpaceQuickActionsSubTabPar
 					cls: 'bc-qa-pill-toggle',
 					attr: {
 						'aria-label': t('qa_open_note_first'),
-						title: t('qa_open_note_first_tip'),
 					},
 				});
 				openBtn.dataset.active = String(Boolean(action.openNoteFirst));

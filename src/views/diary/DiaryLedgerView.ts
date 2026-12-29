@@ -148,7 +148,7 @@ export function renderDiaryLedgerView(params: DiaryLedgerViewParams): void {
 			moBtn.type = 'button';
 			moBtn.className = 'bc-diary-stamp-mo';
 			moBtn.textContent = monthsShort[mo - 1].toUpperCase();
-			moBtn.title = t('diary_filter_month_tip', { month: monthsShort[mo - 1], year: yr });
+			moBtn.setAttribute('aria-label', t('diary_filter_month_tip', { month: monthsShort[mo - 1], year: yr }));
 			moBtn.dataset.active = String(selectedYear === yr && selectedMonth === mo);
 			moBtn.onclick = (e) => {
 				e.stopPropagation();
@@ -159,7 +159,7 @@ export function renderDiaryLedgerView(params: DiaryLedgerViewParams): void {
 			yrBtn.type = 'button';
 			yrBtn.className = 'bc-diary-stamp-yr';
 			yrBtn.textContent = String(yr);
-			yrBtn.title = t('diary_filter_year_tip', { year: yr });
+			yrBtn.setAttribute('aria-label', t('diary_filter_year_tip', { year: yr }));
 			yrBtn.dataset.active = String(selectedYear === yr && selectedMonth === null);
 			yrBtn.onclick = (e) => {
 				e.stopPropagation();
@@ -204,7 +204,7 @@ export function renderDiaryLedgerView(params: DiaryLedgerViewParams): void {
 		const ttl = createDiv();
 		ttl.className = 'bc-diary-entry-title bc-display';
 		ttl.textContent = ev.rec.title;
-		ttl.title = ev.rec.title;
+		ttl.setAttribute('aria-label', ev.rec.title);
 		titleWrap.appendChild(ttl);
 		if (timelineMode === 'both') {
 			const badge = createSpan();
@@ -265,7 +265,7 @@ export function renderDiaryLedgerView(params: DiaryLedgerViewParams): void {
 		openBtn.type = 'button';
 		openBtn.className = 'bc-diary-open-btn';
 		createIcon(openBtn, 'arrow-up-right', 13);
-		openBtn.title = t('inspector_open');
+		openBtn.setAttribute('aria-label', t('inspector_open'));
 		openBtn.onclick = (e) => { e.stopPropagation(); onOpenFile(ev.rec.filePath); };
 		actCell.appendChild(openBtn);
 		row.appendChild(actCell);

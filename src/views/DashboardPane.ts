@@ -319,7 +319,7 @@ export class DashboardPane {
 						type: 'button',
 						text: t('scope_filtered_by', { field: boundDate }),
 						cls: 'bc-subbar-date-btn bc-mono',
-						attr: { title: t('date_role_switch_title') },
+						attr: { 'aria-label': t('date_role_switch_title') },
 					});
 					badge.onclick = (e) => { e.stopPropagation(); openDateRolePopover(badge); };
 				} else {
@@ -327,7 +327,7 @@ export class DashboardPane {
 						type: 'button',
 						text: t('scope_no_date_cta'),
 						cls: 'bc-subbar-date-warn bc-mono',
-						attr: { title: t('scope_no_date_tip') },
+						attr: { 'aria-label': t('scope_no_date_tip') },
 					});
 					warn.onclick = (e) => { e.stopPropagation(); openDateRolePopover(warn); };
 				}
@@ -837,7 +837,7 @@ export class DashboardPane {
 				const pinBtn = tools.createEl('button', {
 					type: 'button',
 					cls: 'bc-span-chip',
-					attr: { title: isPinned ? t('unpin_widget') : t('pin_widget') },
+					attr: { 'aria-label': isPinned ? t('unpin_widget') : t('pin_widget') },
 				});
 				createIcon(pinBtn, isPinned ? 'pin' : 'pin-off', 12);
 				pinBtn.dataset.active = String(isPinned);

@@ -305,7 +305,7 @@ export function renderShelfRowElement(ctx: ShelfRowRenderContext, rowItems: Vaul
 			const faceOut = rowEl.createEl('button', {
 				type: 'button',
 				cls: 'bc-book-faceout',
-				attr: { title: stripeRaw ? `${rec.title} · ${stripeRaw}` : rec.title },
+				attr: { 'aria-label': stripeRaw ? `${rec.title} · ${stripeRaw}` : rec.title },
 			});
 			const img = faceOut.createEl('img', {
 				cls: 'bc-book-faceout-img',
@@ -318,7 +318,7 @@ export function renderShelfRowElement(ctx: ShelfRowRenderContext, rowItems: Vaul
 			const spine = rowEl.createEl('button', {
 				type: 'button',
 				cls: isLeaningEnd ? 'bc-book-spine is-leaning-end' : 'bc-book-spine',
-				attr: { title: stripeRaw ? `${rec.title} · ${stripeRaw}` : rec.title },
+				attr: { 'aria-label': stripeRaw ? `${rec.title} · ${stripeRaw}` : rec.title },
 			});
 			const thickNum = thickByPath.get(rec.filePath) ?? null;
 			const wPx = widthByPath.get(rec.filePath) ?? 38;
@@ -357,7 +357,7 @@ export function renderShelfRowElement(ctx: ShelfRowRenderContext, rowItems: Vaul
 			const gSpine = rowEl.createEl('button', {
 				type: 'button',
 				cls: 'bc-game-spine',
-				attr: { title: stripeRaw ? `${rec.title} · ${stripeRaw}` : rec.title },
+				attr: { 'aria-label': stripeRaw ? `${rec.title} · ${stripeRaw}` : rec.title },
 			});
 			const { resolved, needsCoverExtract } = resolveRecordSpineColor(rec, brand?.color, coverSrc);
 			const bandColor = brand?.color ?? resolved.bg;
@@ -398,7 +398,7 @@ export function renderShelfRowElement(ctx: ShelfRowRenderContext, rowItems: Vaul
 		} else {
 			const box = rowEl.createEl('article', {
 				cls: 'bc-game-box',
-				attr: { title: rec.title },
+				attr: { 'aria-label': rec.title },
 			});
 			box.onclick = () => onOpenInspector(space, allSorted, rec.filePath);
 

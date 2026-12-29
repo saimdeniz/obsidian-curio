@@ -57,10 +57,14 @@ function cloneDrilldownFilter(filter: DrilldownFilter | null): DrilldownFilterWi
 	const ext = filter as DrilldownFilterWithGroups;
 	const hasRules = filter.rules.length > 0;
 	const hasGroups = Boolean(ext.groups?.length);
-	if (!hasRules && !hasGroups) return null;
+	const hasFilePaths = Boolean(filter.filePaths?.length);
+	const hasSorts = Boolean(filter.sorts?.length);
+	if (!hasRules && !hasGroups && !hasFilePaths) return null;
 	return {
 		rules: filter.rules.map(r => ({ ...r })),
 		...(hasGroups ? { groups: ext.groups!.map(g => cloneFilterGroup(g)) } : {}),
+		...(hasFilePaths ? { filePaths: [...filter.filePaths!] } : {}),
+		...(hasSorts ? { sorts: filter.sorts!.map(s => ({ ...s })) } : {}),
 		label: filter.label,
 	};
 }
@@ -73,6 +77,7 @@ export class RecordsPane {
 	private searchQuery = '';
 	private transientFilter: DrilldownFilterWithGroups | null = null;
 	private allowGroupDuringDrill = false;
+	private allowSortDuringDrill = false;
 	private collapsedGroups = new Set<string>();
 	private observers: { disconnect(): void }[] = [];
 	private cancelSearch: (() => void) | null = null;
@@ -164,18 +169,22 @@ export class RecordsPane {
 	}
 
 	restoreDrilldownFilter(filter: DrilldownFilter | null): void {
+		this.allowGroupDuringDrill = false;
+		this.allowSortDuringDrill = false;
 		this.transientFilter = cloneDrilldownFilter(filter);
 		this.currentPage = 1;
 	}
 
 	setDrilldownRules(filter: DrilldownFilter | null): void {
 		this.allowGroupDuringDrill = false;
+		this.allowSortDuringDrill = false;
 		this.transientFilter = cloneDrilldownFilter(filter);
 		this.currentPage = 1;
 	}
 
 	setDrilldownFilter(field: string, value: string | null, isEmptyCheck = false, operator: FilterOperator = 'is'): void {
 		this.allowGroupDuringDrill = false;
+		this.allowSortDuringDrill = false;
 		this.currentPage = 1;
 		if (!field) { this.transientFilter = null; return; }
 		if (isEmptyCheck) {
@@ -243,7 +252,11 @@ export class RecordsPane {
 
 		const hasTransientFilter = Boolean(
 			this.transientFilter &&
-			(this.transientFilter.rules.length > 0 || (this.transientFilter.groups?.length ?? 0) > 0),
+			(
+				this.transientFilter.rules.length > 0
+				|| (this.transientFilter.groups?.length ?? 0) > 0
+				|| (this.transientFilter.filePaths?.length ?? 0) > 0
+			),
 		);
 		const hasActiveViewFilters =
 			activeView.filters.rules.length > 0 || (activeView.filters.groups?.length ?? 0) > 0;
@@ -255,13 +268,25 @@ export class RecordsPane {
 			}
 			: activeView.filters;
 
-		// Isolate drilldowns from Saved View filters & Space globalFilters so drilled results match Stats 1:1
-		const baseFiltered = QueryEngine.filterRecords(allRecords, {
+		// Isolate drilldowns from Saved View filters & Space globalFilters so drilled results match Stats/Audit 1:1
+		const transientPathSet = hasTransientFilter && this.transientFilter?.filePaths?.length
+			? new Set(this.transientFilter.filePaths)
+			: null;
+		const scopedRecords = transientPathSet
+			? allRecords.filter(r => transientPathSet.has(r.filePath))
+			: allRecords;
+		const baseFiltered = QueryEngine.filterRecords(scopedRecords, {
 			globalFilters: hasTransientFilter ? undefined : space.globalFilters,
 			viewFilters: effectiveViewFilters,
 			formulas: space.formulas,
 		});
-		const baseSorted = QueryEngine.sortRecords(baseFiltered, activeView.sorts, space.formulas);
+		const isSortOverridden = Boolean(
+			hasTransientFilter && this.transientFilter?.sorts?.length && !this.allowSortDuringDrill,
+		);
+		const effectiveSorts = isSortOverridden && this.transientFilter?.sorts
+			? this.transientFilter.sorts
+			: activeView.sorts;
+		const baseSorted = QueryEngine.sortRecords(baseFiltered, effectiveSorts, space.formulas);
 
 		const applySearch = (qRaw: string): VaultRecord[] => {
 			const q = qRaw.trim().toLowerCase();
@@ -410,44 +435,46 @@ export class RecordsPane {
 			createIcon(pill, 'x', 12);
 			pill.onclick = () => { this.transientFilter = null; this.currentPage = 1; rerender(); };
 
-			const saveDrillBtn = left.createEl('button', { type: 'button', cls: 'bc-btn bc-mono' });
-			setButtonContent(saveDrillBtn, 'bookmark-plus', t('rec_save_drill_view'), 13);
-			saveDrillBtn.classList.add('bc-s-210');
-			saveDrillBtn.onclick = async () => {
-				const drill = this.transientFilter;
-				if (!drill) return;
-				const clonedRules = drill.rules.map(r => ({ ...r, id: uid('f') }));
-				const mergedGroups: FilterGroup[] = [
-					...(drill.groups?.map(g => cloneFilterGroup(g, true)) ?? []),
-				];
-				const newView: SavedBaseView = {
-					...activeView,
-					id: uid('view'),
-					name: (drill.label || text || `${t('rec_view_default')} ${space.baseViews.length + 1}`).slice(0, 48),
-					sorts: activeView.sorts.map(s => ({ ...s, id: uid('s') })),
-					groupBy: activeView.groupBy ? { ...activeView.groupBy } : undefined,
-					filters: {
-						logic: 'and',
-						rules: clonedRules,
-						...(mergedGroups.length ? { groups: mergedGroups } : {}),
-					},
-					visibleProperties: [...activeView.visibleProperties],
-					propertiesInitialized: activeView.propertiesInitialized ?? true,
-					summaries: activeView.summaries ? { ...activeView.summaries } : {},
+			if (!this.transientFilter.filePaths?.length) {
+				const saveDrillBtn = left.createEl('button', { type: 'button', cls: 'bc-btn bc-mono' });
+				setButtonContent(saveDrillBtn, 'bookmark-plus', t('rec_save_drill_view'), 13);
+				saveDrillBtn.classList.add('bc-s-210');
+				saveDrillBtn.onclick = async () => {
+					const drill = this.transientFilter;
+					if (!drill) return;
+					const clonedRules = drill.rules.map(r => ({ ...r, id: uid('f') }));
+					const mergedGroups: FilterGroup[] = [
+						...(drill.groups?.map(g => cloneFilterGroup(g, true)) ?? []),
+					];
+					const newView: SavedBaseView = {
+						...activeView,
+						id: uid('view'),
+						name: (drill.label || text || `${t('rec_view_default')} ${space.baseViews.length + 1}`).slice(0, 48),
+						sorts: activeView.sorts.map(s => ({ ...s, id: uid('s') })),
+						groupBy: activeView.groupBy ? { ...activeView.groupBy } : undefined,
+						filters: {
+							logic: 'and',
+							rules: clonedRules,
+							...(mergedGroups.length ? { groups: mergedGroups } : {}),
+						},
+						visibleProperties: [...activeView.visibleProperties],
+						propertiesInitialized: activeView.propertiesInitialized ?? true,
+						summaries: activeView.summaries ? { ...activeView.summaries } : {},
+					};
+					space.baseViews.push(newView);
+					space.activeBaseViewId = newView.id;
+					this.transientFilter = null;
+					this.allowGroupDuringDrill = false;
+					this.currentPage = 1;
+					await saveAndRerender();
 				};
-				space.baseViews.push(newView);
-				space.activeBaseViewId = newView.id;
-				this.transientFilter = null;
-				this.allowGroupDuringDrill = false;
-				this.currentPage = 1;
-				await saveAndRerender();
-			};
+			}
 		}
 
 		const randomBtn = right.createEl('button', {
 			type: 'button',
 			cls: 'bc-rec-icon-btn',
-			attr: { 'aria-label': t('rec_pick_random'), title: t('rec_pick_random') },
+			attr: { 'aria-label': t('rec_pick_random') },
 		});
 		createIcon(randomBtn, 'dices', 14);
 		randomBtn.onclick = () => this.pickRandomRecord();
@@ -523,7 +550,10 @@ export class RecordsPane {
 			};
 		}
 
-		renderSortPopoverButton(right, activeView, schema, saveAndRerender);
+		renderSortPopoverButton(right, activeView, schema, async () => {
+			this.allowSortDuringDrill = true;
+			await saveAndRerender();
+		}, isSortOverridden);
 		renderGroupPopoverButton(right, activeView, schema, async () => {
 			this.allowGroupDuringDrill = true;
 			await saveAndRerender();

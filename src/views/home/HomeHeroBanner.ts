@@ -141,7 +141,7 @@ export function renderHeroBanner(container: HTMLElement, opts: HeroBannerOptions
 		const lblWrap = top.createDiv();
 		lblWrap.classList.add('bc-s-207');
 		if (isEditable) createIcon(lblWrap, 'grip-vertical', 11, 'bc-drag-grip');
-		lblWrap.createSpan({ text: kpi.label, cls: 'bc-hero-glass-lbl bc-mono', attr: { title: kpi.label } });
+		lblWrap.createSpan({ text: kpi.label, cls: 'bc-hero-glass-lbl bc-mono', attr: { 'aria-label': kpi.label } });
 
 		if (isEditable) {
 			const acts = top.createDiv('bc-hero-glass-actions');
@@ -170,15 +170,15 @@ export function renderHeroBanner(container: HTMLElement, opts: HeroBannerOptions
 			createIcon(ico, kpi.icon, 13);
 		}
 
-		cell.createDiv({ text: kpi.value, cls: 'bc-hero-glass-val bc-display', attr: { title: kpi.value } });
-		cell.createDiv({ text: kpi.sub, cls: 'bc-hero-glass-sub bc-mono', attr: { title: kpi.sub } });
+		cell.createDiv({ text: kpi.value, cls: 'bc-hero-glass-val bc-display', attr: { 'aria-label': kpi.value } });
+		cell.createDiv({ text: kpi.sub, cls: 'bc-hero-glass-sub bc-mono', attr: { 'aria-label': kpi.sub } });
 	}
 
 	if (opts.onAddKpi) {
 		const addCell = glassRibbon.createEl('button', {
 			type: 'button',
 			cls: 'bc-hero-glass-add bc-mono',
-			attr: { title: t('card_add') },
+			attr: { 'aria-label': t('card_add') },
 		});
 		createIcon(addCell, 'plus', 13);
 		addCell.createSpan({ text: t('card_add').replace(/^\+\s*/, '') });
@@ -559,7 +559,7 @@ export function renderYtdStrip(params: YtdStripParams): void {
 		if (isCur && daysLeftInMonth > 0) {
 			topRow.createSpan({ text: t('home_ytd_days_left', { days: daysLeftInMonth }), cls: 'bc-mono bc-ytd-badge is-days' });
 		} else if (isPeak) {
-			topRow.createSpan({ text: '★', cls: 'bc-mono bc-ytd-peak', attr: { title: t('home_ytd_peak') } });
+			topRow.createSpan({ text: '★', cls: 'bc-mono bc-ytd-peak', attr: { 'aria-label': t('home_ytd_peak') } });
 		}
 
 		const cntLine = cell.createDiv('bc-ytd-count-line');

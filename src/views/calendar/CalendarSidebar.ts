@@ -189,7 +189,7 @@ export function renderCalendarSidebar(params: CalendarSidebarParams): CalendarSi
 			type: 'button',
 			text: String(d),
 			cls: 'bc-cal-mini-day',
-			attr: { title: cnt ? `${iso} · ${t('cal_entries_count', { count: cnt })}` : iso },
+			attr: { 'aria-label': cnt ? `${iso} · ${t('cal_entries_count', { count: cnt })}` : iso },
 		});
 		cell.dataset.iso = iso;
 		cell.dataset.weekRow = String(w);
@@ -265,7 +265,7 @@ export function renderCalendarSidebar(params: CalendarSidebarParams): CalendarSi
 					type: 'button',
 					cls: 'bc-cal-preset-pick',
 					text: pr.name,
-					attr: { title: pr.secondaryDateField ? `${pr.dateField} + ${pr.secondaryDateField}` : pr.dateField },
+					attr: { 'aria-label': pr.secondaryDateField ? `${pr.dateField} + ${pr.secondaryDateField}` : pr.dateField },
 				});
 				pickBtn.onclick = () => void onApplyPreset(pr);
 
@@ -531,7 +531,7 @@ export function renderCalendarSidebar(params: CalendarSidebarParams): CalendarSi
 	miniStepper.createDiv({
 		text: viewMode === 'year' ? String(year).slice(-2) : monthsShort[month - 1].toUpperCase(),
 		cls: 'bc-mono bc-cal-rail-mo',
-		attr: { title: titleText },
+		attr: { 'aria-label': titleText },
 	});
 	const miniStepBtns = miniStepper.createDiv('bc-cal-rail-step-btns');
 	const railPrev = miniStepBtns.createEl('button', {
@@ -578,9 +578,6 @@ export function renderCalendarSidebar(params: CalendarSidebarParams): CalendarSi
 			type: 'button',
 			cls: `bc-rail-week ${w === todayWeekRow ? 'has-today' : ''}`,
 			attr: {
-				title: total > 0
-					? `W${w + 1} · ${t('cal_entries_count', { count: total })}`
-					: `W${w + 1}`,
 				'aria-label': `W${w + 1}`,
 			},
 		});
@@ -603,7 +600,6 @@ export function renderCalendarSidebar(params: CalendarSidebarParams): CalendarSi
 		type: 'button',
 		cls: 'bc-btn bc-btn-ghost bc-cal-collapse-btn',
 		attr: {
-			title: collapsed ? t('cal_sidebar_open') : t('cal_collapse'),
 			'aria-label': collapsed ? t('cal_sidebar_open') : t('cal_collapse'),
 		},
 	});
@@ -676,7 +672,7 @@ export function renderCalendarSidebar(params: CalendarSidebarParams): CalendarSi
 		aside.classList.toggle('is-collapsed', nextCollapsed);
 		setLucideIcon(collapseIcon, nextCollapsed ? 'panel-left-open' : 'panel-left-close', 14);
 		const tip = nextCollapsed ? t('cal_sidebar_open') : t('cal_collapse');
-		collapseBtn.setAttribute('title', tip);
+		collapseBtn.setAttribute('aria-label', tip);
 		collapseBtn.setAttribute('aria-label', tip);
 		if (nextCollapsed) {
 			focusBox.classList.remove('is-visible');

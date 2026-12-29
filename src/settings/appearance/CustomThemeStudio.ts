@@ -530,7 +530,7 @@ export function renderCustomThemeStudio(params: CustomThemeStudioParams): void {
 	const clearBackdropBtn = backdropMediaRow.createEl('button', {
 		type: 'button',
 		cls: 'bc-btn bc-btn-ghost',
-		attr: { 'aria-label': t('dp_clear'), title: t('dp_clear') },
+		attr: { 'aria-label': t('dp_clear') },
 	});
 	createIcon(clearBackdropBtn, 'x', 13);
 	clearBackdropBtn.onclick = () => {
@@ -627,7 +627,7 @@ export function renderCustomThemeStudio(params: CustomThemeStudioParams): void {
 			const clearSepBtn = sepMediaRow.createEl('button', {
 				type: 'button',
 				cls: 'bc-btn bc-btn-ghost',
-				attr: { 'aria-label': t('dp_clear'), title: t('dp_clear') },
+				attr: { 'aria-label': t('dp_clear') },
 			});
 			createIcon(clearSepBtn, 'x', 13);
 			clearSepBtn.onclick = () => {
@@ -705,7 +705,7 @@ export function renderCustomThemeStudio(params: CustomThemeStudioParams): void {
 			const swBtn = strip.createEl('button', {
 				type: 'button',
 				cls: 'bc-ts-swatch',
-				attr: { title: hex.toUpperCase(), 'aria-label': hex.toUpperCase() },
+				attr: { 'aria-label': hex.toUpperCase() },
 			});
 			swBtn.setCssProps({ '--bc-swatch-c': hex });
 			swBtn.dataset.active = String(draft.accentHex?.toLowerCase() === hex.toLowerCase());
@@ -742,7 +742,7 @@ export function renderCustomThemeStudio(params: CustomThemeStudioParams): void {
 		const clrBtn = grp.createEl('button', {
 			type: 'button',
 			cls: 'bc-btn bc-btn-ghost',
-			attr: { 'aria-label': t('dp_clear'), title: t('dp_clear') },
+			attr: { 'aria-label': t('dp_clear') },
 		});
 		createIcon(clrBtn, 'x', 12);
 

@@ -320,7 +320,7 @@ export function renderCategoryToolsSection(params: {
 	const clearBtn = pickerRow.createEl('button', {
 		type: 'button',
 		cls: 'bc-btn bc-btn-ghost bc-btn-danger bc-btn-icon',
-		attr: { title: t('wb_val_clear') },
+		attr: { 'aria-label': t('wb_val_clear') },
 	});
 	createIcon(clearBtn, 'x', 13);
 	clearBtn.onclick = () => {

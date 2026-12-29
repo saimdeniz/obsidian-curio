@@ -40,7 +40,7 @@ function createBadgeHost(
 			type: 'button',
 			cls: `${cls} bc-cs-interactive`,
 			text,
-			attr: { title: tooltip, 'aria-label': tooltip },
+			attr: { 'aria-label': tooltip },
 		});
 		btn.addEventListener('click', (e) => {
 			e.stopPropagation();
@@ -49,7 +49,7 @@ function createBadgeHost(
 		});
 		return btn;
 	}
-	return host.createSpan({ cls, text, attr: { title: tooltip } });
+	return host.createSpan({ cls, text, attr: { 'aria-label': tooltip } });
 }
 
 function applyTransparentBadge(el: HTMLElement): void {
@@ -465,7 +465,7 @@ export function renderCoverStudioOverlays(
 	if (prog) {
 		const barWrap = mediaEl.createDiv({
 			cls: 'bc-cs-prog-wrap',
-			attr: { title: `${prog.label} (${prog.pct}%)` },
+			attr: { 'aria-label': `${prog.label} (${prog.pct}%)` },
 		});
 		const track = barWrap.createDiv('bc-cs-prog-track');
 		const fill = track.createDiv('bc-cs-prog-fill');

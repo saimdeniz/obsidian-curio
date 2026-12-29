@@ -350,10 +350,55 @@
 	fill: currentColor;
 }
 
-.bc-insp-star-val {
+.bc-insp-star-val-host {
+	display: inline-flex;
+	align-items: center;
 	margin-left: 6px;
+}
+
+.bc-insp-star-val {
 	font-size: 11px;
 	color: var(--bc-ink-muted);
+}
+
+.curio-root.curio-root button.bc-insp-star-val.is-editable {
+	height: 22px;
+	min-height: 22px;
+	padding: 0 6px;
+	border: 1px solid transparent;
+	border-radius: var(--bc-radius-sm, 5px);
+	background: transparent;
+	color: var(--bc-ink-muted);
+	font-size: 11px;
+	cursor: pointer;
+	box-shadow: none;
+	transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+}
+
+.curio-root.curio-root button.bc-insp-star-val.is-editable:hover {
+	border-color: var(--bc-border);
+	background: var(--bc-surface-subtle);
+	color: var(--bc-ink);
+}
+
+.bc-insp-star-num-edit {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.curio-root input.bc-insp-star-num-in {
+	width: 56px;
+	height: 22px;
+	min-height: 22px;
+	padding: 0 6px;
+	font-size: 11.5px;
+	border-radius: var(--bc-radius-sm, 5px);
+}
+
+.bc-insp-star-num-max {
+	font-size: 11px;
+	color: var(--bc-ink-faint);
 }
 
 .curio-root.curio-root button.bc-insp-star-clear {

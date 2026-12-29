@@ -221,7 +221,7 @@ export class AwardsPane {
 				} else if (rec) {
 					poster.createSpan({ text: rec.title.slice(0, 2).toUpperCase(), cls: 'bc-mono bc-aw-mini-ph' });
 				}
-				const ico = slot.createSpan({ cls: 'bc-aw-mini-ico', attr: { title: cat } });
+				const ico = slot.createSpan({ cls: 'bc-aw-mini-ico', attr: { 'aria-label': cat } });
 				createIcon(ico, CAT_ICONS[(idx + 1) % CAT_ICONS.length], 12);
 			});
 		}

@@ -3,6 +3,8 @@ import type { CurioSettings, NotesLayoutMode, PosterDisplayConfig, SpaceConfig, 
 import type { SpaceIndex } from '../core/SpaceIndex';
 import { clamp } from '../core/utils';
 import { resolveRecordCoverSrc } from '../core/CoverResolver';
+import { extractDate, toNumber } from '../core/DateUtils';
+import { FormulaEngine } from '../core/FormulaEngine';
 import {
 	attachBatchLoader,
 	closePopoverForHost,
@@ -13,7 +15,9 @@ import {
 	createCompactUtilSearch,
 	createIcon,
 	renderPaginationBar,
+	setButtonContent,
 } from '../ui/primitives';
+import { openRecordPickerModal } from '../ui/RecordPickerModal';
 import {
 	applyPosterDisplayVars,
 	openPosterDisplayPopover,
@@ -29,7 +33,7 @@ import {
 	writeNoteContent,
 	type ExtractedNoteEntry,
 } from '../core/NotesExtractor';
-import type { NoteSaveResult } from './notes/NoteEditorModal';
+import { openNoteEditorModal, type NoteSaveResult } from './notes/NoteEditorModal';
 import {
 	buildNoteCard,
 	estimateCardWeight,
@@ -315,6 +319,97 @@ export class NotesPane {
 		let allEntries: ExtractedNoteEntry[] = [];
 		let lastRenderedCols = 1;
 		let lastFilteredCount = 0;
+		const records = spaceIndex.getBaseRecords(space);
+		const dateKey = space.features.diaryEndDate ?? space.roles.primaryDate;
+		const canAddNote = records.length > 0 && (mode !== 'property' || Boolean(propKey));
+
+		const buildEntryForRecord = (rec: VaultRecord, markdown: string, mtime: number): ExtractedNoteEntry => {
+			const entryDate = dateKey ? extractDate(FormulaEngine.getRecordValue(rec, dateKey, space.formulas)) : null;
+			const ratingNum = ratingKey ? toNumber(FormulaEngine.getRecordValue(rec, ratingKey, space.formulas)) : NaN;
+			const ratingRaw = Number.isFinite(ratingNum) ? ratingNum : null;
+			return {
+				rec,
+				markdown,
+				mtime,
+				entryDate,
+				ratingRaw,
+				headingTarget: mode === 'heading' ? this.activeHeadingTab : undefined,
+				haystack: `${rec.title} ${markdown}`.toLowerCase(),
+			};
+		};
+
+		const persistNoteEdit = async (
+			item: ExtractedNoteEntry,
+			nextRaw: string,
+		): Promise<NoteSaveResult> => {
+			const file = app.vault.getAbstractFileByPath(item.rec.filePath);
+			if (!isVaultFile(file)) return 'error';
+			try {
+				await writeNoteContent(app, file, effectiveSpace, nextRaw);
+				const cleaned = cleanExtractedMarkdown(nextRaw);
+				const nextMtime = Date.now();
+				this.extractor.updateCacheEntry(item.rec.filePath, nextMtime, effectiveSpace, cleaned);
+				item.markdown = cleaned;
+				item.mtime = nextMtime;
+				item.haystack = `${item.rec.title} ${cleaned}`.toLowerCase();
+				if (mode === 'property' && propKey) {
+					item.rec.fields[propKey] = cleaned || undefined;
+				}
+				new Notice(t('notes_saved_notice'));
+				if (!cleaned) {
+					allEntries = allEntries.filter(e => e.rec.filePath !== item.rec.filePath);
+					return 'removed';
+				}
+				if (!allEntries.some(e => e.rec.filePath === item.rec.filePath)) {
+					allEntries.unshift(item);
+				}
+				return 'saved';
+			} catch (err) {
+				console.error('[Curio] Failed to save note:', err);
+				new Notice(t('err_save_note_failed', { err: err instanceof Error ? err.message : String(err) }));
+				return 'error';
+			}
+		};
+
+		const openAddNoteFlow = () => {
+			if (!canAddNote) return;
+			const studioRoot = container.closest<HTMLElement>('.curio-root') ?? container.ownerDocument.body;
+			const existingMap = new Map(allEntries.map(e => [e.rec.filePath, e]));
+			const withoutNote = records.filter(r => !existingMap.has(r.filePath));
+			openRecordPickerModal({
+				studioRoot,
+				space,
+				spaceIndex,
+				title: t('notes_add_pick_title', { source: srcLabel }),
+				subtitle: t('notes_add_pick_sub', {
+					count: formatLocaleNumber(withoutNote.length),
+					source: srcLabel,
+				}),
+				records: withoutNote,
+				fallbackAllRecords: records,
+				fallbackToggleLabel: t('notes_add_show_all'),
+				onSelect: (pickedRec) => {
+					const existing = existingMap.get(pickedRec.filePath);
+					const file = app.vault.getAbstractFileByPath(pickedRec.filePath);
+					const mtime = isVaultFile(file) ? file.stat.mtime : Date.now();
+					const targetEntry = existing ?? buildEntryForRecord(pickedRec, '', mtime);
+					openNoteEditorModal({
+						app,
+						studioRoot,
+						title: pickedRec.title,
+						filePath: pickedRec.filePath,
+						srcLabel,
+						initialMarkdown: existing?.markdown ?? '',
+						coverSrc: resolveRecordCoverSrc(space, pickedRec, spaceIndex),
+						onSave: (nextRaw) => persistNoteEdit(targetEntry, nextRaw),
+						onSaved: () => {
+							this.currentPage = 1;
+							renderFiltered();
+						},
+					});
+				},
+			});
+		};
 
 		const computeBoardCoverHeight = (st: PosterDisplayConfig): number =>
 			Math.round(clamp(32 + st.cardSize * 0.34 * st.aspectRatio, 68, 260));
@@ -445,6 +540,16 @@ export class NotesPane {
 				openDisplayPopover(dispBtn.el);
 			},
 		});
+
+		if (canAddNote) {
+			createCompactUtilButton({
+				parent: utilRow,
+				icon: 'plus',
+				label: t('notes_add_new_btn'),
+				tooltip: t('notes_add_pick_title', { source: srcLabel }),
+				onClick: () => openAddNoteFlow(),
+			});
+		}
 
 		const syncDisplayBtn = () => {
 			dispBtn.setActive(isDisplayCustomized());
@@ -605,7 +710,16 @@ export class NotesPane {
 			};
 
 			if (!filtered.length) {
-				listHost.createDiv('bc-empty-state').createDiv({ text: t('notes_empty'), cls: 'bc-empty-desc' });
+				const emptyEl = listHost.createDiv('bc-empty-state');
+				emptyEl.createDiv({ text: t('notes_empty'), cls: 'bc-empty-desc' });
+				if (canAddNote && !q) {
+					const emptyAddBtn = emptyEl.createEl('button', {
+						type: 'button',
+						cls: 'bc-btn bc-btn-accent',
+					});
+					setButtonContent(emptyAddBtn, 'plus', t('notes_add_new_btn'), 14);
+					emptyAddBtn.onclick = () => openAddNoteFlow();
+				}
 				return;
 			}
 
@@ -634,36 +748,6 @@ export class NotesPane {
 					: 'bc-notes-feed is-feed';
 			const cardsHost = listHost.createDiv(feedCls);
 			applyLiveDisplayVars();
-
-			const persistNoteEdit = async (
-				item: ExtractedNoteEntry,
-				nextRaw: string,
-			): Promise<NoteSaveResult> => {
-				const file = app.vault.getAbstractFileByPath(item.rec.filePath);
-				if (!isVaultFile(file)) return 'error';
-				try {
-					await writeNoteContent(app, file, effectiveSpace, nextRaw);
-					const cleaned = cleanExtractedMarkdown(nextRaw);
-					const nextMtime = file.stat.mtime || Date.now();
-					this.extractor.updateCacheEntry(item.rec.filePath, nextMtime, effectiveSpace, cleaned);
-					item.markdown = cleaned;
-					item.mtime = nextMtime;
-					item.haystack = `${item.rec.title} ${cleaned}`.toLowerCase();
-					if (mode === 'property' && propKey) {
-						item.rec.fields[propKey] = cleaned || undefined;
-					}
-					new Notice(t('notes_saved_notice'));
-					if (!cleaned) {
-						allEntries = allEntries.filter(e => e.rec.filePath !== item.rec.filePath);
-						return 'removed';
-					}
-					return 'saved';
-				} catch (err) {
-					console.error('[Curio] Failed to save note:', err);
-					new Notice(t('err_save_note_failed', { err: err instanceof Error ? err.message : String(err) }));
-					return 'error';
-				}
-			};
 
 			const cardCtx: NoteCardRenderContext = {
 				app,
@@ -800,7 +884,6 @@ export class NotesPane {
 		};
 
 		const token = ++this.renderToken;
-		const records = spaceIndex.getBaseRecords(space);
 		void this.extractor.extractForSpace(app, effectiveSpace, records).then((entries) => {
 			if (token !== this.renderToken || !listHost.isConnected) return;
 			allEntries = entries;

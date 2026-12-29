@@ -237,7 +237,7 @@ export function renderMetricWidget(ctx: WidgetRenderContext): number {
 	const left = card.createDiv('bc-kpi-v2-left');
 	const numRow = left.createDiv('bc-kpi-v2-num-row');
 	const valEl = numRow.createDiv({ text: res.display, cls: 'bc-kpi-v2-val bc-display' });
-	valEl.setAttribute('title', res.display);
+	valEl.setAttribute('aria-label', res.display);
 
 	if (hasGoal && config.goalTarget) {
 		numRow.createSpan({
@@ -408,10 +408,10 @@ export function renderFormulaWidget(ctx: WidgetRenderContext): number {
 	const left = card.createDiv('bc-kpi-v2-left');
 	const numRow = left.createDiv('bc-kpi-v2-num-row');
 	const valEl = numRow.createDiv({ text: displayVal, cls: 'bc-kpi-v2-val bc-display' });
-	valEl.setAttribute('title', displayVal);
+	valEl.setAttribute('aria-label', displayVal);
 
 	const metaRow = left.createDiv('bc-kpi-v2-meta bc-mono');
-	metaRow.createSpan({ text: `ƒ ${expr}`, cls: 'bc-formula-pill', attr: { title: expr } });
+	metaRow.createSpan({ text: `ƒ ${expr}`, cls: 'bc-formula-pill', attr: { 'aria-label': expr } });
 	metaRow.createSpan({ text: t('notes_count', { count: stats.count }) });
 
 	bindChartTooltip(card, {
@@ -696,7 +696,7 @@ export function renderFunnelWidget(ctx: WidgetRenderContext): number {
 
 			const head = row.createDiv('bc-funnel-head');
 			const lblSpan = head.createSpan({ text: st.label, cls: 'bc-funnel-lbl' });
-			lblSpan.setAttribute('title', st.label);
+			lblSpan.setAttribute('aria-label', st.label);
 			head.createSpan({
 				text: `${formatLocaleNumber(st.count)} · ${st.percent}%`,
 				cls: 'bc-funnel-badge bc-mono',
@@ -772,7 +772,7 @@ export function renderRankingWidget(ctx: WidgetRenderContext): number {
 		}
 		const info = topRow.createDiv('bc-spot-info');
 		info.createDiv({ text: '#1', cls: 'bc-spot-rank bc-mono' });
-		info.createDiv({ text: top1.label, cls: 'bc-spot-name', attr: { title: top1.label } });
+		info.createDiv({ text: top1.label, cls: 'bc-spot-name', attr: { 'aria-label': top1.label } });
 		const pct = sumVal > 0 && isCategorical ? ` · ${Math.round((top1.value / sumVal) * 100)}%` : '';
 		info.createDiv({ text: `${fmtV(top1.value)}${pct}`, cls: 'bc-spot-val bc-mono' });
 
@@ -789,7 +789,7 @@ export function renderRankingWidget(ctx: WidgetRenderContext): number {
 			runners.forEach((item, idx) => {
 				const cell = runRow.createEl('button', { type: 'button', cls: 'bc-spot-runner' });
 				cell.createSpan({ text: `#${idx + 2}`, cls: 'bc-spot-rnum bc-mono' });
-				cell.createDiv({ text: item.label, cls: 'bc-spot-rname', attr: { title: item.label } });
+				cell.createDiv({ text: item.label, cls: 'bc-spot-rname', attr: { 'aria-label': item.label } });
 				cell.createDiv({ text: fmtV(item.value), cls: 'bc-spot-rval bc-mono' });
 				if ((item.filePath && onOpenRecord) || onDrillFilter) {
 					cell.onclick = () => {
@@ -877,7 +877,7 @@ export function renderRankingWidget(ctx: WidgetRenderContext): number {
 				const main = row.createDiv('bc-rank-main');
 				const top = main.createDiv('bc-rank-top');
 				const lbl = top.createSpan({ text: item.label, cls: 'bc-rank-lbl' });
-				lbl.setAttribute('title', item.label);
+				lbl.setAttribute('aria-label', item.label);
 				const pct = sumVal > 0 && isCategorical ? ` · ${Math.round((item.value / sumVal) * 100)}%` : '';
 				top.createSpan({ text: `${fmtV(item.value)}${pct}`, cls: 'bc-rank-val bc-mono' });
 
@@ -922,7 +922,7 @@ export function renderRankingWidget(ctx: WidgetRenderContext): number {
 		const moreBtn = rail.createEl('button', {
 			type: 'button',
 			cls: 'bc-footer-action bc-footer-viewall bc-mono',
-			attr: { title: `${t('dir_view_all')} — ${t('dir_more_count', { count: hiddenCount, total: allItems.length })}` },
+			attr: { 'aria-label': `${t('dir_view_all')} — ${t('dir_more_count', { count: hiddenCount, total: allItems.length })}` },
 		});
 		moreBtn.createSpan({ text: t('dir_more_compact', { count: hiddenCount }) });
 		createIcon(moreBtn, 'arrow-up-right', 11);

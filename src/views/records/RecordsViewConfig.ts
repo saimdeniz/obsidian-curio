@@ -79,7 +79,7 @@ export function renderViewSwitcherButton(params: {
 	const { parent, space, activeView, schema, hideShelfLayout, onSave, onLiveCardStyle, rerender } = params;
 
 	const wrap = parent.createDiv('bc-dropdown');
-	const btn = wrap.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-view-switcher-btn', attr: { title: activeView.name } });
+	const btn = wrap.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-view-switcher-btn', attr: { 'aria-label': activeView.name } });
 
 	const layoutIcon = (l: BaseLayoutType) => l === 'cards' ? 'layout-grid' : l === 'shelf' ? 'library' : 'table';
 	const leftPart = btn.createSpan('bc-view-pick-inner');
@@ -125,12 +125,12 @@ export function renderViewSwitcherButton(params: {
 					const pick = row.createEl('button', {
 						type: 'button',
 						cls: 'bc-dropdown-item bc-view-pick',
-						attr: { title: sv.name },
+						attr: { 'aria-label': sv.name },
 					});
 					pick.dataset.active = String(sv.id === activeView.id);
 					const pickLeft = pick.createSpan('bc-view-pick-inner');
 					createIcon(pickLeft, layoutIcon(sv.layout), 14);
-					pickLeft.createSpan({ text: sv.name, cls: 'bc-view-pick-label', attr: { title: sv.name } });
+					pickLeft.createSpan({ text: sv.name, cls: 'bc-view-pick-label', attr: { 'aria-label': sv.name } });
 					pick.onclick = async () => {
 						space.activeBaseViewId = sv.id;
 						pop.close();
@@ -141,7 +141,7 @@ export function renderViewSwitcherButton(params: {
 					const cfgBtn = row.createEl('button', {
 						type: 'button',
 						cls: 'bc-btn bc-btn-ghost',
-						attr: { title: t('base_configure_view') },
+						attr: { 'aria-label': t('base_configure_view') },
 					});
 					createIcon(cfgBtn, 'chevron-right', 13);
 					cfgBtn.classList.add('bc-s-219');
@@ -191,7 +191,7 @@ export function renderViewSwitcherButton(params: {
 			const dupHeadBtn = headActions.createEl('button', {
 				type: 'button',
 				cls: 'bc-btn bc-btn-ghost',
-				attr: { title: t('base_duplicate_view') },
+				attr: { 'aria-label': t('base_duplicate_view') },
 			});
 			createIcon(dupHeadBtn, 'copy', 12);
 			dupHeadBtn.classList.add('bc-s-222');
@@ -208,7 +208,7 @@ export function renderViewSwitcherButton(params: {
 				const delBtn = headActions.createEl('button', {
 					type: 'button',
 					cls: 'bc-btn bc-btn-ghost bc-btn-danger',
-					attr: { title: t('base_delete_view') },
+					attr: { 'aria-label': t('base_delete_view') },
 				});
 				createIcon(delBtn, 'trash-2', 13);
 				delBtn.classList.add('bc-s-222');

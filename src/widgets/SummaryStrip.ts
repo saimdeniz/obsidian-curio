@@ -57,10 +57,10 @@ export function renderWidgetSummaryStrip(parent: HTMLElement, items: SummaryStri
 		}
 		cell.createDiv({ text: it.label, cls: 'bc-score-stat-lbl bc-mono' });
 		const valEl = cell.createDiv({ text: it.value, cls: 'bc-score-stat-val bc-display' });
-		valEl.setAttribute('title', it.value);
+		valEl.setAttribute('aria-label', it.value);
 		if (it.sub) {
 			const subEl = cell.createDiv({ text: it.sub, cls: 'bc-score-stat-sub bc-mono' });
-			subEl.setAttribute('title', it.sub);
+			subEl.setAttribute('aria-label', it.sub);
 		}
 	});
 }

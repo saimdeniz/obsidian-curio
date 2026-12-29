@@ -339,7 +339,7 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 			const dirBtn = head.createEl('button', {
 				type: 'button',
 				cls: 'bc-btn bc-btn-ghost bc-cs-dir-btn bc-mono',
-				attr: { title: curDir === 'row' ? t('cs_dir_row') : t('cs_dir_col') },
+				attr: { 'aria-label': curDir === 'row' ? t('cs_dir_row') : t('cs_dir_col') },
 			});
 			createIcon(dirBtn, curDir === 'row' ? 'arrow-right' : 'arrow-down', 11);
 			dirBtn.createSpan({ text: curDir === 'row' ? t('cs_dir_row') : t('cs_dir_col') });
@@ -390,11 +390,11 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 				createIcon(grip, 'grip-vertical', 11);
 
 				const icoPrev = chip.createSpan('bc-cs-badge-dot');
-				chip.createSpan({ text: slot.property, cls: 'bc-cs-badge-prop bc-mono', attr: { title: slot.property } });
+				chip.createSpan({ text: slot.property, cls: 'bc-cs-badge-prop bc-mono', attr: { 'aria-label': slot.property } });
 
 				const zapBadge = chip.createSpan({
 					cls: 'bc-cs-inter-dot',
-					attr: { title: t('cs_interactive_lbl') },
+					attr: { 'aria-label': t('cs_interactive_lbl') },
 				});
 				createIcon(zapBadge, 'zap', 10);
 
@@ -442,7 +442,7 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 					zapBadge.classList.toggle('bc-hidden', !slot.interactive);
 					modeTag.empty();
 					const modeLbl = modeShortLabel(slot.mode);
-					modeTag.setAttribute('title', modeLbl);
+					modeTag.setAttribute('aria-label', modeLbl);
 					modeTag.setAttribute('aria-label', modeLbl);
 					createIcon(modeTag, modeIconName(slot.mode), 11);
 				};

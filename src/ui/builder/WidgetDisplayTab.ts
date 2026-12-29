@@ -388,7 +388,7 @@ export function renderWidgetDisplayTab(ctx: WidgetConfigTabsContext): void {
 		const sw = swatchRow.createEl('button', {
 			type: 'button',
 			cls: 'bc-wb3-swatch',
-			attr: { title: hex },
+			attr: { 'aria-label': hex },
 		});
 		sw.setCssProps({ '--bc-sw-bg': hex });
 		sw.dataset.active = String(curAccentUpper === hex.toUpperCase());

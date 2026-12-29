@@ -290,7 +290,7 @@ export function renderOrganizeFieldsPanel(params: OrganizeFieldsPanelParams): HT
 
 		for (const propKey of filteredKeys) {
 			const row = orgList.createDiv('bc-insp-org-row');
-			row.createSpan({ text: propKey, cls: 'bc-insp-org-key', attr: { title: propKey } });
+			row.createSpan({ text: propKey, cls: 'bc-insp-org-key', attr: { 'aria-label': propKey } });
 
 			const curTier: PropertyTier = effectiveQuickSet.has(propKey)
 				? 'quick'
@@ -409,8 +409,8 @@ export function renderQuickFieldsGrid(params: QuickFieldsGridParams): void {
 			createIcon(cardHead, 'grip-vertical', 11, 'bc-drag-grip bc-insp-quick-grip');
 		}
 		const typeIco = createIcon(cardHead, TYPE_ICONS[propType], 12, 'bc-insp-type-icon');
-		typeIco.title = propType;
-		const kLbl = cardHead.createSpan({ text: key, attr: { title: key } });
+		typeIco.setAttribute('aria-label', propType);
+		const kLbl = cardHead.createSpan({ text: key, attr: { 'aria-label': key } });
 		kLbl.classList.add('bc-s-89');
 
 		if (propType === 'number') {
@@ -420,7 +420,7 @@ export function renderQuickFieldsGrid(params: QuickFieldsGridParams): void {
 				cardHead.createSpan({
 					text: `= ${formatScaledNumber(num, fmt)}`,
 					cls: 'bc-insp-quick-fmt-hint bc-mono',
-					attr: { title: `${key} = ${formatScaledNumber(num, fmt)}` },
+					attr: { 'aria-label': `${key} = ${formatScaledNumber(num, fmt)}` },
 				});
 			}
 		}
@@ -575,7 +575,7 @@ export function renderInspectorFieldSections(params: InspectorFieldSectionsParam
 			const tagVal = lbl.textContent?.trim();
 			if (tagVal) {
 				lbl.classList.add('bc-s-97');
-				lbl.title = t('chart_click_filter');
+				lbl.setAttribute('aria-label', t('chart_click_filter'));
 				lbl.addEventListener('click', (e) => {
 					e.stopPropagation();
 					closeInspector();
@@ -603,8 +603,8 @@ export function renderInspectorFieldSections(params: InspectorFieldSectionsParam
 
 		const keyWrap = row.createDiv('bc-insp-key');
 		const typeIco = createIcon(keyWrap, TYPE_ICONS[propType], 13, 'bc-insp-type-icon');
-		typeIco.title = propType;
-		const kText = keyWrap.createSpan({ text: key, attr: { title: key } });
+		typeIco.setAttribute('aria-label', propType);
+		const kText = keyWrap.createSpan({ text: key, attr: { 'aria-label': key } });
 		kText.classList.add('bc-u-ellipsis');
 
 		const valCol = row.createDiv('bc-insp-val-col');
@@ -708,7 +708,7 @@ export function renderInspectorFieldSections(params: InspectorFieldSectionsParam
 		},
 	});
 	colsSeg.addClass('bc-insp-quick-cols-seg');
-	colsSeg.title = t('insp_quick_cols');
+	colsSeg.setAttribute('aria-label', t('insp_quick_cols'));
 
 	const orgBtn = quickTools.createEl('button', {
 		type: 'button',

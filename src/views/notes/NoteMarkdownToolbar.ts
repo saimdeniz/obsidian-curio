@@ -480,7 +480,7 @@ export function renderMarkdownFormatToolbar(
 		undoBtn = historyHost.createEl('button', {
 			type: 'button',
 			cls: btnCls,
-			attr: { 'aria-label': t('notes_undo'), title: `${t('notes_undo')} (Ctrl+Z)` },
+			attr: { 'aria-label': t('notes_undo') },
 		});
 		createIcon(undoBtn, 'undo-2', iconSize);
 		undoBtn.addEventListener('mousedown', (e) => {
@@ -494,7 +494,7 @@ export function renderMarkdownFormatToolbar(
 		redoBtn = historyHost.createEl('button', {
 			type: 'button',
 			cls: btnCls,
-			attr: { 'aria-label': t('notes_redo'), title: `${t('notes_redo')} (Ctrl+Y)` },
+			attr: { 'aria-label': t('notes_redo') },
 		});
 		createIcon(redoBtn, 'redo-2', iconSize);
 		redoBtn.addEventListener('mousedown', (e) => {
@@ -521,7 +521,7 @@ export function renderMarkdownFormatToolbar(
 			const btn = groupEl.createEl('button', {
 				type: 'button',
 				cls: btnCls,
-				attr: { 'aria-label': def.label, title: def.label },
+				attr: { 'aria-label': def.label },
 			});
 			createIcon(btn, def.icon, iconSize);
 			btn.addEventListener('mousedown', (e) => {

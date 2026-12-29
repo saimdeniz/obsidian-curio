@@ -163,7 +163,7 @@ export function renderWidgetCard(opts: WidgetCardChromeOptions): WidgetCardChrom
 			const delBtn = tools.createEl('button', {
 				type: 'button',
 				cls: 'bc-span-chip bc-btn-danger',
-				attr: { title: t('remove_widget') },
+				attr: { 'aria-label': t('remove_widget') },
 			});
 			createIcon(delBtn, 'x', 12);
 			delBtn.onclick = async (e) => { e.stopPropagation(); await onDelete(); };
@@ -201,7 +201,7 @@ export function renderWidgetCard(opts: WidgetCardChromeOptions): WidgetCardChrom
 		createIcon(titleGroup, 'grip-vertical', 13, 'bc-drag-grip');
 	}
 	const titleText = title ?? config.title;
-	const titleEl = titleGroup.createSpan({ text: titleText, cls: 'bc-cell-title', attr: { title: titleText } });
+	const titleEl = titleGroup.createSpan({ text: titleText, cls: 'bc-cell-title', attr: { 'aria-label': titleText } });
 	const headerMetaSlot = titleGroup.createDiv('bc-cell-header-meta');
 
 	if (editMode) {
@@ -213,7 +213,7 @@ export function renderWidgetCard(opts: WidgetCardChromeOptions): WidgetCardChrom
 					type: 'button',
 					text: String(sp),
 					cls: 'bc-span-chip',
-					attr: { title: t('cols_unit', { n: sp }) },
+					attr: { 'aria-label': t('cols_unit', { n: sp }) },
 				});
 				spBtn.dataset.active = String(safeSpan === sp);
 				spBtn.onclick = async (e) => {
@@ -227,7 +227,7 @@ export function renderWidgetCard(opts: WidgetCardChromeOptions): WidgetCardChrom
 			const editBtn = tools.createEl('button', {
 				type: 'button',
 				cls: 'bc-span-chip',
-				attr: { title: t('edit_widget') },
+				attr: { 'aria-label': t('edit_widget') },
 			});
 			createIcon(editBtn, 'pencil', 12);
 			editBtn.onclick = (e) => {
@@ -240,7 +240,7 @@ export function renderWidgetCard(opts: WidgetCardChromeOptions): WidgetCardChrom
 			const dupBtn = tools.createEl('button', {
 				type: 'button',
 				cls: 'bc-span-chip',
-				attr: { title: t('wact_duplicate') },
+				attr: { 'aria-label': t('wact_duplicate') },
 			});
 			createIcon(dupBtn, 'copy', 12);
 			dupBtn.onclick = async (e) => {
@@ -255,7 +255,7 @@ export function renderWidgetCard(opts: WidgetCardChromeOptions): WidgetCardChrom
 			const delBtn = tools.createEl('button', {
 				type: 'button',
 				cls: 'bc-span-chip bc-btn-danger',
-				attr: { title: t('remove_widget') },
+				attr: { 'aria-label': t('remove_widget') },
 			});
 			createIcon(delBtn, 'x', 12);
 			delBtn.onclick = async (e) => {
@@ -292,7 +292,7 @@ export function renderWidgetCard(opts: WidgetCardChromeOptions): WidgetCardChrom
 		headerMetaSlot.empty();
 		const displayTitle = resolveTitleForField(fieldKey);
 		titleEl.setText(displayTitle);
-		titleEl.setAttribute('title', displayTitle);
+		titleEl.setAttribute('aria-label', displayTitle);
 		const effectiveCfg: WidgetConfig = fieldKey === config.field
 			? config
 			: { ...config, field: fieldKey, title: displayTitle };

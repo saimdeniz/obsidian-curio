@@ -534,7 +534,9 @@ export class QueryEngine {
 
 		const activeSorts = sorts.filter(r => Boolean(r.property));
 		if (activeSorts.length === 0) {
-			return [...records].sort((a, b) => titleCollator.compare(a.title, b.title));
+			return [...records].sort((a, b) =>
+				naturalCollator.compare(a.title, b.title) || naturalCollator.compare(a.filePath, b.filePath),
+			);
 		}
 
 		// Fast path for single-level sort (most common): avoid per-record key array allocation

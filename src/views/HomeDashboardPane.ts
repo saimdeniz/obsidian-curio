@@ -275,7 +275,7 @@ export class HomeDashboardPane {
 				const ytdBtn = eRight.createEl('button', {
 					type: 'button',
 					cls: 'bc-btn bc-edit-bar-btn',
-					attr: { title: t('edit_block_ytd') },
+					attr: { 'aria-label': t('edit_block_ytd') },
 				});
 				if (space.homeShowYtd !== false) ytdBtn.dataset.signal = 'true';
 				createIcon(ytdBtn, 'settings', 13);
@@ -292,7 +292,7 @@ export class HomeDashboardPane {
 			const dispBtn = eRight.createEl('button', {
 				type: 'button',
 				cls: 'bc-btn bc-edit-bar-btn',
-				attr: { title: t('hist_display_btn') },
+				attr: { 'aria-label': t('hist_display_btn') },
 			});
 			createIcon(dispBtn, 'layout-grid', 13);
 			dispBtn.createSpan({ text: t('hist_display_btn') });
@@ -302,7 +302,7 @@ export class HomeDashboardPane {
 				const rstHero = eRight.createEl('button', {
 					type: 'button',
 					cls: 'bc-btn bc-btn-ghost bc-btn-icon bc-edit-bar-btn',
-					attr: { title: t('hdr_reset'), 'aria-label': t('hdr_reset') },
+					attr: { 'aria-label': t('hdr_reset') },
 				});
 				createIcon(rstHero, 'rotate-ccw', 13);
 				rstHero.onclick = async () => {
@@ -316,7 +316,7 @@ export class HomeDashboardPane {
 			const addBtn = eRight.createEl('button', {
 				type: 'button',
 				cls: 'bc-btn bc-edit-bar-btn',
-				attr: { title: t('edit_add_block') },
+				attr: { 'aria-label': t('edit_add_block') },
 			});
 			createIcon(addBtn, 'plus', 13);
 			addBtn.createSpan({ text: t('edit_add_block').replace(/^\+\s*/, '') });
@@ -325,7 +325,7 @@ export class HomeDashboardPane {
 			const addWidgetBtn = eRight.createEl('button', {
 				type: 'button',
 				cls: 'bc-btn bc-edit-bar-btn',
-				attr: { title: t('add_widget') },
+				attr: { 'aria-label': t('add_widget') },
 			});
 			createIcon(addWidgetBtn, 'plus', 13);
 			addWidgetBtn.createSpan({ text: t('add_widget').replace(/^\+\s*/, '') });
@@ -359,7 +359,7 @@ export class HomeDashboardPane {
 
 		const attachEditControls = (headRight: HTMLElement, idx: number, block: HomeBlockConfig, refreshBlock: () => void) => {
 			if (!editMode) return;
-			const upBtn = headRight.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-btn-icon', attr: { title: t('edit_move_up') } });
+			const upBtn = headRight.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-btn-icon', attr: { 'aria-label': t('edit_move_up') } });
 			createIcon(upBtn, 'arrow-up', 12);
 			upBtn.disabled = idx === 0;
 			upBtn.onclick = async () => {
@@ -368,7 +368,7 @@ export class HomeDashboardPane {
 				await saveAndRerender();
 			};
 
-			const dnBtn = headRight.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-btn-icon', attr: { title: t('edit_move_down') } });
+			const dnBtn = headRight.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-btn-icon', attr: { 'aria-label': t('edit_move_down') } });
 			createIcon(dnBtn, 'arrow-down', 12);
 			dnBtn.disabled = idx === blocks.length - 1;
 			dnBtn.onclick = async () => {
@@ -377,7 +377,7 @@ export class HomeDashboardPane {
 				await saveAndRerender();
 			};
 
-			const cfgBtn = headRight.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-btn-icon', attr: { title: t('edit_configure_block') } });
+			const cfgBtn = headRight.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-btn-icon', attr: { 'aria-label': t('edit_configure_block') } });
 			createIcon(cfgBtn, 'settings', 12);
 			cfgBtn.onclick = () => openSpaceBlockConfigurePopover({
 				anchor: cfgBtn,
@@ -394,7 +394,7 @@ export class HomeDashboardPane {
 				onSave: () => this.cb.onSave(false),
 			});
 
-			const rmBtn = headRight.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-btn-icon', attr: { title: t('edit_remove_block') } });
+			const rmBtn = headRight.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-btn-icon', attr: { 'aria-label': t('edit_remove_block') } });
 			createIcon(rmBtn, 'x', 12);
 			rmBtn.onclick = async () => {
 				space.homeBlocks = blocks.filter(b => b.id !== block.id);
@@ -548,7 +548,7 @@ export class HomeDashboardPane {
 					const wBar = wBand.createDiv('bc-home-wband-bar');
 					wBar.createSpan({ text: runWidgets.length === 1 ? runWidgets[0].title : `${t('nav_dashboard')} · ${runWidgets.length}`, cls: 'bc-home-wband-lbl bc-mono' });
 					const wActs = wBar.createDiv('bc-home-sec-actions');
-					const upBtn = wActs.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-btn-icon', attr: { title: t('edit_move_up') } });
+					const upBtn = wActs.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-btn-icon', attr: { 'aria-label': t('edit_move_up') } });
 					createIcon(upBtn, 'arrow-up', 12);
 					upBtn.disabled = startIdx === 0;
 					upBtn.onclick = async () => {
@@ -558,7 +558,7 @@ export class HomeDashboardPane {
 						space.homeBlocks = arr;
 						await saveAndRerender();
 					};
-					const dnBtn = wActs.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-btn-icon', attr: { title: t('edit_move_down') } });
+					const dnBtn = wActs.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-btn-icon', attr: { 'aria-label': t('edit_move_down') } });
 					createIcon(dnBtn, 'arrow-down', 12);
 					dnBtn.disabled = endIdx >= blocks.length - 1;
 					dnBtn.onclick = async () => {

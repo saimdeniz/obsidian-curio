@@ -37,7 +37,7 @@ export function renderWidgetActionsMenuButton(params: {
 	const btn = wrap.createEl('button', {
 		type: 'button',
 		cls: 'bc-span-chip',
-		attr: { title: t('wact_more') },
+		attr: { 'aria-label': t('wact_more') },
 	});
 	createIcon(btn, 'more-horizontal', 13);
 

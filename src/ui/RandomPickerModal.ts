@@ -253,7 +253,7 @@ export function openRandomPickerModal(params: RandomPickerModalParams): void {
 	const historyBtn = topRight.createEl('button', {
 		type: 'button',
 		cls: 'bc-rand-hist-btn bc-mono bc-hidden',
-		attr: { title: t('rand_recent_rolls'), 'aria-label': t('rand_recent_rolls') },
+		attr: { 'aria-label': t('rand_recent_rolls') },
 	});
 	createIcon(historyBtn, 'history', 12);
 	const historyCountEl = historyBtn.createSpan({ cls: 'bc-rand-hist-cnt', text: '0' });
@@ -284,7 +284,7 @@ export function openRandomPickerModal(params: RandomPickerModalParams): void {
 	const d20Btn = arena.createEl('button', {
 		type: 'button',
 		cls: 'bc-rand-d20-btn',
-		attr: { title: t('rand_d20_tip'), 'aria-label': t('rand_roll_d20') },
+		attr: { 'aria-label': t('rand_roll_d20') },
 	});
 	d20Btn.appendChild(buildD20Svg(doc));
 	const d20NumEl = d20Btn.createSpan({ cls: 'bc-rand-d20-num bc-display', text: '20' });
@@ -450,7 +450,7 @@ export function openRandomPickerModal(params: RandomPickerModalParams): void {
 		traits.forEach((tr, idx) => {
 			const card = modCardsEl.createDiv('bc-rand-mod-card');
 			if (state === 'lit') card.classList.add('is-lit');
-			card.setAttribute('title', `${tr.key}: ${tr.value}`);
+			card.setAttribute('aria-label', `${tr.key}: ${tr.value}`);
 
 			card.createSpan({ cls: 'bc-rand-mod-val bc-mono', text: tr.value });
 			const ico = card.createSpan('bc-rand-mod-ico');
@@ -641,7 +641,7 @@ export function openRandomPickerModal(params: RandomPickerModalParams): void {
 			const item = list.createEl('button', {
 				type: 'button',
 				cls: 'bc-rand-hist-pop-item',
-				attr: { title: rec.title },
+				attr: { 'aria-label': rec.title },
 			});
 			const src = resolveCover(rec);
 			if (src) {

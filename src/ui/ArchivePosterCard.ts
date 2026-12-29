@@ -65,7 +65,7 @@ export function renderArchivePosterCard(params: ArchivePosterCardParams): HTMLEl
 	}
 
 	const body = card.createDiv('bc-rat-card-body');
-	body.createDiv({ text: rec.title, cls: 'bc-rat-card-title', attr: { title: rec.title } });
+	body.createDiv({ text: rec.title, cls: 'bc-rat-card-title', attr: { 'aria-label': rec.title } });
 
 	if (rankIndex === undefined && (rating || fallbackMeta)) {
 		const meta = body.createDiv('bc-rat-card-meta bc-mono');

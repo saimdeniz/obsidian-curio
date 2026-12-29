@@ -140,7 +140,7 @@ export function renderCoverPreviewPanel(
 	const prevWidthBtn = prevHeadActs.createEl('button', {
 		type: 'button',
 		cls: 'bc-btn bc-btn-ghost bc-cs-dir-btn bc-mono',
-		attr: { title: t('cs_prev_size_toggle') },
+		attr: { 'aria-label': t('cs_prev_size_toggle') },
 	});
 	const syncPrevWidthBtn = () => {
 		prevWidthBtn.setText(state.previewWidth === 'compact' ? 'S' : state.previewWidth === 'wide' ? 'L' : 'M');
@@ -150,7 +150,7 @@ export function renderCoverPreviewPanel(
 	const cycleBtn = prevHeadActs.createEl('button', {
 		type: 'button',
 		cls: 'bc-btn bc-btn-ghost bc-btn-icon',
-		attr: { title: t('cs_cycle_sample') },
+		attr: { 'aria-label': t('cs_cycle_sample') },
 	});
 	createIcon(cycleBtn, 'refresh-cw', 12);
 

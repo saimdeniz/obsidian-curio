@@ -149,7 +149,7 @@ export function openWidgetBuilderModal(params: {
 	const closeBtn = head.createEl('button', {
 		type: 'button',
 		cls: 'bc-wb3-close-btn',
-		attr: { title: 'Esc' },
+		attr: { 'aria-label': 'Esc' },
 	});
 	createIcon(closeBtn, 'x', 16);
 	closeBtn.onclick = close;
@@ -459,7 +459,7 @@ export function openWidgetBuilderModal(params: {
 							type: 'button',
 							text: String(sp),
 							cls: 'bc-wb3-quick-span-btn bc-mono',
-							attr: { title: t('cols_unit', { n: sp }) },
+							attr: { 'aria-label': t('cols_unit', { n: sp }) },
 						});
 						btn.dataset.active = String(draft.span === sp);
 						btn.onclick = () => {

@@ -106,7 +106,7 @@ export function renderIndexStrip(params: {
 			createIcon(grip, 'grip-vertical', 12);
 		}
 		const labelText = !isAddonMetric && ix.aggregation === 'formula' ? `${ix.label} · ƒ` : ix.label;
-		titleGroup.createSpan({ text: labelText, cls: 'bc-index-label', attr: { title: ix.label } });
+		titleGroup.createSpan({ text: labelText, cls: 'bc-index-label', attr: { 'aria-label': ix.label } });
 
 		if (editMode) {
 			attachListDragReorder({
@@ -189,7 +189,7 @@ export function renderIndexStrip(params: {
 		valRow.createDiv({
 			text: displayVal,
 			cls: 'bc-index-value',
-			attr: { title: displayVal },
+			attr: { 'aria-label': displayVal },
 		});
 
 		if (!isAddonMetric && ix.showComparison && previousRecords && previousPeriodLabel && ix.aggregation !== 'range') {
@@ -224,7 +224,7 @@ export function renderIndexStrip(params: {
 			const aggTxt = t(`agg_${ix.aggregation}` as Parameters<typeof t>[0]);
 			subLabel = ix.field ? `${ix.field} · ${aggTxt}` : aggTxt;
 		}
-		subRow.createSpan({ text: subLabel, cls: 'bc-index-sub-txt', attr: { title: subLabel } });
+		subRow.createSpan({ text: subLabel, cls: 'bc-index-sub-txt', attr: { 'aria-label': subLabel } });
 		if (!editMode && ((isAddonMetric && addonExt?.onClick) || (!isAddonMetric && (onInspectMetric || (ix.field && onInspectField))))) {
 			subRow.createSpan({ text: t('ix_filter_hint'), cls: 'bc-index-drill-hint' });
 		}

@@ -71,13 +71,13 @@ export function openCoverSlotEditorPopover(params: CoverSlotEditorPopoverParams)
 	// Header: property name + type chip + close ×
 	const head = pop.createDiv('bc-cs-se-head');
 	const titleL = head.createDiv('bc-cs-se-title');
-	titleL.createSpan({ text: slot.property, cls: 'bc-cs-se-prop bc-mono', attr: { title: slot.property } });
+	titleL.createSpan({ text: slot.property, cls: 'bc-cs-se-prop bc-mono', attr: { 'aria-label': slot.property } });
 	titleL.createSpan({ text: desc?.type ?? 'text', cls: 'bc-cs-type-pill bc-mono' });
 
 	const closeBtn = head.createEl('button', {
 		type: 'button',
 		cls: 'bc-vs-pop-close',
-		attr: { title: t('mob_sheet_close'), 'aria-label': t('mob_sheet_close') },
+		attr: { 'aria-label': t('mob_sheet_close') },
 	});
 	createIcon(closeBtn, 'x', 13);
 	closeBtn.onclick = () => popHandle.close();
@@ -196,7 +196,7 @@ export function openCoverSlotEditorPopover(params: CoverSlotEditorPopoverParams)
 		const hex = !isTrans && slot.color && HEX_COLOR_RE.test(slot.color) ? slot.color : DEFAULT_SLOT_SWATCH;
 		swatchBtn.classList.toggle('is-transparent', isTrans);
 		swatchBtn.setAttribute(
-			'title',
+			'aria-label',
 			isTrans
 				? `${t('cs_band_color')}: ${t('color_transparent')}`
 				: `${t('cs_band_color')}: ${hex.toUpperCase()}`,

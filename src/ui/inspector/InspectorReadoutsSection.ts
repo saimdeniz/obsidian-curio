@@ -227,7 +227,7 @@ export function renderInspectorReadoutsSection(params: InspectorReadoutsParams):
 		const label = key.startsWith('formula.') ? key.slice('formula.'.length) : key;
 		const tile = grid.createDiv('bc-insp-readout-tile');
 		tile.style.setProperty('--bc-readout-stripe', ACCENT_STRIPE_VARS[idx % ACCENT_STRIPE_VARS.length]);
-		tile.title = rawSub ? `${label}: ${display} (${rawSub})` : `${label}: ${display}`;
+		tile.setAttribute('aria-label', rawSub ? `${label}: ${display} (${rawSub})` : `${label}: ${display}`);
 
 		tile.createDiv({ text: label, cls: 'bc-insp-readout-lbl bc-mono' });
 		tile.createDiv({ text: display, cls: 'bc-insp-readout-val bc-mono' });

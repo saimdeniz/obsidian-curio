@@ -23,7 +23,7 @@ function appendViewAllFooter(
 	const btn = rail.createEl('button', {
 		type: 'button',
 		cls: 'bc-footer-action bc-footer-viewall bc-mono',
-		attr: { title: `${t('dir_view_all')} — ${t('dir_more_count', { count: hidden, total: allEntries.length })}` },
+		attr: { 'aria-label': `${t('dir_view_all')} — ${t('dir_more_count', { count: hidden, total: allEntries.length })}` },
 	});
 	btn.createSpan({ text: t('dir_more_compact', { count: hidden }) });
 	createIcon(btn, 'arrow-up-right', 11);

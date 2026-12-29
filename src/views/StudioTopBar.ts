@@ -422,7 +422,7 @@ export function renderStudioTopBar(params: StudioTopBarParams): void {
 				rightPart.createSpan({ text: checked ? t('hdr_pinned') : t('hdr_hidden'), cls: 'bc-mono bc-flyout-meta' });
 				if (checked && orderedPinned.length > 1) {
 					const grip = createIcon(rightPart, 'grip-vertical', 12, 'bc-drag-grip');
-					grip.title = t('rec_reorder_cols_hint');
+					grip.setAttribute('aria-label', t('rec_reorder_cols_hint'));
 					attachListDragReorder({
 						el: row,
 						container: list,
@@ -491,7 +491,7 @@ export function renderStudioTopBar(params: StudioTopBarParams): void {
 			const btn = utils.createEl('button', {
 				type: 'button',
 				cls: 'bc-btn bc-btn-ghost bc-btn-icon bc-qa-topbar-btn',
-				attr: { 'aria-label': tip, title: tip },
+				attr: { 'aria-label': tip },
 			});
 			createIcon(btn, act.icon || 'plus', 15);
 			btn.onclick = (e) => {
@@ -505,7 +505,7 @@ export function renderStudioTopBar(params: StudioTopBarParams): void {
 			const qaBtn = utils.createEl('button', {
 				type: 'button',
 				cls: 'bc-btn bc-btn-ghost bc-btn-icon bc-qa-topbar-btn',
-				attr: { 'aria-label': menuTip, title: menuTip },
+				attr: { 'aria-label': menuTip },
 			});
 			createIcon(qaBtn, 'zap', 15);
 			qaBtn.onclick = (e) => {
@@ -672,7 +672,7 @@ export function renderStudioTopBar(params: StudioTopBarParams): void {
 				btn.setAttribute('aria-label', label);
 			} else {
 				btn.removeAttribute('aria-label');
-				btn.removeAttribute('title');
+				btn.removeAttribute('aria-label');
 			}
 		}
 	};

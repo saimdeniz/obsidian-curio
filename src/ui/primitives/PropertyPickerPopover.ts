@@ -117,7 +117,7 @@ export function openPropertyPickerPopover(opts: PropertyPickerPopoverOptions): {
 			const lblWrap = row.createDiv('bc-prop-picker-lbl');
 			const ico = createIcon(lblWrap, getPropertyTypeIcon({ type: item.type }), 13, 'bc-prop-type-ico');
 			ico.classList.add('bc-s-135');
-			lblWrap.createSpan({ text: label, cls: 'bc-mono bc-prop-picker-key', attr: { title: label } });
+			lblWrap.createSpan({ text: label, cls: 'bc-mono bc-prop-picker-key', attr: { 'aria-label': label } });
 			const toggle = createEditorialToggle({
 				parent: row,
 				checked: sel.has(item.key),

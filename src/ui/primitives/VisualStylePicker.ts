@@ -182,7 +182,7 @@ export function renderStyledBadge(parent: HTMLElement, opts: StyledBadgeOptions)
 	const badge = parent.createSpan(cls);
 	badge.dataset.size = size;
 	if (opts.label) {
-		badge.setAttribute('title', opts.label);
+		badge.setAttribute('aria-label', opts.label);
 	}
 
 	const isTrans = isTransparentColor(opts.style?.color);
@@ -337,7 +337,7 @@ function renderVisualStyleTabs(opts: VisualStyleTabsOptions): { repaint: (nextTa
 					metaCol.createDiv({
 						text: extractLogoDisplayName(imgPath),
 						cls: 'bc-vs-logo-path bc-mono',
-						attr: { title: imgPath },
+						attr: { 'aria-label': imgPath },
 					});
 					const clearLogoBtn = metaCol.createEl('button', {
 						type: 'button',
@@ -395,7 +395,7 @@ function renderVisualStyleTabs(opts: VisualStyleTabsOptions): { repaint: (nextTa
 				const upBtn = body.createEl('button', {
 					type: 'button',
 					cls: 'bc-btn bc-btn-ghost bc-mono bc-vs-upload-btn',
-					attr: { title: t('cs_upload_logo') },
+					attr: { 'aria-label': t('cs_upload_logo') },
 				});
 				createIcon(upBtn, 'upload', 13);
 				upBtn.createSpan({ text: t('cs_upload_logo') });
@@ -485,7 +485,7 @@ export function openVisualStylePopover(opts: VisualStylePopoverOptions): { close
 	const head = popHandle.el.createDiv('bc-vs-pop-head');
 	const titleWrap = head.createDiv('bc-vs-pop-title');
 	const fullTitle = opts.scopeLabel ? `${opts.scopeLabel} → ${opts.label}` : opts.label;
-	titleWrap.setAttribute('title', fullTitle);
+	titleWrap.setAttribute('aria-label', fullTitle);
 	if (opts.scopeLabel) {
 		titleWrap.createSpan({ text: opts.scopeLabel, cls: 'bc-vs-pop-scope bc-mono' });
 		titleWrap.createSpan({ text: '→', cls: 'bc-vs-pop-arrow' });
@@ -502,7 +502,7 @@ export function openVisualStylePopover(opts: VisualStylePopoverOptions): { close
 	const closeBtn = headActs.createEl('button', {
 		type: 'button',
 		cls: 'bc-vs-pop-close',
-		attr: { title: t('mob_sheet_close'), 'aria-label': t('mob_sheet_close') },
+		attr: { 'aria-label': t('mob_sheet_close') },
 	});
 	createIcon(closeBtn, 'x', 13);
 	closeBtn.onclick = () => popHandle.close();
@@ -592,7 +592,7 @@ export function renderVisualStylePicker(opts: VisualStylePickerOptions): void {
 
 		colorBtn.classList.toggle('is-transparent', isTrans);
 		colorBtn.setAttribute(
-			'title',
+			'aria-label',
 			isTrans
 				? `${t('cs_band_color')}: ${t('color_transparent')}`
 				: `${t('cs_band_color')}: ${effColor.toUpperCase()}`,
@@ -757,7 +757,7 @@ export function renderValueVisualsEditor(opts: ValueVisualsEditorOptions): void 
 			const prev = tile.createDiv('bc-cs-vv-prev');
 
 			const info = tile.createDiv('bc-cs-vv-info');
-			info.createDiv({ text: item.label, cls: 'bc-cs-val-name bc-mono', attr: { title: item.label } });
+			info.createDiv({ text: item.label, cls: 'bc-cs-val-name bc-mono', attr: { 'aria-label': item.label } });
 			if (item.count !== undefined && item.count > 0) {
 				info.createDiv({ text: String(item.count), cls: 'bc-cs-vv-cnt bc-mono' });
 			}
@@ -767,7 +767,7 @@ export function renderValueVisualsEditor(opts: ValueVisualsEditorOptions): void 
 			const visBtn = acts.createEl('button', {
 				type: 'button',
 				cls: 'bc-cs-mode-chip bc-mono',
-				attr: { title: t('cs_pick_visual') },
+				attr: { 'aria-label': t('cs_pick_visual') },
 			});
 			triggerByKey.set(item.key, visBtn);
 
@@ -827,7 +827,7 @@ export function renderValueVisualsEditor(opts: ValueVisualsEditorOptions): void 
 
 				colorBtn.classList.toggle('is-transparent', isTrans);
 				colorBtn.setAttribute(
-					'title',
+					'aria-label',
 					isTrans
 						? `${t('cs_band_color')}: ${t('color_transparent')}`
 						: `${t('cs_band_color')}: ${effColor.toUpperCase()}`,
@@ -843,7 +843,7 @@ export function renderValueVisualsEditor(opts: ValueVisualsEditorOptions): void 
 
 				if (hideBtn) {
 					hideBtn.empty();
-					hideBtn.setAttribute('title', eff.hidden ? t('cs_val_hidden_tip') : t('cs_val_visible_tip'));
+					hideBtn.setAttribute('aria-label', eff.hidden ? t('cs_val_hidden_tip') : t('cs_val_visible_tip'));
 					createIcon(hideBtn, eff.hidden ? 'eye-off' : 'eye', 12);
 				}
 			};

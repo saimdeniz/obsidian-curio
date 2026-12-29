@@ -27,10 +27,11 @@ export function renderSortPopoverButton(
 	view: SavedBaseView,
 	schema: PropertyDescriptor[],
 	onChanged: () => Promise<void>,
+	isOverriddenByDrill = false,
 ): void {
 	const wrap = parent.createDiv('bc-dropdown');
 	const btn = wrap.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-tb-signal-btn' });
-	btn.dataset.signal = String(view.sorts.length > 0);
+	btn.dataset.signal = String(!isOverriddenByDrill && view.sorts.length > 0);
 	setButtonContent(btn, 'arrow-up-down', t('base_sort'), 14);
 
 	btn.onclick = (e) => {

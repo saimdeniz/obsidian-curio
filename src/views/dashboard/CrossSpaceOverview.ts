@@ -360,7 +360,7 @@ export function renderCrossSpaceOverviewPanels(params: CrossSpaceOverviewParams)
 				type: 'button',
 				text: `${sp}`,
 				cls: 'bc-span-chip',
-				attr: { title: t('cols_unit', { n: sp }) },
+				attr: { 'aria-label': t('cols_unit', { n: sp }) },
 			});
 			sBtn.dataset.active = String(cfg.span === sp);
 			sBtn.onclick = async () => {
@@ -395,7 +395,7 @@ export function renderCrossSpaceOverviewPanels(params: CrossSpaceOverviewParams)
 			type: 'button',
 			text: String(targetYear),
 			cls: 'bc-heat-yr-lbl bc-mono',
-			attr: { title: String(nowYr) },
+			attr: { 'aria-label': String(nowYr) },
 		});
 		yrLbl.onclick = (e) => { e.stopPropagation(); if (targetYear !== nowYr) onChangeYear(nowYr); };
 

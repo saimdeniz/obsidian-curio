@@ -120,7 +120,7 @@ export function openRecordPickerModal(opts: RecordPickerModalOptions): void {
 		for (const rec of filtered) {
 			const card = gridHost.createDiv({
 				cls: `bc-rec-picker-card${rec.filePath === currentPath ? ' is-current' : ''}`,
-				attr: { role: 'button', tabindex: '0', title: rec.title },
+				attr: { role: 'button', tabindex: '0', 'aria-label': rec.title },
 			});
 			const media = card.createDiv('bc-rec-picker-media');
 			const src = resolveRecordCoverSrc(space, rec, spaceIndex);

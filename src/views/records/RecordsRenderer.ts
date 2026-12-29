@@ -8,7 +8,6 @@ import { renderCoverStudioOverlays } from '../../ui/CoverStudioRenderer';
 import { formatRecordCellValue, resolvePropertyFormat } from '../../core/NumberFormat';
 export { formatRecordCellValue };
 import { attachBatchLoader, createIcon } from '../../ui/primitives';
-import { t } from '../../i18n';
 
 const RECORDS_BATCH_SIZE = 60;
 
@@ -117,7 +116,6 @@ export function createRecordCardElement(params: {
 			attr: {
 				'aria-label': rec.title,
 				'aria-pressed': String(isSelected),
-				title: t('bulk_hint'),
 			},
 		});
 		dot.dataset.selected = String(isSelected);
@@ -162,7 +160,7 @@ export function createRecordCardElement(params: {
 	const titleEl = createDiv();
 	titleEl.className = 'bc-card-title';
 	titleEl.textContent = rec.title;
-	titleEl.title = rec.title;
+	titleEl.setAttribute('aria-label', rec.title);
 	body.appendChild(titleEl);
 
 	let addedProps = 0;
@@ -185,7 +183,7 @@ export function createRecordCardElement(params: {
 				? 'bc-card-prop-v bc-mono is-formula'
 				: 'bc-card-prop-v';
 			vEl.textContent = formatted;
-			vEl.title = formatted;
+			vEl.setAttribute('aria-label', formatted);
 
 			row.appendChild(kEl);
 			row.appendChild(vEl);
@@ -243,7 +241,7 @@ export function createRecordCardElement(params: {
 				for (const tag of tags) {
 					const chip = createSpan('bc-card-note-tag');
 					chip.textContent = tag;
-					chip.title = tag;
+					chip.setAttribute('aria-label', tag);
 					tagsWrap.appendChild(chip);
 				}
 				metaEl.appendChild(tagsWrap);

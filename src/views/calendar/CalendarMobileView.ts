@@ -575,7 +575,7 @@ export function renderCalendarMobileView(params: CalendarMobileViewParams): Cale
 				cls: `bc-cal-mob-day-pill ${isSelected ? 'is-selected' : ''} ${isToday ? 'is-today' : ''}`,
 				attr: {
 					'aria-pressed': String(isSelected),
-					title: pCnt + sCnt > 0 ? `${iso} · ${t('cal_entries_count', { count: pCnt + sCnt })}` : iso,
+					'aria-label': pCnt + sCnt > 0 ? `${iso} · ${t('cal_entries_count', { count: pCnt + sCnt })}` : iso,
 				},
 			});
 			btn.dataset.calIso = iso;
@@ -639,7 +639,7 @@ export function renderCalendarMobileView(params: CalendarMobileViewParams): Cale
 				cls: `bc-cal-mob-mcell ${isSelected ? 'is-selected' : ''} ${isToday ? 'is-today' : ''} ${pCnt + sCnt > 0 ? 'has-items' : ''}`,
 				attr: {
 					'aria-pressed': String(isSelected),
-					title: pCnt + sCnt > 0 ? `${iso} · ${t('cal_entries_count', { count: pCnt + sCnt })}` : iso,
+					'aria-label': pCnt + sCnt > 0 ? `${iso} · ${t('cal_entries_count', { count: pCnt + sCnt })}` : iso,
 				},
 			});
 			cell.dataset.calIso = iso;
@@ -820,7 +820,7 @@ export function renderCalendarMobileView(params: CalendarMobileViewParams): Cale
 							});
 							pill.onclick = () => onOpenInspector(space, dayItems, r.filePath);
 							const body = pill.createDiv('bc-poster-body');
-							body.createDiv({ text: r.title, cls: 'bc-poster-title', attr: { title: r.title } });
+							body.createDiv({ text: r.title, cls: 'bc-poster-title', attr: { 'aria-label': r.title } });
 							if (meta) body.createDiv({ text: meta, cls: 'bc-poster-sub bc-mono' });
 							return pill;
 						})();
@@ -896,7 +896,7 @@ export function renderCalendarMobileView(params: CalendarMobileViewParams): Cale
 							const pill = metaRow.createSpan({
 								text: ch.label,
 								cls: 'bc-cal-meta-chip bc-mono',
-								attr: { title: ch.label },
+								attr: { 'aria-label': ch.label },
 							});
 							pill.dataset.hue = String(ch.hue);
 						}

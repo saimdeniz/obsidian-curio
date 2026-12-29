@@ -6,7 +6,7 @@ import { isRecordFavorite, isYamlFavorite } from '../../core/FavoritesUtils';
 import { FormulaEngine } from '../../core/FormulaEngine';
 import { toFiniteNumber } from '../../core/DateUtils';
 import { safeStr, uid } from '../../core/utils';
-import { appendStarRating, getSpaceRatingConfig, normalizeToFiveStars } from '../../core/RatingUtils';
+import { appendStarRating, exactFiveStars, getSpaceRatingConfig } from '../../core/RatingUtils';
 import { renderCoverStudioOverlays, renderInspectorCoverProgress } from '../CoverStudioRenderer';
 import { closePopoverForHost, createAnchoredPopover, createIcon } from '../primitives';
 import { renderInspectorLinksBar } from '../InspectorLinksBar';
@@ -205,7 +205,7 @@ export function renderInspectorHero(params: InspectorHeroParams): HTMLElement {
 	const pathEl = topMetaBar.createDiv({
 		text: rec.filePath,
 		cls: 'bc-mono bc-insp-hero-path',
-		attr: { title: rec.filePath },
+		attr: { 'aria-label': rec.filePath },
 	});
 	void pathEl;
 
@@ -230,7 +230,7 @@ export function renderInspectorHero(params: InspectorHeroParams): HTMLElement {
 				const qaBtn = heroActions.createEl('button', {
 					type: 'button',
 					cls: 'bc-insp-ico-btn',
-					attr: { 'aria-label': item.label, title: item.label },
+					attr: { 'aria-label': item.label },
 				});
 				createIcon(qaBtn, item.action.icon || 'zap', 14);
 				qaBtn.onclick = (e) => {
@@ -243,7 +243,7 @@ export function renderInspectorHero(params: InspectorHeroParams): HTMLElement {
 				const moreBtn = heroActions.createEl('button', {
 					type: 'button',
 					cls: 'bc-insp-ico-btn',
-					attr: { 'aria-label': t('qa_more_actions'), title: t('qa_more_actions') },
+					attr: { 'aria-label': t('qa_more_actions') },
 				});
 				createIcon(moreBtn, 'more-horizontal', 14);
 				moreBtn.onclick = (e) => {
@@ -279,14 +279,14 @@ export function renderInspectorHero(params: InspectorHeroParams): HTMLElement {
 			const listBtn = heroActions.createEl('button', {
 				type: 'button',
 				cls: 'bc-insp-ico-btn bc-insp-hero-list-btn',
-				attr: { 'aria-label': t('insp_add_to_list'), title: t('insp_add_to_list') },
+				attr: { 'aria-label': t('insp_add_to_list') },
 			});
 			createIcon(listBtn, 'list-plus', 14);
 			const syncListBtn = () => {
 				const cnt = countMemberships();
 				listBtn.dataset.active = String(cnt > 0);
 				listBtn.classList.toggle('is-accent', cnt > 0);
-				listBtn.setAttribute('title', cnt > 0 ? `${t('insp_add_to_list')} (${cnt})` : t('insp_add_to_list'));
+				listBtn.setAttribute('aria-label', cnt > 0 ? `${t('insp_add_to_list')} (${cnt})` : t('insp_add_to_list'));
 			};
 			syncListBtn();
 
@@ -405,7 +405,7 @@ export function renderInspectorHero(params: InspectorHeroParams): HTMLElement {
 			const histBtn = heroActions.createEl('button', {
 				type: 'button',
 				cls: 'bc-insp-ico-btn',
-				attr: { 'aria-label': t('insp_view_history'), title: t('insp_view_history') },
+				attr: { 'aria-label': t('insp_view_history') },
 			});
 			createIcon(histBtn, 'history', 14);
 			histBtn.onclick = (e) => {
@@ -419,7 +419,7 @@ export function renderInspectorHero(params: InspectorHeroParams): HTMLElement {
 	const h2 = titleRow.createDiv({
 		text: rec.title,
 		cls: 'bc-display bc-insp-hero-title',
-		attr: { title: rec.title },
+		attr: { 'aria-label': rec.title },
 	});
 	void h2;
 
@@ -476,7 +476,7 @@ export function renderHeroRatingControl(params: HeroRatingControlParams): void {
 	const isWritable = !ratingField.startsWith('formula.') && !ratingField.startsWith('file.');
 	const rawVal = FormulaEngine.getRecordValue(rec, ratingField, space.formulas);
 	const rawNum = toFiniteNumber(rawVal);
-	const currentStars = normalizeToFiveStars(rawVal, ratingScale) ?? 0;
+	const currentStars = exactFiveStars(rawVal, ratingScale) ?? 0;
 
 	const bar = parent.createDiv('bc-insp-stars');
 
@@ -493,7 +493,7 @@ export function renderHeroRatingControl(params: HeroRatingControlParams): void {
 	const starsToScaled = (stars: number): number =>
 		Math.round(((stars / 5) * ratingScale) * 10) / 10;
 	const fmtScore = (n: number): string =>
-		Number.isInteger(n) ? String(n) : n.toFixed(1);
+		Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100);
 	const formatPreview = (stars: number, scaled: number): string =>
 		ratingScale === 5
 			? `${fmtScore(scaled)} / 5`
@@ -503,7 +503,7 @@ export function renderHeroRatingControl(params: HeroRatingControlParams): void {
 		if (displayStars === lastPaintedStars) return;
 		lastPaintedStars = displayStars;
 
-		// Reuse shared star SVG cluster generator from RatingUtils (no duplicated polygon/clipPath SVG markup)
+		// Reuse shared proportional star SVG cluster generator from RatingUtils
 		const scratch = createSpan();
 		const cluster = appendStarRating(scratch, displayStars, 5, 15);
 		const svgs = Array.from(cluster.children) as SVGSVGElement[];
@@ -515,9 +515,10 @@ export function renderHeroRatingControl(params: HeroRatingControlParams): void {
 			btn.empty();
 			btn.classList.remove('bc-text-hue-1');
 
-			if (displayStars >= i) {
+			const fillFrac = Math.max(0, Math.min(1, displayStars - (i - 1)));
+			if (fillFrac >= 0.96) {
 				btn.dataset.filled = 'true';
-			} else if (displayStars >= i - 0.5) {
+			} else if (fillFrac >= 0.08) {
 				btn.dataset.filled = 'half';
 				btn.classList.add('bc-text-hue-1');
 			} else {
@@ -529,8 +530,15 @@ export function renderHeroRatingControl(params: HeroRatingControlParams): void {
 		}
 	};
 
-	const scoreLbl = bar.createSpan({ cls: 'bc-mono bc-insp-star-val' });
+	let editingNumeric = false;
+	const scoreHost = bar.createSpan('bc-insp-star-val-host');
+	const scoreLbl = scoreHost.createEl(isWritable ? 'button' : 'span', {
+		type: isWritable ? 'button' : undefined,
+		cls: isWritable ? 'bc-mono bc-insp-star-val is-editable' : 'bc-mono bc-insp-star-val',
+		attr: isWritable ? { title: t('insp_rate_exact_tip', { max: ratingScale }) } : undefined,
+	});
 	const restoreScoreLabel = () => {
+		if (editingNumeric) return;
 		scoreLbl.classList.remove('bc-text-accent', 'bc-text-faint');
 		if (rawNum !== null) {
 			scoreLbl.setText(`${fmtScore(rawNum)} / ${ratingScale}`);
@@ -540,25 +548,105 @@ export function renderHeroRatingControl(params: HeroRatingControlParams): void {
 		}
 	};
 
+	if (isWritable) {
+		scoreLbl.onclick = (e) => {
+			e.stopPropagation();
+			if (editingNumeric) return;
+			editingNumeric = true;
+			scoreLbl.classList.add('bc-hidden');
+
+			const editWrap = scoreHost.createSpan('bc-insp-star-num-edit');
+			const inp = editWrap.createEl('input', {
+				type: 'number',
+				cls: 'bc-input bc-mono bc-insp-star-num-in',
+				value: rawNum !== null ? fmtScore(rawNum) : '',
+				placeholder: '0',
+			});
+			inp.min = '0';
+			inp.max = String(ratingScale);
+			inp.step = 'any';
+			editWrap.createSpan({ text: `/ ${ratingScale}`, cls: 'bc-mono bc-insp-star-num-max' });
+
+			let finished = false;
+			const closeEdit = (commit: boolean) => {
+				if (finished) return;
+				finished = true;
+				const rawTxt = inp.value.trim();
+				editWrap.remove();
+				editingNumeric = false;
+				scoreLbl.classList.remove('bc-hidden');
+
+				if (!commit) {
+					paintStars(currentStars);
+					restoreScoreLabel();
+					return;
+				}
+				if (!rawTxt) {
+					if (rawNum !== null) void writeProp(ratingField, '');
+					else restoreScoreLabel();
+					return;
+				}
+				const parsed = Number(rawTxt);
+				if (!Number.isFinite(parsed) || parsed < 0) {
+					paintStars(currentStars);
+					restoreScoreLabel();
+					return;
+				}
+				const clamped = Math.min(ratingScale, Math.round(parsed * 100) / 100);
+				if (clamped !== rawNum) {
+					void writeProp(ratingField, clamped);
+				} else {
+					restoreScoreLabel();
+				}
+			};
+
+			inp.addEventListener('input', () => {
+				const parsed = Number(inp.value.trim());
+				if (Number.isFinite(parsed) && parsed >= 0) {
+					paintStars(exactFiveStars(Math.min(ratingScale, parsed), ratingScale) ?? 0);
+				}
+			});
+			inp.addEventListener('keydown', (ev) => {
+				if (ev.key === 'Enter') {
+					ev.preventDefault();
+					ev.stopPropagation();
+					closeEdit(true);
+				} else if (ev.key === 'Escape') {
+					ev.preventDefault();
+					ev.stopPropagation();
+					closeEdit(false);
+				}
+			});
+			inp.addEventListener('blur', () => closeEdit(true));
+
+			const win = inp.ownerDocument.defaultView ?? window;
+			win.requestAnimationFrame(() => {
+				if (!inp.isConnected) return;
+				inp.focus();
+				inp.select();
+			});
+		};
+	}
+
 	for (let star = 1; star <= 5; star++) {
 		const fullScaled = starsToScaled(star);
 		const btn = starsWrap.createEl('button', {
 			type: 'button',
 			cls: 'bc-insp-star-btn',
 			attr: {
-				title: formatPreview(star, fullScaled),
-				'aria-label': t('rating_aria', { value: fmtScore(fullScaled), max: ratingScale }),
+				'aria-label': formatPreview(star, fullScaled),
 			},
 		});
 		if (!isWritable) {
 			btn.classList.add('bc-u-cursor-default');
 		} else {
 			const previewAt = (e: MouseEvent) => {
+				if (editingNumeric) return;
 				const hoveredStars = getStarValue(btn, star, e);
 				const hoveredScaled = starsToScaled(hoveredStars);
 				const previewText = formatPreview(hoveredStars, hoveredScaled);
 				paintStars(hoveredStars);
-				btn.title = previewText;
+				btn.setAttribute('aria-label', previewText);
 				scoreLbl.setText(previewText);
 				scoreLbl.classList.remove('bc-text-faint');
 				scoreLbl.classList.add('bc-text-accent');

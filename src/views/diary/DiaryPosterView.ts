@@ -116,7 +116,7 @@ export function renderDiaryPosterView(params: DiaryPosterViewParams): void {
 				const dotBtn = railCol.createEl('button', {
 					type: 'button',
 					cls: 'bc-hist-rail-date',
-					attr: { title: t('diary_filter_month_tip', { month: monthsShort[mo - 1], year: yr }) },
+					attr: { 'aria-label': t('diary_filter_month_tip', { month: monthsShort[mo - 1], year: yr }) },
 				});
 				dotBtn.createSpan({ text: day, cls: 'bc-hist-rail-day bc-display' });
 				dotBtn.createSpan({ text: `${monthsShort[mo - 1]} · ${wk}`, cls: 'bc-hist-rail-mo bc-mono' });
@@ -126,7 +126,7 @@ export function renderDiaryPosterView(params: DiaryPosterViewParams): void {
 					type: 'button',
 					text: String(yr),
 					cls: 'bc-hist-yr-btn bc-mono',
-					attr: { title: t('diary_filter_year_tip', { year: yr }) },
+					attr: { 'aria-label': t('diary_filter_year_tip', { year: yr }) },
 				});
 				yrBtn.onclick = () => onFilterYear(yr);
 				railCol.createDiv('bc-hist-rail-line');

@@ -131,7 +131,7 @@ export function renderPosterCard(params: {
 	}
 
 	const body = card.createDiv('bc-poster-body');
-	body.createDiv({ text: record.title, cls: 'bc-poster-title', attr: { title: record.title } });
+	body.createDiv({ text: record.title, cls: 'bc-poster-title', attr: { 'aria-label': record.title } });
 
 	const ratingField = space.features.diaryRatingField;
 	const ratingScale = space.features.diaryRatingScale ?? 10;
@@ -172,7 +172,7 @@ export function renderPosterCard(params: {
 export function applyCalendarSecondaryBadge(card: HTMLElement, fieldName: string, iso: string): void {
 	card.draggable = false;
 	card.classList.add('is-secondary');
-	card.setAttribute('title', `${fieldName} · ${iso}`);
+	card.setAttribute('aria-label', `${fieldName} · ${iso}`);
 	const frame = card.querySelector<HTMLElement>('.bc-poster-frame');
 	if (frame) {
 		const pill = frame.createSpan('bc-cal-sec-corner');

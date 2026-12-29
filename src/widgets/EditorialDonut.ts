@@ -154,7 +154,7 @@ export function renderEditorialDonut(params: EditorialDonutParams): HTMLElement 
 		const left = top.createDiv('bc-legend-left');
 		const sw = left.createSpan('bc-legend-swatch');
 		sw.style.background = entry.color;
-		left.createSpan({ text: entry.label, cls: 'bc-legend-label', attr: { title: entry.label } });
+		left.createSpan({ text: entry.label, cls: 'bc-legend-label', attr: { 'aria-label': entry.label } });
 		top.createSpan({ text: `${entry.valueText} · ${entry.percent}%`, cls: 'bc-legend-val' });
 
 		const barTrack = row.createDiv('bc-legend-bar-track');

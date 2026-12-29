@@ -61,13 +61,13 @@ export function renderInspectorTechnicalSection(params: InspectorTechnicalSectio
 			const isPinned = pinnedLinkSet.has(k);
 
 			const row = techBody.createDiv('bc-insp-tech-row-clean');
-			row.createSpan({ text: k, cls: 'bc-insp-tech-k bc-mono', attr: { title: k } });
+			row.createSpan({ text: k, cls: 'bc-insp-tech-k bc-mono', attr: { 'aria-label': k } });
 
 			const valBtn = row.createEl('button', {
 				type: 'button',
 				cls: `bc-insp-tech-v bc-mono${strVal ? '' : ' bc-text-faint'}`,
 				text: strVal || '—',
-				attr: { title: strVal || k },
+				attr: { 'aria-label': strVal || k },
 			});
 			valBtn.onclick = () => {
 				valBtn.classList.add('bc-hidden');
@@ -93,7 +93,7 @@ export function renderInspectorTechnicalSection(params: InspectorTechnicalSectio
 				const pinBtn = acts.createEl('button', {
 					type: 'button',
 					cls: `bc-insp-tech-ico${isPinned ? ' is-active' : ''}`,
-					attr: { title: isPinned ? t('insp_unpin_link') : t('insp_pin_link') },
+					attr: { 'aria-label': isPinned ? t('insp_unpin_link') : t('insp_pin_link') },
 				});
 				createIcon(pinBtn, 'pin', 11);
 				pinBtn.onclick = (e) => {
@@ -109,7 +109,7 @@ export function renderInspectorTechnicalSection(params: InspectorTechnicalSectio
 				const openUrlBtn = acts.createEl('button', {
 					type: 'button',
 					cls: 'bc-insp-tech-ico',
-					attr: { title: safeUrl },
+					attr: { 'aria-label': safeUrl },
 				});
 				createIcon(openUrlBtn, 'external-link', 11);
 				openUrlBtn.onclick = (e) => {
@@ -120,7 +120,7 @@ export function renderInspectorTechnicalSection(params: InspectorTechnicalSectio
 				const copyBtn = acts.createEl('button', {
 					type: 'button',
 					cls: 'bc-insp-tech-ico',
-					attr: { title: t('insp_copy_value') },
+					attr: { 'aria-label': t('insp_copy_value') },
 				});
 				createIcon(copyBtn, 'copy', 11);
 				copyBtn.onclick = (e) => {

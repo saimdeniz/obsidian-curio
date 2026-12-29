@@ -85,7 +85,7 @@ export function renderWidgetBody(ctx: WidgetRenderContext, showMissingFootnote =
 		const btn = createEl('button');
 		btn.type = 'button';
 		btn.className = 'bc-header-missing-pill bc-mono';
-		btn.title = `${t('missing_footnote', { count: missingCount, field: config.field })} · ${t('inspect_action')}`;
+		btn.setAttribute('aria-label', `${t('missing_footnote', { count: missingCount, field: config.field })} · ${t('inspect_action')}`);
 		btn.createSpan({ text: t('missing_compact', { count: missingCount }) });
 		createIcon(btn, 'arrow-up-right', 10);
 		btn.onclick = (e) => {

@@ -50,7 +50,7 @@ export function renderCrosstabWidget(ctx: WidgetRenderContext): number {
 	headRow.createEl('th', { cls: 'bc-xtab-th bc-xtab-corner' });
 	const colHeads = new Map<string, HTMLElement>();
 	for (const col of res.cols) {
-		colHeads.set(col, headRow.createEl('th', { text: col, cls: 'bc-xtab-th', attr: { title: col } }));
+		colHeads.set(col, headRow.createEl('th', { text: col, cls: 'bc-xtab-th', attr: { 'aria-label': col } }));
 	}
 
 	const body = table.createEl('tbody');
@@ -77,7 +77,7 @@ export function renderCrosstabWidget(ctx: WidgetRenderContext): number {
 
 	for (const row of res.rows) {
 		const tr = body.createEl('tr');
-		rowHeads.set(row, tr.createEl('th', { text: row, cls: 'bc-xtab-row-lbl', attr: { title: row } }));
+		rowHeads.set(row, tr.createEl('th', { text: row, cls: 'bc-xtab-row-lbl', attr: { 'aria-label': row } }));
 		for (const col of res.cols) {
 			const count = res.matrix.get(crosstabKey(row, col)) ?? 0;
 			const folded = (!res.rowIsYear && row === OTHER_LABEL) || (!res.colIsYear && col === OTHER_LABEL);

@@ -229,7 +229,7 @@ export function renderInspectorNoteSection(params: InspectorNoteSectionParams): 
 			const hintEl = metaWrap.createSpan({
 				text: 'Ctrl+Enter',
 				cls: 'bc-mono bc-insp-note-edit-hint',
-				attr: { title: t('notes_save_hint') },
+				attr: { 'aria-label': t('notes_save_hint') },
 			});
 			hintEl.setAttribute('aria-label', t('notes_save_hint'));
 
@@ -438,7 +438,7 @@ export function renderInspectorNoteSection(params: InspectorNoteSectionParams): 
 		const copyBtn = barRight.createEl('button', {
 			type: 'button',
 			cls: 'bc-insp-note-ico-btn',
-			attr: { 'aria-label': t('insp_note_copy'), title: t('insp_note_copy') },
+			attr: { 'aria-label': t('insp_note_copy') },
 		});
 		createIcon(copyBtn, 'copy', 13);
 		let copyResetTimer: number | null = null;
@@ -477,7 +477,6 @@ export function renderInspectorNoteSection(params: InspectorNoteSectionParams): 
 			cls: 'bc-insp-note-ico-btn bc-hidden',
 			attr: {
 				'aria-label': isExpanded ? t('insp_note_compact') : t('insp_note_expand'),
-				title: isExpanded ? t('insp_note_compact') : t('insp_note_expand'),
 				'aria-expanded': String(isExpanded),
 			},
 		});
@@ -533,7 +532,7 @@ export function renderInspectorNoteSection(params: InspectorNoteSectionParams): 
 			createIcon(expandBtn, isExpanded ? 'minimize-2' : 'maximize-2', 13);
 			const nextLbl = isExpanded ? t('insp_note_compact') : t('insp_note_expand');
 			expandBtn.setAttribute('aria-label', nextLbl);
-			expandBtn.setAttribute('title', nextLbl);
+			expandBtn.setAttribute('aria-label', nextLbl);
 			expandBtn.setAttribute('aria-expanded', String(isExpanded));
 			expandBtn.classList.toggle('is-active', isExpanded);
 			const win = readScroll.ownerDocument?.defaultView ?? window;

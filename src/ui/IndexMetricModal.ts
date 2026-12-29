@@ -169,7 +169,7 @@ export function openIndexMetricModal<T extends string = string>(params: {
 			const card = canvas.createDiv('bc-ix-preview-card');
 
 			const topRow = card.createDiv('bc-ix-preview-top');
-			topRow.createSpan({ text: p.label, cls: 'bc-ix-preview-lbl bc-mono', attr: { title: p.label } });
+			topRow.createSpan({ text: p.label, cls: 'bc-ix-preview-lbl bc-mono', attr: { 'aria-label': p.label } });
 			const icoWrap = topRow.createSpan('bc-ix-preview-ico');
 			createIcon(icoWrap, p.icon, 13);
 
@@ -177,11 +177,11 @@ export function openIndexMetricModal<T extends string = string>(params: {
 				const bioEl = card.createDiv({ text: resolved.value, cls: 'bc-bento-bio' });
 				if (!resolved.hasBioText) bioEl.classList.add('bc-text-faint');
 			} else {
-				card.createDiv({ text: resolved.value, cls: 'bc-display bc-ix-preview-val', attr: { title: resolved.value } });
+				card.createDiv({ text: resolved.value, cls: 'bc-display bc-ix-preview-val', attr: { 'aria-label': resolved.value } });
 			}
 
 			if (resolved.sub) {
-				card.createDiv({ text: resolved.sub, cls: 'bc-mono bc-ix-preview-sub', attr: { title: resolved.sub } });
+				card.createDiv({ text: resolved.sub, cls: 'bc-mono bc-ix-preview-sub', attr: { 'aria-label': resolved.sub } });
 			}
 
 			footHint.setText(resolved.sub ? `${p.label} · ${resolved.sub}` : p.label);
@@ -207,9 +207,9 @@ export function openIndexMetricModal<T extends string = string>(params: {
 			const icoWrap = topRow.createSpan('bc-ix-preview-ico');
 			createIcon(icoWrap, am?.icon ?? 'puzzle', 13);
 
-			card.createDiv({ text: computed.display, cls: 'bc-display bc-ix-preview-val', attr: { title: computed.display } });
+			card.createDiv({ text: computed.display, cls: 'bc-display bc-ix-preview-val', attr: { 'aria-label': computed.display } });
 			if (computed.sub) {
-				card.createDiv({ text: computed.sub, cls: 'bc-mono bc-ix-preview-sub', attr: { title: computed.sub } });
+				card.createDiv({ text: computed.sub, cls: 'bc-mono bc-ix-preview-sub', attr: { 'aria-label': computed.sub } });
 			}
 			canvas.createDiv({ text: am?.description ?? t('ix_desc'), cls: 'bc-ix-preview-caption' });
 			footHint.setText(addonMetricId);
@@ -241,11 +241,11 @@ export function openIndexMetricModal<T extends string = string>(params: {
 		const icoWrap = topRow.createSpan('bc-ix-preview-ico');
 		createIcon(icoWrap, getCustomIcon(), 13);
 
-		card.createDiv({ text: res.display, cls: 'bc-display bc-ix-preview-val', attr: { title: res.display } });
+		card.createDiv({ text: res.display, cls: 'bc-display bc-ix-preview-val', attr: { 'aria-label': res.display } });
 		card.createDiv({
 			text: field || aggLabel,
 			cls: 'bc-mono bc-ix-preview-sub',
-			attr: { title: field || aggLabel },
+			attr: { 'aria-label': field || aggLabel },
 		});
 
 		if (!smartCards) {
@@ -304,7 +304,7 @@ export function openIndexMetricModal<T extends string = string>(params: {
 				topRow.createSpan({
 					text: resolved.value,
 					cls: 'bc-wb-type-badge bc-mono',
-					attr: { title: resolved.value },
+					attr: { 'aria-label': resolved.value },
 				});
 			}
 
@@ -375,7 +375,7 @@ export function openIndexMetricModal<T extends string = string>(params: {
 			infoHead.createSpan({
 				text: badgeText,
 				cls: 'bc-wb-type-bar-badge bc-mono',
-				attr: { title: badgeText },
+				attr: { 'aria-label': badgeText },
 			});
 		}
 

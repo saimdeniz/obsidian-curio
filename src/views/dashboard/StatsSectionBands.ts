@@ -434,7 +434,7 @@ export function renderStatsPeriodSelector(params: {
 				type: 'button',
 				text: monthsShort[m - 1] ?? String(m),
 				cls: 'bc-pp-month',
-				attr: { title: `${monthsFull[m - 1] ?? monthsShort[m - 1]} ${activeYear} · ${formatLocaleNumber(mCnt)}` },
+				attr: { 'aria-label': `${monthsFull[m - 1] ?? monthsShort[m - 1]} ${activeYear} · ${formatLocaleNumber(mCnt)}` },
 			});
 			mBtn.dataset.active = String(scope === 'month' && activeMonth === m);
 			if (mCnt === 0) mBtn.addClass('is-empty');
@@ -715,7 +715,7 @@ export function renderStatsSectionHeader(params: {
 	const colorBtn = right.createEl('button', {
 		type: 'button',
 		cls: 'bc-btn bc-sec-color-btn bc-mono',
-		attr: { title: t('set_accent'), 'aria-label': t('set_accent') },
+		attr: { 'aria-label': t('set_accent') },
 	});
 	const swatch = colorBtn.createSpan('bc-sec-color-swatch');
 	const colorLbl = colorBtn.createSpan('bc-sec-color-hex');

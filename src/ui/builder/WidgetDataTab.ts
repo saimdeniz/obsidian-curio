@@ -203,7 +203,7 @@ export function renderWidgetDataTab(ctx: WidgetConfigTabsContext): void {
 					const pill = selRow.createEl('button', {
 						type: 'button',
 						cls: 'bc-span-chip',
-						attr: { title: t('remove_widget') },
+						attr: { 'aria-label': t('remove_widget') },
 					});
 					pill.dataset.active = 'true';
 					pill.classList.add('bc-u-inline-row');

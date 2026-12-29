@@ -277,7 +277,7 @@ export function renderInspectorStudioView(params: InspectorStudioViewParams): vo
 							? raw.map(v => safeStr(v).trim()).filter(Boolean).join(', ')
 							: safeStr(raw).trim();
 						const slot = grid.createEl('button', { type: 'button', cls: 'bc-insp-act-slot' });
-						slot.createSpan({ text: formatInspectorFieldLabel(k), cls: 'bc-insp-act-k bc-mono', attr: { title: k } });
+						slot.createSpan({ text: formatInspectorFieldLabel(k), cls: 'bc-insp-act-k bc-mono', attr: { 'aria-label': k } });
 						const vRow = slot.createSpan('bc-insp-act-v');
 						const valLbl = vRow.createSpan({ text: display || '—', cls: display ? 'bc-ellipsis' : 'bc-ellipsis bc-text-faint' });
 						createIcon(vRow, 'chevron-down', 12, 'bc-insp-act-chev');
@@ -293,7 +293,7 @@ export function renderInspectorStudioView(params: InspectorStudioViewParams): vo
 					for (const k of flagKeys) {
 						const raw = readValue(k);
 						const isTrue = raw === true || safeStr(raw).toLowerCase() === 'true';
-						const btn = flags.createEl('button', { type: 'button', cls: 'bc-insp-flag-btn bc-mono', attr: { title: k } });
+						const btn = flags.createEl('button', { type: 'button', cls: 'bc-insp-flag-btn bc-mono', attr: { 'aria-label': k } });
 						btn.dataset.active = String(isTrue);
 						btn.createSpan({ text: formatInspectorFieldLabel(k), cls: 'bc-ellipsis' });
 						btn.createSpan({ text: isTrue ? 'ON' : 'OFF', cls: 'bc-insp-flag-ind' });
@@ -319,7 +319,7 @@ export function renderInspectorStudioView(params: InspectorStudioViewParams): vo
 						cls: `bc-insp-stat-cell is-editorial${!hasVal && isInspectorValueEmpty(raw) ? ' is-empty' : ''}`,
 					});
 					const mainCol = cell.createDiv('bc-insp-stat-main');
-					mainCol.createSpan({ text: formatInspectorFieldLabel(k), cls: 'bc-insp-stat-k bc-mono', attr: { title: k } });
+					mainCol.createSpan({ text: formatInspectorFieldLabel(k), cls: 'bc-insp-stat-k bc-mono', attr: { 'aria-label': k } });
 					mainCol.createSpan({ text: displayVal, cls: 'bc-insp-stat-v bc-display' });
 
 					if (isDuration) {
@@ -391,7 +391,7 @@ export function renderInspectorStudioView(params: InspectorStudioViewParams): vo
 					const parsed = extractDate(readValue(k));
 					const iso = parsed ? formatDateUTC(parsed) : safeStr(readValue(k)).trim();
 					const cell = bar.createEl('button', { type: 'button', cls: 'bc-insp-tl-cell' });
-					cell.createSpan({ text: formatInspectorFieldLabel(k), cls: 'bc-insp-tl-k bc-mono', attr: { title: k } });
+					cell.createSpan({ text: formatInspectorFieldLabel(k), cls: 'bc-insp-tl-k bc-mono', attr: { 'aria-label': k } });
 					cell.createSpan({ text: iso || '—', cls: `bc-insp-tl-v bc-mono${iso ? '' : ' bc-text-faint'}` });
 					cell.onclick = (e) => {
 						e.stopPropagation();
@@ -413,7 +413,7 @@ export function renderInspectorStudioView(params: InspectorStudioViewParams): vo
 					const pool = valuePool.get(k) ?? [];
 
 					const row = table.createDiv('bc-insp-tax-row');
-					row.createSpan({ text: formatInspectorFieldLabel(k), cls: 'bc-insp-tax-k bc-mono', attr: { title: k } });
+					row.createSpan({ text: formatInspectorFieldLabel(k), cls: 'bc-insp-tax-k bc-mono', attr: { 'aria-label': k } });
 					const valsEl = row.createDiv('bc-insp-tax-vals');
 
 					let expanded = false;
@@ -462,7 +462,7 @@ export function renderInspectorStudioView(params: InspectorStudioViewParams): vo
 							type: 'button',
 							cls: 'bc-insp-tax-add bc-mono',
 							text: '+',
-							attr: { title: t('insp_add_tag_ph'), 'aria-label': t('insp_add_tag_ph') },
+							attr: { 'aria-label': t('insp_add_tag_ph') },
 						});
 						addTrigger.onclick = (e) => {
 							e.stopPropagation();
@@ -511,7 +511,7 @@ export function renderInspectorStudioView(params: InspectorStudioViewParams): vo
 					const resolved = !isList && onOpenWikilink ? resolveExistingWikilink(app, strVal, rec.filePath) : null;
 
 					const cell = grid.createDiv('bc-insp-meta-cell');
-					cell.createDiv({ text: formatInspectorFieldLabel(k), cls: 'bc-insp-meta-k bc-mono', attr: { title: k } });
+					cell.createDiv({ text: formatInspectorFieldLabel(k), cls: 'bc-insp-meta-k bc-mono', attr: { 'aria-label': k } });
 
 					if (resolved) {
 						const btn = cell.createEl('button', { type: 'button', cls: 'bc-wikilink-chip' });
@@ -527,7 +527,7 @@ export function renderInspectorStudioView(params: InspectorStudioViewParams): vo
 							type: 'button',
 							cls: `bc-insp-meta-v${strVal ? '' : ' bc-text-faint'}`,
 							text: strVal || '—',
-							attr: { title: strVal },
+							attr: { 'aria-label': strVal },
 						});
 						valBtn.onclick = () => {
 							if (isList) {

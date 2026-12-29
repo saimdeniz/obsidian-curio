@@ -30,14 +30,14 @@ export function appendDiaryMobileMetaPill(parent: HTMLElement, col: DiaryColumnM
 		const items = raw.map(v => String(v ?? '').trim()).filter(Boolean);
 		if (!items.length) return false;
 		const text = items.length > 1 ? `${items[0]} +${items.length - 1}` : items[0];
-		parent.createSpan({ text, cls: 'bc-diary-mob-pill', attr: { title: items.join(', ') } });
+		parent.createSpan({ text, cls: 'bc-diary-mob-pill', attr: { 'aria-label': items.join(', ') } });
 		return true;
 	}
 	if (isValueEmpty(raw)) return false;
 	const str = Array.isArray(raw) ? raw.join(', ') : String(raw).trim();
 	if (!str) return false;
 	const cls = col.type === 'number' ? 'bc-diary-mob-pill bc-mono' : 'bc-diary-mob-pill';
-	parent.createSpan({ text: str, cls, attr: { title: `${col.key}: ${str}` } });
+	parent.createSpan({ text: str, cls, attr: { 'aria-label': `${col.key}: ${str}` } });
 	return true;
 }
 
@@ -105,7 +105,7 @@ export function appendDiaryTypedCell(parent: HTMLElement, col: DiaryColumnMeta, 
 	} else {
 		const str = Array.isArray(raw) ? raw.join(', ') : String(raw);
 		cell.textContent = str;
-		cell.title = str;
+		cell.setAttribute('aria-label', str);
 	}
 	parent.appendChild(cell);
 }
@@ -300,7 +300,7 @@ export function renderDiaryInProgressSection(params: {
 			line1.createSpan({
 				text: item.rec.title,
 				cls: 'bc-diary-mob-title',
-				attr: { title: item.rec.title },
+				attr: { 'aria-label': item.rec.title },
 			});
 			if (item.start) {
 				line1.createSpan({ text: String(item.start.getUTCFullYear()), cls: 'bc-diary-mob-year bc-mono' });
@@ -407,7 +407,7 @@ export function renderDiaryInProgressSection(params: {
 		const ttl = createDiv();
 		ttl.className = 'bc-diary-entry-title bc-display';
 		ttl.textContent = item.rec.title;
-		ttl.title = item.rec.title;
+		ttl.setAttribute('aria-label', item.rec.title);
 		titleWrap.appendChild(ttl);
 		const dayCount = item.start ? daysBetweenInclusive(item.start, today) : null;
 		const statusPill = createSpan();
@@ -605,7 +605,7 @@ export function renderDiaryOnThisDaySection(params: {
 			line1.createSpan({
 				text: hit.rec.title,
 				cls: 'bc-diary-mob-title',
-				attr: { title: hit.rec.title },
+				attr: { 'aria-label': hit.rec.title },
 			});
 			line1.createSpan({ text: String(hit.year), cls: 'bc-diary-mob-year bc-mono' });
 
@@ -662,7 +662,7 @@ export function renderDiaryOnThisDaySection(params: {
 		moBtn.type = 'button';
 		moBtn.className = 'bc-diary-stamp-mo';
 		moBtn.textContent = ms[hitMonth - 1].toUpperCase();
-		moBtn.title = t('diary_filter_month_tip', { month: ms[hitMonth - 1], year: hit.year });
+		moBtn.setAttribute('aria-label', t('diary_filter_month_tip', { month: ms[hitMonth - 1], year: hit.year }));
 		moBtn.onclick = (e) => {
 			e.stopPropagation();
 			onFilterMonth(hit.year, hitMonth);
@@ -671,7 +671,7 @@ export function renderDiaryOnThisDaySection(params: {
 		yrBtn.type = 'button';
 		yrBtn.className = 'bc-diary-stamp-yr';
 		yrBtn.textContent = String(hit.year);
-		yrBtn.title = t('diary_filter_year_tip', { year: hit.year });
+		yrBtn.setAttribute('aria-label', t('diary_filter_year_tip', { year: hit.year }));
 		yrBtn.onclick = (e) => {
 			e.stopPropagation();
 			onFilterYear(hit.year);
@@ -713,7 +713,7 @@ export function renderDiaryOnThisDaySection(params: {
 		const ttl = createDiv();
 		ttl.className = 'bc-diary-entry-title bc-display';
 		ttl.textContent = hit.rec.title;
-		ttl.title = hit.rec.title;
+		ttl.setAttribute('aria-label', hit.rec.title);
 		titleWrap.appendChild(ttl);
 		const agoBadge = createSpan();
 		agoBadge.className = 'bc-otd-yr bc-mono';

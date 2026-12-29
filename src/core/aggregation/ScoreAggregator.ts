@@ -94,8 +94,8 @@ export function aggregateDiscreteScores(
 			const count = counts.get(v) ?? 0;
 			buckets.push({ value: v, label: String(v), count, pct: (count / total) * 100 });
 		}
-	} else if (counts.size <= 14 && (maxVal - minVal) <= 15) {
-		// Small discrete half-step ratings (e.g. 0.5..5.0)
+	} else if (counts.size <= 22 && (maxVal - minVal) <= 20) {
+		// Small discrete half-step ratings (e.g. 0.5..5.0 or 0.5..10.0 in 0.5 increments)
 		const sortedKeys = [...counts.keys()].sort((a, b) => a - b);
 		for (const v of sortedKeys) {
 			const count = counts.get(v) ?? 0;

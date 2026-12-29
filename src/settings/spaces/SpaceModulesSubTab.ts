@@ -142,7 +142,7 @@ export function renderSpaceModulesSubTab(ctx: SpaceModulesSubTabContext): void {
 				text: sel.length ? sel.join(', ') : t('set_history_cols_pick'),
 				cls: sel.length ? 'bc-ellipsis' : 'bc-ellipsis bc-ink-faint',
 			});
-			txt.title = sel.join(', ');
+			txt.setAttribute('aria-label', sel.join(', '));
 			const badge = pickerBtn.createSpan({ text: `${sel.length}/4 ▾`, cls: 'bc-set-pill bc-s-41' });
 			badge.dataset.count = String(sel.length);
 		};

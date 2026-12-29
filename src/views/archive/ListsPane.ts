@@ -383,7 +383,7 @@ export class ListsPane {
 						const ck = bar.createSpan('bc-lst-sh-done');
 						createIcon(ck, 'check', 10);
 					}
-					card.createDiv({ text: rec.title, cls: 'bc-lst-sh-name', attr: { title: rec.title } });
+					card.createDiv({ text: rec.title, cls: 'bc-lst-sh-name', attr: { 'aria-label': rec.title } });
 				});
 			});
 			return;
@@ -436,7 +436,7 @@ export class ListsPane {
 			}
 
 			const info = card.createDiv('bc-lst-wt-body');
-			info.createDiv({ text: lst.name, cls: 'bc-lst-wt-title', attr: { title: lst.name } });
+			info.createDiv({ text: lst.name, cls: 'bc-lst-wt-title', attr: { 'aria-label': lst.name } });
 			if (lst.description?.trim()) {
 				info.createDiv({ text: lst.description.trim(), cls: 'bc-lst-card-desc' });
 			}

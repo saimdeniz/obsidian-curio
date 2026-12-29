@@ -487,7 +487,7 @@ export class SideInspector {
 					const groupRecords = this.spaceIndex.getBaseRecords(group.space);
 					for (const src of group.records) {
 						const item = groupEl.createEl('button', { type: 'button', cls: 'bc-insp-backlinks-item', text: src.title });
-						item.title = src.filePath;
+						item.setAttribute('aria-label', src.filePath);
 						item.onclick = () => {
 							const list = groupRecords.some(r => r.filePath === src.filePath) ? groupRecords : [src];
 							const idx = Math.max(0, list.findIndex(r => r.filePath === src.filePath));
@@ -538,7 +538,7 @@ export class SideInspector {
 						type: 'button',
 						cls: `bc-insp-st-quiet-btn bc-mono${hideEmpty ? '' : ' is-showing'}`,
 						text: hideEmpty ? t('insp_hide_empty') : t('insp_show_all_short'),
-						attr: { title: hideEmpty ? t('insp_hide_empty') : t('insp_show_all_short') },
+						attr: { 'aria-label': hideEmpty ? t('insp_hide_empty') : t('insp_show_all_short') },
 					});
 					emptyBtn.onclick = (e) => {
 						e.stopPropagation();
@@ -550,7 +550,7 @@ export class SideInspector {
 					const custBtn = tabActs.createEl('button', {
 						type: 'button',
 						cls: `bc-insp-st-cust-btn${customizeOpen ? ' is-active' : ''}`,
-						attr: { 'aria-label': t('insp_layout_builder'), title: t('insp_layout_builder') },
+						attr: { 'aria-label': t('insp_layout_builder') },
 					});
 					createIcon(custBtn, 'sliders-horizontal', 12);
 					custBtn.onclick = (e) => {

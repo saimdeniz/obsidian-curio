@@ -101,7 +101,7 @@ export function renderAddonsTab(params: AddonsTabParams): (() => void) | null {
 					href: item.repoUrl,
 					target: '_blank',
 					rel: 'noopener noreferrer',
-					title: item.repoUrl,
+					'aria-label': item.repoUrl,
 				},
 			});
 			ghLink.createSpan({ text: t('set_addons_open_github') });
@@ -194,7 +194,7 @@ export function renderAddonsTab(params: AddonsTabParams): (() => void) | null {
 	const pickerBtn = ctxLeft.createEl('button', {
 		type: 'button',
 		cls: 'bc-space-picker-btn',
-		attr: { title: `${activeAddon.name} · v${activeAddon.version}` },
+		attr: { 'aria-label': `${activeAddon.name} · v${activeAddon.version}` },
 	});
 	pickerBtn.dataset.single = String(addons.length <= 1);
 	const statusDot = pickerBtn.createSpan('bc-addon-dot');

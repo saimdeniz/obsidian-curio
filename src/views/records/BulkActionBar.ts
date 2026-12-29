@@ -170,7 +170,6 @@ export class BulkActionBar {
 			cls: 'bc-bulk-clear-btn',
 			attr: {
 				'aria-label': t('bulk_clear'),
-				title: `${t('bulk_clear')} (Esc)`,
 			},
 		});
 		createIcon(clearBtn, 'x', 14);
@@ -338,7 +337,7 @@ export class BulkActionBar {
 					const desc = matches[i];
 					const row = listEl.createEl('button', { type: 'button', cls: 'bc-bulk-prop-row' });
 					createIcon(row, getPropertyTypeIcon(desc), 13, 'bc-prop-type-ico');
-					row.createSpan({ text: desc.key, cls: 'bc-mono bc-bulk-prop-key', attr: { title: desc.key } });
+					row.createSpan({ text: desc.key, cls: 'bc-mono bc-bulk-prop-key', attr: { 'aria-label': desc.key } });
 					row.createSpan({ text: desc.type, cls: 'bc-bulk-prop-type bc-mono' });
 					row.addEventListener('click', () => {
 						selectedProp = desc;
@@ -365,7 +364,7 @@ export class BulkActionBar {
 			});
 			createIcon(backBtn, 'arrow-left', 13);
 			createIcon(backBtn, getPropertyTypeIcon(desc), 13, 'bc-prop-type-ico');
-			backBtn.createSpan({ text: desc.key, cls: 'bc-mono bc-bulk-pop-key', attr: { title: desc.key } });
+			backBtn.createSpan({ text: desc.key, cls: 'bc-mono bc-bulk-pop-key', attr: { 'aria-label': desc.key } });
 			backBtn.addEventListener('click', () => {
 				selectedProp = null;
 				drawPicker();
@@ -596,7 +595,7 @@ export class BulkActionBar {
 				if (allIn) createIcon(box, 'check', 11);
 				else if (alreadyIn > 0) createIcon(box, 'minus', 11);
 
-				row.createSpan({ text: lst.name, cls: 'bc-bulk-prop-key', attr: { title: lst.name } });
+				row.createSpan({ text: lst.name, cls: 'bc-bulk-prop-key', attr: { 'aria-label': lst.name } });
 				row.createSpan({ text: String(lst.itemPaths?.length ?? 0), cls: 'bc-bulk-prop-type bc-mono' });
 
 				row.addEventListener('click', () => {

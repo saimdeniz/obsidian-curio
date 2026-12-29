@@ -351,7 +351,7 @@ export function renderThemesSubTab(params: ThemesSubTabParams): void {
 		const editBtn = actions.createEl('button', {
 			type: 'button',
 			cls: 'bc-ct-act-btn',
-			attr: { title: t('set_theme_edit'), 'aria-label': t('set_theme_edit') },
+			attr: { 'aria-label': t('set_theme_edit') },
 		});
 		createIcon(editBtn, 'pencil', 12);
 		editBtn.onclick = (ev) => {
@@ -363,7 +363,7 @@ export function renderThemesSubTab(params: ThemesSubTabParams): void {
 		const expBtn = actions.createEl('button', {
 			type: 'button',
 			cls: 'bc-ct-act-btn',
-			attr: { title: t('set_theme_export'), 'aria-label': t('set_theme_export') },
+			attr: { 'aria-label': t('set_theme_export') },
 		});
 		createIcon(expBtn, 'copy', 12);
 		expBtn.onclick = (ev) => {
@@ -374,7 +374,7 @@ export function renderThemesSubTab(params: ThemesSubTabParams): void {
 		const delBtn = actions.createEl('button', {
 			type: 'button',
 			cls: 'bc-ct-act-btn is-danger',
-			attr: { title: t('set_theme_delete'), 'aria-label': t('set_theme_delete') },
+			attr: { 'aria-label': t('set_theme_delete') },
 		});
 		createIcon(delBtn, 'trash-2', 12);
 		delBtn.onclick = (ev) => {

@@ -142,7 +142,7 @@ export function renderCrossActivityPanel(params: CrossActivityPanelParams): void
 		const pill = legendWrap.createEl('button', {
 			type: 'button',
 			cls: 'bc-xact-pill bc-mono',
-			attr: { title: s.activeDateKey ? `${s.space.name}: ${s.activeDateKey}` : `${s.space.name}: ${t('none')}` },
+			attr: { 'aria-label': s.activeDateKey ? `${s.space.name}: ${s.activeDateKey}` : `${s.space.name}: ${t('none')}` },
 		});
 		pill.dataset.active = 'true';
 		const dot = pill.createSpan('bc-xmix-dot');

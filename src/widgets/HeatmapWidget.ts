@@ -160,7 +160,7 @@ export function renderHeatmapWidget(ctx: WidgetRenderContext): number {
 				type: 'button',
 				text: String(targetYear),
 				cls: 'bc-heat-yr-lbl bc-mono',
-				attr: { title: String(year) },
+				attr: { 'aria-label': String(year) },
 			});
 			yrLbl.onclick = (e) => { e.stopPropagation(); if (targetYear !== year) redrawForYear(year); };
 

@@ -532,7 +532,7 @@ export class CollectionPane {
 
 					const body = card.createDiv('bc-col-note-body');
 					const head = body.createDiv('bc-col-note-head');
-					head.createSpan({ text: entry.rec.title, cls: 'bc-col-note-title', attr: { title: entry.rec.title } });
+					head.createSpan({ text: entry.rec.title, cls: 'bc-col-note-title', attr: { 'aria-label': entry.rec.title } });
 					const r = extractRecordRating(entry.rec, space);
 					const metaStr = r ? `★ ${r.raw}` : formatDateUTC(new Date(entry.sortMs));
 					head.createSpan({ text: metaStr, cls: 'bc-col-note-meta bc-mono' });

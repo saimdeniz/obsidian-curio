@@ -92,7 +92,7 @@ export function renderKpiStrip(opts: KpiStripOptions): HTMLElement {
 		titleGroup.createSpan({
 			text: cellDef.label,
 			cls: 'bc-index-label',
-			attr: { title: cellDef.label },
+			attr: { 'aria-label': cellDef.label },
 		});
 		if (cellDef.icon) {
 			createIcon(topRow, cellDef.icon, 13, 'bc-index-ico');
@@ -102,7 +102,7 @@ export function renderKpiStrip(opts: KpiStripOptions): HTMLElement {
 		valRow.createDiv({
 			text: cellDef.value,
 			cls: 'bc-index-value',
-			attr: { title: cellDef.value },
+			attr: { 'aria-label': cellDef.value },
 		});
 
 		if (cellDef.sub || (cellDef.onClick && cellDef.hint)) {

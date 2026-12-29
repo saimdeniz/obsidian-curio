@@ -274,7 +274,7 @@ export class CalendarMobileFiltersSheet {
 					type: 'button',
 					cls: 'bc-cal-preset-pick',
 					text: pr.name,
-					attr: { title: pr.secondaryDateField ? `${pr.dateField} + ${pr.secondaryDateField}` : pr.dateField },
+					attr: { 'aria-label': pr.secondaryDateField ? `${pr.dateField} + ${pr.secondaryDateField}` : pr.dateField },
 				});
 				pickBtn.onclick = () => void this.cb.onApplyPreset(pr);
 

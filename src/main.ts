@@ -19,6 +19,7 @@ export default class CurioPlugin extends Plugin {
 	readonly api: CurioExtensionAPI = curioExtensions.createPublicAPI();
 	private refreshTimer: number | null = null;
 	private saveQueue: Promise<void> = Promise.resolve();
+	private lastLocalSaveAt = 0;
 
 	async onload(): Promise<void> {
 		this.spaceIndex = new SpaceIndex(this.app);
@@ -347,7 +348,9 @@ export default class CurioPlugin extends Plugin {
 
 	saveSettings(fullRefresh = true): Promise<void> {
 		const run = async (): Promise<void> => {
+			this.lastLocalSaveAt = Date.now();
 			await this.saveData(this.settings);
+			this.lastLocalSaveAt = Date.now();
 			setLocale(this.settings.locale);
 			if (fullRefresh) {
 				this.refreshOpenViews();
@@ -356,6 +359,18 @@ export default class CurioPlugin extends Plugin {
 		const next = this.saveQueue.then(run, run);
 		this.saveQueue = next.catch(() => undefined);
 		return next;
+	}
+
+	/** Reloads data.json when synced externally (e.g. DropSync, Obsidian Sync, Syncthing, iCloud). */
+	async onExternalSettingsChange(): Promise<void> {
+		await this.saveQueue;
+		if (Date.now() - this.lastLocalSaveAt < 800) return;
+		await this.loadSettings();
+		setLocale(this.settings.locale);
+		this.spaceIndex.invalidate();
+		this.refreshLiveTheme();
+		this.refreshOpenViews();
+		curioExtensions.emitChange(true);
 	}
 
 	refreshLiveTheme(): void {

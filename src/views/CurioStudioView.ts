@@ -1124,6 +1124,7 @@ export class CurioStudioView extends ItemView {
 			onNavigateTo: (spaceId, view) => this.nav.navigateTo(spaceId, view),
 			onOpenInspector: openInspector,
 			onDrillToRecords: drillToRecords,
+			onDrillRulesToRecords: (spaceId, filter) => this.nav.drillRulesToRecords(spaceId, filter),
 			onOpenSettingsTab: openSettingsTab,
 			onSubNavChanged: () => {
 				this.nav.pushSnapshot();

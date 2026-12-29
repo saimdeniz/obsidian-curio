@@ -87,7 +87,7 @@ export function renderDashboardTabBar(params: {
 		tabBtn.createSpan({ text: tab.name });
 		if (ruleCount > 0) {
 			const badge = tabBtn.createSpan({ text: String(ruleCount), cls: 'bc-dash-tab-badge bc-mono' });
-			badge.title = t('dtab_filtered_hint', { count: ruleCount });
+			badge.setAttribute('aria-label', t('dtab_filtered_hint', { count: ruleCount }));
 		}
 		if (editMode && !statsOverviewActive && tabs.length > 1) {
 			attachListDragReorder({
@@ -179,7 +179,7 @@ export function renderDashboardTabBar(params: {
 	const fBtn = filterWrap.createEl('button', {
 		type: 'button',
 		cls: 'bc-btn bc-btn-ghost bc-dash-tab-tool',
-		attr: { title: t('dtab_filter_title') },
+		attr: { 'aria-label': t('dtab_filter_title') },
 	});
 	const fCountEl = createSpan({ cls: 'bc-mono bc-dash-tab-count' });
 	const syncFilterBtn = () => {
@@ -228,7 +228,7 @@ export function renderDashboardTabBar(params: {
 	const editTabBtn = editWrap.createEl('button', {
 		type: 'button',
 		cls: 'bc-btn bc-btn-ghost bc-dash-tab-tool',
-		attr: { title: t('dtab_rename') },
+		attr: { 'aria-label': t('dtab_rename') },
 	});
 	setButtonContent(editTabBtn, 'pencil', t('dtab_edit_btn'), 13);
 

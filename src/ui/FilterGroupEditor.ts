@@ -141,7 +141,7 @@ export function renderFilterGroupEditor(params: {
 		const rmGrp = headRight.createEl('button', {
 			type: 'button',
 			cls: 'bc-span-chip bc-btn-danger',
-			attr: { title: t('remove_widget') },
+			attr: { 'aria-label': t('remove_widget') },
 		});
 		createIcon(rmGrp, 'x', 13);
 		rmGrp.onclick = async (e) => {

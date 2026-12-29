@@ -593,7 +593,7 @@ export class TagsPane {
 				const nameEl = createSpan();
 				nameEl.className = 'bc-tag-name';
 				nameEl.textContent = item.label;
-				nameEl.title = item.label;
+				nameEl.setAttribute('aria-label', item.label);
 				leftEl.appendChild(nameEl);
 				tile.appendChild(leftEl);
 
@@ -653,7 +653,7 @@ export class TagsPane {
 				const nameEl = createSpan();
 				nameEl.className = 'bc-tag-name';
 				nameEl.textContent = item.label;
-				nameEl.title = item.label;
+				nameEl.setAttribute('aria-label', item.label);
 				topRow.appendChild(nameEl);
 				body.appendChild(topRow);
 

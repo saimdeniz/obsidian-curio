@@ -358,7 +358,7 @@ export function renderProfileShelvesSection(ctx: ProfileShelvesContext): void {
 				const upBtn = tools.createEl('button', {
 					type: 'button',
 					cls: 'bc-btn bc-btn-ghost bc-btn-icon',
-					attr: { 'aria-label': 'Move up', title: 'Move up' },
+					attr: { 'aria-label': 'Move up' },
 				});
 				upBtn.disabled = idx === 0;
 				createIcon(upBtn, 'chevron-up', 13);
@@ -377,7 +377,7 @@ export function renderProfileShelvesSection(ctx: ProfileShelvesContext): void {
 				const dnBtn = tools.createEl('button', {
 					type: 'button',
 					cls: 'bc-btn bc-btn-ghost bc-btn-icon',
-					attr: { 'aria-label': 'Move down', title: 'Move down' },
+					attr: { 'aria-label': 'Move down' },
 				});
 				dnBtn.disabled = idx === shelves.length - 1;
 				createIcon(dnBtn, 'chevron-down', 13);
@@ -397,7 +397,7 @@ export function renderProfileShelvesSection(ctx: ProfileShelvesContext): void {
 			const rmBtn = tools.createEl('button', {
 				type: 'button',
 				cls: 'bc-btn bc-btn-ghost bc-btn-icon bc-prof-shelf-rm',
-				attr: { 'aria-label': t('remove_btn'), title: t('remove_btn') },
+				attr: { 'aria-label': t('remove_btn') },
 			});
 			createIcon(rmBtn, 'x', 13);
 			rmBtn.onclick = () => {
@@ -416,7 +416,7 @@ export function renderProfileShelvesSection(ctx: ProfileShelvesContext): void {
 				cls: 'bc-input bc-mono bc-prof-cfg-in',
 				placeholder: autoTitle,
 				value: shelf.title ?? '',
-				attr: { title: t('prof_custom_lbl_ph') },
+				attr: { 'aria-label': t('prof_custom_lbl_ph') },
 			});
 			titleIn.addEventListener('change', () => {
 				shelf.title = titleIn.value.trim() || undefined;
@@ -556,7 +556,7 @@ export function renderProfileShelvesSection(ctx: ProfileShelvesContext): void {
 					appendStarRating(stWrap, recRating.raw, recRating.scale, 10);
 					bar.createSpan({ text: String(recRating.raw), cls: 'bc-lst-sh-score' });
 				}
-				cardWrap.createDiv({ text: r.title, cls: 'bc-lst-sh-name', attr: { title: r.title } });
+				cardWrap.createDiv({ text: r.title, cls: 'bc-lst-sh-name', attr: { 'aria-label': r.title } });
 
 				if (editMode && isFavShelf && (space.pinnedFavorites ?? []).includes(r.filePath)) {
 					const unpin = cardWrap.createEl('button', {

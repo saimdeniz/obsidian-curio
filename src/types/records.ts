@@ -52,6 +52,10 @@ export interface FilterRule {
 
 export interface DrilldownFilter {
 	rules: FilterRule[];
+	/** Optional exact filePath allowlist for read-only audit drilldowns (e.g. Duplicate Titles, Unresolved Covers). */
+	filePaths?: string[];
+	/** Optional temporary sort override applied during drilldown without mutating the saved view's sort config. */
+	sorts?: SortRule[];
 	label?: string;
 }
 

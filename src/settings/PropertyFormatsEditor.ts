@@ -64,7 +64,7 @@ export function renderSpacePropertyFormats(params: {
 
 	for (const [key, fmt] of entries) {
 		const row = list.createDiv('bc-fmt-row');
-		row.createSpan({ text: key, cls: 'bc-fmt-key bc-mono', attr: { title: key } });
+		row.createSpan({ text: key, cls: 'bc-fmt-key bc-mono', attr: { 'aria-label': key } });
 
 		const rawPreset = numberFormatToPreset(fmt);
 		const preset = rawPreset === 'raw' ? 'custom' : rawPreset;
@@ -118,7 +118,7 @@ export function renderSpacePropertyFormats(params: {
 		const delBtn = row.createEl('button', {
 			type: 'button',
 			cls: 'bc-btn bc-btn-ghost bc-btn-danger bc-btn-icon bc-fmt-del',
-			attr: { title: t('remove_widget') },
+			attr: { 'aria-label': t('remove_widget') },
 		});
 		createIcon(delBtn, 'x', 13);
 		delBtn.onclick = async () => {

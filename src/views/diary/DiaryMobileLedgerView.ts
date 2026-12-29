@@ -83,7 +83,7 @@ export function renderDiaryMobileLedgerView(params: DiaryLedgerViewParams): void
 			type: 'button',
 			cls: 'bc-diary-mob-month-btn',
 			text: `${monthsFull[mo - 1].toUpperCase()} ${yr}`,
-			attr: { title: t('diary_filter_month_tip', { month: monthsShort[mo - 1], year: yr }) },
+			attr: { 'aria-label': t('diary_filter_month_tip', { month: monthsShort[mo - 1], year: yr }) },
 		});
 		titleBtn.dataset.active = String(isActive);
 		titleBtn.onclick = () => onFilterMonth(yr, mo);
@@ -147,7 +147,7 @@ export function renderDiaryMobileLedgerView(params: DiaryLedgerViewParams): void
 		line1.createSpan({
 			text: ev.rec.title,
 			cls: 'bc-diary-mob-title',
-			attr: { title: ev.rec.title },
+			attr: { 'aria-label': ev.rec.title },
 		});
 
 		const yearLabel = resolveSecondaryYear(ev.rec, primaryDateKey, startKey, endKey)

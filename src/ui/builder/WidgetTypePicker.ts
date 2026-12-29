@@ -102,7 +102,7 @@ export function renderWidgetTypePicker(params: {
 	const clearBtn = searchWrap.createEl('button', {
 		type: 'button',
 		cls: 'bc-wb3-search-clear',
-		attr: { title: t('dp_clear') },
+		attr: { 'aria-label': t('dp_clear') },
 	});
 	createIcon(clearBtn, 'x', 12);
 	clearBtn.classList.toggle('bc-hidden', !searchQuery);
@@ -169,7 +169,7 @@ export function renderWidgetTypePicker(params: {
 			btn.dataset.active = String(activeType === wt);
 			if (unavailable) {
 				btn.addClass('is-unavailable');
-				btn.setAttribute('title', t('wb_no_compat_props'));
+				btn.setAttribute('aria-label', t('wb_no_compat_props'));
 			}
 
 			const icoBox = btn.createDiv('bc-wb3-type-ico');

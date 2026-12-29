@@ -203,7 +203,7 @@ function renderCustomTemplateCard(
 	const delBtn = top.createEl('button', {
 		type: 'button',
 		cls: 'bc-span-chip bc-btn-danger',
-		attr: { title: t('remove_widget') },
+		attr: { 'aria-label': t('remove_widget') },
 	});
 	createIcon(delBtn, 'trash-2', 12);
 	delBtn.onclick = (e) => { e.stopPropagation(); void onDelete(tpl.id); };

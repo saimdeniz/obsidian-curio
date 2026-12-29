@@ -144,7 +144,7 @@ export function openCategoryDirectoryModal(params: {
 			const lbl = createSpan();
 			lbl.className = 'bc-dir-label';
 			lbl.textContent = e.label;
-			lbl.title = e.label;
+			lbl.setAttribute('aria-label', e.label);
 			leftWrap.appendChild(rank);
 			leftWrap.appendChild(lbl);
 

@@ -359,7 +359,7 @@ function renderDayEntries(
 			});
 			if (isSecondary) {
 				chip.draggable = false;
-				chip.setAttribute('title', `${secondaryName} · ${iso}`);
+				chip.setAttribute('aria-label', `${secondaryName} · ${iso}`);
 				chip.createSpan({ cls: 'bc-cal-sec-dot' });
 			}
 			chip.style.setProperty('--stagger', String(Math.min(stagger.idx++, 18)));

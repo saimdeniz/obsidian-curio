@@ -1,5 +1,5 @@
 import type { App } from 'obsidian';
-import { DEFAULT_SPACE_ICON, type CurioSettings, type SpaceConfig } from '../types';
+import { DEFAULT_SPACE_ICON, type CurioSettings, type DrilldownFilter, type SpaceConfig } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
 import {
 	closePopoverForHost,
@@ -30,6 +30,7 @@ export interface SpacesTabParams {
 	onSelectSpace: (id: string | null) => void;
 	rerender: () => void;
 	onSave: (fullRefresh?: boolean) => Promise<void>;
+	onDrillRulesToRecords?: (spaceId: string, filter: DrilldownFilter) => void;
 }
 
 function formatSpaceSource(sp: SpaceConfig): string {
@@ -49,7 +50,7 @@ function formatSpaceSource(sp: SpaceConfig): string {
 export function renderSpacesTab(params: SpacesTabParams): void {
 	const {
 		parent, app, settings, spaceIndex, editingSpaceId,
-		activeSubTab, initialCoverSection, onSelectSubTab, onSelectSpace, rerender, onSave,
+		activeSubTab, initialCoverSection, onSelectSubTab, onSelectSpace, rerender, onSave, onDrillRulesToRecords,
 	} = params;
 
 	const sec = parent.createDiv('bc-settings-section');
@@ -91,7 +92,7 @@ export function renderSpacesTab(params: SpacesTabParams): void {
 	const pickerBtn = ctxLeft.createEl('button', {
 		type: 'button',
 		cls: 'bc-space-picker-btn',
-		attr: { title: `${activeSpace.name} · ${srcLabel}` },
+		attr: { 'aria-label': `${activeSpace.name} · ${srcLabel}` },
 	});
 	const pickerIco = pickerBtn.createSpan('bc-space-picker-ico');
 	createIcon(pickerIco, activeSpace.icon || DEFAULT_SPACE_ICON, 14);
@@ -372,7 +373,7 @@ export function renderSpacesTab(params: SpacesTabParams): void {
 
 	if (activeSubTab === 'general') {
 		renderSpaceGeneralSubTab({
-			cardBody: tabBody, app, activeSpace, spaceIndex, schema, baseRecords, noteProps, livePill, mkSubLabel, rerender, onSave,
+			cardBody: tabBody, app, activeSpace, spaceIndex, schema, baseRecords, noteProps, livePill, mkSubLabel, rerender, onSave, onDrillRulesToRecords,
 		});
 	} else if (activeSubTab === 'modules') {
 		renderSpaceModulesSubTab({

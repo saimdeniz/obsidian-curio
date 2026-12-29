@@ -1,5 +1,5 @@
 import type { App } from 'obsidian';
-import type { CurioSettings, FilterOperator, SpaceConfig, StudioViewMode, VaultRecord } from '../../types';
+import type { CurioSettings, DrilldownFilter, FilterOperator, SpaceConfig, StudioViewMode, VaultRecord } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { SettingsRenderer, type SettingsTabId } from '../../settings/SettingsRenderer';
 import { RecordsPane } from '../RecordsPane';
@@ -49,6 +49,7 @@ export interface EnsurePersistentPanesParams {
 		isEmptyCheck?: boolean,
 		operator?: FilterOperator,
 	) => void;
+	onDrillRulesToRecords?: (spaceId: string, filter: DrilldownFilter) => void;
 	onOpenSettingsTab: (tab?: SettingsTabId) => void;
 	onSubNavChanged: () => void;
 }
@@ -71,6 +72,7 @@ export function ensureStudioPersistentPanes(
 		onNavigateTo,
 		onOpenInspector,
 		onDrillToRecords,
+		onDrillRulesToRecords,
 		onOpenSettingsTab,
 		onSubNavChanged,
 	} = params;
@@ -235,6 +237,7 @@ export function ensureStudioPersistentPanes(
 			onSave: onSaveSettingsAndBump,
 			onLiveThemeChange,
 			onCloseSettings: closeSettings,
+			onDrillRulesToRecords,
 		});
 	} else {
 		panes.settingsRenderer.updateCallbacks({
@@ -242,6 +245,7 @@ export function ensureStudioPersistentPanes(
 			onSave: onSaveSettingsAndBump,
 			onLiveThemeChange,
 			onCloseSettings: closeSettings,
+			onDrillRulesToRecords,
 		});
 	}
 }

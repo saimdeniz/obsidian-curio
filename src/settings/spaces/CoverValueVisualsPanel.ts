@@ -179,7 +179,7 @@ export function renderCoverValueVisualsPanel(params: CoverValueVisualsParams): {
 			const prev = tile.createDiv('bc-cs-vv-prev');
 
 			const info = tile.createDiv('bc-cs-vv-info');
-			info.createDiv({ text: item.value, cls: 'bc-cs-val-name bc-mono', attr: { title: item.value } });
+			info.createDiv({ text: item.value, cls: 'bc-cs-val-name bc-mono', attr: { 'aria-label': item.value } });
 			if (item.count > 0) {
 				info.createDiv({ text: `${item.count}`, cls: 'bc-cs-vv-cnt bc-mono' });
 			}
@@ -189,7 +189,7 @@ export function renderCoverValueVisualsPanel(params: CoverValueVisualsParams): {
 			const visBtn = acts.createEl('button', {
 				type: 'button',
 				cls: 'bc-cs-mode-chip bc-mono',
-				attr: { title: t('cs_pick_visual') },
+				attr: { 'aria-label': t('cs_pick_visual') },
 			});
 			triggerByVal.set(item.value, visBtn);
 
@@ -247,7 +247,7 @@ export function renderCoverValueVisualsPanel(params: CoverValueVisualsParams): {
 
 				colorBtn.classList.toggle('is-transparent', isTrans);
 				colorBtn.setAttribute(
-					'title',
+					'aria-label',
 					isTrans
 						? `${t('cs_band_color')}: ${t('color_transparent')}`
 						: `${t('cs_band_color')}: ${resolvedBrand.color.toUpperCase()}`,
@@ -262,7 +262,7 @@ export function renderCoverValueVisualsPanel(params: CoverValueVisualsParams): {
 				colorBtn.dataset.custom = String(Boolean(eff.color));
 
 				hideBtn.empty();
-				hideBtn.setAttribute('title', eff.hidden ? t('cs_val_hidden_tip') : t('cs_val_visible_tip'));
+				hideBtn.setAttribute('aria-label', eff.hidden ? t('cs_val_hidden_tip') : t('cs_val_visible_tip'));
 				createIcon(hideBtn, eff.hidden ? 'eye-off' : 'eye', 12);
 			};
 

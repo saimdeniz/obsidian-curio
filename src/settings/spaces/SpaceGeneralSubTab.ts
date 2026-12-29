@@ -1,6 +1,7 @@
 import type { App } from 'obsidian';
 import {
 	DEFAULT_SPACE_ICON,
+	type DrilldownFilter,
 	type FilterGroup,
 	type FilterOperator,
 	type PropertyDescriptor,
@@ -20,6 +21,8 @@ import {
 	setButtonContent,
 } from '../../ui/primitives';
 import { countFilterRules, renderFilterGroupEditor } from '../../ui/FilterGroupEditor';
+import { openRatingScaleConvertModal } from '../../ui/RatingScaleConvertModal';
+import { openSpaceHealthModal } from '../../ui/SpaceHealthModal';
 import { t } from '../../i18n';
 import { createTraktRow, createTraktSectionHead, uid } from '../SettingsRenderer';
 import { getVaultFolders, getVaultPropertyKeys, getVaultPropertyValues, getVaultTags } from '../VaultSuggester';
@@ -38,6 +41,7 @@ export interface SpaceGeneralSubTabContext {
 	mkSubLabel: (parent: HTMLElement, text: string) => HTMLElement;
 	rerender: () => void;
 	onSave: (fullRefresh?: boolean) => Promise<void>;
+	onDrillRulesToRecords?: (spaceId: string, filter: DrilldownFilter) => void;
 }
 
 /**
@@ -49,7 +53,7 @@ export interface SpaceGeneralSubTabContext {
 export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 	const {
 		cardBody, app, activeSpace, spaceIndex, schema, baseRecords,
-		noteProps, livePill, rerender, onSave,
+		noteProps, livePill, rerender, onSave, onDrillRulesToRecords,
 	} = ctx;
 
 	const syncLivePill = () => {
@@ -166,7 +170,6 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 					cls: 'bc-addon-space-chip bc-src-chip bc-mono',
 					attr: {
 						'aria-label': `${t('remove_btn')}: ${itemVal}`,
-						title: `${t('remove_btn')}: ${itemVal}`,
 					},
 				});
 				chip.dataset.active = 'true';
@@ -528,7 +531,6 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 				cls: 'bc-addon-space-chip bc-src-chip bc-mono',
 				attr: {
 					'aria-label': `${t('remove_btn')}: ${fbKey}`,
-					title: `${t('remove_btn')}: ${fbKey}`,
 				},
 			});
 			chip.dataset.active = 'true';
@@ -588,6 +590,29 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 		activeSpace.features.diaryRatingScale = Number.isFinite(parsedScale) && parsedScale > 0 ? parsedScale : 10;
 		void onSave(false);
 	});
+	const ratingFieldKey = activeSpace.features.diaryRatingField?.trim();
+	if (ratingFieldKey && !ratingFieldKey.startsWith('file.') && !ratingFieldKey.startsWith('formula.')) {
+		const convertBtn = ratingPair.createEl('button', {
+			type: 'button',
+			cls: 'bc-btn bc-btn-ghost bc-rc-trigger-btn',
+			attr: { 'aria-label': t('rc_title') },
+		});
+		setButtonContent(convertBtn, 'refresh-cw', t('rc_btn'), 12);
+		convertBtn.onclick = () => {
+			const studioRoot = cardBody.closest<HTMLElement>('.curio-root') ?? cardBody;
+			openRatingScaleConvertModal({
+				app,
+				studioRoot,
+				space: activeSpace,
+				spaceIndex,
+				records: baseRecords,
+				onComplete: async () => {
+					await onSave(true);
+					rerender();
+				},
+			});
+		};
+	}
 
 	const collectPropValueCandidates = (targetProp: string): string[] => {
 		const propMeta = noteProps.find(p => p.key === targetProp);
@@ -751,7 +776,35 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 		});
 	}
 
-	// ── 3. Side Inspector Wikilinks ─────────────────────────────────────────
+	// ── 3. Space Tools (Health Audit) ───────────────────────────────────────
+	createTraktSectionHead(cardBody, t('set_space_tools'));
+	const toolsGroup = cardBody.createDiv('bc-trakt-group');
+	toolsGroup.dataset.setAnchor = 'sp-tools';
+
+	const healthRow = createTraktRow({
+		parent: toolsGroup,
+		icon: 'heart-pulse',
+		activeIcon: true,
+		title: t('sh_row_title'),
+		desc: t('sh_row_desc'),
+	});
+	const auditBtn = healthRow.ctrl.createEl('button', {
+		type: 'button',
+		cls: 'bc-btn bc-btn-ghost',
+	});
+	setButtonContent(auditBtn, 'heart-pulse', t('sh_open_btn'), 13);
+	auditBtn.onclick = () => {
+		const studioRoot = cardBody.closest<HTMLElement>('.curio-root') ?? cardBody;
+		openSpaceHealthModal({
+			studioRoot,
+			space: activeSpace,
+			spaceIndex,
+			records: baseRecords,
+			onDrillToLibrary: onDrillRulesToRecords,
+		});
+	};
+
+	// ── 4. Side Inspector Wikilinks ─────────────────────────────────────────
 	createTraktSectionHead(cardBody, t('set_wikilink_default'));
 	const wikiGroup = cardBody.createDiv('bc-trakt-group');
 	wikiGroup.dataset.setAnchor = 'sp-wiki';

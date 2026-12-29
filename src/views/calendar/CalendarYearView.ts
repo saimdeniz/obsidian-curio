@@ -59,7 +59,7 @@ export function renderCalendarYearView(params: CalendarYearParams): void {
 			const secCnt = head.createSpan({
 				text: `+${monthSecTotal}`,
 				cls: 'bc-cal-sec-tag',
-				attr: { title: `${secondary.fieldName}: ${monthSecTotal}` },
+				attr: { 'aria-label': `${secondary.fieldName}: ${monthSecTotal}` },
 			});
 			secCnt.classList.add('bc-s-168');
 		}
@@ -93,13 +93,13 @@ export function renderCalendarYearView(params: CalendarYearParams): void {
 				cell.style.backgroundColor = `var(--bc-heat-${lvl})`;
 				cell.style.color = lvl >= 3 ? 'var(--bc-accent-fg)' : 'var(--bc-ink)';
 				cell.dataset.active = 'true';
-				cell.setAttribute('title', `${iso}: ${items.length}${secSuffix}`);
+				cell.setAttribute('aria-label', `${iso}: ${items.length}${secSuffix}`);
 				cell.onclick = () => {
 					if (space) onDrillToRecords(space.id, activeDateField, iso);
 					else onSelectMonth(m, d);
 				};
 			} else {
-				cell.setAttribute('title', `${iso}${secSuffix}`);
+				cell.setAttribute('aria-label', `${iso}${secSuffix}`);
 				cell.onclick = () => onSelectMonth(m, d);
 			}
 		}

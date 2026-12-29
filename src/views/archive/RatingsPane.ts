@@ -104,13 +104,12 @@ export class RatingsPane {
 		const coverKey = space.roles.coverImage;
 
 		const allEntries: RatedEntry[] = [];
-		const buckets = new Map<number, number>();
-		for (let b = 0.5; b <= 5; b += 0.5) buckets.set(b, 0);
-
 		let ratedCount = 0;
 		let rawSum = 0;
 		let favCount = 0;
 		let fiveStarCount = 0;
+		let hasFractionalOnWideScale = false;
+		const distinctRawValues = new Set<number>();
 
 		for (const rec of records) {
 			const fav = isRecordFavorite(space, rec);
@@ -119,20 +118,48 @@ export class RatingsPane {
 			if (r) {
 				ratedCount++;
 				rawSum += r.raw;
+				const roundedRaw = Math.round(r.raw * 100) / 100;
+				distinctRawValues.add(roundedRaw);
+				if (ratingScale > 5 && ratingScale <= 20 && !Number.isInteger(roundedRaw)) {
+					hasFractionalOnWideScale = true;
+				}
 				const snapped = Math.max(0.5, Math.min(5, Math.round(r.stars * 2) / 2));
-				buckets.set(snapped, (buckets.get(snapped) ?? 0) + 1);
-				if (snapped >= 5) fiveStarCount++;
+				if (roundedRaw >= ratingScale - 1e-6) fiveStarCount++;
 				const d = dateKey ? extractDate(FormulaEngine.getRecordValue(rec, dateKey, space.formulas)) : null;
 				allEntries.push({
 					rec,
 					stars: snapped,
-					raw: r.raw,
+					raw: roundedRaw,
 					dateMs: d ? d.getTime() : 0,
 					dateStr: d ? formatDateUTC(d) : '',
 					isFav: fav,
 				});
 			}
 		}
+
+		// Use exact numeric buckets when a >5 scale (e.g. /10) has fractional ratings (e.g. 7.5, 8.5, 9.5)
+		const useRawBuckets = hasFractionalOnWideScale && distinctRawValues.size <= 22;
+		const buckets = new Map<number, number>();
+		if (useRawBuckets) {
+			const sortedKeys = [...distinctRawValues].sort((a, b) => a - b);
+			for (const k of sortedKeys) buckets.set(k, 0);
+			for (const e of allEntries) {
+				if (e.raw !== null) buckets.set(e.raw, (buckets.get(e.raw) ?? 0) + 1);
+			}
+		} else {
+			for (let b = 0.5; b <= 5; b += 0.5) buckets.set(b, 0);
+			for (const e of allEntries) {
+				buckets.set(e.stars, (buckets.get(e.stars) ?? 0) + 1);
+			}
+		}
+		const bucketColorFor = (bucketVal: number): string =>
+			spectrumColorForStar(useRawBuckets ? Math.max(0.5, Math.min(5, (bucketVal / ratingScale) * 5)) : bucketVal);
+		const formatBucketLabel = (bucketVal: number): string =>
+			useRawBuckets
+				? (Number.isInteger(bucketVal) ? String(bucketVal) : String(Math.round(bucketVal * 100) / 100))
+				: (Number.isInteger(bucketVal) ? `${bucketVal}★` : `${bucketVal}`);
+		const formatBucketPill = (bucketVal: number): string =>
+			useRawBuckets ? `${formatBucketLabel(bucketVal)} / ${ratingScale}` : `${bucketVal.toFixed(1)}★`;
 
 		const wrap = container.createDiv('bc-arch-page');
 
@@ -284,7 +311,7 @@ export class RatingsPane {
 			if (onClick) item.onclick = onClick;
 		};
 		mkMini(t('rat_kpi_rated'), formatLocaleNumber(ratedCount), '#818cf8', () => selectBucket(null));
-		mkMini(t('rat_kpi_five'), `${formatLocaleNumber(fiveStarCount)} (${topTierPct}%)`, '#22c55e', () => selectBucket(5));
+		mkMini(t('rat_kpi_five'), `${formatLocaleNumber(fiveStarCount)} (${topTierPct}%)`, '#22c55e', () => selectBucket(useRawBuckets ? ratingScale : 5));
 		mkMini(t('prof_favorites'), formatLocaleNumber(favCount), '#f43f5e');
 
 		// Right: Vivid Color-Spectrum Distribution Histogram with Fixed-Height Header Slot (Zero Layout Shift!)
@@ -303,9 +330,9 @@ export class RatingsPane {
 				const clr = filterSlot.createEl('button', {
 					type: 'button',
 					cls: 'bc-rat-clear-pill bc-mono',
-					text: `${this.selectedBucket.toFixed(1)}★ ×`,
+					text: `${formatBucketPill(this.selectedBucket)} ×`,
 				});
-				clr.style.setProperty('--bc-rk-c', spectrumColorForStar(this.selectedBucket));
+				clr.style.setProperty('--bc-rk-c', bucketColorFor(this.selectedBucket));
 				clr.onclick = () => selectBucket(null);
 			} else {
 				filterSlot.createSpan({
@@ -313,9 +340,9 @@ export class RatingsPane {
 					cls: 'bc-rat-filter-hint bc-mono',
 				});
 			}
-			for (const [starVal, btn] of barButtons.entries()) {
-				btn.dataset.active = String(this.selectedBucket === starVal);
-				btn.dataset.dimmed = String(this.selectedBucket !== null && this.selectedBucket !== starVal);
+			for (const [bVal, btn] of barButtons.entries()) {
+				btn.dataset.active = String(this.selectedBucket === bVal);
+				btn.dataset.dimmed = String(this.selectedBucket !== null && this.selectedBucket !== bVal);
 			}
 		};
 
@@ -326,23 +353,23 @@ export class RatingsPane {
 			paintResults();
 		};
 
-		for (const [starVal, cnt] of buckets.entries()) {
-			const barColor = spectrumColorForStar(starVal);
+		for (const [bVal, cnt] of buckets.entries()) {
+			const barColor = bucketColorFor(bVal);
 			const col = barsWrap.createEl('button', {
 				type: 'button',
 				cls: 'bc-rat-bar-col',
-				attr: { title: `${starVal.toFixed(1)}★ · ${cnt}` },
+				attr: { 'aria-label': `${formatBucketPill(bVal)} · ${cnt}` },
 			});
 			col.style.setProperty('--bc-bar-c', barColor);
-			col.dataset.active = String(this.selectedBucket === starVal);
+			col.dataset.active = String(this.selectedBucket === bVal);
 			col.dataset.zero = String(cnt === 0);
 			col.createSpan({ text: cnt > 0 ? String(cnt) : '', cls: 'bc-rat-bar-cnt bc-mono' });
 			const track = col.createDiv('bc-rat-bar-track');
 			const fill = track.createDiv('bc-rat-bar-fill');
 			fill.style.setProperty('--bc-bar-pct', `${cnt > 0 ? Math.max(10, Math.round((cnt / maxCnt) * 100)) : 0}%`);
-			col.createSpan({ text: Number.isInteger(starVal) ? `${starVal}★` : `${starVal}`, cls: 'bc-rat-bar-lbl bc-mono' });
-			col.onclick = () => selectBucket(starVal);
-			barButtons.set(starVal, col);
+			col.createSpan({ text: formatBucketLabel(bVal), cls: 'bc-rat-bar-lbl bc-mono' });
+			col.onclick = () => selectBucket(bVal);
+			barButtons.set(bVal, col);
 		}
 
 		const resultsHost = wrap.createDiv();
@@ -354,15 +381,20 @@ export class RatingsPane {
 
 			const q = this.searchQuery.trim().toLowerCase();
 			let list = allEntries.filter(e => {
-				if (this.selectedBucket !== null && e.stars !== this.selectedBucket) return false;
+				if (this.selectedBucket !== null) {
+					const entryVal = useRawBuckets ? e.raw : e.stars;
+					if (entryVal !== this.selectedBucket) return false;
+				}
 				if (q && !e.rec.title.toLowerCase().includes(q)) return false;
 				return true;
 			});
 
 			list = [...list].sort((a, b) => {
-				if (this.sort === 'rating_desc') return b.stars - a.stars || b.dateMs - a.dateMs || a.rec.title.localeCompare(b.rec.title);
-				if (this.sort === 'rating_asc') return a.stars - b.stars || b.dateMs - a.dateMs || a.rec.title.localeCompare(b.rec.title);
-				if (this.sort === 'date_desc') return b.dateMs - a.dateMs || b.stars - a.stars;
+				const aScore = a.raw ?? a.stars;
+				const bScore = b.raw ?? b.stars;
+				if (this.sort === 'rating_desc') return bScore - aScore || b.dateMs - a.dateMs || a.rec.title.localeCompare(b.rec.title);
+				if (this.sort === 'rating_asc') return aScore - bScore || b.dateMs - a.dateMs || a.rec.title.localeCompare(b.rec.title);
+				if (this.sort === 'date_desc') return b.dateMs - a.dateMs || bScore - aScore;
 				return a.rec.title.localeCompare(b.rec.title);
 			});
 

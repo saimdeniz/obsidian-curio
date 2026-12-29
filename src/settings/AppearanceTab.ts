@@ -490,7 +490,7 @@ function renderColorsSubTab(params: {
 				const sw = btn.createSpan('bc-tone-swatch');
 				sw.setCssProps({ background: hex });
 				const txt = btn.createSpan({ text: `${label} (${hex})`, cls: 'bc-tone-label' });
-				txt.title = `${label} (${hex})`;
+				txt.setAttribute('aria-label', `${label} (${hex})`);
 				btn.onclick = () => { onSelectBgTone(which); rerender(); };
 				return sw;
 			};

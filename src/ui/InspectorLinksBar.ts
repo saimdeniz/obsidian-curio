@@ -83,7 +83,7 @@ export function renderInspectorLinksBar(params: {
 		const btn = btnGroup.createEl('button', {
 			type: 'button',
 			cls: inline ? 'bc-btn bc-mono bc-insp-link-btn is-compact' : 'bc-btn bc-mono bc-insp-link-btn',
-			attr: { title: `${cfg.label || cfg.property} · ${url}` },
+			attr: { 'aria-label': `${cfg.label || cfg.property} · ${url}` },
 		});
 		createIcon(btn, 'external-link', inline ? 11 : 13);
 		const span = btn.createSpan({ text: cfg.label || cfg.property });

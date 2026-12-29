@@ -261,7 +261,7 @@ export function renderProfileAllTimeHero(ctx: ProfileShowcaseContext): void {
 			const cfgBtn = rangeRow.createEl('button', {
 				type: 'button',
 				cls: 'bc-prof-range-cfg-btn',
-				attr: { 'aria-label': `${t('prof_hero_date_field')}: ${dateKey}`, title: `${t('prof_hero_date_field')}: ${dateKey}` },
+				attr: { 'aria-label': `${t('prof_hero_date_field')}: ${dateKey}` },
 			});
 			createIcon(cfgBtn, 'sliders-horizontal', 13);
 			cfgBtn.onclick = (e) => {
@@ -411,7 +411,7 @@ export function renderProfileShowcaseModules(ctx: ProfileShowcaseContext): void 
 					if (s) thumb.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: '', src: s } });
 					else thumb.createSpan({ text: item.rec.title.slice(0, 2).toUpperCase(), cls: 'bc-mono' });
 					const inf = mini.createDiv('bc-prof-spot-rinf');
-					inf.createDiv({ text: item.rec.title, cls: 'bc-prof-spot-rname', attr: { title: item.rec.title } });
+					inf.createDiv({ text: item.rec.title, cls: 'bc-prof-spot-rname', attr: { 'aria-label': item.rec.title } });
 					inf.createDiv({ text: formatNumericFieldVal(space, spotField, item.val), cls: 'bc-prof-spot-rval bc-mono' });
 				});
 			}
@@ -534,7 +534,7 @@ export function renderProfileShowcaseModules(ctx: ProfileShowcaseContext): void 
 						for (const entry of dist.entries) {
 							const row = card.createEl('button', { type: 'button', cls: 'bc-prof-bk-row' });
 							row.onclick = () => onDrillToRecords(space.id, fieldKey, entry.label, false, 'is');
-							row.createSpan({ text: entry.label, cls: 'bc-prof-bk-lbl', attr: { title: entry.label } });
+							row.createSpan({ text: entry.label, cls: 'bc-prof-bk-lbl', attr: { 'aria-label': entry.label } });
 							const tr = row.createDiv('bc-bar-track bc-prof-bk-track');
 							const fl = tr.createDiv('bc-bar-fill');
 							fl.style.width = `${Math.max(6, Math.round((entry.value / maxV) * 100))}%`;

@@ -651,7 +651,7 @@ export function renderSharedCollectionView(
 			opts.renderCardOverlay?.(media, rec);
 
 			const body = card.createDiv('bc-card-body');
-			body.createDiv({ text: rec.title, cls: 'bc-card-title', attr: { title: rec.title } });
+			body.createDiv({ text: rec.title, cls: 'bc-card-title', attr: { 'aria-label': rec.title } });
 
 			opts.renderCardFooter?.(body, rec);
 
@@ -668,7 +668,7 @@ export function renderSharedCollectionView(
 					propRow.createSpan({
 						text: textVal,
 						cls: pKey.startsWith('formula.') ? 'bc-card-prop-v bc-mono is-formula' : 'bc-card-prop-v',
-						attr: { title: textVal },
+						attr: { 'aria-label': textVal },
 					});
 					addedProps++;
 				}
@@ -768,7 +768,7 @@ export function renderSharedCollectionView(
 
 				const titleCell = row.createDiv('bc-bt-cell is-title');
 				titleCell.setAttribute('role', 'cell');
-				titleCell.createSpan({ text: rec.title, cls: 'bc-bt-title-txt', attr: { title: rec.title } });
+				titleCell.createSpan({ text: rec.title, cls: 'bc-bt-title-txt', attr: { 'aria-label': rec.title } });
 
 				for (const c of extraCols) {
 					const cell = row.createDiv(`bc-bt-cell bc-mono${c.numeric ? ' bc-num is-tabular' : ''}`);
@@ -788,7 +788,7 @@ export function renderSharedCollectionView(
 						cell.createSpan({
 							text: formatted,
 							cls: p.startsWith('formula.') ? 'bc-bt-val is-formula' : 'bc-bt-val',
-							attr: { title: formatted },
+							attr: { 'aria-label': formatted },
 						});
 					}
 				}

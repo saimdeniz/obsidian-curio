@@ -40,7 +40,7 @@ export function renderUnifiedHeatmapPanel(params: UnifiedHeatmapPanelParams): vo
 	const titleGroup = head.createDiv('bc-cell-title-group');
 	if (editMode) createIcon(titleGroup, 'grip-vertical', 13);
 	const heatTitle = t('ov_cross_heatmap', { year: targetYear });
-	titleGroup.createSpan({ text: heatTitle, cls: 'bc-cell-title', attr: { title: heatTitle } });
+	titleGroup.createSpan({ text: heatTitle, cls: 'bc-cell-title', attr: { 'aria-label': heatTitle } });
 
 	const rightHead = head.createDiv('bc-ov-head-right');
 	renderYearNav(rightHead);
