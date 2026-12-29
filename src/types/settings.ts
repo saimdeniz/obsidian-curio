@@ -170,6 +170,9 @@ export interface ProfileConfig {
 	displayName: string;
 	bio?: string;
 	avatarPath?: string;           // Vault image path or URL
+	avatarFocusX?: number;         // 0..100 horizontal focal point % (default: 50)
+	avatarFocusY?: number;         // 0..100 vertical focal point % (default: 50)
+	avatarZoom?: number;           // 100..250 avatar crop zoom % (default: 100)
 	bannerPath?: string;           // Vault image path or URL
 	bannerFocusY?: number;         // 0..100 vertical focal point %
 	showBanner?: boolean;          // Default: true
@@ -586,6 +589,9 @@ export const DEFAULT_PROFILE: ProfileConfig = {
 	displayName: 'Explorer',
 	bio: '',
 	avatarPath: '',
+	avatarFocusX: 50,
+	avatarFocusY: 50,
+	avatarZoom: 100,
 	bannerPath: '',
 	bannerFocusY: 35,
 	showBanner: true,

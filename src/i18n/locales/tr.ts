@@ -1462,4 +1462,9 @@ export const tr: LocaleDictionary = {
 	set_addons_open_github: 'GitHub',
 	set_addons_folio_desc: 'Space notlarına bağlı kayıpsız yerel ekran görüntüsü, video klip ve görsel galerisi.',
 	set_addons_lootar_desc: 'Steam & IsThereAnyDeal fiyat takibi, en düşük fiyatlar, abonelik izleme ve HLTB değer analizi.',
+
+	// Avatar Konum & Kırpma (Ayarlar -> Profil)
+	set_prof_avatar_x: 'Yatay (X)',
+	set_prof_avatar_y: 'Dikey (Y)',
+	set_prof_avatar_zoom: 'Yakınlaştır',
 };

@@ -3660,3 +3660,26 @@ textarea.bc-ts-import-area:focus,
 		grid-template-columns: minmax(0, 1fr);
 	}
 }
+
+/* ── Avatar Position & Zoom Crop Controls (Settings -> Profile) ──────────── */
+.bc-avatar-crop-row {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+	gap: 12px;
+	align-items: end;
+}
+
+.curio-root.curio-root button.bc-avatar-crop-reset {
+	height: 28px;
+	min-height: 28px;
+	padding: 0 9px;
+	font-size: 11px;
+	flex-shrink: 0;
+}
+
+@container curio (max-width: 680px) {
+	.bc-avatar-crop-row {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 8px;
+	}
+}

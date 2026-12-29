@@ -1,5 +1,33 @@
-import type { SpaceConfig, VaultRecord } from '../types';
+import type { ProfileConfig, SpaceConfig, VaultRecord } from '../types';
 import { FormulaEngine } from './FormulaEngine';
+
+export interface AvatarCropValues {
+	x: number;
+	y: number;
+	zoom: number;
+}
+
+/** Clamps and resolves avatar crop/position values from profile settings. */
+export function resolveAvatarCrop(profile?: Partial<ProfileConfig> | null): AvatarCropValues {
+	const rawX = profile?.avatarFocusX;
+	const rawY = profile?.avatarFocusY;
+	const rawZoom = profile?.avatarZoom;
+	const x = typeof rawX === 'number' && Number.isFinite(rawX) ? Math.min(100, Math.max(0, Math.round(rawX))) : 50;
+	const y = typeof rawY === 'number' && Number.isFinite(rawY) ? Math.min(100, Math.max(0, Math.round(rawY))) : 50;
+	const zoom = typeof rawZoom === 'number' && Number.isFinite(rawZoom) ? Math.min(250, Math.max(100, Math.round(rawZoom))) : 100;
+	return { x, y, zoom };
+}
+
+/** Applies CSS-variable driven object-position and focal zoom to any Curio avatar `<img>`. */
+export function applyAvatarCropVars(imgEl: HTMLElement, profile?: Partial<ProfileConfig> | null): void {
+	const { x, y, zoom } = resolveAvatarCrop(profile);
+	imgEl.classList.add('bc-avatar-crop-img');
+	imgEl.setCssProps({
+		'--bc-av-x': `${x}%`,
+		'--bc-av-y': `${y}%`,
+		'--bc-av-zoom': String(zoom / 100),
+	});
+}
 
 export interface ImageSrcResolver {
 	resolveImageSrc(raw: unknown): string | null;

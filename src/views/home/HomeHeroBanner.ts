@@ -11,6 +11,7 @@ import type {
 	VaultRecord,
 } from '../../types';
 import { DEFAULT_PROFILE } from '../../types';
+import { applyAvatarCropVars } from '../../core/CoverResolver';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { Aggregator } from '../../core/Aggregator';
 import { openIndexMetricModal, type SmartCardOption } from '../../widgets/IndexStrip';
@@ -97,8 +98,10 @@ export function renderHeroBanner(container: HTMLElement, opts: HeroBannerOptions
 
 	const topRow = inner.createDiv('bc-hero-id');
 	const av = topRow.createDiv('bc-hero-avatar is-lg');
-	if (avatarSrc) av.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: displayName, src: avatarSrc } });
-	else av.createSpan({ text: displayName.slice(0, 1).toUpperCase(), cls: 'bc-display' });
+	if (avatarSrc) {
+		const avImg = av.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: displayName, src: avatarSrc } });
+		applyAvatarCropVars(avImg, profile);
+	} else av.createSpan({ text: displayName.slice(0, 1).toUpperCase(), cls: 'bc-display' });
 
 	const greetCol = topRow.createDiv('bc-hero-meta-col');
 	greetCol.createDiv({ text: t('home_hello', { name: displayName }), cls: 'bc-display bc-home-greeting' });

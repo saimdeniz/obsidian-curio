@@ -381,10 +381,25 @@ function sanitizeProfile(val: unknown): ProfileConfig {
 			...(views ? { views } : {}),
 		};
 	}
+	const avatarFocusX =
+		typeof val.avatarFocusX === 'number' && Number.isFinite(val.avatarFocusX)
+			? Math.min(100, Math.max(0, Math.round(val.avatarFocusX)))
+			: undefined;
+	const avatarFocusY =
+		typeof val.avatarFocusY === 'number' && Number.isFinite(val.avatarFocusY)
+			? Math.min(100, Math.max(0, Math.round(val.avatarFocusY)))
+			: undefined;
+	const avatarZoom =
+		typeof val.avatarZoom === 'number' && Number.isFinite(val.avatarZoom)
+			? Math.min(250, Math.max(100, Math.round(val.avatarZoom)))
+			: undefined;
 	return {
 		displayName: typeof val.displayName === 'string' ? val.displayName : DEFAULT_PROFILE.displayName,
 		bio: typeof val.bio === 'string' ? val.bio : DEFAULT_PROFILE.bio,
 		avatarPath: typeof val.avatarPath === 'string' ? val.avatarPath : DEFAULT_PROFILE.avatarPath,
+		...(avatarFocusX !== undefined ? { avatarFocusX } : {}),
+		...(avatarFocusY !== undefined ? { avatarFocusY } : {}),
+		...(avatarZoom !== undefined ? { avatarZoom } : {}),
 		bannerPath: typeof val.bannerPath === 'string' ? val.bannerPath : DEFAULT_PROFILE.bannerPath,
 		bannerFocusY:
 			typeof val.bannerFocusY === 'number' && Number.isFinite(val.bannerFocusY)

@@ -2,6 +2,7 @@ import type { CurioSettings, SpaceConfig, StudioViewMode } from '../../types';
 import { DEFAULT_HEADER_TABS, DEFAULT_PROFILE } from '../../types';
 import type { ResolvedUiMode } from '../../core/UiMode';
 import type { SpaceIndex } from '../../core/SpaceIndex';
+import { applyAvatarCropVars } from '../../core/CoverResolver';
 import { curioExtensions, type CurioSpaceViewExtension } from '../../core/ExtensionRegistry';
 import {
 	appendAvatarSeasonalCharm,
@@ -169,6 +170,9 @@ export class PersistentArchiveBanner {
 			profile.displayName,
 			profile.bio ?? '',
 			profile.avatarPath ?? '',
+			profile.avatarFocusX ?? 50,
+			profile.avatarFocusY ?? 50,
+			profile.avatarZoom ?? 100,
 			profile.bannerPath ?? '',
 			profile.bannerFocusY ?? 35,
 			JSON.stringify(profile.bannerSticker ?? null),
@@ -334,7 +338,8 @@ export class PersistentArchiveBanner {
 			const av = avWrap.createDiv(`bc-hero-avatar ${isExpanded ? 'is-lg' : 'is-sm'}`);
 			this.avatarEl = av;
 			if (avatarSrc) {
-				av.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: displayName, src: avatarSrc } });
+				const avImg = av.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: displayName, src: avatarSrc } });
+				applyAvatarCropVars(avImg, profile);
 			} else {
 				av.createSpan({ text: displayName.slice(0, 1).toUpperCase(), cls: 'bc-display' });
 			}

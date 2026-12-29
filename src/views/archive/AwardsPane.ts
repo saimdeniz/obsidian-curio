@@ -2,7 +2,7 @@ import type { CurioSettings, SpaceConfig, VaultRecord } from '../../types';
 import { DEFAULT_PROFILE } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { FormulaEngine } from '../../core/FormulaEngine';
-import { resolveRecordCoverSrc } from '../../core/CoverResolver';
+import { applyAvatarCropVars, resolveRecordCoverSrc } from '../../core/CoverResolver';
 import { extractDate } from '../../core/DateUtils';
 import { renderPageHeroBand } from '../../ui/PageHeroBand';
 import { openRecordPickerModal } from '../../ui/RecordPickerModal';
@@ -356,8 +356,10 @@ export class AwardsPane {
 		const avatarSrc = profile.avatarPath ? spaceIndex.resolveImageSrc(profile.avatarPath) : null;
 		const userRow = heroContent.createDiv('bc-aw-user-row');
 		const av = userRow.createDiv('bc-aw-user-av');
-		if (avatarSrc) av.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: '', src: avatarSrc } });
-		else av.setText(profile.displayName.slice(0, 1).toUpperCase());
+		if (avatarSrc) {
+			const avImg = av.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: '', src: avatarSrc } });
+			applyAvatarCropVars(avImg, profile);
+		} else av.setText(profile.displayName.slice(0, 1).toUpperCase());
 		userRow.createSpan({ text: `${profile.displayName}'s` });
 
 		heroContent.createDiv({ text: t('aw_best_of', { year: yr }), cls: 'bc-display bc-aw-gold-title' });

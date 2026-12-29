@@ -1460,6 +1460,11 @@ export const en = {
 	set_addons_open_github: 'GitHub',
 	set_addons_folio_desc: 'Lossless local screenshots, video clips, and artwork galleries linked to your Space notes.',
 	set_addons_lootar_desc: 'Steam & IsThereAnyDeal price tracker, historic lows, subscription monitor, and HLTB value analytics.',
+
+	// Avatar Position & Crop (Settings -> Profile)
+	set_prof_avatar_x: 'Horizontal (X)',
+	set_prof_avatar_y: 'Vertical (Y)',
+	set_prof_avatar_zoom: 'Zoom',
 } as const;
 
 export type I18nKey = keyof typeof en;

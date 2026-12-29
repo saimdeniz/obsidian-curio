@@ -2,6 +2,7 @@ import type { App } from 'obsidian';
 import type { BannerStickerConfig, BannerStickerViewMode, CurioSettings } from '../types';
 import { DEFAULT_PROFILE } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
+import { applyAvatarCropVars, resolveAvatarCrop } from '../core/CoverResolver';
 import {
 	attachEditorialSuggester,
 	createEditorialSegmented,
@@ -264,15 +265,22 @@ export function renderProfileTab(params: ProfileTabParams): void {
 
 		kpiDock.classList.toggle('bc-hidden', !isDash);
 
-		avatarEl.empty();
 		const avatarSrc = profile.avatarPath ? spaceIndex.resolveImageSrc(profile.avatarPath) : null;
+		const existingImg = avatarEl.querySelector<HTMLImageElement>('img');
 		if (avatarSrc) {
-			const img = avatarEl.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: displayName, src: avatarSrc } });
-			img.onerror = () => {
+			if (existingImg && existingImg.getAttribute('src') === avatarSrc) {
+				applyAvatarCropVars(existingImg, profile);
+			} else {
 				avatarEl.empty();
-				avatarEl.setText(displayName.charAt(0).toUpperCase() || 'B');
-			};
+				const img = avatarEl.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: displayName, src: avatarSrc } });
+				applyAvatarCropVars(img, profile);
+				img.onerror = () => {
+					avatarEl.empty();
+					avatarEl.setText(displayName.charAt(0).toUpperCase() || 'B');
+				};
+			}
 		} else {
+			avatarEl.empty();
 			avatarEl.setText(displayName.charAt(0).toUpperCase() || 'B');
 		}
 	};
@@ -409,7 +417,107 @@ export function renderProfileTab(params: ProfileTabParams): void {
 		icon: 'image',
 		activeIcon: Boolean(profile.avatarPath),
 		title: t('set_profile_avatar'),
+		withSubpanel: true,
 	});
+	const avatarCropHost = avatarRow.subpanel!;
+
+	const renderAvatarCropControls = () => {
+		avatarCropHost.empty();
+		const hasAvatar = Boolean(profile.avatarPath?.trim());
+		avatarCropHost.classList.toggle('bc-hidden', !hasAvatar);
+		if (!hasAvatar) return;
+
+		const crop = resolveAvatarCrop(profile);
+		const row = avatarCropHost.createDiv('bc-avatar-crop-row');
+
+		const syncResetState = (btn: HTMLButtonElement) => {
+			const c = resolveAvatarCrop(profile);
+			btn.disabled = c.x === 50 && c.y === 50 && c.zoom === 100;
+		};
+
+		let resetBtn!: HTMLButtonElement;
+
+		createEditorialSlider({
+			parent: row,
+			label: t('set_prof_avatar_x'),
+			value: crop.x,
+			min: 0,
+			max: 100,
+			step: 1,
+			formatValue: (v) => `${v}%`,
+			onInput: (v) => {
+				profile.avatarFocusX = v;
+				syncPreview(false);
+				syncResetState(resetBtn);
+			},
+			onChange: async (v) => {
+				profile.avatarFocusX = v;
+				syncPreview(false);
+				syncResetState(resetBtn);
+				await onSave(true);
+			},
+		});
+
+		createEditorialSlider({
+			parent: row,
+			label: t('set_prof_avatar_y'),
+			value: crop.y,
+			min: 0,
+			max: 100,
+			step: 1,
+			formatValue: (v) => `${v}%`,
+			onInput: (v) => {
+				profile.avatarFocusY = v;
+				syncPreview(false);
+				syncResetState(resetBtn);
+			},
+			onChange: async (v) => {
+				profile.avatarFocusY = v;
+				syncPreview(false);
+				syncResetState(resetBtn);
+				await onSave(true);
+			},
+		});
+
+		createEditorialSlider({
+			parent: row,
+			label: t('set_prof_avatar_zoom'),
+			value: crop.zoom,
+			min: 100,
+			max: 250,
+			step: 5,
+			formatValue: (v) => `${v}%`,
+			onInput: (v) => {
+				profile.avatarZoom = v;
+				syncPreview(false);
+				syncResetState(resetBtn);
+			},
+			onChange: async (v) => {
+				profile.avatarZoom = v;
+				syncPreview(false);
+				syncResetState(resetBtn);
+				await onSave(true);
+			},
+		});
+
+		resetBtn = row.createEl('button', {
+			type: 'button',
+			text: t('wb_widget_color_reset'),
+			cls: 'bc-btn bc-btn-ghost bc-avatar-crop-reset',
+		});
+		syncResetState(resetBtn);
+		resetBtn.onclick = async () => {
+			profile.avatarFocusX = 50;
+			profile.avatarFocusY = 50;
+			profile.avatarZoom = 100;
+			renderAvatarCropControls();
+			syncPreview(false);
+			await onSave(true);
+		};
+	};
+
+	renderAvatarCropControls();
+
 	wireInputField({
 		host: avatarRow.ctrl,
 		value: profile.avatarPath ?? '',
@@ -417,8 +525,20 @@ export function renderProfileTab(params: ProfileTabParams): void {
 		mono: true,
 		suggestImages: true,
 		uploadPrefix: 'avatar',
-		onLive: (v) => { profile.avatarPath = v.trim(); avatarRow.iconTile.dataset.active = String(Boolean(profile.avatarPath)); syncPreview(false); },
-		onCommit: async (v) => { profile.avatarPath = v; syncPreview(false); await onSave(true); },
+		onLive: (v) => {
+			const hadAvatar = Boolean(profile.avatarPath?.trim());
+			profile.avatarPath = v.trim();
+			const hasNow = Boolean(profile.avatarPath);
+			avatarRow.iconTile.dataset.active = String(hasNow);
+			if (hadAvatar !== hasNow) renderAvatarCropControls();
+			syncPreview(false);
+		},
+		onCommit: async (v) => {
+			profile.avatarPath = v;
+			renderAvatarCropControls();
+			syncPreview(false);
+			await onSave(true);
+		},
 	});
 
 	const bannerRow = createTraktRow({

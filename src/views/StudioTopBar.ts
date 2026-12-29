@@ -3,6 +3,7 @@ import type { CurioSettings, SpaceConfig, StudioViewMode, TimeScope } from '../t
 import { DEFAULT_HEADER_TABS, DEFAULT_PROFILE, DEFAULT_SPACE_ICON } from '../types';
 import type { ResolvedUiMode } from '../core/UiMode';
 import type { SpaceIndex } from '../core/SpaceIndex';
+import { applyAvatarCropVars } from '../core/CoverResolver';
 import { curioExtensions } from '../core/ExtensionRegistry';
 import { executeSpaceQuickAction, resolveCommandName } from '../core/QuickActions';
 import {
@@ -585,7 +586,8 @@ export function renderStudioTopBar(params: StudioTopBarParams): void {
 		cls: 'bc-avatar-btn',
 	});
 	if (avatarSrc) {
-		avatarBtn.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: displayName, src: avatarSrc } });
+		const avImg = avatarBtn.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: displayName, src: avatarSrc } });
+		applyAvatarCropVars(avImg, profile);
 	} else {
 		avatarBtn.createSpan({ text: displayName.slice(0, 1).toUpperCase(), cls: 'bc-mono' });
 	}
@@ -597,8 +599,10 @@ export function renderStudioTopBar(params: StudioTopBarParams): void {
 		pop.addClass('bc-profile-flyout');
 		const head = pop.createDiv('bc-flyout-head');
 		const avMini = head.createDiv('bc-avatar-btn bc-avatar-static');
-		if (avatarSrc) avMini.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: displayName, src: avatarSrc } });
-		else avMini.createSpan({ text: displayName.slice(0, 1).toUpperCase(), cls: 'bc-mono' });
+		if (avatarSrc) {
+			const avMiniImg = avMini.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: displayName, src: avatarSrc } });
+			applyAvatarCropVars(avMiniImg, profile);
+		} else avMini.createSpan({ text: displayName.slice(0, 1).toUpperCase(), cls: 'bc-mono' });
 
 		const idInfo = head.createDiv('bc-flyout-id');
 		idInfo.createDiv({ text: displayName, cls: 'bc-flyout-name' });

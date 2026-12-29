@@ -255,3 +255,9 @@
 	white-space: nowrap;
 	border: 0;
 }
+.curio-root img.bc-avatar-crop-img {
+	object-fit: cover;
+	object-position: var(--bc-av-x, 50%) var(--bc-av-y, 50%);
+	transform: scale(var(--bc-av-zoom, 1));
+	transform-origin: var(--bc-av-x, 50%) var(--bc-av-y, 50%);
+}

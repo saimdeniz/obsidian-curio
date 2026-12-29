@@ -4,6 +4,7 @@ import {
 	getEffectiveCoverKeys,
 	getSpaceCoverKeys,
 	hasSpaceCoverRole,
+	resolveAvatarCrop,
 	resolveRecordCoverSrc,
 	type ImageSrcResolver,
 } from '../src/core/CoverResolver';
@@ -126,5 +127,34 @@ describe('CoverResolver — Fallback Cover Image Properties', () => {
 		const parsed = sanitizeImportedSettings(payload);
 		expect(parsed.spaces[0].roles.coverImage).toBe('poster');
 		expect(parsed.spaces[0].roles.coverImageFallbacks).toEqual(['coverUrl', 'file.cover']);
+	});
+
+	it('clamps avatar crop X/Y/Zoom and preserves them during backup restore', () => {
+		expect(resolveAvatarCrop(undefined)).toEqual({ x: 50, y: 50, zoom: 100 });
+		expect(resolveAvatarCrop({ avatarFocusX: -20, avatarFocusY: 145, avatarZoom: 400 })).toEqual({
+			x: 0,
+			y: 100,
+			zoom: 250,
+		});
+		expect(resolveAvatarCrop({ avatarFocusX: 32, avatarFocusY: 18, avatarZoom: 165 })).toEqual({
+			x: 32,
+			y: 18,
+			zoom: 165,
+		});
+
+		const payload = JSON.stringify({
+			...DEFAULT_SETTINGS,
+			profile: {
+				...DEFAULT_SETTINGS.profile,
+				avatarPath: 'attachments/me.webp',
+				avatarFocusX: 25,
+				avatarFocusY: 80,
+				avatarZoom: 175,
+			},
+		});
+		const parsed = sanitizeImportedSettings(payload);
+		expect(parsed.profile?.avatarFocusX).toBe(25);
+		expect(parsed.profile?.avatarFocusY).toBe(80);
+		expect(parsed.profile?.avatarZoom).toBe(175);
 	});
 });
