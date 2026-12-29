@@ -1460,6 +1460,13 @@ export const tr: LocaleDictionary = {
 	set_addons_discover_hint: 'BRAT veya GitHub Releases üzerinden kurulur',
 	set_addons_installed_badge: 'Kurulu',
 	set_addons_open_github: 'GitHub',
+	set_addons_check_updates: 'Güncelleme kontrol et',
+	set_addons_checking_updates: 'Kontrol ediliyor…',
+	set_addons_update_badge: 'Güncelle v{version}',
+	set_addons_update_tip: '{name} v{version} sürümünü GitHub Releases üzerinden indir',
+	set_addons_updates_found: '{count} eklenti güncellemesi mevcut.',
+	set_addons_up_to_date: 'Kurulu tüm eklentiler güncel.',
+	set_addons_check_failed: 'Güncelleme kontrolü için GitHub\'a ulaşılamadı.',
 	set_addons_folio_desc: 'Space notlarına bağlı kayıpsız yerel ekran görüntüsü, video klip ve görsel galerisi.',
 	set_addons_lootar_desc: 'Steam & IsThereAnyDeal fiyat takibi, en düşük fiyatlar, abonelik izleme ve HLTB değer analizi.',
 

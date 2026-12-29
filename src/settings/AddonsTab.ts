@@ -1,3 +1,4 @@
+import { Notice, requestUrl } from 'obsidian';
 import type { CurioSettings } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
 import { curioExtensions } from '../core/ExtensionRegistry';
@@ -9,6 +10,7 @@ import {
 } from '../ui/primitives';
 import { formatLocaleNumber, t, type I18nKey } from '../i18n';
 import { createSettingsContextBar, createTraktRow, createTraktSectionHead } from './SettingsRenderer';
+import { extractManifestVersion, isNewerVersion, normalizeSemver } from './addonVersionUtils';
 
 interface OfficialAddonEntry {
 	id: string;
@@ -16,6 +18,8 @@ interface OfficialAddonEntry {
 	icon: string;
 	descKey: I18nKey;
 	repoUrl: string;
+	manifestUrl: string;
+	latestVersion: string;
 	tag: string;
 }
 
@@ -26,6 +30,8 @@ const OFFICIAL_ADDONS: readonly OfficialAddonEntry[] = [
 		icon: 'image',
 		descKey: 'set_addons_folio_desc',
 		repoUrl: 'https://github.com/saimdeniz/obsidian-folio',
+		manifestUrl: 'https://raw.githubusercontent.com/saimdeniz/obsidian-folio/main/manifest.json',
+		latestVersion: '1.0.0',
 		tag: 'Gallery · Local Media',
 	},
 	{
@@ -34,9 +40,15 @@ const OFFICIAL_ADDONS: readonly OfficialAddonEntry[] = [
 		icon: 'tag',
 		descKey: 'set_addons_lootar_desc',
 		repoUrl: 'https://github.com/saimdeniz/obsidian-lootar',
+		manifestUrl: 'https://raw.githubusercontent.com/saimdeniz/obsidian-lootar/main/manifest.json',
+		latestVersion: '1.0.4',
 		tag: 'Steam · ITAD Deals',
 	},
 ];
+
+// Session-only on-demand update cache (zero automatic network requests!)
+const remoteAddonVersions = new Map<string, string>();
+let checkingAddonUpdates = false;
 
 export interface AddonsTabParams {
 	parent: HTMLElement;
@@ -62,35 +74,124 @@ export function renderAddonsTab(params: AddonsTabParams): (() => void) | null {
 	const sec = parent.createDiv('bc-settings-section');
 
 	const addons = curioExtensions.getAddons();
-	const installedIds = new Set(addons.map(a => a.id));
+	const installedMap = new Map(addons.map(a => [a.id, a]));
+
+	const checkAddonUpdatesNow = async () => {
+		if (checkingAddonUpdates) return;
+		checkingAddonUpdates = true;
+		rerender();
+
+		let reachable = 0;
+		let updatesFound = 0;
+
+		await Promise.allSettled(
+			OFFICIAL_ADDONS.map(async (item) => {
+				try {
+					const resp = await requestUrl({
+						url: item.manifestUrl,
+						method: 'GET',
+						throw: false,
+					});
+					if (resp.status >= 200 && resp.status < 300) {
+						const parsed: unknown = resp.json ?? JSON.parse(resp.text);
+						const ver = extractManifestVersion(parsed);
+						if (ver) {
+							reachable++;
+							remoteAddonVersions.set(item.id, ver);
+							const installed = installedMap.get(item.id);
+							if (installed && isNewerVersion(ver, installed.version)) {
+								updatesFound++;
+							}
+						}
+					}
+				} catch {
+					// Ignore unreachable single addon manifest safely
+				}
+			}),
+		);
+
+		checkingAddonUpdates = false;
+		if (reachable === 0) {
+			new Notice(t('set_addons_check_failed'));
+		} else if (updatesFound > 0) {
+			new Notice(t('set_addons_updates_found', { count: updatesFound }));
+		} else {
+			new Notice(t('set_addons_up_to_date'));
+		}
+		rerender();
+	};
 
 	const renderAvailableAddonsSection = (target: HTMLElement, selectedAddonId?: string) => {
 		const catWrap = target.createDiv('bc-addon-catalog-wrap');
 		const headRow = catWrap.createDiv('bc-addon-catalog-head');
 		createTraktSectionHead(headRow, t('set_addons_discover_heading'));
-		headRow.createSpan({
+
+		const headRight = headRow.createDiv('bc-addon-catalog-head-r');
+		headRight.createSpan({
 			text: t('set_addons_discover_hint'),
 			cls: 'bc-addon-catalog-hint bc-mono',
 		});
 
+		const checkBtn = headRight.createEl('button', {
+			type: 'button',
+			cls: checkingAddonUpdates
+				? 'bc-btn bc-btn-ghost bc-addon-check-btn is-checking'
+				: 'bc-btn bc-btn-ghost bc-addon-check-btn',
+			attr: { 'aria-label': t('set_addons_check_updates') },
+		});
+		checkBtn.disabled = checkingAddonUpdates;
+		createIcon(checkBtn, 'refresh-cw', 12, 'bc-addon-check-ico');
+		checkBtn.createSpan({
+			text: checkingAddonUpdates ? t('set_addons_checking_updates') : t('set_addons_check_updates'),
+		});
+		checkBtn.onclick = () => { void checkAddonUpdatesNow(); };
+
 		const grid = catWrap.createDiv('bc-addon-catalog-grid');
 		for (const item of OFFICIAL_ADDONS) {
-			const isInstalled = installedIds.has(item.id);
+			const installed = installedMap.get(item.id);
+			const isInstalled = Boolean(installed);
 			const isSelected = isInstalled && selectedAddonId === item.id;
+			const installedVer = normalizeSemver(installed?.version);
+			const knownLatest = remoteAddonVersions.get(item.id) ?? item.latestVersion;
+			const hasUpdate = Boolean(installedVer && isNewerVersion(knownLatest, installedVer));
+
 			const card = grid.createDiv('bc-addon-catalog-card');
 			if (isInstalled) card.dataset.installed = 'true';
 			if (isSelected) card.dataset.selected = 'true';
+			if (hasUpdate) card.dataset.update = 'true';
 
 			const top = card.createDiv('bc-addon-catalog-top');
 			const titleGrp = top.createDiv('bc-addon-catalog-title-grp');
 			const icoBox = titleGrp.createDiv('bc-addon-catalog-ico');
 			createIcon(icoBox, item.icon, 15);
 			const nameStack = titleGrp.createDiv('bc-addon-catalog-names');
-			nameStack.createDiv({ text: item.name, cls: 'bc-addon-catalog-name' });
+			const nameRow = nameStack.createDiv('bc-addon-catalog-name-row');
+			nameRow.createDiv({ text: item.name, cls: 'bc-addon-catalog-name' });
+			const verText = hasUpdate && installedVer
+				? `v${installedVer} → v${knownLatest}`
+				: `v${installedVer ?? knownLatest}`;
+			const verPill = nameRow.createSpan({
+				text: verText,
+				cls: 'bc-addon-catalog-ver bc-mono',
+			});
+			if (hasUpdate) verPill.dataset.update = 'true';
 			nameStack.createDiv({ text: item.tag, cls: 'bc-addon-catalog-tag bc-mono' });
 
 			const rightGrp = top.createDiv('bc-addon-catalog-actions');
-			if (isInstalled) {
+			if (hasUpdate) {
+				const updLink = rightGrp.createEl('a', {
+					cls: 'bc-addon-catalog-update bc-mono',
+					attr: {
+						href: `${item.repoUrl}/releases/latest`,
+						target: '_blank',
+						rel: 'noopener noreferrer',
+						'aria-label': t('set_addons_update_tip', { name: item.name, version: knownLatest }),
+					},
+				});
+				createIcon(updLink, 'arrow-up-circle', 11);
+				updLink.createSpan({ text: t('set_addons_update_badge', { version: knownLatest }) });
+				updLink.onclick = (e) => { e.stopPropagation(); };
+			} else if (isInstalled) {
 				const badge = rightGrp.createSpan('bc-addon-catalog-installed bc-mono');
 				createIcon(badge, 'check', 11);
 				badge.createSpan({ text: t('set_addons_installed_badge') });

@@ -1458,6 +1458,13 @@ export const en = {
 	set_addons_discover_hint: 'Install via BRAT or GitHub Releases',
 	set_addons_installed_badge: 'Installed',
 	set_addons_open_github: 'GitHub',
+	set_addons_check_updates: 'Check updates',
+	set_addons_checking_updates: 'Checking…',
+	set_addons_update_badge: 'Update v{version}',
+	set_addons_update_tip: 'Download {name} v{version} from GitHub Releases',
+	set_addons_updates_found: '{count} addon update(s) available.',
+	set_addons_up_to_date: 'All installed addons are up to date.',
+	set_addons_check_failed: 'Could not reach GitHub to check addon updates.',
 	set_addons_folio_desc: 'Lossless local screenshots, video clips, and artwork galleries linked to your Space notes.',
 	set_addons_lootar_desc: 'Steam & IsThereAnyDeal price tracker, historic lows, subscription monitor, and HLTB value analytics.',
 
