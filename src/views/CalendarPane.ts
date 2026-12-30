@@ -67,11 +67,9 @@ export class CalendarPane {
 	private mobileViewHandle: CalendarMobileViewHandle | null = null;
 
 	constructor(private cb: CalendarPaneCallbacks) {
+		// Always open Calendar on today's local date (independent from Stats' saved activeYear/activeMonth)
 		const now = new Date();
-		const y = cb.settings.activeYear || now.getUTCFullYear();
-		const m = cb.settings.activeMonth || (now.getUTCMonth() + 1);
-		const d = (y === now.getUTCFullYear() && m === now.getUTCMonth() + 1) ? now.getUTCDate() : 1;
-		this.anchorDate = new Date(Date.UTC(y, m - 1, d));
+		this.anchorDate = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
 	}
 
 	updateCallbacks(partial: Partial<CalendarPaneCallbacks>): void {
@@ -129,13 +127,14 @@ export class CalendarPane {
 		}
 		const win = this.hostWin ?? window;
 		const now = new Date();
-		const todayIso = formatDateUTC(now);
+		const todayAnchor = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+		const todayIso = formatDateUTC(todayAnchor);
 		const y = this.anchorDate.getUTCFullYear();
 		const m = this.anchorDate.getUTCMonth() + 1;
 
 		let samePeriod = false;
 		if (this.mode === 'month') {
-			samePeriod = y === now.getUTCFullYear() && m === now.getUTCMonth() + 1;
+			samePeriod = y === todayAnchor.getUTCFullYear() && m === todayAnchor.getUTCMonth() + 1;
 		} else if (this.mode === 'week') {
 			const dayIdx = (this.anchorDate.getUTCDay() + 6) % 7;
 			const monIso = formatDateUTC(new Date(this.anchorDate.getTime() - dayIdx * 86400000));
@@ -149,7 +148,7 @@ export class CalendarPane {
 			return;
 		}
 		this.navAnim = 'rise';
-		this.anchorDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+		this.anchorDate = todayAnchor;
 		if (this.mode === 'year') this.mode = 'month';
 		this.rerenderKeepingFocus(container);
 		this.scheduleRaf(() => {
