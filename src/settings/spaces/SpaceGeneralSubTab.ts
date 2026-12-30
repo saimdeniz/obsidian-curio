@@ -17,6 +17,7 @@ import {
 	createAnchoredPopover,
 	createEditorialDropdown,
 	createEditorialSegmented,
+	createEditorialSlider,
 	createIcon,
 	setButtonContent,
 } from '../../ui/primitives';
@@ -547,6 +548,79 @@ export function renderSpaceGeneralSubTab(ctx: SpaceGeneralSubTabContext): void {
 			};
 		});
 	}
+
+	// Optional Banner Image property for Side Inspector backdrop + Blur (%) slider
+	const bannerRoleRow = createTraktRow({
+		parent: rolesGroup,
+		icon: 'image',
+		activeIcon: Boolean(activeSpace.roles.bannerImage),
+		title: t('set_role_banner'),
+		desc: t('set_role_banner_desc'),
+		withSubpanel: true,
+	});
+	createEditorialDropdown({
+		parent: bannerRoleRow.ctrl,
+		align: 'right',
+		minWidth: '180px',
+		mono: true,
+		searchable: textCoverProps.length > 6,
+		value: activeSpace.roles.bannerImage ?? '',
+		options: [
+			{ value: '', label: t('none') },
+			...textCoverProps,
+		],
+		onChange: async (v) => {
+			activeSpace.roles.bannerImage = v || undefined;
+			await onSave(false);
+			rerender();
+		},
+	});
+	const blurSubpanel = bannerRoleRow.subpanel!;
+	const renderBlurRow = () => {
+		blurSubpanel.empty();
+		const blurWrap = blurSubpanel.createDiv('bc-insp-blur-row');
+		const isAuto = typeof activeSpace.inspectorBackdropBlur !== 'number';
+		const effectiveBlur = isAuto
+			? (activeSpace.roles.bannerImage ? 0 : 100)
+			: Math.min(100, Math.max(0, Math.round(activeSpace.inspectorBackdropBlur!)));
+
+		let resetBlurBtn!: HTMLButtonElement;
+		const syncBlurReset = () => {
+			resetBlurBtn.disabled = activeSpace.inspectorBackdropBlur === undefined;
+		};
+
+		createEditorialSlider({
+			parent: blurWrap,
+			label: t('set_insp_backdrop_blur'),
+			value: effectiveBlur,
+			min: 0,
+			max: 100,
+			step: 5,
+			formatValue: (v) => (activeSpace.inspectorBackdropBlur === undefined ? `${t('set_insp_blur_auto')} (${v}%)` : `${v}%`),
+			onInput: (v) => {
+				activeSpace.inspectorBackdropBlur = v;
+				syncBlurReset();
+			},
+			onChange: async (v) => {
+				activeSpace.inspectorBackdropBlur = v;
+				syncBlurReset();
+				await onSave(false);
+			},
+		});
+
+		resetBlurBtn = blurWrap.createEl('button', {
+			type: 'button',
+			text: t('set_insp_blur_auto'),
+			cls: 'bc-btn bc-btn-ghost bc-avatar-crop-reset',
+		});
+		syncBlurReset();
+		resetBlurBtn.onclick = async () => {
+			activeSpace.inspectorBackdropBlur = undefined;
+			renderBlurRow();
+			await onSave(false);
+		};
+	};
+	renderBlurRow();
 
 	// Rating Property + Scale Max
 	const ratingOpts = buildTypedPropertyOptions(noteProps, 'number', {

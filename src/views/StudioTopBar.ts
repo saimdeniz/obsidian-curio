@@ -3,7 +3,7 @@ import type { CurioSettings, SpaceConfig, StudioViewMode, TimeScope } from '../t
 import { DEFAULT_HEADER_TABS, DEFAULT_PROFILE, DEFAULT_SPACE_ICON } from '../types';
 import type { ResolvedUiMode } from '../core/UiMode';
 import type { SpaceIndex } from '../core/SpaceIndex';
-import { applyAvatarCropVars } from '../core/CoverResolver';
+import { applyAvatarCropVars, normalizeAvatarShape } from '../core/CoverResolver';
 import { curioExtensions } from '../core/ExtensionRegistry';
 import { executeSpaceQuickAction, resolveCommandName } from '../core/QuickActions';
 import {
@@ -581,10 +581,12 @@ export function renderStudioTopBar(params: StudioTopBarParams): void {
 	const avatarSrc = profile.avatarPath ? spaceIndex.resolveImageSrc(profile.avatarPath) : null;
 
 	const avatarWrap = utils.createDiv('bc-avatar-wrap');
+	const avatarShape = normalizeAvatarShape(profile.avatarShape);
 	const avatarBtn = avatarWrap.createEl('button', {
 		type: 'button',
 		cls: 'bc-avatar-btn',
 	});
+	avatarBtn.dataset.avatarShape = avatarShape;
 	if (avatarSrc) {
 		const avImg = avatarBtn.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: displayName, src: avatarSrc } });
 		applyAvatarCropVars(avImg, profile);
@@ -599,6 +601,7 @@ export function renderStudioTopBar(params: StudioTopBarParams): void {
 		pop.addClass('bc-profile-flyout');
 		const head = pop.createDiv('bc-flyout-head');
 		const avMini = head.createDiv('bc-avatar-btn bc-avatar-static');
+		avMini.dataset.avatarShape = avatarShape;
 		if (avatarSrc) {
 			const avMiniImg = avMini.createEl('img', { attr: { loading: 'lazy', decoding: 'async', alt: displayName, src: avatarSrc } });
 			applyAvatarCropVars(avMiniImg, profile);

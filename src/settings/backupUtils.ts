@@ -1,5 +1,6 @@
 import { FormulaEngine } from '../core/FormulaEngine';
 import type { SpaceIndex } from '../core/SpaceIndex';
+import { sanitizeShelfPropList } from '../core/ShelfLayout';
 import {
 	CUSTOM_THEME_PREFIX,
 	MAX_CUSTOM_THEMES,
@@ -381,6 +382,14 @@ function sanitizeProfile(val: unknown): ProfileConfig {
 			...(views ? { views } : {}),
 		};
 	}
+	const avatarShape =
+		val.avatarShape === 'square' || val.avatarShape === 'portrait'
+			? val.avatarShape
+			: undefined;
+	const avatarSize =
+		typeof val.avatarSize === 'number' && Number.isFinite(val.avatarSize)
+			? Math.min(220, Math.max(70, Math.round(val.avatarSize)))
+			: undefined;
 	const avatarFocusX =
 		typeof val.avatarFocusX === 'number' && Number.isFinite(val.avatarFocusX)
 			? Math.min(100, Math.max(0, Math.round(val.avatarFocusX)))
@@ -397,6 +406,8 @@ function sanitizeProfile(val: unknown): ProfileConfig {
 		displayName: typeof val.displayName === 'string' ? val.displayName : DEFAULT_PROFILE.displayName,
 		bio: typeof val.bio === 'string' ? val.bio : DEFAULT_PROFILE.bio,
 		avatarPath: typeof val.avatarPath === 'string' ? val.avatarPath : DEFAULT_PROFILE.avatarPath,
+		...(avatarShape !== undefined ? { avatarShape } : {}),
+		...(avatarSize !== undefined && avatarSize !== 100 ? { avatarSize } : {}),
 		...(avatarFocusX !== undefined ? { avatarFocusX } : {}),
 		...(avatarFocusY !== undefined ? { avatarFocusY } : {}),
 		...(avatarZoom !== undefined ? { avatarZoom } : {}),
@@ -486,6 +497,7 @@ function sanitizeRoles(val: unknown): SpaceFieldRoles {
 	if (typeof val.primaryDate === 'string') roles.primaryDate = val.primaryDate;
 	if (typeof val.rangeStartDate === 'string') roles.rangeStartDate = val.rangeStartDate;
 	if (typeof val.coverImage === 'string') roles.coverImage = val.coverImage;
+	if (typeof val.bannerImage === 'string' && val.bannerImage.trim()) roles.bannerImage = val.bannerImage.trim();
 	if (Array.isArray(val.coverImageFallbacks)) {
 		const fbs = Array.from(new Set(
 			val.coverImageFallbacks
@@ -707,6 +719,13 @@ function sanitizeCoverStudio(val: unknown): CoverStudioConfig | undefined {
 		}
 		out.valueStyles = cleanStyles;
 	}
+	if (isPlainObject(out.shelf) && Array.isArray((out.shelf as Record<string, unknown>).props)) {
+		const cleanProps = sanitizeShelfPropList((out.shelf as Record<string, unknown>).props);
+		out.shelf = {
+			...out.shelf,
+			...(cleanProps ? { props: cleanProps } : { props: undefined }),
+		};
+	}
 	return out;
 }
 
@@ -858,6 +877,10 @@ export function sanitizeImportedSettings(rawJson: string): CurioSettings {
 			inspectorSections: sanitizeInspectorSections(sp.inspectorSections),
 			inspectorHideEmpty: typeof sp.inspectorHideEmpty === 'boolean' ? sp.inspectorHideEmpty : undefined,
 			inspectorYamlGrouped: typeof sp.inspectorYamlGrouped === 'boolean' ? sp.inspectorYamlGrouped : undefined,
+			inspectorBackdropBlur:
+				typeof sp.inspectorBackdropBlur === 'number' && Number.isFinite(sp.inspectorBackdropBlur)
+					? Math.min(100, Math.max(0, Math.round(sp.inspectorBackdropBlur)))
+					: undefined,
 			wikilinkDefaultAction:
 				sp.wikilinkDefaultAction === 'filter' || sp.wikilinkDefaultAction === 'open'
 					? sp.wikilinkDefaultAction

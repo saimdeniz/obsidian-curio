@@ -1,5 +1,5 @@
 import { Notice, type App } from 'obsidian';
-import type { CurioSettings, DrilldownFilter, FilterGroup, FilterOperator, PropertyType, SavedBaseView, SpaceConfig, TableSummaryType, VaultRecord } from '../types';
+import type { CurioSettings, DrilldownFilter, FilterGroup, FilterOperator, PropertyType, SavedBaseView, ShelfPropAnchor, ShelfPropConfig, SpaceConfig, TableSummaryType, VaultRecord } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
 import { QueryEngine, cloneFilterGroup, getRecordSearchHaystack } from '../core/QueryEngine';
 import { uid } from '../core/utils';
@@ -22,6 +22,7 @@ import {
 } from './records/RecordsRenderer';
 import { BulkActionBar } from './records/BulkActionBar';
 import { renderShelfView } from './records/ShelfRenderer';
+import { renderShelfDecoratePanel, type ShelfDecorateContext } from './records/ShelfFigureRenderer';
 import { renderVirtualRecordsView, type VirtualRecordsController } from './records/VirtualRecordsRenderer';
 import { renderVirtualTableView, type VirtualTableController } from './records/VirtualTableRenderer';
 import { applyRecordsCardVars, renderViewSwitcherButton } from './records/RecordsViewConfig';
@@ -98,6 +99,9 @@ export class RecordsPane {
 	private selectedPaths = new Set<string>();
 	private lastClickedPath: string | null = null;
 	private currentVisibleItems: VaultRecord[] = [];
+	private shelfDecorateMode = false;
+	private selectedShelfPropId: string | null = null;
+	private shelfPropRev = 0;
 
 	constructor(private cb: RecordsPaneCallbacks) {}
 
@@ -225,6 +229,8 @@ export class RecordsPane {
 			this.currentPage = 1;
 			this.selectedPaths.clear();
 			this.lastClickedPath = null;
+			this.shelfDecorateMode = false;
+			this.selectedShelfPropId = null;
 		}
 
 		if (!space.baseViews.length) {
@@ -471,6 +477,34 @@ export class RecordsPane {
 			}
 		}
 
+		if (activeView.layout !== 'shelf' && this.shelfDecorateMode) {
+			this.shelfDecorateMode = false;
+			this.selectedShelfPropId = null;
+		}
+
+		const isShelfLayout = activeView.layout === 'shelf';
+		const ensureShelfPropsArray = (): ShelfPropConfig[] => {
+			if (!space.coverStudio) space.coverStudio = {};
+			if (!space.coverStudio.shelf) space.coverStudio.shelf = { mode: 'bookshelf' };
+			if (!Array.isArray(space.coverStudio.shelf.props)) space.coverStudio.shelf.props = [];
+			return space.coverStudio.shelf.props;
+		};
+
+		if (isShelfLayout) {
+			const decorBtn = right.createEl('button', {
+				type: 'button',
+				cls: 'bc-rec-icon-btn bc-tb-signal-btn',
+				attr: { 'aria-label': t('shelf_decor_btn'), 'aria-pressed': String(this.shelfDecorateMode) },
+			});
+			decorBtn.dataset.signal = String(this.shelfDecorateMode);
+			createIcon(decorBtn, 'sparkles', 14);
+			decorBtn.onclick = () => {
+				this.shelfDecorateMode = !this.shelfDecorateMode;
+				if (!this.shelfDecorateMode) this.selectedShelfPropId = null;
+				rerender();
+			};
+		}
+
 		const randomBtn = right.createEl('button', {
 			type: 'button',
 			cls: 'bc-rec-icon-btn',
@@ -572,9 +606,118 @@ export class RecordsPane {
 			onChanged: saveAndRerender,
 		});
 
+		const decorPanelHost = isShelfLayout && this.shelfDecorateMode
+			? container.createDiv('bc-shelf-decor-host')
+			: null;
+
 		const resultsHost = container.createDiv('bc-records-results');
 		this.resultsHostEl = resultsHost;
 		applyLiveCardVars(activeView.cardSize, activeView.aspectRatio, activeView.imageFit || 'cover');
+
+		const shelfDecorateCtx: ShelfDecorateContext | undefined = isShelfLayout
+			? {
+				decorateMode: this.shelfDecorateMode,
+				selectedPropId: this.selectedShelfPropId,
+				rev: this.shelfPropRev,
+				onSelectProp: (propId) => {
+					this.selectedShelfPropId = propId;
+					refreshDecorateInPlace(false);
+				},
+				onMoveProp: (propId, anchor: ShelfPropAnchor) => {
+					const list = ensureShelfPropsArray();
+					const target = list.find(p => p.id === propId);
+					if (!target) return;
+					target.anchor = { ...anchor };
+					if (anchor.kind === 'on_stack' && (target.height ?? 148) > 138) {
+						target.height = 128;
+					}
+					this.selectedShelfPropId = target.id;
+					refreshDecorateInPlace(true);
+				},
+			}
+			: undefined;
+
+		const mountDecorPanel = () => {
+			if (!decorPanelHost || !isShelfLayout || !this.shelfDecorateMode) return;
+			decorPanelHost.empty();
+			renderShelfDecoratePanel({
+				parent: decorPanelHost,
+				app: this.cb.app,
+				settings,
+				space,
+				spaceIndex,
+				selectedPropId: this.selectedShelfPropId,
+				onAddFigure: (imagePath, label) => {
+					const list = ensureShelfPropsArray();
+					const firstRec = sorted[0];
+					const anchor: ShelfPropAnchor = firstRec
+						? { kind: 'after_record', recordPath: firstRec.filePath }
+						: { kind: 'shelf_end', rowIndex: 0 };
+					const newProp: ShelfPropConfig = {
+						id: uid('sprop'),
+						label,
+						imagePath,
+						height: 152,
+						stand: 'acrylic',
+						brightness: 94,
+						anchor,
+					};
+					list.push(newProp);
+					this.selectedShelfPropId = newProp.id;
+					refreshDecorateInPlace(true);
+				},
+				onUpdateProp: (propId, mutator, shouldRelayout) => {
+					const list = ensureShelfPropsArray();
+					const target = list.find(p => p.id === propId);
+					if (!target) return;
+					mutator(target);
+					if (shouldRelayout) {
+						refreshDecorateInPlace(true);
+					} else {
+						const figEls = resultsHost.querySelectorAll<HTMLElement>('.bc-shelf-fig.is-selected');
+						for (let i = 0; i < figEls.length; i++) {
+							figEls[i].setCssProps({
+								'--bc-fig-h': `${target.height ?? 148}px`,
+								'--bc-fig-bright': String((target.brightness ?? 94) / 100),
+							});
+						}
+					}
+				},
+				onRemoveProp: (propId) => {
+					if (!space.coverStudio?.shelf?.props) return;
+					space.coverStudio.shelf.props = space.coverStudio.shelf.props.filter(p => p.id !== propId);
+					if (space.coverStudio.shelf.props.length === 0) {
+						space.coverStudio.shelf.props = undefined;
+					}
+					if (this.selectedShelfPropId === propId) this.selectedShelfPropId = null;
+					refreshDecorateInPlace(true);
+				},
+				onExitDecorate: () => {
+					this.shelfDecorateMode = false;
+					this.selectedShelfPropId = null;
+					rerender();
+				},
+			});
+		};
+
+		const refreshDecorateInPlace = (persist: boolean) => {
+			this.shelfPropRev++;
+			if (shelfDecorateCtx) {
+				shelfDecorateCtx.selectedPropId = this.selectedShelfPropId;
+				shelfDecorateCtx.rev = this.shelfPropRev;
+			}
+			mountDecorPanel();
+			if (this.virtualController) {
+				this.virtualController.relayout();
+			} else {
+				rerender();
+			}
+			if (persist) {
+				void this.cb.onSave(false);
+			}
+		};
+
+		mountDecorPanel();
 
 		const syncSelectionDom = () => {
 			resultsHost.dataset.selecting = String(this.selectedPaths.size > 0);
@@ -829,6 +972,7 @@ export class RecordsPane {
 
 			// Windowed Virtual Scroll for Cards & Physical Shelf in Scroll mode (flat & grouped!)
 			if (!isPaginated && (activeView.layout === 'cards' || activeView.layout === 'shelf')) {
+				const isFilteredPool = this.searchQuery.trim().length > 0 || hasTransientFilter || hasActiveViewFilters;
 				this.virtualController = renderVirtualRecordsView({
 					parent: resultsHost,
 					space,
@@ -841,6 +985,8 @@ export class RecordsPane {
 					onOpenInspector: this.cb.onOpenInspector,
 					registerObserver,
 					selection: activeView.layout === 'cards' ? selectionCtx : undefined,
+					isFiltered: isFilteredPool,
+					shelfDecorate: shelfDecorateCtx,
 				});
 				this.bulkBar?.sync();
 				return;
@@ -848,8 +994,9 @@ export class RecordsPane {
 
 			const listWrap = resultsHost.createDiv(isGrouped ? 'bc-group-list' : '');
 			const subPropName = effectiveGroupBy?.subProperty?.trim();
+			const isFilteredPool = this.searchQuery.trim().length > 0 || hasTransientFilter || hasActiveViewFilters;
 
-			const renderItemsBox = (target: HTMLElement, recs: VaultRecord[]) => {
+			const renderItemsBox = (target: HTMLElement, recs: VaultRecord[], shelfGroupKey = '') => {
 				target.empty();
 				if (activeView.layout === 'shelf') {
 					renderShelfView({
@@ -861,6 +1008,9 @@ export class RecordsPane {
 						spaceIndex,
 						onOpenInspector: this.cb.onOpenInspector,
 						registerObserver,
+						groupKey: shelfGroupKey,
+						isFiltered: isFilteredPool,
+						decorate: shelfDecorateCtx,
 					});
 				} else {
 					renderCardsGrid({

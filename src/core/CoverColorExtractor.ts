@@ -1,7 +1,8 @@
 import { normalizeCoverSampledHex } from './CoverStudio';
 
 const MAX_CACHE_ENTRIES = 2048;
-const MAX_CONCURRENT_LOADS = 6;
+const MAX_CONCURRENT_LOADS = 4;
+const MAX_PENDING_JOBS = 80;
 const SAMPLE_SIZE = 16;
 
 const colorCache = new Map<string, string | null>();
@@ -103,7 +104,8 @@ export function sampleDominantHexFromPixels(
 
 function runNext(): void {
 	while (activeLoads < MAX_CONCURRENT_LOADS && pendingQueue.length > 0) {
-		const job = pendingQueue.shift();
+		// LIFO: prioritize the most recently mounted (visible) shelf rows over scrolled-past rows
+		const job = pendingQueue.pop();
 		if (!job) break;
 		if (job.shouldRun && !job.shouldRun()) {
 			inflight.delete(job.src);
@@ -176,6 +178,32 @@ export function getCachedCoverColor(src: string): string | null | undefined {
 	return colorCache.get(src);
 }
 
+/**
+ * Samples dominant spine color directly from an already-loaded DOM `<img>` element
+ * (zero duplicate network/disk fetches!). Returns `undefined` if canvas is CORS-tainted
+ * so callers can optionally fall back to `extractCoverDominantColor`.
+ */
+export function sampleDominantHexFromImage(
+	img: HTMLImageElement,
+	src: string,
+): string | null | undefined {
+	if (!src) return null;
+	if (colorCache.has(src)) return colorCache.get(src) ?? null;
+	if (!img.complete || img.naturalWidth <= 0 || img.naturalHeight <= 0) return undefined;
+	try {
+		const ctx = getCanvasContext();
+		if (!ctx) return null;
+		ctx.clearRect(0, 0, SAMPLE_SIZE, SAMPLE_SIZE);
+		ctx.drawImage(img, 0, 0, SAMPLE_SIZE, SAMPLE_SIZE);
+		const imgData = ctx.getImageData(0, 0, SAMPLE_SIZE, SAMPLE_SIZE);
+		const hex = sampleDominantHexFromPixels(imgData.data, SAMPLE_SIZE, SAMPLE_SIZE);
+		setCache(src, hex);
+		return hex;
+	} catch {
+		return undefined;
+	}
+}
+
 /** Lazily extracts and caches a normalized editorial spine color from a cover image URL/path. */
 export function extractCoverDominantColor(src: string, shouldRun?: () => boolean): Promise<string | null> {
 	if (!src) return Promise.resolve(null);
@@ -184,6 +212,15 @@ export function extractCoverDominantColor(src: string, shouldRun?: () => boolean
 	}
 	const existing = inflight.get(src);
 	if (existing) return existing;
+
+	// Evict stale scrolled-past jobs when rapid scrolling saturates the queue
+	while (pendingQueue.length >= MAX_PENDING_JOBS) {
+		const dropped = pendingQueue.shift();
+		if (dropped) {
+			inflight.delete(dropped.src);
+			dropped.resolve(null);
+		}
+	}
 
 	const p = new Promise<string | null>((resolve) => {
 		pendingQueue.push({ src, shouldRun, resolve });

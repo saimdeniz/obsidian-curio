@@ -218,7 +218,7 @@
 	align-items: flex-start;
 }
 
-.bc-insp-hero > :not(.bc-insp-hero-glow):not(.bc-insp-hero-badges) {
+.bc-insp-hero > :not(.bc-insp-hero-glow):not(.bc-insp-hero-scrim):not(.bc-insp-hero-badges) {
 	position: relative;
 	z-index: 1;
 }
@@ -250,14 +250,60 @@
 	background-size: cover;
 	background-position: center;
 	background-image: radial-gradient(280px 150px at 18% 28%, var(--bc-accent-soft), transparent 72%);
-	filter: blur(28px) saturate(1.35);
+	filter: blur(var(--bc-insp-blur, 28px)) saturate(1.35);
 	opacity: 0.24;
 	transform: scale(1.06);
 }
 
 .curio-root[data-mode="light"] .bc-insp-hero-glow {
 	opacity: 0.14;
-	filter: blur(28px) saturate(1.15);
+	filter: blur(var(--bc-insp-blur, 28px)) saturate(1.15);
+}
+
+/* Crisp custom wide banner (or low-blur backdrop) with editorial readability scrim */
+.bc-insp-hero.has-crisp-backdrop .bc-insp-hero-glow {
+	opacity: 0.88;
+	filter: blur(var(--bc-insp-blur, 0px)) saturate(1.08);
+}
+
+.curio-root[data-mode="light"] .bc-insp-hero.has-crisp-backdrop .bc-insp-hero-glow {
+	opacity: 0.84;
+	filter: blur(var(--bc-insp-blur, 0px)) saturate(1.04);
+}
+
+.bc-insp-hero-scrim {
+	position: absolute;
+	inset: 0;
+	z-index: 0;
+	pointer-events: none;
+	background: linear-gradient(
+		180deg,
+		rgba(10, 12, 18, 0.42) 0%,
+		rgba(10, 12, 18, 0.66) 54%,
+		rgba(12, 14, 20, 0.92) 100%
+	);
+}
+
+.bc-insp-hero.has-crisp-backdrop .bc-insp-hero-title {
+	color: #f6f4ef;
+	text-shadow: 0 2px 10px rgba(0, 0, 0, 0.68);
+}
+
+.bc-insp-hero.has-crisp-backdrop .bc-insp-hero-path,
+.bc-insp-hero.has-crisp-backdrop .bc-insp-star-val {
+	color: rgba(246, 244, 239, 0.8);
+	text-shadow: 0 1px 6px rgba(0, 0, 0, 0.62);
+}
+
+.curio-root.curio-root .bc-insp-hero.has-crisp-backdrop button.bc-insp-ico-btn {
+	color: rgba(246, 244, 239, 0.88);
+	background: rgba(14, 16, 22, 0.42);
+	border-color: rgba(255, 255, 255, 0.16);
+}
+
+.curio-root.curio-root .bc-insp-hero.has-crisp-backdrop button.bc-insp-ico-btn:hover {
+	color: #ffffff;
+	background: rgba(14, 16, 22, 0.68);
 }
 
 .bc-insp-hero-info {

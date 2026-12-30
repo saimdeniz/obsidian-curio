@@ -22,10 +22,18 @@ export interface VirtualListOptions {
 	stageVars?: Record<string, string>;
 	/** Optional scroll container override (defaults to closest `.bc-workspace, .modal-content` once connected). */
 	scrollContainer?: HTMLElement | null;
+	/** Optional callback invoked when active scrolling starts. */
+	onScrollStart?: () => void;
+	/** Optional callback invoked when active scrolling settles (~75ms idle). */
+	onScrollIdle?: (stage: HTMLElement) => void;
 }
 
 export interface VirtualListHandle {
 	readonly stage: HTMLElement;
+	/** Returns true while the user is actively scrolling this virtual list. */
+	isScrolling: () => boolean;
+	/** Returns the currently mounted `[start, end]` row indices. */
+	getMountedRange: () => { start: number; end: number };
 	/** Replaces the virtual row model cleanly (e.g. group collapse/expand or live column resize). */
 	setRows: (nextRows: VirtualListRow[], preserveScroll?: boolean) => void;
 	/** Forces a range check & render pass (e.g. after tab reactivation or external height changes). */
@@ -173,6 +181,16 @@ export function createVirtualList(opts: VirtualListOptions): VirtualListHandle {
 		return r.width > 0 || r.height > 0;
 	};
 
+	const abortInFlightImages = (root: HTMLElement) => {
+		const imgs = root.querySelectorAll('img');
+		for (let i = 0; i < imgs.length; i++) {
+			const img = imgs[i];
+			if (!img.complete) {
+				img.removeAttribute('src');
+			}
+		}
+	};
+
 	const setSpacerHeight = (el: HTMLElement, px: number) => {
 		el.setCssProps({ '--bc-virt-h': `${Math.max(0, Math.round(px))}px` });
 	};
@@ -288,11 +306,13 @@ export function createVirtualList(opts: VirtualListOptions): VirtualListHandle {
 
 		const hasOverlap = start <= lastEnd && end >= lastStart && mounted.size > 0;
 		if (!hasOverlap) {
+			abortInFlightImages(itemsHost);
 			itemsHost.empty();
 			mounted.clear();
 		} else {
 			for (const [key, entry] of mounted) {
 				if (!keepKeys.has(key)) {
+					abortInFlightImages(entry.el);
 					entry.el.remove();
 					mounted.delete(key);
 				}
@@ -417,12 +437,16 @@ export function createVirtualList(opts: VirtualListOptions): VirtualListHandle {
 		if (destroyed || !isStageVisible()) return;
 		if (!stage.classList.contains('is-scrolling')) {
 			stage.classList.add('is-scrolling');
+			opts.onScrollStart?.();
 		}
 		if (scrollIdleTimer !== null) win.clearTimeout(scrollIdleTimer);
 		scrollIdleTimer = win.setTimeout(() => {
 			scrollIdleTimer = null;
-			if (stage.isConnected) stage.classList.remove('is-scrolling');
-		}, 120);
+			if (stage.isConnected) {
+				stage.classList.remove('is-scrolling');
+				opts.onScrollIdle?.(stage);
+			}
+		}, 75);
 		scheduleRender();
 	};
 
@@ -442,6 +466,8 @@ export function createVirtualList(opts: VirtualListOptions): VirtualListHandle {
 
 	return {
 		stage,
+		isScrolling: () => scrollIdleTimer !== null || stage.classList.contains('is-scrolling'),
+		getMountedRange: () => ({ start: lastStart, end: lastEnd }),
 		setRows: (nextRows: VirtualListRow[], preserveScroll = true) => {
 			if (destroyed) return;
 			ensureScrollBound();
@@ -455,6 +481,7 @@ export function createVirtualList(opts: VirtualListOptions): VirtualListHandle {
 			heights = rows.map(r => Math.max(1, r.estimatedHeight));
 			measured = new Uint8Array(rows.length);
 			offsets = buildPrefixOffsets(heights);
+			abortInFlightImages(itemsHost);
 			itemsHost.empty();
 			mounted.clear();
 			lastStart = 0;
@@ -503,6 +530,7 @@ export function createVirtualList(opts: VirtualListOptions): VirtualListHandle {
 				win.clearTimeout(scrollIdleTimer);
 				scrollIdleTimer = null;
 			}
+			abortInFlightImages(itemsHost);
 			mounted.clear();
 		},
 	};

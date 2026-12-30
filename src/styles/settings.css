@@ -3744,6 +3744,18 @@ textarea.bc-ts-import-area:focus,
 	align-items: end;
 }
 
+.bc-insp-blur-row {
+	display: flex;
+	align-items: flex-end;
+	gap: 12px;
+}
+
+.bc-insp-blur-row > .bc-slider-wrap {
+	flex: 1 1 auto;
+	max-width: 340px;
+	min-width: 0;
+}
+
 .curio-root.curio-root button.bc-avatar-crop-reset {
 	height: 28px;
 	min-height: 28px;

@@ -166,10 +166,14 @@ export interface BannerStickerConfig {
 	views?: Partial<Record<BannerStickerViewMode, BannerStickerModePlacement>>; // Optional per-view overrides
 }
 
+export type ProfileAvatarShape = 'circle' | 'square' | 'portrait';
+
 export interface ProfileConfig {
 	displayName: string;
 	bio?: string;
 	avatarPath?: string;           // Vault image path or URL
+	avatarShape?: ProfileAvatarShape; // 'circle' (default) | 'square' (Steam) | 'portrait' (AniList)
+	avatarSize?: number;           // 70..220 hero avatar size % (default: 100; ~175% = Steam 166px, ~185% = MAL 225x310)
 	avatarFocusX?: number;         // 0..100 horizontal focal point % (default: 50)
 	avatarFocusY?: number;         // 0..100 vertical focal point % (default: 50)
 	avatarZoom?: number;           // 100..250 avatar crop zoom % (default: 100)
@@ -234,6 +238,7 @@ export interface SpaceFieldRoles {
 	rangeStartDate?: string;       // Optional start date property (unlocks spans, proration, Diary In Progress)
 	coverImage?: string;           // Discovered cover/image property (default for Cards & Inspector)
 	coverImageFallbacks?: string[]; // Ordered fallback cover properties used when coverImage is empty/missing
+	bannerImage?: string;          // Optional wide banner property for Side Inspector backdrop (falls back to coverImage)
 	periodFilter?: FilterRule;     // Optional inclusion filter for Year/Month scopes
 }
 
@@ -297,7 +302,30 @@ export type CoverLogoPackId = 'gaming' | 'streaming';
 export type ShelfViewMode = 'bookshelf' | 'gameshelf_spine' | 'gameshelf_box';
 export type ShelfSpineColorMode = 'palette' | 'cover' | 'stripe';
 export type ShelfMaterial = 'hairline' | 'walnut' | 'oak' | 'slate' | 'alcove';
-export type ShelfSpineFinish = 'matte' | 'ribbed' | 'foil' | 'linen';
+export type ShelfSpineFinish = 'matte' | 'ribbed' | 'foil' | 'linen' | 'mixed';
+export type ShelfPropStand = 'none' | 'acrylic' | 'plinth' | 'brass';
+
+export type ShelfPropAnchor =
+	| { kind: 'after_record'; recordPath: string }
+	| { kind: 'on_stack'; recordPath: string }
+	| { kind: 'shelf_end'; groupKey?: string; rowIndex: number };
+
+export interface ShelfPropConfig {
+	id: string;
+	label: string;
+	/** Vault-relative image path or https:// URL (transparent PNG / WebP recommended). */
+	imagePath: string;
+	/** Rendered figure height in px (72..188, default 148). */
+	height?: number;
+	/** Collector base & 3D framing mode. */
+	stand?: ShelfPropStand;
+	/** Horizontally mirror the figure. */
+	flipX?: boolean;
+	/** Shelf ambient lighting brightness percentage (72..108, default 94). */
+	brightness?: number;
+	/** Deterministic shelf placement anchor (inline after a record, perched on a stack, or shelf end). */
+	anchor: ShelfPropAnchor;
+}
 
 export interface CoverSlotConfig {
 	position: CoverSlotPosition;
@@ -338,13 +366,18 @@ export interface ShelfConfig {
 	thicknessProperty?: string;       // Optional numeric property scaling Bookshelf spine width (e.g. pages)
 	stripeProperty?: string;          // Optional property coloring Gameshelf top band & Bookshelf accent stripe
 	spineColorMode?: ShelfSpineColorMode; // 'palette' (default editorial tones) | 'cover' (dominant cover color) | 'stripe' (brand color + subtle variation)
+	coverArtBand?: boolean;           // Optional miniature cover art window near the top of each spine (compatible with any Spine Color & Top Band)
 	colorProperty?: string;           // Optional property to group spine colors in 'palette' mode (empty = per-record title)
 	showTitleOnSpine?: boolean;       // Default: true
 	material?: ShelfMaterial;         // Physical shelf board / backdrop finish
 	spineFinish?: ShelfSpineFinish;   // Bookshelf spine surface finish
-	leanEndBook?: boolean;            // Tilt the last book on a non-full shelf
+	leanEndBook?: boolean;            // Tilt the last book/case on a non-full shelf
 	shelfGlow?: boolean;              // Subtle ambient under-shelf illumination
 	faceOutFavorites?: boolean;       // Display favorited records face-out on the shelf
+	horizontalStacks?: boolean;       // Group occasional runs of 2-3 books/cases into horizontal stacks
+	brassPlaques?: boolean;           // Pin grouped shelf titles directly onto the shelf board ledge
+	cabinetFrame?: boolean;           // Enclose shelves in a recessed bookcase cabinet frame
+	props?: ShelfPropConfig[];        // User-placed custom decorative figures / shelf props
 }
 
 export interface CoverStudioConfig {
@@ -504,6 +537,7 @@ export interface SpaceConfig {
 	inspectorSections?: InspectorSectionConfig[]; // Customizable Studio View sections per Space (Side Inspector v3)
 	inspectorHideEmpty?: boolean; // Hide empty fields while reading in Side Inspector (default: true)
 	inspectorYamlGrouped?: boolean; // Group YAML Details by property type into collapsible sections (default: true)
+	inspectorBackdropBlur?: number; // 0..100 Side Inspector backdrop blur % (undefined = auto: 0% for bannerImage, 100% soft for cover fallback)
 	wikilinkDefaultAction?: 'open' | 'filter'; // Default click behavior on [[Wikilinks]] in SideInspector (default: 'open')
 	wikilinkModifierKey?: WikilinkModifierKey; // Modifier key that invokes the opposite action (default: 'ctrl')
 	coverStudio?: CoverStudioConfig; // Cover corner slots, logo packs/custom value logos, 2-prop progress bar, Shelf View config

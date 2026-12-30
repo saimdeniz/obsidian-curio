@@ -627,6 +627,20 @@
 	pointer-events: none;
 }
 
+.curio-root.curio-root button.bc-avatar-btn[data-avatar-shape="square"],
+.curio-root.curio-root button.bc-avatar-btn[data-avatar-shape="portrait"],
+.bc-avatar-btn[data-avatar-shape="square"],
+.bc-avatar-btn[data-avatar-shape="portrait"] {
+	border-radius: 6px;
+}
+
+.bc-avatar-static[data-avatar-shape="square"],
+.bc-avatar-static[data-avatar-shape="portrait"],
+.bc-mob-drawer-avatar[data-avatar-shape="square"],
+.bc-mob-drawer-avatar[data-avatar-shape="portrait"] {
+	border-radius: 7px;
+}
+
 /* Profile flyout: sized against the host pane height (not 100vh) so short
    horizontal split panes scroll cleanly instead of clipping off-pane. */
 .curio-root.curio-root .bc-popover.bc-profile-flyout.bc-profile-flyout {
@@ -977,6 +991,15 @@
 	min-width: 0;
 }
 
+.bc-profile-banner.is-expanded .bc-hero-id {
+	align-items: flex-end;
+	gap: calc(14px + max(0px, (var(--bc-av-scale, 1) - 1) * 10px));
+}
+
+.bc-profile-banner.is-expanded .bc-hero-meta-col {
+	padding-bottom: 10px;
+}
+
 .bc-hero-avatar {
 	border-radius: 50%;
 	border: 2px solid var(--bc-accent);
@@ -990,14 +1013,101 @@
 	transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1), height 0.24s cubic-bezier(0.22, 1, 0.36, 1), font-size 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.bc-hero-avatar.is-lg { width: 78px; height: 78px; font-size: 30px; }
+.bc-hero-avatar.is-lg {
+	width: calc(78px * var(--bc-av-scale, 1));
+	height: calc(78px * var(--bc-av-scale, 1));
+	font-size: calc(30px * clamp(0.85, var(--bc-av-scale, 1), 1.4));
+}
 .bc-hero-avatar.is-md { width: 56px; height: 56px; font-size: 21px; }
 .bc-hero-avatar.is-sm { width: 44px; height: 44px; font-size: 17px; }
 .bc-hero-avatar img { width: 100%; height: 100%; object-fit: cover; }
 
+/* Keep Dashboard hero avatar cleanly bounded above KPI dock */
+.bc-home-hero-bleed .bc-hero-avatar.is-lg {
+	width: calc(78px * clamp(0.8, var(--bc-av-scale, 1), 1.3));
+	height: calc(78px * clamp(0.8, var(--bc-av-scale, 1), 1.3));
+}
+
+/* ── Profile Hero Avatar Shapes: Square (Steam) & Portrait (AniList / MAL) ── */
+[data-avatar-shape="square"] .bc-hero-avatar {
+	border-radius: 9px;
+	border: 2px solid color-mix(in srgb, var(--bc-accent) 72%, rgba(255, 255, 255, 0.34));
+	box-shadow: 0 8px 22px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(0, 0, 0, 0.36);
+}
+
+[data-avatar-shape="square"] .bc-hero-avatar.is-lg {
+	width: calc(96px * var(--bc-av-scale, 1));
+	height: calc(96px * var(--bc-av-scale, 1));
+	font-size: calc(34px * clamp(0.85, var(--bc-av-scale, 1), 1.4));
+}
+.bc-home-hero-bleed[data-avatar-shape="square"] .bc-hero-avatar.is-lg {
+	width: calc(84px * clamp(0.8, var(--bc-av-scale, 1), 1.3));
+	height: calc(84px * clamp(0.8, var(--bc-av-scale, 1), 1.3));
+}
+[data-avatar-shape="square"] .bc-hero-avatar.is-md { width: 64px; height: 64px; font-size: 22px; }
+[data-avatar-shape="square"] .bc-hero-avatar.is-sm { width: 52px; height: 52px; font-size: 18px; border-radius: 7px; }
+
+.bc-profile-banner.is-expanded[data-avatar-shape="portrait"] .bc-profile-banner-inner {
+	padding-bottom: 0;
+}
+
+.bc-profile-banner.is-expanded[data-avatar-shape="portrait"] .bc-hero-id {
+	align-items: flex-end;
+	gap: 18px;
+}
+
+.bc-profile-banner.is-expanded[data-avatar-shape="portrait"] .bc-hero-meta-col {
+	padding-bottom: 20px;
+}
+
+.bc-profile-banner.is-expanded[data-avatar-shape="portrait"] .bc-profile-banner-edit {
+	margin-bottom: 20px;
+}
+
+[data-avatar-shape="portrait"] .bc-hero-avatar {
+	border-radius: 7px;
+	border: 1.5px solid rgba(255, 255, 255, 0.22);
+	box-shadow: 0 10px 26px rgba(0, 0, 0, 0.56), 0 0 0 1px rgba(0, 0, 0, 0.38);
+}
+
+.bc-profile-banner.is-expanded[data-avatar-shape="portrait"] .bc-hero-avatar.is-lg {
+	width: calc(122px * var(--bc-av-scale, 1));
+	height: calc(168px * var(--bc-av-scale, 1));
+	border-radius: 7px 7px 0 0;
+	border-bottom: none;
+	font-size: calc(38px * clamp(0.85, var(--bc-av-scale, 1), 1.4));
+}
+
+.bc-home-hero-bleed[data-avatar-shape="portrait"] .bc-hero-avatar.is-lg {
+	width: calc(74px * clamp(0.8, var(--bc-av-scale, 1), 1.25));
+	height: calc(102px * clamp(0.8, var(--bc-av-scale, 1), 1.25));
+	border-radius: 7px;
+	font-size: 30px;
+}
+
+.bc-profile-banner.is-compact[data-avatar-shape="portrait"] .bc-hero-avatar.is-sm {
+	width: 46px;
+	height: 62px;
+	border-radius: 6px;
+	font-size: 18px;
+}
+
+[data-avatar-shape="portrait"] .bc-hero-id {
+	align-items: flex-end;
+}
+
+[data-avatar-shape="square"] .bc-hero-avatar-charm,
+[data-avatar-shape="portrait"] .bc-hero-avatar-charm {
+	top: -12px;
+	right: -8px;
+}
+
 .bc-hero-meta-col { min-width: 0; }
 .bc-hero-name { transition: font-size 0.24s cubic-bezier(0.22, 1, 0.36, 1); color: var(--bc-ink); line-height: 1.15; }
 .bc-hero-name.is-lg { font-size: 26px; }
+.bc-profile-banner.is-expanded .bc-hero-name.is-lg {
+	font-size: calc(26px * clamp(0.92, 0.78 + var(--bc-av-scale, 1) * 0.22, 1.34));
+}
 .bc-hero-name.is-sm { font-size: 19px; }
 
 .bc-hero-sub {
@@ -1008,6 +1118,10 @@
 	align-items: center;
 	gap: 8px;
 	flex-wrap: wrap;
+}
+
+.bc-profile-banner.is-expanded .bc-hero-sub {
+	font-size: calc(11px * clamp(0.95, 0.86 + var(--bc-av-scale, 1) * 0.14, 1.24));
 }
 
 .bc-profile-banner.has-photo .bc-hero-name,
@@ -1416,8 +1530,8 @@
 }
 
 .curio-root .bc-prof-preview.bc-prof-preview-live[data-mode="profile"] .bc-prof-preview-avatar {
-	width: 64px;
-	height: 64px;
+	width: min(148px, calc(58px * var(--bc-av-scale, 1)));
+	height: min(148px, calc(58px * var(--bc-av-scale, 1)));
 	font-size: 24px;
 }
 
@@ -1433,6 +1547,58 @@
 	font-size: 16px;
 }
 
+/* Settings -> Profile Live Preview Avatar Shapes (proportional to 440px -> 280px preview height) */
+.curio-root .bc-prof-preview.bc-prof-preview-live[data-avatar-shape="square"] .bc-prof-preview-avatar {
+	border-radius: 8px;
+}
+
+.curio-root .bc-prof-preview.bc-prof-preview-live[data-mode="profile"][data-avatar-shape="square"] .bc-prof-preview-avatar {
+	width: min(160px, calc(66px * var(--bc-av-scale, 1)));
+	height: min(160px, calc(66px * var(--bc-av-scale, 1)));
+}
+
+.curio-root .bc-prof-preview.bc-prof-preview-live[data-mode="dashboard"][data-avatar-shape="square"] .bc-prof-preview-avatar {
+	width: 58px;
+	height: 58px;
+}
+
+.curio-root .bc-prof-preview.bc-prof-preview-live[data-mode="slim"][data-avatar-shape="square"] .bc-prof-preview-avatar {
+	width: 46px;
+	height: 46px;
+	border-radius: 6px;
+}
+
+.curio-root .bc-prof-preview.bc-prof-preview-live[data-avatar-shape="portrait"] .bc-prof-preview-content {
+	align-items: flex-end;
+}
+
+.curio-root .bc-prof-preview.bc-prof-preview-live[data-mode="profile"][data-avatar-shape="portrait"] .bc-prof-preview-content {
+	padding-bottom: 0;
+}
+
+.curio-root .bc-prof-preview.bc-prof-preview-live[data-mode="profile"][data-avatar-shape="portrait"] .bc-prof-preview-meta {
+	padding-bottom: 16px;
+}
+
+.curio-root .bc-prof-preview.bc-prof-preview-live[data-mode="profile"][data-avatar-shape="portrait"] .bc-prof-preview-avatar {
+	width: min(164px, calc(80px * var(--bc-av-scale, 1)));
+	height: min(226px, calc(110px * var(--bc-av-scale, 1)));
+	border-radius: 6px 6px 0 0;
+	border-bottom: none;
+}
+
+.curio-root .bc-prof-preview.bc-prof-preview-live[data-mode="dashboard"][data-avatar-shape="portrait"] .bc-prof-preview-avatar {
+	width: 52px;
+	height: 72px;
+	border-radius: 6px;
+}
+
+.curio-root .bc-prof-preview.bc-prof-preview-live[data-mode="slim"][data-avatar-shape="portrait"] .bc-prof-preview-avatar {
+	width: 40px;
+	height: 54px;
+	border-radius: 5px;
+}
+
 .bc-prof-preview-meta {
 	min-width: 0;
 	flex: 1;
@@ -1441,8 +1607,16 @@
 	gap: 2px;
 }
 
+.curio-root .bc-prof-preview.bc-prof-preview-live[data-mode="profile"] .bc-prof-preview-content {
+	align-items: flex-end;
+}
+
+.curio-root .bc-prof-preview.bc-prof-preview-live[data-mode="profile"] .bc-prof-preview-meta {
+	padding-bottom: 6px;
+}
+
 .curio-root .bc-prof-preview.bc-prof-preview-live[data-mode="profile"] .bc-prof-preview-name {
-	font-size: 24px;
+	font-size: calc(24px * clamp(0.92, 0.8 + var(--bc-av-scale, 1) * 0.2, 1.26));
 	text-shadow: 0 2px 10px rgba(0, 0, 0, 0.56);
 }
 

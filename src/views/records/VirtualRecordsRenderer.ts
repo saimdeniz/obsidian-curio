@@ -12,7 +12,22 @@ import {
 	type VirtualListRow,
 } from '../../ui/primitives';
 import { createRecordCardElement, type RecordsSelectionContext } from './RecordsRenderer';
-import { createShelfRowContext, packRecordsForShelfMode, renderShelfRowElement } from './ShelfRenderer';
+import {
+	createShelfRowContext,
+	packShelfRowsV2,
+	renderCollapsedPlaqueShelfRow,
+	renderShelfRowElement,
+	resolveShelfInnerWidth,
+	type ShelfRowPlaqueOptions,
+} from './ShelfRenderer';
+import {
+	cancelShelfIdlePrewarm,
+	hydrateDeferredShelfImages,
+	scheduleShelfIdlePrewarm,
+	warmShelfThumbCacheFromDb,
+} from '../../core/ShelfThumbCache';
+import { resolveRecordCoverSrc } from '../../core/CoverResolver';
+import type { ShelfDecorateContext } from './ShelfFigureRenderer';
 import {
 	buildSubGroupsForBucket,
 	makePrimaryGroupKey,
@@ -48,6 +63,10 @@ export interface VirtualRecordsRenderParams {
 	allowGroupCountFraction?: boolean;
 	/** Optional callback invoked when a group header is collapsed or expanded. */
 	onGroupToggle?: (grpKey: string, collapsed: boolean) => void;
+	/** True when search or view filters are actively narrowing the pool. */
+	isFiltered?: boolean;
+	/** Optional Shelf Decorate mode context for drag & drop custom figures. */
+	shelfDecorate?: ShelfDecorateContext;
 }
 
 export interface VirtualRecordsController {
@@ -92,6 +111,8 @@ export function renderVirtualRecordsView(params: VirtualRecordsRenderParams): Vi
 		extraRowHeight,
 		allowGroupCountFraction = true,
 		onGroupToggle,
+		isFiltered = false,
+		shelfDecorate,
 	} = params;
 
 	const isGrouped = Boolean(effectiveGroupBy?.property);
@@ -99,11 +120,20 @@ export function renderVirtualRecordsView(params: VirtualRecordsRenderParams): Vi
 	const visibleKeys = view.visibleProperties.filter(pk => pk !== 'title');
 	const imgProp = view.imageProperty;
 	const shelfCtx = isShelf
-		? createShelfRowContext({ space, view, items, allSorted: items, spaceIndex, onOpenInspector })
+		? createShelfRowContext({
+			space,
+			view,
+			items,
+			allSorted: items,
+			spaceIndex,
+			onOpenInspector,
+			isFiltered,
+			decorate: shelfDecorate,
+		})
 		: null;
 
 	const stageClass = isShelf && shelfCtx
-		? `bc-shelf-stage bc-shelf-mode-${shelfCtx.mode}`
+		? `bc-shelf-stage bc-shelf-mode-${shelfCtx.mode}${shelfCtx.cabinetFrame ? ' is-shelf-cabinet' : ''}${shelfDecorate?.decorateMode ? ' is-decorate' : ''}`
 		: 'bc-virt-cards-stage';
 
 	let virt: VirtualListHandle | null = null;
@@ -144,7 +174,9 @@ export function renderVirtualRecordsView(params: VirtualRecordsRenderParams): Vi
 		return Math.min(visibleKeys.length, Math.round(total / sampleN));
 	})();
 
+	const shelfRowRecordsByIdx = new Map<number, VaultRecord[]>();
 	const buildVirtualRows = (hostWidth: number): { rows: VirtualListRow[]; cols: number; gap: number } => {
+		shelfRowRecordsByIdx.clear();
 		const rows: VirtualListRow[] = [];
 		const gap = resolveCardGap(hostWidth);
 		const cols = isShelf ? 1 : resolveCardCols(hostWidth);
@@ -161,7 +193,12 @@ export function renderVirtualRecordsView(params: VirtualRecordsRenderParams): Vi
 				gap,
 			) + extraH;
 
-		const shelfAvailW = Math.max(240, hostWidth - 30);
+		const shelfAvailW = isShelf && shelfCtx
+			? resolveShelfInnerWidth(hostWidth, {
+				cabinetFrame: shelfCtx.cabinetFrame,
+				decorateMode: Boolean(shelfDecorate?.decorateMode),
+			})
+			: Math.max(240, hostWidth - 36);
 		const shelfBoxRowEst = (() => {
 			if (!isShelf || shelfCtx?.mode !== 'gameshelf_box') return 256;
 			const boxW = Math.max(120, view.cardSize || 168);
@@ -173,18 +210,31 @@ export function renderVirtualRecordsView(params: VirtualRecordsRenderParams): Vi
 		const subProp = effectiveGroupBy?.subProperty?.trim();
 		const hasSubGrouping = isGrouped && Boolean(subProp && subProp !== effectiveGroupBy?.property);
 
-		const pushRecordRows = (recs: VaultRecord[], keyPrefix: string) => {
+		const pushRecordRows = (recs: VaultRecord[], keyPrefix: string, plaque?: ShelfRowPlaqueOptions) => {
 			if (isShelf && shelfCtx) {
-				const shelfRows = packRecordsForShelfMode(shelfCtx, recs, shelfAvailW);
+				const shelfRows = packShelfRowsV2(shelfCtx, recs, shelfAvailW, keyPrefix);
 				const estH = shelfCtx.mode === 'gameshelf_box' ? shelfBoxRowEst : 256;
 				for (let rIdx = 0; rIdx < shelfRows.length; rIdx++) {
-					const rowItems = shelfRows[rIdx];
+					const packedRow = shelfRows[rIdx];
+					const rowPlaque = rIdx === 0 ? plaque : undefined;
+					const hasPropsInRow = packedRow.endProps.length > 0
+						|| packedRow.entries.some(e => e.kind === 'prop' || (e.kind === 'stack' && e.topProps.length > 0));
+					const propKeySuffix = hasPropsInRow ? `:p${shelfDecorate?.rev ?? 0}` : '';
+					const rowIdxInVirt = rows.length;
+					if (shelfCtx.coverArtBand && shelfCtx.imgProp) {
+						const rowRecs: VaultRecord[] = [];
+						for (const e of packedRow.entries) {
+							if (e.kind === 'record') rowRecs.push(e.rec);
+							else if (e.kind === 'stack') rowRecs.push(...e.records);
+						}
+						shelfRowRecordsByIdx.set(rowIdxInVirt, rowRecs);
+					}
 					rows.push({
-						key: `sh:${keyPrefix}::${rIdx}:${rowItems.length}`,
+						key: `sh:${keyPrefix}::${rIdx}:${packedRow.entries.length}:${packedRow.endProps.length}${propKeySuffix}`,
 						estimatedHeight: estH,
 						heightGroup: shelfCtx.mode === 'gameshelf_box' ? 'shelf-box' : 'shelf',
 						render: () => {
-							const el = renderShelfRowElement(shelfCtx, rowItems);
+							const el = renderShelfRowElement(shelfCtx, packedRow, rowPlaque);
 							el.classList.add('bc-virt-shelf-row');
 							return el;
 						},
@@ -228,12 +278,56 @@ export function renderVirtualRecordsView(params: VirtualRecordsRenderParams): Vi
 			const grp = groups[gIdx];
 			const groupKey = makePrimaryGroupKey(view.id, effectiveGroupBy?.property ?? '', grp.key);
 			const isCollapsed = isGrouped && collapsedGroups.has(groupKey);
+			const grpCountLabel = allowGroupCountFraction && grp.totalInGroup && grp.totalInGroup > grp.records.length
+				? `${grp.records.length} / ${grp.totalInGroup}`
+				: String(grp.records.length);
+
+			const usePlaqueHeader = Boolean(
+				isGrouped
+				&& effectiveGroupBy?.property
+				&& isShelf
+				&& shelfCtx?.brassPlaques
+				&& !hasSubGrouping,
+			);
+
+			const togglePrimaryCollapse = () => {
+				const nextCollapsed = !collapsedGroups.has(groupKey);
+				if (nextCollapsed) collapsedGroups.add(groupKey);
+				else collapsedGroups.delete(groupKey);
+				relayout();
+				onGroupToggle?.(groupKey, nextCollapsed);
+				onGroupCollapsedChanged?.();
+			};
+
+			if (usePlaqueHeader) {
+				if (isCollapsed) {
+					rows.push({
+						key: `sh-plaque-c:${grp.key}`,
+						estimatedHeight: 42,
+						render: () => {
+							const el = renderCollapsedPlaqueShelfRow(shelfCtx!, {
+								label: grp.key,
+								countLabel: grpCountLabel,
+								collapsed: true,
+								onToggleCollapse: togglePrimaryCollapse,
+							});
+							el.classList.add('bc-virt-shelf-row');
+							return el;
+						},
+					});
+					continue;
+				}
+				pushRecordRows(grp.records, `${grp.key}::`, {
+					label: grp.key,
+					countLabel: grpCountLabel,
+					collapsed: false,
+					onToggleCollapse: togglePrimaryCollapse,
+				});
+				continue;
+			}
 
 			if (isGrouped && effectiveGroupBy?.property) {
 				const propName = effectiveGroupBy.property;
-				const grpCountLabel = allowGroupCountFraction && grp.totalInGroup && grp.totalInGroup > grp.records.length
-					? `${grp.records.length} / ${grp.totalInGroup}`
-					: String(grp.records.length);
 
 				rows.push({
 					key: `hdr:${grp.key}:${isCollapsed ? 'c' : 'o'}`,
@@ -248,14 +342,7 @@ export function renderVirtualRecordsView(params: VirtualRecordsRenderParams): Vi
 						tw.createSpan({ text: propName, cls: 'bc-mono' }).classList.add('bc-u-label-xs');
 						tw.createSpan({ text: grp.key, cls: 'bc-display' }).classList.add('bc-s-226');
 						gh.createSpan({ text: grpCountLabel, cls: 'bc-mono' }).classList.add('bc-s-227');
-						gh.onclick = () => {
-							const nextCollapsed = !collapsedGroups.has(groupKey);
-							if (nextCollapsed) collapsedGroups.add(groupKey);
-							else collapsedGroups.delete(groupKey);
-							relayout();
-							onGroupToggle?.(groupKey, nextCollapsed);
-							onGroupCollapsedChanged?.();
-						};
+						gh.onclick = togglePrimaryCollapse;
 						return wrap;
 					},
 				});
@@ -313,14 +400,52 @@ export function renderVirtualRecordsView(params: VirtualRecordsRenderParams): Vi
 	lastCols = initial.cols;
 	lastGap = initial.gap;
 
+	const collectUpcomingShelfCoverSrcs = (): string[] => {
+		if (!isShelf || !shelfCtx?.coverArtBand || !shelfCtx.imgProp || !virt) return [];
+		const { end } = virt.getMountedRange();
+		const out: string[] = [];
+		for (let rIdx = end + 1; rIdx <= end + 2; rIdx++) {
+			const recs = shelfRowRecordsByIdx.get(rIdx);
+			if (!recs) continue;
+			for (let j = 0; j < recs.length; j++) {
+				const rec = recs[j];
+				let src = shelfCtx.coverSrcByPath.get(rec.filePath);
+				if (src === undefined) {
+					src = resolveRecordCoverSrc(space, rec, spaceIndex, shelfCtx.imgProp);
+					shelfCtx.coverSrcByPath.set(rec.filePath, src);
+				}
+				if (src) out.push(src);
+			}
+		}
+		return out;
+	};
+
+	if (isShelf && shelfCtx?.coverArtBand) {
+		warmShelfThumbCacheFromDb();
+	}
+
 	virt = createVirtualList({
 		parent,
 		rows: initial.rows,
-		overscanBefore: 420,
-		overscanAfter: 720,
+		overscanBefore: isShelf ? 200 : 420,
+		overscanAfter: isShelf ? 340 : 720,
 		stageClass,
 		stageVars: !isShelf ? { '--bc-virt-cols': String(lastCols) } : undefined,
+		onScrollStart: isShelf ? () => cancelShelfIdlePrewarm() : undefined,
+		onScrollIdle: isShelf
+			? (stageEl) => {
+				hydrateDeferredShelfImages(stageEl);
+				scheduleShelfIdlePrewarm(collectUpcomingShelfCoverSrcs());
+			}
+			: undefined,
 	});
+	if (isShelf && shelfCtx) {
+		shelfCtx.isScrolling = () => Boolean(virt?.isScrolling());
+		virt.stage.dataset.shelfMat = shelfCtx.material;
+		if (shelfCtx.coverArtBand) {
+			scheduleShelfIdlePrewarm(collectUpcomingShelfCoverSrcs());
+		}
+	}
 
 	const relayout = () => {
 		if (!virt || !virt.stage.isConnected) return;
@@ -395,6 +520,7 @@ export function renderVirtualRecordsView(params: VirtualRecordsRenderParams): Vi
 	);
 
 	const disconnect = () => {
+		if (isShelf) cancelShelfIdlePrewarm();
 		keepAliveObs.disconnect();
 		virt = null;
 	};

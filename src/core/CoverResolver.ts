@@ -1,10 +1,29 @@
-import type { ProfileConfig, SpaceConfig, VaultRecord } from '../types';
+import type { ProfileAvatarShape, ProfileConfig, SpaceConfig, VaultRecord } from '../types';
 import { FormulaEngine } from './FormulaEngine';
 
 export interface AvatarCropValues {
 	x: number;
 	y: number;
 	zoom: number;
+}
+
+/** Normalizes Profile Hero avatar shape ('circle' default, 'square' Steam, 'portrait' AniList). */
+export function normalizeAvatarShape(raw?: string | null): ProfileAvatarShape {
+	if (raw === 'square' || raw === 'portrait') return raw;
+	return 'circle';
+}
+
+/** Clamps and resolves Profile Hero avatar display size % (70..220, default 100). */
+export function resolveAvatarSize(profile?: Partial<ProfileConfig> | null): number {
+	const raw = profile?.avatarSize;
+	if (typeof raw !== 'number' || !Number.isFinite(raw)) return 100;
+	return Math.min(220, Math.max(70, Math.round(raw)));
+}
+
+/** Applies CSS-variable `--bc-av-scale` to a banner/preview container for dynamic avatar sizing. */
+export function applyAvatarSizeVar(containerEl: HTMLElement, profile?: Partial<ProfileConfig> | null): void {
+	const sizePct = resolveAvatarSize(profile);
+	containerEl.setCssProps({ '--bc-av-scale': String(sizePct / 100) });
 }
 
 /** Clamps and resolves avatar crop/position values from profile settings. */
@@ -101,4 +120,47 @@ export function resolveRecordCoverSrc(
 		if (src) return src;
 	}
 	return null;
+}
+
+/** Resolves the optional Space `roles.bannerImage` backdrop src for a record (supports YAML, `file.*`, `formula.*`). */
+export function resolveRecordBannerSrc(
+	space: SpaceConfig,
+	rec: VaultRecord,
+	resolver: ImageSrcResolver,
+): string | null {
+	const key = space.roles.bannerImage?.trim();
+	if (!key) return null;
+	const raw = FormulaEngine.getRecordValue(rec, key, space.formulas);
+	if (raw === undefined || raw === null || raw === '') return null;
+	return resolver.resolveImageSrc(raw);
+}
+
+export interface InspectorBackdropInfo {
+	src: string | null;
+	isCustomBanner: boolean;
+	blurPct: number;
+	blurPx: number;
+}
+
+/**
+ * Resolves Side Inspector backdrop image + blur intensity:
+ * - Uses `roles.bannerImage` when present on the note (Auto blur = 0% crisp banner)
+ * - Falls back to `resolveRecordCoverSrc` when absent (Auto blur = 100% / 28px soft glow)
+ * - Explicit `space.inspectorBackdropBlur` (0..100) overrides the automatic blur percentage
+ */
+export function resolveInspectorBackdrop(
+	space: SpaceConfig,
+	rec: VaultRecord,
+	resolver: ImageSrcResolver,
+	preResolvedCoverSrc?: string | null,
+): InspectorBackdropInfo {
+	const bannerSrc = resolveRecordBannerSrc(space, rec, resolver);
+	const isCustomBanner = Boolean(bannerSrc);
+	const src = bannerSrc ?? (preResolvedCoverSrc !== undefined ? preResolvedCoverSrc : resolveRecordCoverSrc(space, rec, resolver));
+	const explicitBlur = space.inspectorBackdropBlur;
+	const blurPct = typeof explicitBlur === 'number' && Number.isFinite(explicitBlur)
+		? Math.min(100, Math.max(0, Math.round(explicitBlur)))
+		: (isCustomBanner ? 0 : 100);
+	const blurPx = Math.round((blurPct / 100) * 28 * 10) / 10;
+	return { src, isCustomBanner, blurPct, blurPx };
 }

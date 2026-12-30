@@ -1,7 +1,7 @@
 import { Plugin, type TAbstractFile } from 'obsidian';
 import './styles/index.css';
 import { DEFAULT_BACKGROUND, DEFAULT_SETTINGS, type CurioSettings, type DrilldownFilter, type SpaceConfig, type VaultRecord } from './types';
-import { SpaceIndex } from './core/SpaceIndex';
+import { IMAGE_EXT_RE, SpaceIndex } from './core/SpaceIndex';
 import { resolveThemeMode } from './core/ColorEngine';
 import { curioExtensions, type CurioExtensionAPI } from './core/ExtensionRegistry';
 import { renderSharedCollectionView } from './views/records/CollectionViewHost';
@@ -11,6 +11,7 @@ import { CurioStudioView, VIEW_TYPE_CURIO } from './views/CurioStudioView';
 import { STATS_OVERVIEW_TAB_ID } from './views/dashboard/CrossSpaceOverview';
 import { CurioSettingTab } from './settings/CurioSettingTab';
 import { CurioQuickSwitcherModal } from './ui/QuickSwitcherModal';
+import { clearShelfThumbCache, invalidateShelfThumbByPath } from './core/ShelfThumbCache';
 import { destroyAllPopoverListeners, destroyChartTooltip } from './ui/primitives';
 
 export default class CurioPlugin extends Plugin {
@@ -277,9 +278,22 @@ export default class CurioPlugin extends Plugin {
 			}
 		}));
 		this.registerEvent(this.app.metadataCache.on('changed', file => scheduleFileRefresh(file, undefined, 'changed')));
-		this.registerEvent(this.app.vault.on('create', file => scheduleFileRefresh(file, undefined, 'create')));
-		this.registerEvent(this.app.vault.on('delete', file => scheduleFileRefresh(file, undefined, 'delete')));
+		this.registerEvent(this.app.vault.on('modify', file => {
+			if (!IMAGE_EXT_RE.test(file.path)) return;
+			invalidateShelfThumbByPath(file.path);
+			scheduleFileRefresh(file, undefined, 'changed');
+		}));
+		this.registerEvent(this.app.vault.on('create', file => {
+			if (IMAGE_EXT_RE.test(file.path)) invalidateShelfThumbByPath(file.path);
+			scheduleFileRefresh(file, undefined, 'create');
+		}));
+		this.registerEvent(this.app.vault.on('delete', file => {
+			if (IMAGE_EXT_RE.test(file.path)) invalidateShelfThumbByPath(file.path);
+			scheduleFileRefresh(file, undefined, 'delete');
+		}));
 		this.registerEvent(this.app.vault.on('rename', (file, oldPath) => {
+			if (IMAGE_EXT_RE.test(oldPath)) invalidateShelfThumbByPath(oldPath);
+			if (IMAGE_EXT_RE.test(file.path)) invalidateShelfThumbByPath(file.path);
 			let changed = false;
 			for (const space of this.settings.spaces) {
 				if (Array.isArray(space.pinnedFavorites) && space.pinnedFavorites.length > 0) {
@@ -329,6 +343,7 @@ export default class CurioPlugin extends Plugin {
 			this.refreshTimer = null;
 		}
 		curioExtensions.clearAll();
+		clearShelfThumbCache();
 		destroyAllPopoverListeners();
 		destroyChartTooltip();
 	}

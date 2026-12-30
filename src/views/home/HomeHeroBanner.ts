@@ -11,7 +11,7 @@ import type {
 	VaultRecord,
 } from '../../types';
 import { DEFAULT_PROFILE } from '../../types';
-import { applyAvatarCropVars } from '../../core/CoverResolver';
+import { applyAvatarCropVars, applyAvatarSizeVar, normalizeAvatarShape } from '../../core/CoverResolver';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { Aggregator } from '../../core/Aggregator';
 import { openIndexMetricModal, type SmartCardOption } from '../../widgets/IndexStrip';
@@ -76,6 +76,8 @@ export function renderHeroBanner(container: HTMLElement, opts: HeroBannerOptions
 
 	const hasPhoto = Boolean(bannerSrc && profile.showBanner !== false);
 	const hero = container.createEl('section', { cls: hasPhoto ? 'bc-home-hero-bleed has-photo' : 'bc-home-hero-bleed' });
+	hero.dataset.avatarShape = normalizeAvatarShape(profile.avatarShape);
+	applyAvatarSizeVar(hero, profile);
 	if (hasPhoto && bannerSrc) {
 		const img = hero.createEl('img', { cls: 'bc-profile-banner-img', attr: { loading: 'lazy', decoding: 'async', alt: '', src: bannerSrc } });
 		img.style.objectPosition = `center ${focusY}%`;

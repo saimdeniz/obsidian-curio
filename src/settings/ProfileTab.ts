@@ -1,8 +1,8 @@
 import type { App } from 'obsidian';
-import type { BannerStickerConfig, BannerStickerViewMode, CurioSettings } from '../types';
+import type { BannerStickerConfig, BannerStickerViewMode, CurioSettings, ProfileAvatarShape } from '../types';
 import { DEFAULT_PROFILE } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
-import { applyAvatarCropVars, resolveAvatarCrop } from '../core/CoverResolver';
+import { applyAvatarCropVars, applyAvatarSizeVar, normalizeAvatarShape, resolveAvatarCrop, resolveAvatarSize } from '../core/CoverResolver';
 import {
 	attachEditorialSuggester,
 	createEditorialSegmented,
@@ -237,6 +237,8 @@ export function renderProfileTab(params: ProfileTabParams): void {
 		}
 		previewBox.dataset.mode = activeMode;
 		previewBox.dataset.hidden = String(profile.showBanner === false);
+		previewBox.dataset.avatarShape = normalizeAvatarShape(profile.avatarShape);
+		applyAvatarSizeVar(previewBox, profile);
 
 		const modeLabel = getBannerStickerModeLabel(activeMode);
 		const focalLabel = t('set_prof_focal_y', { n: focusY }).replace(/\s*·\s*/g, ' ');
@@ -540,6 +542,84 @@ export function renderProfileTab(params: ProfileTabParams): void {
 			await onSave(true);
 		},
 	});
+
+	const avatarShapeRow = createTraktRow({
+		parent: mediaGroup,
+		icon: 'user',
+		activeIcon: normalizeAvatarShape(profile.avatarShape) !== 'circle' || resolveAvatarSize(profile) !== 100,
+		title: t('set_prof_avatar_shape'),
+		withSubpanel: true,
+	});
+	const avatarSizeHost = avatarShapeRow.subpanel!;
+	const formatAvatarSizeLabel = (pct: number): string => {
+		const shape = normalizeAvatarShape(profile.avatarShape);
+		const scale = pct / 100;
+		const baseW = shape === 'portrait' ? 122 : shape === 'square' ? 96 : 78;
+		const baseH = shape === 'portrait' ? 168 : shape === 'square' ? 96 : 78;
+		return `${pct}% · ${Math.round(baseW * scale)}×${Math.round(baseH * scale)}`;
+	};
+
+	const renderAvatarSizeControl = () => {
+		avatarSizeHost.empty();
+		const row = avatarSizeHost.createDiv('bc-insp-blur-row');
+		let resetSizeBtn!: HTMLButtonElement;
+		const syncReset = () => {
+			const cur = resolveAvatarSize(profile);
+			resetSizeBtn.disabled = cur === 100;
+			avatarShapeRow.iconTile.dataset.active = String(
+				normalizeAvatarShape(profile.avatarShape) !== 'circle' || cur !== 100,
+			);
+		};
+		createEditorialSlider({
+			parent: row,
+			label: t('set_prof_avatar_size'),
+			value: resolveAvatarSize(profile),
+			min: 70,
+			max: 220,
+			step: 5,
+			formatValue: formatAvatarSizeLabel,
+			onInput: (v) => {
+				profile.avatarSize = v === 100 ? undefined : v;
+				syncPreview(false);
+				syncReset();
+			},
+			onChange: async (v) => {
+				profile.avatarSize = v === 100 ? undefined : v;
+				syncPreview(false);
+				syncReset();
+				await onSave(true);
+			},
+		});
+		resetSizeBtn = row.createEl('button', {
+			type: 'button',
+			text: t('wb_widget_color_reset'),
+			cls: 'bc-btn bc-btn-ghost bc-avatar-crop-reset',
+		});
+		syncReset();
+		resetSizeBtn.onclick = async () => {
+			profile.avatarSize = undefined;
+			renderAvatarSizeControl();
+			syncPreview(false);
+			await onSave(true);
+		};
+	};
+
+	createEditorialSegmented<ProfileAvatarShape>({
+		parent: avatarShapeRow.ctrl,
+		value: normalizeAvatarShape(profile.avatarShape),
+		options: [
+			{ value: 'circle', label: t('set_prof_avatar_shape_circle') },
+			{ value: 'square', label: t('set_prof_avatar_shape_square') },
+			{ value: 'portrait', label: t('set_prof_avatar_shape_portrait') },
+		],
+		onChange: async (nextShape) => {
+			profile.avatarShape = nextShape === 'circle' ? undefined : nextShape;
+			renderAvatarSizeControl();
+			syncPreview(false);
+			await onSave(true);
+		},
+	});
+	renderAvatarSizeControl();
 
 	const bannerRow = createTraktRow({
 		parent: mediaGroup,

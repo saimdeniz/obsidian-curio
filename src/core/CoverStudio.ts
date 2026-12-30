@@ -422,8 +422,16 @@ export const EDITORIAL_SPINE_PALETTE: readonly string[] = [
 ];
 
 export function normalizeShelfSpineColorMode(mode?: string): ShelfSpineColorMode {
-	if (mode === 'cover' || mode === 'stripe') return mode;
+	if (mode === 'cover' || mode === 'cover_band') return 'cover';
+	if (mode === 'stripe') return 'stripe';
 	return 'palette';
+}
+
+/** Resolves whether miniature spine cover art windows are enabled (migrating legacy 'cover_band' mode). */
+export function resolveShelfCoverArtBand(shelf?: { coverArtBand?: boolean; spineColorMode?: string } | null): boolean {
+	if (!shelf) return false;
+	if (typeof shelf.coverArtBand === 'boolean') return shelf.coverArtBand;
+	return shelf.spineColorMode === 'cover_band';
 }
 
 function fnv1a32(input: string): number {

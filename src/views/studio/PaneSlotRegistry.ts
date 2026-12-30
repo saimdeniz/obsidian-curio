@@ -75,6 +75,10 @@ export class PaneSlotRegistry {
 	private lruOrder: StudioViewMode[] = [];
 	private activeView: StudioViewMode | null = null;
 
+	getActiveView(): StudioViewMode | null {
+		return this.activeView;
+	}
+
 	getActiveSlotElement(): HTMLElement | null {
 		return this.activeView ? (this.slots.get(this.activeView)?.el ?? null) : null;
 	}

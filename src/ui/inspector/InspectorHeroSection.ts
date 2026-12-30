@@ -1,7 +1,7 @@
 import type { TFile } from 'obsidian';
 import type { InspectorViewMode, SpaceConfig, SpaceListConfig, SpaceQuickAction, VaultRecord } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
-import { resolveRecordCoverSrc } from '../../core/CoverResolver';
+import { resolveInspectorBackdrop, resolveRecordCoverSrc } from '../../core/CoverResolver';
 import { isRecordFavorite, isYamlFavorite } from '../../core/FavoritesUtils';
 import { FormulaEngine } from '../../core/FormulaEngine';
 import { toFiniteNumber } from '../../core/DateUtils';
@@ -179,14 +179,22 @@ export function renderInspectorHero(params: InspectorHeroParams): HTMLElement {
 
 	const hero = body.createDiv('bc-insp-hero');
 	const coverSrc = resolveRecordCoverSrc(space, rec, spaceIndex);
+	const backdrop = resolveInspectorBackdrop(space, rec, spaceIndex, coverSrc);
 	const glow = hero.createDiv('bc-insp-hero-glow');
 	const favPropKey = space.features.favoriteProperty?.trim().toLowerCase();
 	const hasFavCoverBadge = Boolean(
 		favPropKey && space.coverStudio?.slots?.some(s => s.property?.trim().toLowerCase() === favPropKey),
 	);
-	if (coverSrc) {
-		const safeBgUrl = coverSrc.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+	if (backdrop.src) {
+		const safeBgUrl = backdrop.src.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 		glow.style.backgroundImage = `url("${safeBgUrl}")`;
+		glow.setCssProps({ '--bc-insp-blur': `${backdrop.blurPx}px` });
+		if (backdrop.isCustomBanner || backdrop.blurPct <= 45) {
+			hero.classList.add('has-crisp-backdrop');
+			hero.createDiv('bc-insp-hero-scrim');
+		}
+	}
+	if (coverSrc) {
 		const coverWrap = hero.createDiv('bc-insp-cover-wrap bc-card-media');
 		coverWrap.createEl('img', {
 			cls: 'bc-inspector-cover',
@@ -535,7 +543,7 @@ export function renderHeroRatingControl(params: HeroRatingControlParams): void {
 	const scoreLbl = scoreHost.createEl(isWritable ? 'button' : 'span', {
 		type: isWritable ? 'button' : undefined,
 		cls: isWritable ? 'bc-mono bc-insp-star-val is-editable' : 'bc-mono bc-insp-star-val',
-		attr: isWritable ? { title: t('insp_rate_exact_tip', { max: ratingScale }) } : undefined,
+		attr: isWritable ? { 'aria-label': t('insp_rate_exact_tip', { max: ratingScale }) } : undefined,
 	});
 	const restoreScoreLabel = () => {
 		if (editingNumeric) return;

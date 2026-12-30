@@ -1438,15 +1438,40 @@
 	flex-direction: column;
 }
 
+/* Virtualized shelf rows are ALREADY windowed in JS: skip content-visibility delay for instant 60fps paint */
+.bc-shelf-row-wrap.bc-virt-shelf-row {
+	content-visibility: visible;
+	contain-intrinsic-size: none;
+	contain: layout style;
+}
+
 .bc-shelf-row {
 	position: relative;
 	display: flex;
 	flex-wrap: nowrap;
 	align-items: flex-end;
-	gap: 4px;
-	padding: 14px 14px 0;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 16px 14px 0;
 	min-height: 228px;
 	overflow: hidden;
+}
+
+.bc-shelf-row-items {
+	display: flex;
+	flex: 1 1 auto;
+	flex-wrap: nowrap;
+	align-items: flex-end;
+	gap: 0;
+	min-width: 0;
+}
+
+.bc-shelf-row-items > .bc-book-spine,
+.bc-shelf-row-items > .bc-game-spine,
+.bc-shelf-row-items > .bc-book-faceout,
+.bc-shelf-row-items > .bc-shelf-stack-col,
+.bc-shelf-row-items > .bc-shelf-fig {
+	margin-right: 4px;
 }
 
 .bc-shelf-mode-gameshelf_box .bc-shelf-row {
@@ -2364,7 +2389,7 @@
 	padding-bottom: 10px;
 }
 
-/* Material 1: Warm Walnut (pure-CSS satin walnut grain + beveled front lip + cast shadow) */
+/* Material 1: Warm Walnut (60fps flat timber gradient + beveled front lip) */
 [data-shelf-mat='walnut'] > .bc-shelf-ledge {
 	height: 15px;
 	border-radius: 2px 2px 3px 3px;
@@ -2372,25 +2397,11 @@
 	border-top: 2px solid #8a5b3b;
 	border-bottom: 2px solid #221209;
 	background:
-		repeating-linear-gradient(
-			2deg,
-			rgba(255, 224, 182, 0.045) 0px,
-			rgba(255, 224, 182, 0.045) 1px,
-			transparent 1px,
-			transparent 5px
-		),
-		repeating-linear-gradient(
-			90deg,
-			rgba(32, 16, 8, 0.14) 0px,
-			transparent 22px,
-			rgba(164, 108, 66, 0.12) 48px,
-			transparent 86px
-		),
+		linear-gradient(90deg, rgba(32, 16, 8, 0.14) 0%, rgba(164, 108, 66, 0.1) 36%, rgba(32, 16, 8, 0.12) 68%, rgba(164, 108, 66, 0.08) 100%),
 		linear-gradient(180deg, #6b462e 0%, #533420 44%, #3c2415 100%);
 	box-shadow:
 		inset 0 1px 0 rgba(255, 228, 194, 0.24),
-		0 7px 14px -4px rgba(0, 0, 0, 0.56),
-		0 2px 3px rgba(0, 0, 0, 0.34);
+		0 4px 8px -2px rgba(0, 0, 0, 0.48);
 }
 
 .curio-root[data-mode='light'] [data-shelf-mat='walnut'] > .bc-shelf-ledge {
@@ -2398,28 +2409,14 @@
 	border-top-color: #a6724d;
 	border-bottom-color: #362013;
 	background:
-		repeating-linear-gradient(
-			2deg,
-			rgba(255, 232, 200, 0.07) 0px,
-			rgba(255, 232, 200, 0.07) 1px,
-			transparent 1px,
-			transparent 5px
-		),
-		repeating-linear-gradient(
-			90deg,
-			rgba(46, 24, 12, 0.12) 0px,
-			transparent 24px,
-			rgba(190, 134, 88, 0.14) 52px,
-			transparent 92px
-		),
+		linear-gradient(90deg, rgba(46, 24, 12, 0.1) 0%, rgba(190, 134, 88, 0.12) 42%, rgba(46, 24, 12, 0.08) 100%),
 		linear-gradient(180deg, #7e5438 0%, #654028 46%, #4b2e1c 100%);
 	box-shadow:
 		inset 0 1px 0 rgba(255, 238, 214, 0.32),
-		0 7px 12px -5px rgba(48, 26, 12, 0.36),
-		0 2px 3px rgba(48, 26, 12, 0.2);
+		0 4px 8px -3px rgba(48, 26, 12, 0.3);
 }
 
-/* Material 2: Dark Oak (smoked architectural oak timber + crisp chamfered lip) */
+/* Material 2: Dark Oak (60fps smoked architectural oak timber + crisp chamfered lip) */
 [data-shelf-mat='oak'] > .bc-shelf-ledge {
 	height: 15px;
 	border-radius: 2px 2px 3px 3px;
@@ -2427,25 +2424,11 @@
 	border-top: 2px solid #574a3e;
 	border-bottom: 2px solid #120e0b;
 	background:
-		repeating-linear-gradient(
-			-1.5deg,
-			rgba(255, 244, 228, 0.035) 0px,
-			rgba(255, 244, 228, 0.035) 1px,
-			transparent 1px,
-			transparent 4px
-		),
-		repeating-linear-gradient(
-			90deg,
-			rgba(14, 10, 7, 0.22) 0px,
-			transparent 30px,
-			rgba(110, 94, 78, 0.1) 62px,
-			transparent 108px
-		),
+		linear-gradient(90deg, rgba(14, 10, 7, 0.2) 0%, rgba(110, 94, 78, 0.1) 46%, rgba(14, 10, 7, 0.18) 100%),
 		linear-gradient(180deg, #3f352d 0%, #2e2620 46%, #1f1a15 100%);
 	box-shadow:
 		inset 0 1px 0 rgba(255, 242, 224, 0.16),
-		0 7px 14px -4px rgba(0, 0, 0, 0.62),
-		0 2px 3px rgba(0, 0, 0, 0.38);
+		0 4px 8px -2px rgba(0, 0, 0, 0.52);
 }
 
 .curio-root[data-mode='light'] [data-shelf-mat='oak'] > .bc-shelf-ledge {
@@ -2622,7 +2605,9 @@
 
 /* Spine Finish 1: Classic Ribbed (raised horizontal leather-bound hubs & deep spine crease) */
 .curio-root.curio-root [data-shelf-fin='ribbed'] button.bc-book-spine,
-[data-shelf-fin='ribbed'] .bc-cs-prev-book-el {
+.curio-root.curio-root button.bc-book-spine[data-spine-fin='ribbed'],
+[data-shelf-fin='ribbed'] .bc-cs-prev-book-el,
+.bc-cs-prev-book-el[data-spine-fin='ribbed'] {
 	background:
 		linear-gradient(
 			180deg,
@@ -2661,7 +2646,9 @@
 
 /* Spine Finish 2: Embossed Foil (collector gold/champagne metallic fillets & specular sheen) */
 .curio-root.curio-root [data-shelf-fin='foil'] button.bc-book-spine,
-[data-shelf-fin='foil'] .bc-cs-prev-book-el {
+.curio-root.curio-root button.bc-book-spine[data-spine-fin='foil'],
+[data-shelf-fin='foil'] .bc-cs-prev-book-el,
+.bc-cs-prev-book-el[data-spine-fin='foil'] {
 	border-top-color: rgba(242, 212, 138, 0.42);
 	background:
 		linear-gradient(
@@ -2710,45 +2697,44 @@
 	text-shadow: 0 1px 0 rgba(0, 0, 0, 0.34);
 }
 
-/* Spine Finish 3: Woven Linen (buckram clothbound crosshatch weave) */
+/* Spine Finish 3: Woven Linen (60fps GPU-friendly matte clothbound finish — zero micro-tile software raster) */
 .curio-root.curio-root [data-shelf-fin='linen'] button.bc-book-spine,
-[data-shelf-fin='linen'] .bc-cs-prev-book-el {
+.curio-root.curio-root button.bc-book-spine[data-spine-fin='linen'],
+[data-shelf-fin='linen'] .bc-cs-prev-book-el,
+.bc-cs-prev-book-el[data-spine-fin='linen'] {
 	background:
-		repeating-linear-gradient(
-			0deg,
-			rgba(255, 255, 255, 0.055) 0px,
-			rgba(255, 255, 255, 0.055) 1px,
-			transparent 1px,
-			transparent 3px
-		),
-		repeating-linear-gradient(
-			90deg,
-			rgba(0, 0, 0, 0.075) 0px,
-			rgba(0, 0, 0, 0.075) 1px,
-			transparent 1px,
-			transparent 3px
-		),
 		linear-gradient(
 			90deg,
-			rgba(255, 255, 255, 0.1) 0%,
-			rgba(255, 255, 255, 0.02) 20%,
-			transparent 38%,
-			rgba(0, 0, 0, 0.12) 82%,
-			rgba(0, 0, 0, 0.26) 100%
+			rgba(255, 255, 255, 0.14) 0%,
+			rgba(255, 255, 255, 0.03) 18%,
+			transparent 42%,
+			rgba(0, 0, 0, 0.14) 84%,
+			rgba(0, 0, 0, 0.28) 100%
+		),
+		linear-gradient(
+			180deg,
+			rgba(255, 255, 255, 0.07) 0%,
+			transparent 14%,
+			transparent 86%,
+			rgba(0, 0, 0, 0.14) 100%
 		),
 		var(--bc-spine-bg, #364c6b);
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
-/* Leaning End-Book (gently rests against its neighbor on non-full rows) */
+/* Leaning End-Book / Disc Case (exact trig clearance: zero overlap with previous item) */
 .curio-root.curio-root .bc-shelf-row-wrap.is-shelf-lean button.bc-book-spine.is-leaning-end,
+.curio-root.curio-root .bc-shelf-row-wrap.is-shelf-lean button.bc-game-spine.is-leaning-end,
 .bc-cs-prev-shelf.is-shelf-lean .bc-cs-prev-book-el.is-leaning-end {
-	margin-left: 13px;
+	margin-left: calc(var(--bc-spine-h, 206px) * 0.174 - 2px);
+	margin-right: 4px;
 	transform-origin: bottom left;
-	transform: rotate(-4deg);
+	transform: rotate(-10deg);
 }
 
-.curio-root.curio-root .bc-shelf-row-wrap.is-shelf-lean button.bc-book-spine.is-leaning-end:hover {
-	transform: translateY(-8px) rotate(-1deg);
+.curio-root.curio-root .bc-shelf-row-wrap.is-shelf-lean button.bc-book-spine.is-leaning-end:hover,
+.curio-root.curio-root .bc-shelf-row-wrap.is-shelf-lean button.bc-game-spine.is-leaning-end:hover {
+	transform: translateY(-8px) rotate(-7deg);
 }
 
 /* Face-Out Favorites (standing hardcover front cover card right on the shelf ledge) */
@@ -2819,4 +2805,726 @@
 	transform: translateY(-8px);
 	z-index: 4;
 	border-color: var(--bc-accent);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   SHELF LIBRARY V2: CABINET FRAME, BRASS PLAQUES, HORIZONTAL STACKS & 3D FIGURES
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.bc-faceout-case-hdr {
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	height: 18px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 8.5px;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	background: var(--bc-band-bg, #1f2937);
+	color: var(--bc-band-ink, #ffffff);
+	z-index: 2;
+	border-bottom: 1px solid rgba(0, 0, 0, 0.28);
+}
+
+/* ── Opt-In Bookcase Cabinet Frame (60fps flat gradient + crisp side rails — zero blur shadows!) ── */
+.bc-shelf-row-wrap.is-shelf-cabinet > .bc-shelf-row,
+.bc-cs-prev-shelf.is-shelf-cabinet > .bc-cs-prev-spines {
+	border-left: 7px solid #2e1f15;
+	border-right: 7px solid #2e1f15;
+	border-top: 1px solid rgba(255, 255, 255, 0.06);
+	background: linear-gradient(180deg, #130c08 0%, #1c130d 24%, #1a110b 78%, #120b07 100%);
+}
+
+.bc-shelf-row-wrap.is-shelf-cabinet[data-shelf-mat='oak'] > .bc-shelf-row,
+.bc-cs-prev-shelf.is-shelf-cabinet[data-shelf-mat='oak'] > .bc-cs-prev-spines {
+	border-left-color: #7c5938;
+	border-right-color: #7c5938;
+	background: linear-gradient(180deg, #3c2918 0%, #4d3621 24%, #49331f 78%, #382616 100%);
+}
+
+.bc-shelf-row-wrap.is-shelf-cabinet[data-shelf-mat='slate'] > .bc-shelf-row,
+.bc-shelf-row-wrap.is-shelf-cabinet[data-shelf-mat='alcove'] > .bc-shelf-row,
+.bc-shelf-row-wrap.is-shelf-cabinet[data-shelf-mat='hairline'] > .bc-shelf-row,
+.bc-cs-prev-shelf.is-shelf-cabinet[data-shelf-mat='slate'] > .bc-cs-prev-spines,
+.bc-cs-prev-shelf.is-shelf-cabinet[data-shelf-mat='alcove'] > .bc-cs-prev-spines,
+.bc-cs-prev-shelf.is-shelf-cabinet[data-shelf-mat='hairline'] > .bc-cs-prev-spines {
+	border-left-color: color-mix(in srgb, var(--bc-surface-elevated) 86%, #181c26);
+	border-right-color: color-mix(in srgb, var(--bc-surface-elevated) 86%, #181c26);
+	background: linear-gradient(
+		180deg,
+		color-mix(in srgb, var(--bc-bg) 92%, #000000) 0%,
+		color-mix(in srgb, var(--bc-bg) 84%, #0b0d12) 26%,
+		color-mix(in srgb, var(--bc-bg) 90%, #000000) 100%
+	);
+}
+
+/* ── Brass / Editorial Shelf Group Plaques ── */
+.bc-shelf-ledge.has-plaque {
+	height: 22px;
+	display: flex;
+	align-items: center;
+	padding: 0 16px;
+}
+
+.bc-shelf-row-wrap.is-plaque-collapsed {
+	margin: 4px 0;
+}
+
+.curio-root.curio-root button.bc-shelf-plaque,
+.bc-shelf-plaque {
+	position: relative;
+	height: 17px;
+	min-height: 17px;
+	padding: 0 9px;
+	border-radius: 3px;
+	border: 1px solid rgba(94, 70, 38, 0.55);
+	background: linear-gradient(180deg, #e7dac0 0%, #cfb991 100%);
+	color: #2b1f12;
+	font-size: 9.5px;
+	font-weight: 700;
+	letter-spacing: 0.07em;
+	text-transform: uppercase;
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	cursor: pointer;
+	box-shadow:
+		0 1px 3px rgba(0, 0, 0, 0.36),
+		inset 0 1px 0 rgba(255, 255, 255, 0.48);
+	transition: filter 0.14s ease, transform 0.14s ease;
+}
+
+.curio-root.curio-root button.bc-shelf-plaque:hover {
+	filter: brightness(1.06);
+}
+
+[data-shelf-mat='alcove'] .bc-shelf-plaque,
+[data-shelf-mat='slate'] .bc-shelf-plaque,
+[data-shelf-mat='hairline'] .bc-shelf-plaque {
+	background: linear-gradient(180deg, var(--bc-surface-elevated) 0%, var(--bc-surface) 100%);
+	border-color: var(--bc-border-strong);
+	color: var(--bc-ink);
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);
+}
+
+.bc-shelf-plaque-lbl {
+	max-width: 240px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.bc-shelf-plaque-sep {
+	opacity: 0.55;
+}
+
+.bc-shelf-plaque-cnt {
+	opacity: 0.85;
+}
+
+/* ── Horizontal Book & Disc Case Stacks ── */
+.bc-shelf-stack-col {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: flex-end;
+	margin: 0;
+	flex-shrink: 0;
+}
+
+.bc-shelf-stack-top {
+	min-height: 16px;
+	width: 100%;
+	display: flex;
+	align-items: flex-end;
+	justify-content: center;
+	border-radius: 7px;
+	transition: min-height 0.16s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.bc-shelf-stack-items {
+	display: flex;
+	flex-direction: column-reverse;
+	align-items: center;
+	gap: 1px;
+}
+
+.curio-root.curio-root button.bc-shelf-flat {
+	position: relative;
+	width: var(--bc-flat-w, 132px);
+	height: var(--bc-flat-h, 24px);
+	min-height: 20px;
+	padding: 0 10px;
+	border: 1px solid rgba(255, 255, 255, 0.14);
+	border-bottom-color: rgba(0, 0, 0, 0.36);
+	border-radius: 3px 4px 4px 3px;
+	background:
+		linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, transparent 32%, rgba(0, 0, 0, 0.24) 100%),
+		var(--bc-spine-bg, #364c6b);
+	color: var(--bc-spine-ink, #f6f4ef);
+	display: flex;
+	align-items: center;
+	justify-content: flex-start;
+	gap: 6px;
+	cursor: pointer;
+	overflow: hidden;
+	box-shadow: 0 2px 5px rgba(0, 0, 0, 0.34);
+	transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.curio-root.curio-root button.bc-shelf-flat.is-book::after {
+	content: '';
+	position: absolute;
+	left: 0;
+	top: 2px;
+	bottom: 2px;
+	width: 4px;
+	background: linear-gradient(180deg, rgba(255, 250, 238, 0.58) 0%, rgba(220, 210, 190, 0.32) 50%, rgba(255, 250, 238, 0.5) 100%);
+	opacity: 0.52;
+	pointer-events: none;
+}
+
+.curio-root.curio-root button.bc-shelf-flat.is-case {
+	padding-left: 24px;
+}
+
+.curio-root.curio-root button.bc-shelf-flat:hover {
+	transform: translateX(4px);
+	border-color: var(--bc-accent);
+	z-index: 4;
+}
+
+.bc-shelf-flat-cap {
+	position: absolute;
+	left: 0;
+	top: 0;
+	bottom: 0;
+	width: 19px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 7px;
+	font-weight: 800;
+	background: var(--bc-band-bg, #1f2937);
+	color: var(--bc-band-ink, #ffffff);
+	border-right: 1px solid rgba(0, 0, 0, 0.28);
+}
+
+.bc-shelf-flat-title {
+	font-size: 10.5px;
+	font-weight: 600;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	min-width: 0;
+}
+
+/* ── Lightweight 60fps 3D-Grounded Shelf Figures (Single <img>, Zero Blur/Mask/Backdrop-Filter) ── */
+.bc-shelf-fig {
+	position: relative;
+	display: inline-flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: flex-end;
+	padding: 0 4px;
+	margin: 0;
+	flex-shrink: 0;
+	user-select: none;
+	z-index: 5;
+}
+
+.is-decorate .bc-shelf-fig {
+	cursor: grab;
+}
+
+.is-decorate .bc-shelf-fig:active {
+	cursor: grabbing;
+}
+
+.bc-shelf-fig.is-on-stack {
+	margin-bottom: -1px;
+	z-index: 6;
+}
+
+.bc-shelf-fig.is-selected::before {
+	content: '';
+	position: absolute;
+	inset: -4px -2px -2px;
+	border: 1.5px dashed var(--bc-accent);
+	border-radius: 10px;
+	pointer-events: none;
+	z-index: 10;
+}
+
+.bc-shelf-fig-contact {
+	position: absolute;
+	bottom: -2px;
+	left: 50%;
+	transform: translateX(-50%);
+	width: 80%;
+	height: 11px;
+	border-radius: 50%;
+	background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.36) 50%, transparent 75%);
+	pointer-events: none;
+	z-index: 0;
+	transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.bc-shelf-fig-stage {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: flex-end;
+	transform: translateY(0);
+	transition: transform 0.18s ease;
+	z-index: 3;
+}
+
+.bc-shelf-fig:hover .bc-shelf-fig-stage {
+	transform: translateY(-4px);
+}
+
+.bc-shelf-fig:hover .bc-shelf-fig-contact {
+	transform: translateX(-50%) scale(0.92);
+	opacity: 0.68;
+}
+
+.bc-shelf-fig-img {
+	height: var(--bc-fig-h, 148px);
+	width: auto;
+	max-width: 140px;
+	display: block;
+	object-fit: contain;
+	pointer-events: none;
+	position: relative;
+	z-index: 2;
+	transform: scaleX(var(--bc-fig-flip, 1));
+	filter: brightness(var(--bc-fig-bright, 0.94)) drop-shadow(3px 5px 5px rgba(0, 0, 0, 0.5));
+}
+
+.bc-shelf-fig:not([data-stand='none']) .bc-shelf-fig-img {
+	margin-bottom: -7px;
+}
+
+.bc-shelf-fig[data-stand='acrylic'] .bc-shelf-fig-img {
+	filter: brightness(var(--bc-fig-bright, 0.97)) drop-shadow(0 0 1.5px rgba(235, 246, 255, 0.85)) drop-shadow(3px 5px 5px rgba(0, 0, 0, 0.48));
+}
+
+.bc-shelf-fig-base {
+	position: relative;
+	z-index: 1;
+	pointer-events: none;
+}
+
+.bc-shelf-fig[data-stand='acrylic'] .bc-shelf-fig-base {
+	width: 72%;
+	min-width: 56px;
+	height: 13px;
+	border-radius: 50%;
+	background: radial-gradient(ellipse at 50% 35%, rgba(255, 255, 255, 0.52) 0%, rgba(195, 224, 252, 0.28) 60%, rgba(135, 175, 220, 0.36) 100%);
+	border: 1px solid rgba(235, 248, 255, 0.68);
+	box-shadow: 0 3px 0 rgba(165, 204, 238, 0.42), 0 6px 8px rgba(0, 0, 0, 0.45);
+}
+
+.bc-shelf-fig[data-stand='plinth'] .bc-shelf-fig-base {
+	width: 76%;
+	min-width: 60px;
+	height: 14px;
+	border-radius: 50% / 38%;
+	background: radial-gradient(ellipse at 50% 30%, #434957 0%, #242833 58%, #151820 100%);
+	border: 1px solid rgba(255, 255, 255, 0.16);
+	box-shadow: 0 3px 0 #101218, 0 7px 10px rgba(0, 0, 0, 0.62);
+}
+
+.bc-shelf-fig[data-stand='brass'] .bc-shelf-fig-base {
+	width: 74%;
+	min-width: 58px;
+	height: 13px;
+	border-radius: 50% / 40%;
+	background: radial-gradient(ellipse at 50% 30%, #faebc0 0%, #cf9d42 52%, #7d5717 100%);
+	border: 1px solid rgba(255, 240, 190, 0.52);
+	box-shadow: 0 3px 0 #6b4911, 0 7px 10px rgba(0, 0, 0, 0.55);
+}
+
+/* ── Editorial Cover Art Band (Miniature Top Cover Window + Publisher Typography Variety) ── */
+.curio-root.curio-root button.bc-book-spine.is-cover-band,
+.bc-cs-prev-book-el.is-cover-band {
+	padding-top: 0;
+	gap: 5px;
+}
+
+.bc-spine-top-band-cap {
+	position: relative;
+	width: calc(100% + 6px);
+	margin: 0 -3px;
+	height: 6px;
+	flex-shrink: 0;
+	background: var(--bc-band-bg, rgba(255, 255, 255, 0.34));
+	border-bottom: 1px solid rgba(0, 0, 0, 0.32);
+	pointer-events: none;
+}
+
+.bc-spine-top-band-cap + .bc-spine-cover-band {
+	margin-top: -5px;
+}
+
+.bc-spine-cover-band {
+	position: relative;
+	width: calc(100% + 6px);
+	margin: 0 -3px;
+	height: 54px;
+	flex-shrink: 0;
+	overflow: hidden;
+	contain: layout paint;
+	border-bottom: 1.5px solid rgba(255, 255, 255, 0.24);
+	box-shadow: 0 2px 4px rgba(0, 0, 0, 0.34);
+	background: color-mix(in srgb, var(--bc-spine-bg, #364c6b) 72%, #000000);
+}
+
+.bc-cs-prev-book-el .bc-spine-cover-band {
+	height: 44px;
+}
+
+.bc-spine-cover-band::after,
+.bc-game-spine-cover-band::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	background: linear-gradient(
+		90deg,
+		rgba(255, 255, 255, 0.18) 0%,
+		transparent 24%,
+		transparent 76%,
+		rgba(0, 0, 0, 0.32) 100%
+	);
+}
+
+.bc-spine-cover-img {
+	width: 100%;
+	height: 100%;
+	display: block;
+	object-fit: cover;
+	object-position: center 22%;
+	pointer-events: none;
+	opacity: 0;
+	transition: opacity 0.14s ease;
+}
+
+.bc-spine-cover-img.is-loaded,
+.bc-cs-prev-book-el .bc-spine-cover-img,
+.bc-cs-prev-spine-el .bc-spine-cover-img {
+	opacity: 1;
+}
+
+.bc-book-spine.is-cover-band .bc-spine-title {
+	max-height: 112px;
+	flex: 1 1 auto;
+}
+
+.bc-game-spine-cover-band {
+	position: relative;
+	width: 100%;
+	height: 42px;
+	flex-shrink: 0;
+	overflow: hidden;
+	contain: layout paint;
+	border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+	background: color-mix(in srgb, var(--bc-spine-tint, #242936) 76%, #000000);
+}
+
+.bc-game-spine.is-cover-band .bc-spine-title {
+	max-height: 114px;
+}
+
+.curio-root.curio-root button.bc-shelf-flat.has-thumb {
+	padding-left: 30px;
+}
+
+.bc-shelf-flat-thumb {
+	position: absolute;
+	left: 4px;
+	top: 0;
+	bottom: 0;
+	width: 20px;
+	overflow: hidden;
+	contain: layout paint;
+	border-right: 1px solid rgba(255, 255, 255, 0.22);
+	background: color-mix(in srgb, var(--bc-spine-bg, #364c6b) 72%, #000000);
+}
+
+.bc-shelf-flat-thumb-img {
+	width: 100%;
+	height: 100%;
+	display: block;
+	object-fit: cover;
+	opacity: 0;
+	transition: opacity 0.14s ease;
+}
+
+.bc-shelf-flat-thumb-img.is-loaded {
+	opacity: 1;
+}
+
+.bc-book-spine[data-spine-typo='serif'] .bc-spine-title {
+	font-family: var(--bc-font-display, Georgia, serif);
+	font-weight: 600;
+	letter-spacing: 0.015em;
+}
+
+.bc-book-spine[data-spine-typo='caps'] .bc-spine-title {
+	font-size: 9.8px;
+	font-weight: 600;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+.bc-book-spine .bc-spine-foot {
+	opacity: 0.65;
+	font-size: 8.5px;
+}
+
+/* ── Zero-Shift Drag & Drop Targets (0px layout expansion so books never shift right!) ── */
+.bc-shelf-drop-gap {
+	position: relative;
+	width: 0;
+	height: 184px;
+	flex-shrink: 0;
+	pointer-events: none;
+}
+
+.is-shelf-dragging .bc-shelf-drop-gap {
+	width: 18px;
+	margin: 0 -9px;
+	pointer-events: auto;
+	z-index: 9;
+}
+
+.is-shelf-dragging .bc-shelf-drop-gap::after {
+	content: '';
+	position: absolute;
+	left: 50%;
+	top: 10px;
+	bottom: 4px;
+	width: 2px;
+	transform: translateX(-50%);
+	border-radius: 999px;
+	background: transparent;
+	transition: width 0.12s ease, background-color 0.12s ease, box-shadow 0.12s ease;
+	pointer-events: none;
+}
+
+.is-shelf-dragging .bc-shelf-drop-gap.is-drop-over::after {
+	width: 4px;
+	background: var(--bc-accent);
+	box-shadow: 0 0 12px color-mix(in srgb, var(--bc-accent) 85%, transparent);
+}
+
+.bc-shelf-end-zone {
+	display: flex;
+	align-items: flex-end;
+	justify-content: flex-end;
+	gap: 8px;
+	min-width: 48px;
+	min-height: 150px;
+	padding: 0 6px;
+	border: 1.5px dashed transparent;
+	flex-shrink: 0;
+	border-radius: 8px;
+	transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.is-shelf-dragging .bc-shelf-end-zone {
+	border-color: color-mix(in srgb, var(--bc-accent) 45%, transparent);
+	background: color-mix(in srgb, var(--bc-accent) 8%, transparent);
+}
+
+.is-shelf-dragging .bc-shelf-end-zone.is-drop-over {
+	border-width: 2px;
+	border-color: var(--bc-accent);
+	background: color-mix(in srgb, var(--bc-accent) 22%, transparent);
+}
+
+.is-shelf-dragging .bc-shelf-stack-top {
+	min-height: 76px;
+	border: 1.5px dashed color-mix(in srgb, var(--bc-accent) 52%, transparent);
+	background: color-mix(in srgb, var(--bc-accent) 10%, transparent);
+	margin-bottom: 2px;
+}
+
+.is-shelf-dragging .bc-shelf-stack-top.is-drop-over {
+	border: 2px dashed var(--bc-accent);
+	background: color-mix(in srgb, var(--bc-accent) 26%, transparent);
+}
+
+/* ── Decorate Shelf Control Panel & Inline Figure Editor ── */
+.bc-shelf-decor-host {
+	margin: 8px 0 6px;
+}
+
+.bc-shelf-decor-panel {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.bc-shelf-decor-bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	flex-wrap: wrap;
+	padding: 9px 13px;
+	border-radius: var(--bc-radius-md, 10px);
+	border: 1px solid color-mix(in srgb, var(--bc-accent) 36%, var(--bc-border));
+	background: color-mix(in srgb, var(--bc-accent-soft) 55%, var(--bc-surface));
+}
+
+.bc-shelf-decor-left {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+
+.bc-shelf-decor-ico {
+	color: var(--bc-accent);
+	display: inline-flex;
+	flex-shrink: 0;
+}
+
+.bc-shelf-decor-hint {
+	font-size: 12px;
+	color: var(--bc-ink-muted);
+}
+
+.bc-shelf-decor-actions {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	flex-wrap: wrap;
+}
+
+.curio-root.curio-root button.bc-shelf-decor-btn {
+	height: 28px;
+	min-height: 28px;
+	padding: 0 10px;
+	font-size: 11.5px;
+	gap: 5px;
+}
+
+.bc-shelf-prop-editor {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	flex-wrap: wrap;
+	padding: 9px 13px;
+	border-radius: var(--bc-radius-md, 10px);
+	border: 1px solid var(--bc-border-strong);
+	background: var(--bc-surface);
+}
+
+.bc-shelf-pe-left,
+.bc-shelf-pe-right {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-wrap: wrap;
+}
+
+.bc-shelf-pe-name {
+	font-size: 12.5px;
+	font-weight: 600;
+	color: var(--bc-ink);
+}
+
+.bc-shelf-pe-pill {
+	font-size: 10px;
+	padding: 2px 7px;
+	border-radius: 5px;
+	background: var(--bc-surface-subtle);
+	border: 1px solid var(--bc-border);
+	color: var(--bc-ink-muted);
+}
+
+.bc-shelf-pe-ctrl {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.bc-shelf-pe-lbl {
+	font-size: 10px;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	color: var(--bc-ink-faint);
+}
+
+.bc-shelf-pe-range {
+	width: 82px;
+	accent-color: var(--bc-accent);
+}
+
+.bc-shelf-fig-picker {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.bc-shelf-fig-picker-list {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	max-height: 240px;
+	overflow-y: auto;
+}
+
+.curio-root.curio-root button.bc-shelf-fig-opt {
+	width: 100%;
+	height: auto;
+	min-height: 34px;
+	padding: 4px 8px;
+	border: 1px solid transparent;
+	border-radius: 7px;
+	background: transparent;
+	color: var(--bc-ink);
+	display: flex;
+	align-items: center;
+	justify-content: flex-start;
+	gap: 8px;
+	text-align: left;
+	cursor: pointer;
+	box-shadow: none;
+}
+
+.curio-root.curio-root button.bc-shelf-fig-opt:hover {
+	background: var(--bc-surface-subtle);
+	border-color: var(--bc-border);
+}
+
+.bc-shelf-fig-opt-thumb {
+	width: 24px;
+	height: 26px;
+	object-fit: contain;
+	flex-shrink: 0;
+}
+
+.bc-shelf-fig-opt-path {
+	font-size: 11px;
+	color: var(--bc-ink-muted);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	min-width: 0;
+}
+
+.bc-shelf-fig-empty {
+	padding: 12px 6px;
+	text-align: center;
 }

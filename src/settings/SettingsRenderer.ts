@@ -550,6 +550,7 @@ export interface SettingsHostCallbacks {
 export class SettingsRenderer {
 	private activeTab: SettingsTabId = 'spaces';
 	private editingSpaceId: string | null = null;
+	private lastSyncedActiveSpaceId: string | null = null;
 	private editingAddonId: string | null = null;
 	private addonSettingsCleanup: (() => void) | null = null;
 	private searchDismissController: AbortController | null = null;
@@ -563,11 +564,31 @@ export class SettingsRenderer {
 	private profilePreviewMode: 'expanded' | 'slim' = 'expanded';
 
 	constructor(private cb: SettingsHostCallbacks) {
-		this.editingSpaceId = cb.settings.spaces[0]?.id ?? null;
+		this.syncEditingSpaceToActive();
+	}
+
+	private resolveValidActiveSpaceId(): string | null {
+		const { settings } = this.cb;
+		const active = settings.activeSpaceId;
+		if (active && settings.spaces.some(s => s.id === active)) return active;
+		return settings.spaces[0]?.id ?? null;
+	}
+
+	/** Syncs the Spaces settings editor to whichever Space is currently active in the TopBar dropdown. Returns true if changed. */
+	syncEditingSpaceToActive(): boolean {
+		const resolved = this.resolveValidActiveSpaceId();
+		const changed = this.editingSpaceId !== resolved;
+		this.editingSpaceId = resolved;
+		this.lastSyncedActiveSpaceId = this.cb.settings.activeSpaceId || null;
+		return changed;
 	}
 
 	updateCallbacks(partial: Partial<SettingsHostCallbacks>): void {
 		Object.assign(this.cb, partial);
+		const curActive = this.cb.settings.activeSpaceId || null;
+		if (curActive !== this.lastSyncedActiveSpaceId) {
+			this.syncEditingSpaceToActive();
+		}
 	}
 
 	setActiveTab(tab: SettingsTabId, addonId?: string): void {
@@ -593,6 +614,10 @@ export class SettingsRenderer {
 	render(container: HTMLElement): void {
 		this.runCleanup();
 		const { app, settings, spaceIndex, isEmbeddedInStudio, onSave } = this.cb;
+		const curActive = settings.activeSpaceId || null;
+		if (curActive !== this.lastSyncedActiveSpaceId || !this.editingSpaceId || !settings.spaces.some(s => s.id === this.editingSpaceId)) {
+			this.syncEditingSpaceToActive();
+		}
 		if (!settings.background) settings.background = { ...DEFAULT_BACKGROUND };
 
 		const scroller = container.closest<HTMLElement>('.bc-workspace') ?? container;

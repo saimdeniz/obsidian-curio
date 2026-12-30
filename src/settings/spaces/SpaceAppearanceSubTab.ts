@@ -23,6 +23,7 @@ import {
 	normalizeCoverMultiValueMax,
 	normalizeCoverMultiValueStyle,
 	normalizeShelfSpineColorMode,
+	resolveShelfCoverArtBand,
 } from '../../core/CoverStudio';
 import { HEX_COLOR_RE } from '../../core/utils';
 import { normalizeShelfMaterial, normalizeShelfSpineFinish } from '../../views/records/ShelfRenderer';
@@ -692,24 +693,6 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 		});
 	};
 
-	createEditorialSegmented<ShelfSpineColorMode>({
-		parent: colorModeRow.ctrl,
-		value: normalizeShelfSpineColorMode(studio.shelf?.spineColorMode),
-		options: [
-			{ value: 'palette', label: t('cs_shelf_color_palette') },
-			{ value: 'cover', label: t('cs_shelf_color_cover') },
-			{ value: 'stripe', label: t('cs_shelf_color_stripe') },
-		],
-		onChange: (nextMode) => {
-			studio.shelf!.spineColorMode = nextMode === 'palette' ? undefined : nextMode;
-			renderSpineColorDetails();
-			redrawPreview();
-			saveSilently();
-		},
-	});
-	renderSpineColorDetails();
-
-	// Bookshelf Studio: Material · Spine Finish · Aligned 3-Column Toggle Bar
 	const syncBookshelfPreview = (booksOnly: boolean) => {
 		if (booksOnly && uiState.previewMode !== 'books') {
 			setPreviewMode('books');
@@ -719,6 +702,48 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 			redrawPreview();
 		}
 	};
+
+	createEditorialSegmented<ShelfSpineColorMode>({
+		parent: colorModeRow.ctrl,
+		value: normalizeShelfSpineColorMode(studio.shelf?.spineColorMode),
+		options: [
+			{ value: 'palette', label: t('cs_shelf_color_palette') },
+			{ value: 'cover', label: t('cs_shelf_color_cover') },
+			{ value: 'stripe', label: t('cs_shelf_color_stripe') },
+		],
+		onChange: (nextMode) => {
+			if ((studio.shelf?.spineColorMode as string | undefined) === 'cover_band' && studio.shelf!.coverArtBand === undefined) {
+				studio.shelf!.coverArtBand = true;
+			}
+			studio.shelf!.spineColorMode = nextMode === 'palette' ? undefined : nextMode;
+			renderSpineColorDetails();
+			redrawPreview();
+			saveSilently();
+		},
+	});
+	renderSpineColorDetails();
+
+	// Independent Cover Art Band toggle (works cleanly with Palette, Cover, OR Top Band!)
+	const coverBandRow = createTraktRow({
+		parent: shelfGroup,
+		icon: 'image',
+		title: t('cs_shelf_color_cover_band'),
+		desc: t('cs_shelf_color_desc_cover_band'),
+	});
+	createEditorialToggle({
+		parent: coverBandRow.ctrl,
+		checked: resolveShelfCoverArtBand(studio.shelf),
+		onChange: (on) => {
+			if ((studio.shelf?.spineColorMode as string | undefined) === 'cover_band') {
+				studio.shelf!.spineColorMode = 'cover';
+			}
+			studio.shelf!.coverArtBand = on ? true : undefined;
+			syncBookshelfPreview(false);
+			saveSilently();
+		},
+	});
+
+	// Bookshelf Studio: Material · Spine Finish · Aligned 3-Column Toggle Bar
 
 	const matRow = createTraktRow({
 		parent: shelfGroup,
@@ -755,6 +780,7 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 			{ value: 'ribbed', label: t('cs_shelf_fin_ribbed') },
 			{ value: 'foil', label: t('cs_shelf_fin_foil') },
 			{ value: 'linen', label: t('cs_shelf_fin_linen') },
+			{ value: 'mixed', label: t('cs_shelf_fin_mixed') },
 		],
 		onChange: (nextFin) => {
 			studio.shelf!.spineFinish = nextFin === 'matte' ? undefined : nextFin;
@@ -763,11 +789,17 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 		},
 	});
 
-	// Aligned 3-Column Toggle Bar (Lean End Book | Shelf Glow | Face-Out Favorites)
+	// Aligned Toggle Grid (Lean End Book | Shelf Glow | Face-Out Favorites | Horizontal Stacks | Brass Plaques | Cabinet Frame)
 	const togglesHost = shelfGroup.createDiv('bc-cs-shelf-toggles-wrap');
 	const togglesWrap = togglesHost.createDiv('bc-cs-shelf-toggles');
 	const addShelfToggle = (
-		labelKey: 'cs_shelf_lean' | 'cs_shelf_glow' | 'cs_shelf_faceout',
+		labelKey:
+			| 'cs_shelf_lean'
+			| 'cs_shelf_glow'
+			| 'cs_shelf_faceout'
+			| 'cs_shelf_stacks'
+			| 'cs_shelf_plaques'
+			| 'cs_shelf_cabinet',
 		checked: boolean,
 		booksOnly: boolean,
 		onToggle: (on: boolean) => void,
@@ -785,14 +817,23 @@ export function renderSpaceAppearanceSubTab(params: SpaceAppearanceSubTabParams)
 		});
 	};
 
-	addShelfToggle('cs_shelf_lean', Boolean(studio.shelf?.leanEndBook), true, (on) => {
+	addShelfToggle('cs_shelf_lean', Boolean(studio.shelf?.leanEndBook), false, (on) => {
 		studio.shelf!.leanEndBook = on ? true : undefined;
 	});
 	addShelfToggle('cs_shelf_glow', Boolean(studio.shelf?.shelfGlow), false, (on) => {
 		studio.shelf!.shelfGlow = on ? true : undefined;
 	});
-	addShelfToggle('cs_shelf_faceout', Boolean(studio.shelf?.faceOutFavorites), true, (on) => {
+	addShelfToggle('cs_shelf_faceout', Boolean(studio.shelf?.faceOutFavorites), false, (on) => {
 		studio.shelf!.faceOutFavorites = on ? true : undefined;
+	});
+	addShelfToggle('cs_shelf_stacks', Boolean(studio.shelf?.horizontalStacks), false, (on) => {
+		studio.shelf!.horizontalStacks = on ? true : undefined;
+	});
+	addShelfToggle('cs_shelf_plaques', Boolean(studio.shelf?.brassPlaques), false, (on) => {
+		studio.shelf!.brassPlaques = on ? true : undefined;
+	});
+	addShelfToggle('cs_shelf_cabinet', Boolean(studio.shelf?.cabinetFrame), false, (on) => {
+		studio.shelf!.cabinetFrame = on ? true : undefined;
 	});
 
 	setActiveSection(uiState.activeSection, uiState.activeSection === 'shelf' && uiState.previewMode === 'card');

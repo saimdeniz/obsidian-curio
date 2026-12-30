@@ -10,6 +10,7 @@ import {
 	contrastInkForHex,
 	getValueStyle,
 	normalizeShelfSpineColorMode,
+	resolveShelfCoverArtBand,
 	resolveSpineColor,
 	resolveStripeBrand,
 } from '../../core/CoverStudio';
@@ -17,6 +18,7 @@ import { extractCoverDominantColor, getCachedCoverColor } from '../../core/Cover
 import { isRecordFavorite } from '../../core/FavoritesUtils';
 import { renderCoverStudioOverlays } from '../../ui/CoverStudioRenderer';
 import { createEditorialSegmented, createIcon } from '../../ui/primitives';
+import { resolveBookSpineFinish } from '../../core/ShelfLayout';
 import { normalizeShelfMaterial, normalizeShelfSpineFinish } from '../../views/records/ShelfRenderer';
 import { t } from '../../i18n';
 
@@ -204,17 +206,20 @@ export function renderCoverPreviewPanel(
 			const leanEndBook = Boolean(studio.shelf?.leanEndBook);
 			const shelfGlow = Boolean(studio.shelf?.shelfGlow);
 			const faceOutFavorites = Boolean(studio.shelf?.faceOutFavorites);
+			const brassPlaques = Boolean(studio.shelf?.brassPlaques);
+			const cabinetFrame = Boolean(studio.shelf?.cabinetFrame);
 
 			const shelfUnit = prevStage.createDiv('bc-cs-prev-shelf');
 			shelfUnit.dataset.shelfMat = material;
-			if (state.previewMode === 'books') {
+			if (state.previewMode === 'books' && spineFinish !== 'mixed') {
 				shelfUnit.dataset.shelfFin = spineFinish;
 			}
 			if (shelfGlow) shelfUnit.classList.add('is-shelf-glow');
-			if (state.previewMode === 'books' && leanEndBook) shelfUnit.classList.add('is-shelf-lean');
+			if (cabinetFrame) shelfUnit.classList.add('is-shelf-cabinet');
+			if (leanEndBook) shelfUnit.classList.add('is-shelf-lean');
 
 			const shelfWrap = shelfUnit.createDiv('bc-cs-prev-spines');
-			const showPreviewFaceOut = state.previewMode === 'books' && faceOutFavorites;
+			const showPreviewFaceOut = faceOutFavorites;
 			const samples = sampleShelfRecords(showPreviewFaceOut ? 3 : 4);
 
 			// If Face-Out Favorites is active, prefer a real favorited cover (or any cover) for slot 0
@@ -241,12 +246,14 @@ export function renderCoverPreviewPanel(
 					? (sample.rec ? firstValStr(sample.rec.fields[colorProp]) : sampleValueForProp(colorProp, i).val)
 					: '';
 				const colorCustom = colorVal ? (getValueStyle(studio, colorProp, colorVal)?.color ?? null) : null;
-				const cachedCover = spineColorMode === 'cover' && sample.coverSrc
+				const usesCoverColor = spineColorMode === 'cover';
+				const coverArtBand = resolveShelfCoverArtBand(studio.shelf);
+				const cachedCover = usesCoverColor && sample.coverSrc
 					? getCachedCoverColor(sample.coverSrc)
 					: null;
 				const coverColor = typeof cachedCover === 'string'
 					? cachedCover
-					: (!sample.coverSrc && spineColorMode === 'cover' ? SYNTH_COVER_SWATCHES[(state.sampleCycle + i) % SYNTH_COVER_SWATCHES.length] : null);
+					: (!sample.coverSrc && usesCoverColor ? SYNTH_COVER_SWATCHES[(state.sampleCycle + i) % SYNTH_COVER_SWATCHES.length] : null);
 				const resolved = resolveSpineColor({
 					mode: spineColorMode,
 					titleSeed: sample.title,
@@ -261,7 +268,7 @@ export function renderCoverPreviewPanel(
 					if (sample.coverSrc) {
 						const img = faceOut.createEl('img', {
 							cls: 'bc-book-faceout-img',
-							attr: { loading: 'lazy', decoding: 'async', alt: sample.title },
+							attr: { decoding: 'async', alt: sample.title },
 						});
 						img.src = sample.coverSrc;
 					} else {
@@ -269,12 +276,28 @@ export function renderCoverPreviewPanel(
 					}
 				} else if (state.previewMode === 'books') {
 					const isLeaningEnd = leanEndBook && i === samples.length - 1;
-					const bSpine = shelfWrap.createDiv(isLeaningEnd ? 'bc-cs-prev-book-el is-leaning-end' : 'bc-cs-prev-book-el');
+					const hasBandImg = coverArtBand && Boolean(sample.coverSrc);
+					const bSpine = shelfWrap.createDiv(
+						`bc-cs-prev-book-el${isLeaningEnd ? ' is-leaning-end' : ''}${hasBandImg ? ' is-cover-band' : ''}`,
+					);
+					if (spineFinish === 'mixed') {
+						bSpine.dataset.spineFin = resolveBookSpineFinish('mixed', sample.title);
+					}
 					const hPx = 178 + ((i * 7 + state.sampleCycle * 3) % 4) * 6;
 					bSpine.style.setProperty('--bc-spine-h', `${hPx}px`);
 					bSpine.style.setProperty('--bc-spine-bg', resolved.bg);
 					bSpine.style.setProperty('--bc-spine-ink', resolved.ink);
-					if (sBrand && spineColorMode !== 'stripe') {
+					if (hasBandImg && sample.coverSrc) {
+						if (sBrand && spineColorMode !== 'stripe') {
+							const topCap = bSpine.createDiv('bc-spine-top-band-cap');
+							topCap.style.setProperty('--bc-band-bg', sBrand.color);
+						}
+						const band = bSpine.createDiv('bc-spine-cover-band');
+						band.createEl('img', {
+							cls: 'bc-spine-cover-img',
+							attr: { decoding: 'async', alt: '', src: sample.coverSrc },
+						});
+					} else if (sBrand && spineColorMode !== 'stripe') {
 						const tag = bSpine.createDiv('bc-book-stripe-tag');
 						tag.style.setProperty('--bc-band-bg', sBrand.color);
 					} else {
@@ -282,7 +305,7 @@ export function renderCoverPreviewPanel(
 					}
 					bSpine.createSpan({ text: sample.title, cls: 'bc-spine-title' });
 					bSpine.createDiv('bc-book-rib bc-book-rib-foot');
-					if (spineColorMode === 'cover' && sample.coverSrc && cachedCover === undefined) {
+					if (usesCoverColor && sample.coverSrc && cachedCover === undefined) {
 						void extractCoverDominantColor(sample.coverSrc).then((hex) => {
 							if (!hex || !bSpine.isConnected) return;
 							bSpine.style.setProperty('--bc-spine-bg', hex);
@@ -290,7 +313,10 @@ export function renderCoverPreviewPanel(
 						});
 					}
 				} else {
-					const gSpine = shelfWrap.createDiv('bc-game-spine bc-cs-prev-spine-el');
+					const hasCaseBand = coverArtBand && Boolean(sample.coverSrc);
+					const gSpine = shelfWrap.createDiv(
+						`bc-game-spine bc-cs-prev-spine-el${hasCaseBand ? ' is-cover-band' : ''}`,
+					);
 					gSpine.style.setProperty('--bc-band-bg', sBrand?.color ?? resolved.bg);
 					gSpine.style.setProperty('--bc-band-ink', sBrand?.ink ?? resolved.ink);
 					gSpine.style.setProperty('--bc-spine-tint', resolved.bg);
@@ -302,10 +328,17 @@ export function renderCoverPreviewPanel(
 					} else {
 						topBand.setText(sBrand?.short || '•');
 					}
+					if (hasCaseBand && sample.coverSrc) {
+						const cBand = gSpine.createDiv('bc-game-spine-cover-band');
+						cBand.createEl('img', {
+							cls: 'bc-spine-cover-img',
+							attr: { loading: 'lazy', decoding: 'async', alt: '', src: sample.coverSrc },
+						});
+					}
 					const mid = gSpine.createDiv('bc-game-spine-body');
 					mid.createSpan({ text: sample.title, cls: 'bc-spine-title' });
 					gSpine.createDiv('bc-game-spine-foot');
-					if (spineColorMode === 'cover' && sample.coverSrc && cachedCover === undefined) {
+					if (usesCoverColor && sample.coverSrc && cachedCover === undefined) {
 						void extractCoverDominantColor(sample.coverSrc).then((hex) => {
 							if (!hex || !gSpine.isConnected) return;
 							gSpine.style.setProperty('--bc-spine-tint', hex);
@@ -317,7 +350,15 @@ export function renderCoverPreviewPanel(
 					}
 				}
 			}
-			shelfUnit.createDiv('bc-shelf-ledge bc-cs-prev-ledge');
+			const prevLedge = shelfUnit.createDiv(
+				brassPlaques ? 'bc-shelf-ledge bc-cs-prev-ledge has-plaque' : 'bc-shelf-ledge bc-cs-prev-ledge',
+			);
+			if (brassPlaques) {
+				const pl = prevLedge.createSpan('bc-shelf-plaque bc-mono');
+				pl.createSpan({ text: activeSpace.name, cls: 'bc-shelf-plaque-lbl' });
+				pl.createSpan({ text: '·', cls: 'bc-shelf-plaque-sep' });
+				pl.createSpan({ text: String(baseRecords.length || samples.length), cls: 'bc-shelf-plaque-cnt' });
+			}
 			return;
 		}
 

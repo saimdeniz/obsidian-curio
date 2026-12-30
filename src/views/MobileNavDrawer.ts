@@ -2,7 +2,7 @@ import type { App } from 'obsidian';
 import type { CurioSettings, SpaceConfig, StudioViewMode } from '../types';
 import { DEFAULT_PROFILE } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
-import { applyAvatarCropVars } from '../core/CoverResolver';
+import { applyAvatarCropVars, normalizeAvatarShape } from '../core/CoverResolver';
 import { curioExtensions } from '../core/ExtensionRegistry';
 import { executeSpaceQuickAction, resolveCommandName } from '../core/QuickActions';
 import { clamp } from '../core/utils';
@@ -295,6 +295,7 @@ export class MobileNavDrawer {
 			attr: { 'aria-label': t('nav_profile') },
 		});
 		const avEl = profileBtn.createDiv('bc-mob-drawer-avatar');
+		avEl.dataset.avatarShape = normalizeAvatarShape(profile.avatarShape);
 		if (avatarSrc) {
 			const avImg = avEl.createEl('img', {
 				attr: {

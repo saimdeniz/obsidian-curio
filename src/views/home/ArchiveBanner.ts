@@ -2,7 +2,7 @@ import type { CurioSettings, SpaceConfig, StudioViewMode } from '../../types';
 import { DEFAULT_HEADER_TABS, DEFAULT_PROFILE } from '../../types';
 import type { ResolvedUiMode } from '../../core/UiMode';
 import type { SpaceIndex } from '../../core/SpaceIndex';
-import { applyAvatarCropVars } from '../../core/CoverResolver';
+import { applyAvatarCropVars, applyAvatarSizeVar, normalizeAvatarShape, resolveAvatarSize } from '../../core/CoverResolver';
 import { curioExtensions, type CurioSpaceViewExtension } from '../../core/ExtensionRegistry';
 import {
 	appendAvatarSeasonalCharm,
@@ -170,6 +170,8 @@ export class PersistentArchiveBanner {
 			profile.displayName,
 			profile.bio ?? '',
 			profile.avatarPath ?? '',
+			normalizeAvatarShape(profile.avatarShape),
+			resolveAvatarSize(profile),
 			profile.avatarFocusX ?? 50,
 			profile.avatarFocusY ?? 50,
 			profile.avatarZoom ?? 100,
@@ -294,6 +296,8 @@ export class PersistentArchiveBanner {
 
 		if (showBanner) {
 			const banner = this.hostEl.createDiv(`bc-profile-banner ${isExpanded ? 'is-expanded' : 'is-compact'}${bannerSrc ? ' has-photo' : ''}`);
+			banner.dataset.avatarShape = normalizeAvatarShape(profile.avatarShape);
+			applyAvatarSizeVar(banner, profile);
 			this.bannerEl = banner;
 
 			if (bannerSrc) {

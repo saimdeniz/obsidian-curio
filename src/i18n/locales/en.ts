@@ -1103,11 +1103,13 @@ export const en = {
 	cs_shelf_color_mode: 'Spine Color',
 	cs_shelf_color_palette: 'Palette',
 	cs_shelf_color_cover: 'Cover',
+	cs_shelf_color_cover_band: 'Cover Art Band',
 	cs_shelf_color_stripe: 'Top Band',
 	cs_shelf_color_prop: 'Color By Property',
 	cs_shelf_color_prop_auto: 'Auto (Per Title)',
 	cs_shelf_color_desc_palette: 'Curated bookbinding tones per title or grouped by a property.',
 	cs_shelf_color_desc_cover: 'Samples each cover image’s dominant hue (falls back to editorial palette).',
+	cs_shelf_color_desc_cover_band: 'Frames a miniature cover art window near the top of each spine (works with any Spine Color & Top Band).',
 	cs_shelf_color_desc_stripe: 'Matches the Top Band property color with subtle per-item tone variation.',
 	done: 'Done',
 	add_btn: 'Add',
@@ -1289,9 +1291,32 @@ export const en = {
 	cs_shelf_fin_ribbed: 'Ribbed',
 	cs_shelf_fin_foil: 'Foil',
 	cs_shelf_fin_linen: 'Linen',
+	cs_shelf_fin_mixed: 'Mixed',
 	cs_shelf_lean: 'Lean End Book',
 	cs_shelf_glow: 'Shelf Glow',
 	cs_shelf_faceout: 'Face-Out Favorites',
+	cs_shelf_stacks: 'Horizontal Stacks',
+	cs_shelf_plaques: 'Brass Group Plaques',
+	cs_shelf_cabinet: 'Cabinet Frame',
+
+	// Shelf Decorate & 3D Figures
+	shelf_decor_btn: 'Decorate shelf',
+	shelf_decor_hint: 'Drag figures between books, onto horizontal stacks, or to shelf ends. Click a figure to style it.',
+	shelf_decor_upload: 'Upload Figure',
+	shelf_decor_from_vault: 'From Vault…',
+	shelf_decor_vault_ph: 'Search PNG / WebP in vault…',
+	shelf_decor_default_name: 'Figure',
+	shelf_decor_stand: 'Stand',
+	shelf_stand_none: 'Bare',
+	shelf_stand_acrylic: 'Acrylic',
+	shelf_stand_plinth: 'Plinth',
+	shelf_stand_brass: 'Brass',
+	shelf_decor_size: 'Size',
+	shelf_decor_light: 'Light',
+	shelf_decor_flip: 'Flip',
+	shelf_decor_anchor_inline: 'Inline',
+	shelf_decor_anchor_stack: 'On Stack',
+	shelf_decor_anchor_end: 'Shelf End',
 
 	// Minimal Bulk Edit (v1.2)
 	bulk_selected: '{count} selected',
@@ -1468,10 +1493,22 @@ export const en = {
 	set_addons_folio_desc: 'Lossless local screenshots, video clips, and artwork galleries linked to your Space notes.',
 	set_addons_lootar_desc: 'Steam & IsThereAnyDeal price tracker, historic lows, subscription monitor, and HLTB value analytics.',
 
-	// Avatar Position & Crop (Settings -> Profile)
+	// Avatar Position, Crop & Shape (Settings -> Profile)
 	set_prof_avatar_x: 'Horizontal (X)',
 	set_prof_avatar_y: 'Vertical (Y)',
 	set_prof_avatar_zoom: 'Zoom',
+	set_prof_avatar_shape: 'Avatar Shape',
+	set_prof_avatar_shape_circle: 'Circle',
+	set_prof_avatar_shape_square: 'Square',
+	set_prof_avatar_shape_portrait: 'Portrait',
+	set_prof_avatar_size: 'Avatar Size',
+
+	// Side Inspector Banner & Backdrop Blur
+	set_role_banner: 'Banner Image (Inspector)',
+	set_role_banner_desc: 'Optional wide backdrop property for Side Inspector. Falls back to Cover Image when empty.',
+	set_insp_backdrop_blur: 'Inspector Backdrop Blur',
+	set_insp_backdrop_blur_desc: 'Adjust backdrop blur (0% = crisp banner). Reset restores Auto (0% for Banner, soft blur for Cover).',
+	set_insp_blur_auto: 'Auto',
 
 	// Exact Rating Input & Bulk Scale Converter
 	insp_rate_exact_tip: 'Click to enter exact numeric rating (0–{max})',

@@ -4,10 +4,15 @@ import {
 	getEffectiveCoverKeys,
 	getSpaceCoverKeys,
 	hasSpaceCoverRole,
+	normalizeAvatarShape,
 	resolveAvatarCrop,
+	resolveAvatarSize,
+	resolveInspectorBackdrop,
+	resolveRecordBannerSrc,
 	resolveRecordCoverSrc,
 	type ImageSrcResolver,
 } from '../src/core/CoverResolver';
+import { normalizeThumbCacheKey } from '../src/core/ShelfThumbCache';
 import { sanitizeImportedSettings } from '../src/settings/backupUtils';
 import { DEFAULT_SETTINGS } from '../src/types';
 
@@ -156,5 +161,66 @@ describe('CoverResolver — Fallback Cover Image Properties', () => {
 		expect(parsed.profile?.avatarFocusX).toBe(25);
 		expect(parsed.profile?.avatarFocusY).toBe(80);
 		expect(parsed.profile?.avatarZoom).toBe(175);
+	});
+
+	it('normalizes avatar shapes and preserves avatarShape, bannerImage, and inspectorBackdropBlur on backup restore', () => {
+		expect(normalizeAvatarShape(undefined)).toBe('circle');
+		expect(normalizeAvatarShape('square')).toBe('square');
+		expect(normalizeAvatarShape('portrait')).toBe('portrait');
+		expect(normalizeAvatarShape('hexagon')).toBe('circle');
+		expect(resolveAvatarSize(undefined)).toBe(100);
+		expect(resolveAvatarSize({ avatarSize: 20 })).toBe(70);
+		expect(resolveAvatarSize({ avatarSize: 300 })).toBe(220);
+		expect(resolveAvatarSize({ avatarSize: 185 })).toBe(185);
+
+		const sp = makeSpace({ coverImage: 'poster', bannerImage: 'banner' });
+		const recWithBanner = makeRecord({
+			poster: 'https://img.example/poster.jpg',
+			banner: 'attachments/wide-banner.jpg',
+		});
+		const recNoBanner = makeRecord({ poster: 'https://img.example/poster.jpg' });
+
+		expect(resolveRecordBannerSrc(sp, recWithBanner, mockResolver)).toBe('app://local/attachments/wide-banner.jpg');
+		expect(resolveInspectorBackdrop(sp, recWithBanner, mockResolver)).toEqual({
+			src: 'app://local/attachments/wide-banner.jpg',
+			isCustomBanner: true,
+			blurPct: 0,
+			blurPx: 0,
+		});
+		expect(resolveInspectorBackdrop(sp, recNoBanner, mockResolver)).toEqual({
+			src: 'https://img.example/poster.jpg',
+			isCustomBanner: false,
+			blurPct: 100,
+			blurPx: 28,
+		});
+
+		sp.inspectorBackdropBlur = 25;
+		expect(resolveInspectorBackdrop(sp, recWithBanner, mockResolver)).toEqual({
+			src: 'app://local/attachments/wide-banner.jpg',
+			isCustomBanner: true,
+			blurPct: 25,
+			blurPx: 7,
+		});
+
+		const payload = JSON.stringify({
+			...DEFAULT_SETTINGS,
+			profile: { ...DEFAULT_SETTINGS.profile, avatarShape: 'portrait', avatarSize: 185 },
+			spaces: [sp],
+		});
+		const parsed = sanitizeImportedSettings(payload);
+		expect(parsed.profile?.avatarShape).toBe('portrait');
+		expect(parsed.profile?.avatarSize).toBe(185);
+		expect(parsed.spaces[0].roles.bannerImage).toBe('banner');
+		expect(parsed.spaces[0].inspectorBackdropBlur).toBe(25);
+	});
+
+	it('preserves ?mtime on local app:// cache keys (busting overwritten covers) while normalizing app:// host across restarts', () => {
+		expect(normalizeThumbCacheKey('app://abc123/D:/Vault/covers/dune.jpg?1735542100')).toBe('app://vault/D:/Vault/covers/dune.jpg?1735542100');
+		expect(normalizeThumbCacheKey('app://xyz999/D:/Vault/covers/dune.jpg?1735542100')).toBe('app://vault/D:/Vault/covers/dune.jpg?1735542100');
+		expect(normalizeThumbCacheKey('app://abc123/D:/Vault/covers/dune.jpg?1735599999')).not.toBe(
+			normalizeThumbCacheKey('app://abc123/D:/Vault/covers/dune.jpg?1735542100'),
+		);
+		expect(normalizeThumbCacheKey('capacitor://localhost/_capacitor_file_/cover.png?999')).toBe('capacitor://vault/_capacitor_file_/cover.png?999');
+		expect(normalizeThumbCacheKey('https://cdn.example.com/img?id=42&w=600')).toBe('https://cdn.example.com/img?id=42&w=600');
 	});
 });

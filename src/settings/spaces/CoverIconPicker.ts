@@ -123,7 +123,7 @@ export function renderLucideIconPicker(params: LucideIconPickerParams): void {
 		const btn = grid.createEl('button', {
 			type: 'button',
 			cls: `bc-cs-icon-cell bc-cs-icon-btn${custom ? ' is-custom' : ''}${activeValue === iconId ? ' is-active' : ''}`,
-			attr: { title, 'aria-label': title },
+			attr: { 'aria-label': title },
 		});
 		btn.dataset.iconId = iconId;
 		createIcon(btn, glyph, iconId ? 15 : 14);

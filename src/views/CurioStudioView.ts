@@ -1205,13 +1205,20 @@ export class CurioStudioView extends ItemView {
 			this.nav.drillRulesToRecords(spaceId, filter);
 		};
 		const openSettingsTab = (tab?: SettingsTabId) => {
-			if (tab && this.panes.settingsRenderer) this.panes.settingsRenderer.setActiveTab(tab);
+			if (this.panes.settingsRenderer) {
+				if (tab) this.panes.settingsRenderer.setActiveTab(tab);
+				this.panes.settingsRenderer.syncEditingSpaceToActive();
+			}
 			this.nav.navigateTo(settings.activeSpaceId, 'settings');
 		};
 
 		this.ensurePersistentPanes(root, openInspector, drillToRecords, openSettingsTab);
 
 		const targetView = settings.activeView;
+		const prevSlotView = this.paneSlots.getActiveView();
+		const settingsSpaceSynced = targetView === 'settings'
+			&& prevSlotView !== 'settings'
+			&& Boolean(this.panes.settingsRenderer?.syncEditingSpaceToActive());
 		const expectedKey = computePaneCacheKey({
 			settings,
 			view: targetView,
@@ -1232,7 +1239,7 @@ export class CurioStudioView extends ItemView {
 			workspace,
 			targetView,
 			expectedKey,
-			forceRerender: forceRerenderActive,
+			forceRerender: forceRerenderActive || settingsSpaceSynced,
 			preserveScroll: this.inspector.isOpen() || this.preserveNextScroll,
 			onEvict: (evicted) => {
 				if (evicted === 'records') this.panes.recordsPane?.destroy();

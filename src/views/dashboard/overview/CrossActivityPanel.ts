@@ -36,7 +36,7 @@ export function renderCrossActivityPanel(params: CrossActivityPanelParams): void
 	const head = cell.createDiv('bc-cell-header');
 	const titleGroup = head.createDiv('bc-cell-title-group');
 	if (editMode) createIcon(titleGroup, 'grip-vertical', 13);
-	titleGroup.createSpan({ text: title, cls: 'bc-cell-title', attr: { title } });
+	titleGroup.createSpan({ text: title, cls: 'bc-cell-title', attr: { 'aria-label': title } });
 
 	const rightHead = head.createDiv('bc-ov-head-right');
 	if (timeScope === 'year') renderYearNav(rightHead);

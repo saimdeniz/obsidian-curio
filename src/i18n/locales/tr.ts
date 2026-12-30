@@ -1105,11 +1105,13 @@ export const tr: LocaleDictionary = {
 	cs_shelf_color_mode: 'Sırt Rengi',
 	cs_shelf_color_palette: 'Palet',
 	cs_shelf_color_cover: 'Kapak',
+	cs_shelf_color_cover_band: 'Kapak Şeridi',
 	cs_shelf_color_stripe: 'Üst Şerit',
 	cs_shelf_color_prop: 'Renk Gruplama Alanı',
 	cs_shelf_color_prop_auto: 'Otomatik (Başlığa Göre)',
 	cs_shelf_color_desc_palette: 'Başlığa göre ayrı veya seçilen alana göre küratörlü cilt renkleri.',
 	cs_shelf_color_desc_cover: 'Her kaydın kapak görselindeki baskın rengi çeker (yoksa editoryal palete düşer).',
+	cs_shelf_color_desc_cover_band: 'Her sırtın üstüne minyatür kapak penceresi ekler (tüm Sırt Rengi ve Üst Şerit modlarıyla uyumludur).',
 	cs_shelf_color_desc_stripe: 'Üst Şerit alanının rengini kayıt bazlı hafif ton farkıyla uygular.',
 	done: 'Tamam',
 	add_btn: 'Ekle',
@@ -1291,9 +1293,32 @@ export const tr: LocaleDictionary = {
 	cs_shelf_fin_ribbed: 'Kabartmalı',
 	cs_shelf_fin_foil: 'Yaldız',
 	cs_shelf_fin_linen: 'Keten',
+	cs_shelf_fin_mixed: 'Karışık',
 	cs_shelf_lean: 'Son Kitabı Yasla',
 	cs_shelf_glow: 'Raf Işıltısı',
 	cs_shelf_faceout: 'Favorileri Öne Çevir',
+	cs_shelf_stacks: 'Yatay Yığınlar',
+	cs_shelf_plaques: 'Pirinç Grup Plaketleri',
+	cs_shelf_cabinet: 'Kitaplık Kabini',
+
+	// Raf Süsleme & 3D Figürler
+	shelf_decor_btn: 'Rafı süsle',
+	shelf_decor_hint: 'Figürleri kitap aralarına, yatay yığınların üstüne veya raf uçlarına sürükleyin. Düzenlemek için figüre tıklayın.',
+	shelf_decor_upload: 'Figür Yükle',
+	shelf_decor_from_vault: 'Kasadan Seç…',
+	shelf_decor_vault_ph: 'Kasada PNG / WebP ara…',
+	shelf_decor_default_name: 'Figür',
+	shelf_decor_stand: 'Kaide',
+	shelf_stand_none: 'Sade',
+	shelf_stand_acrylic: 'Akrilik',
+	shelf_stand_plinth: 'Siyah Kaide',
+	shelf_stand_brass: 'Pirinç',
+	shelf_decor_size: 'Boyut',
+	shelf_decor_light: 'Işık',
+	shelf_decor_flip: 'Çevir',
+	shelf_decor_anchor_inline: 'Satır İçi',
+	shelf_decor_anchor_stack: 'Yığın Üstü',
+	shelf_decor_anchor_end: 'Raf Sonu',
 
 	// Minimal Toplu Düzenleme (v1.2)
 	bulk_selected: '{count} seçili',
@@ -1470,10 +1495,22 @@ export const tr: LocaleDictionary = {
 	set_addons_folio_desc: 'Space notlarına bağlı kayıpsız yerel ekran görüntüsü, video klip ve görsel galerisi.',
 	set_addons_lootar_desc: 'Steam & IsThereAnyDeal fiyat takibi, en düşük fiyatlar, abonelik izleme ve HLTB değer analizi.',
 
-	// Avatar Konum & Kırpma (Ayarlar -> Profil)
+	// Avatar Konum, Kırpma & Şekil (Ayarlar -> Profil)
 	set_prof_avatar_x: 'Yatay (X)',
 	set_prof_avatar_y: 'Dikey (Y)',
 	set_prof_avatar_zoom: 'Yakınlaştır',
+	set_prof_avatar_shape: 'Avatar Şekli',
+	set_prof_avatar_shape_circle: 'Yuvarlak',
+	set_prof_avatar_shape_square: 'Kare',
+	set_prof_avatar_shape_portrait: 'Portre',
+	set_prof_avatar_size: 'Avatar Boyutu',
+
+	// Yan Denetleyici Banner & Bulanıklık
+	set_role_banner: 'Banner Görseli (Denetleyici)',
+	set_role_banner_desc: 'Yan Denetleyici arka planı için isteğe bağlı geniş görsel alanı. Boşsa Kapak Görseli kullanılır.',
+	set_insp_backdrop_blur: 'Denetleyici Bulanıklığı',
+	set_insp_backdrop_blur_desc: 'Arka plan bulanıklığını ayarlar (%0 = net banner). Sıfırla Otomatik moda döner (Banner %0, Kapak yumuşak).',
+	set_insp_blur_auto: 'Oto',
 
 	// Hassas Puan Girişi & Toplu Ölçek Dönüştürücü
 	insp_rate_exact_tip: 'Tam sayısal puan girmek için tıklayın (0–{max})',

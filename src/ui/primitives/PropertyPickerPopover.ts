@@ -39,7 +39,7 @@ export function openPropertyPickerPopover(opts: PropertyPickerPopoverOptions): {
 	pop.addClass('bc-prop-picker-pop');
 
 	const head = pop.createDiv('bc-prop-picker-head');
-	head.createSpan({ text: title, cls: 'bc-prop-picker-title bc-mono', attr: { title } });
+	head.createSpan({ text: title, cls: 'bc-prop-picker-title bc-mono', attr: { 'aria-label': title } });
 	const headRight = head.createDiv('bc-prop-picker-head-right');
 
 	const countBadge = maxSelected !== undefined

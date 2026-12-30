@@ -19,7 +19,7 @@ import { safeStr } from './utils';
 
 export type { BatchPropertyOp } from './SpaceMutationQueue';
 
-const IMAGE_EXT_RE = /\.(png|jpg|jpeg|webp|gif|avif|svg)$/i;
+export const IMAGE_EXT_RE = /\.(png|jpg|jpeg|webp|gif|avif|svg)$/i;
 const COVER_IMAGE_EXT_RE = /\.(png|jpe?g|webp|gif|avif)$/i;
 const MD_EXT_RE = /\.md$/i;
 const LOOKUP_FN_RE = /\blookup\s*\(/;
@@ -759,14 +759,17 @@ export class SpaceIndex {
 		let membershipMayHaveChanged = false;
 
 		if (isImage) {
-			const newBase = newPath.split('/').pop()?.toLowerCase() ?? '';
-			const prevBase = prevPath.split('/').pop()?.toLowerCase() ?? '';
+			const newNorm = newPath.replace(/^\/+/, '').toLowerCase();
+			const prevNorm = prevPath.replace(/^\/+/, '').toLowerCase();
+			const newBase = newNorm.split('/').pop() ?? '';
+			const prevBase = prevNorm.split('/').pop() ?? '';
 			let imageRelevant = false;
 			for (const [k, v] of this.imageSrcCache.entries()) {
-				const kLow = k.toLowerCase();
+				// Strip wikilink brackets/aliases (e.g. "[[covers/dune.jpg|200]]" -> "covers/dune.jpg")
+				const kClean = k.replace(/^!?\[\[/, '').replace(/\]\]$/, '').split('|')[0].trim().replace(/^\/+/, '').toLowerCase();
 				if (
-					(newBase && (kLow.endsWith(newBase) || kLow === newPath.toLowerCase()))
-					|| (prevBase && (kLow.endsWith(prevBase) || kLow === prevPath.toLowerCase()))
+					(newBase && (kClean === newNorm || kClean === newBase || kClean.endsWith(`/${newBase}`)))
+					|| (prevBase && (kClean === prevNorm || kClean === prevBase || kClean.endsWith(`/${prevBase}`)))
 					|| (v === null && (kind === 'create' || kind === 'rename'))
 				) {
 					this.imageSrcCache.delete(k);
