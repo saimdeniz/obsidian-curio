@@ -79,6 +79,7 @@ export class RecordsPane {
 	private transientFilter: DrilldownFilterWithGroups | null = null;
 	private allowGroupDuringDrill = false;
 	private allowSortDuringDrill = false;
+	private allowFilterDuringDrill = false;
 	private collapsedGroups = new Set<string>();
 	private observers: { disconnect(): void }[] = [];
 	private cancelSearch: (() => void) | null = null;
@@ -175,6 +176,7 @@ export class RecordsPane {
 	restoreDrilldownFilter(filter: DrilldownFilter | null): void {
 		this.allowGroupDuringDrill = false;
 		this.allowSortDuringDrill = false;
+		this.allowFilterDuringDrill = false;
 		this.transientFilter = cloneDrilldownFilter(filter);
 		this.currentPage = 1;
 	}
@@ -182,6 +184,7 @@ export class RecordsPane {
 	setDrilldownRules(filter: DrilldownFilter | null): void {
 		this.allowGroupDuringDrill = false;
 		this.allowSortDuringDrill = false;
+		this.allowFilterDuringDrill = false;
 		this.transientFilter = cloneDrilldownFilter(filter);
 		this.currentPage = 1;
 	}
@@ -189,6 +192,7 @@ export class RecordsPane {
 	setDrilldownFilter(field: string, value: string | null, isEmptyCheck = false, operator: FilterOperator = 'is'): void {
 		this.allowGroupDuringDrill = false;
 		this.allowSortDuringDrill = false;
+		this.allowFilterDuringDrill = false;
 		this.currentPage = 1;
 		if (!field) { this.transientFilter = null; return; }
 		if (isEmptyCheck) {
@@ -274,18 +278,26 @@ export class RecordsPane {
 			}
 			: activeView.filters;
 
-		// Isolate drilldowns from Saved View filters & Space globalFilters so drilled results match Stats/Audit 1:1
+		// Isolate initial drilldowns from pre-existing Saved View / Space filters so drilled counts match Stats/Audit 1:1,
+		// while allowing the user to actively narrow drilled results via the Filter popover (AND-stacked on top of the drilldown).
 		const transientPathSet = hasTransientFilter && this.transientFilter?.filePaths?.length
 			? new Set(this.transientFilter.filePaths)
 			: null;
 		const scopedRecords = transientPathSet
 			? allRecords.filter(r => transientPathSet.has(r.filePath))
 			: allRecords;
-		const baseFiltered = QueryEngine.filterRecords(scopedRecords, {
+		let baseFiltered = QueryEngine.filterRecords(scopedRecords, {
 			globalFilters: hasTransientFilter ? undefined : space.globalFilters,
 			viewFilters: effectiveViewFilters,
 			formulas: space.formulas,
 		});
+		if (hasTransientFilter && this.allowFilterDuringDrill) {
+			baseFiltered = QueryEngine.filterRecords(baseFiltered, {
+				globalFilters: space.globalFilters,
+				viewFilters: activeView.filters,
+				formulas: space.formulas,
+			});
+		}
 		const isSortOverridden = Boolean(
 			hasTransientFilter && this.transientFilter?.sorts?.length && !this.allowSortDuringDrill,
 		);
@@ -317,6 +329,7 @@ export class RecordsPane {
 			JSON.stringify(activeView.filters),
 			JSON.stringify(activeView.sorts),
 			JSON.stringify(this.transientFilter),
+			String(this.allowFilterDuringDrill),
 			settings.listNavigationMode ?? 'scroll',
 			settings.listPageSize ?? 48,
 		].join('|');
@@ -439,7 +452,14 @@ export class RecordsPane {
 					.join(' & ');
 			pill.createSpan({ text });
 			createIcon(pill, 'x', 12);
-			pill.onclick = () => { this.transientFilter = null; this.currentPage = 1; rerender(); };
+			pill.onclick = () => {
+				this.transientFilter = null;
+				this.allowGroupDuringDrill = false;
+				this.allowSortDuringDrill = false;
+				this.allowFilterDuringDrill = false;
+				this.currentPage = 1;
+				rerender();
+			};
 
 			if (!this.transientFilter.filePaths?.length) {
 				const saveDrillBtn = left.createEl('button', { type: 'button', cls: 'bc-btn bc-mono' });
@@ -452,6 +472,9 @@ export class RecordsPane {
 					const mergedGroups: FilterGroup[] = [
 						...(drill.groups?.map(g => cloneFilterGroup(g, true)) ?? []),
 					];
+					if (this.allowFilterDuringDrill && hasActiveViewFilters) {
+						mergedGroups.push(cloneFilterGroup(activeView.filters, true));
+					}
 					const newView: SavedBaseView = {
 						...activeView,
 						id: uid('view'),
@@ -471,6 +494,8 @@ export class RecordsPane {
 					space.activeBaseViewId = newView.id;
 					this.transientFilter = null;
 					this.allowGroupDuringDrill = false;
+					this.allowSortDuringDrill = false;
+					this.allowFilterDuringDrill = false;
 					this.currentPage = 1;
 					await saveAndRerender();
 				};
@@ -595,7 +620,10 @@ export class RecordsPane {
 			onCollapseAll: collapseAllGroups,
 			onExpandAll: expandAllGroups,
 		});
-		renderFilterPopoverButton(right, space, activeView, schema, allRecords, saveAndRerender);
+		renderFilterPopoverButton(right, space, activeView, schema, allRecords, async () => {
+			this.allowFilterDuringDrill = true;
+			await saveAndRerender();
+		}, { isPausedDuringDrill: isDrillActive && !this.allowFilterDuringDrill });
 		renderPropertiesPopoverButton({
 			parent: right,
 			studioRoot: this.cb.studioRoot,
@@ -873,6 +901,8 @@ export class RecordsPane {
 						this.searchQuery = '';
 						this.transientFilter = null;
 						this.allowGroupDuringDrill = false;
+						this.allowSortDuringDrill = false;
+						this.allowFilterDuringDrill = false;
 						this.currentPage = 1;
 						let filtersChanged = false;
 						if (activeView.filters.rules.length > 0 || (activeView.filters.groups?.length ?? 0) > 0) {

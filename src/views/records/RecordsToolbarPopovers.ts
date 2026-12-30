@@ -319,13 +319,13 @@ export function renderFilterPopoverButton(
 	schema: PropertyDescriptor[],
 	records: VaultRecord[],
 	onChanged: () => Promise<void>,
-	opts?: { hideGlobalFilters?: boolean },
+	opts?: { hideGlobalFilters?: boolean; isPausedDuringDrill?: boolean },
 ): void {
 	const hideGlobal = Boolean(opts?.hideGlobalFilters);
 	const wrap = parent.createDiv('bc-dropdown');
 	const count = (hideGlobal ? 0 : countFilterRules(space.globalFilters)) + countFilterRules(view.filters);
 	const btn = wrap.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-tb-signal-btn' });
-	btn.dataset.signal = String(count > 0);
+	btn.dataset.signal = String(count > 0 && !opts?.isPausedDuringDrill);
 	setButtonContent(btn, 'list-filter', t('base_filter'), 14);
 
 	btn.onclick = (e) => {
