@@ -1,4 +1,5 @@
 import { closePopoverForHost, createAnchoredPopover } from './Popover';
+import { createEditorialDropdown, type DropdownOption } from './Dropdown';
 import { createEditorialSegmented, type SegmentedOption } from './Segmented';
 import { createEditorialSlider } from './Slider';
 import { createEditorialToggle } from './Toggle';
@@ -50,6 +51,21 @@ export interface PosterToggleOption {
 	onChange: (checked: boolean) => void | Promise<void>;
 }
 
+export interface PosterSegmentedOption {
+	label: string;
+	value: string;
+	options: SegmentedOption<string>[];
+	onChange: (val: string) => void | Promise<void>;
+}
+
+export interface PosterDropdownOption {
+	label: string;
+	value: string;
+	options: DropdownOption<string>[];
+	mono?: boolean;
+	onChange: (val: string) => void | Promise<void>;
+}
+
 export interface PosterDisplayPopoverOptions<L extends string = string> {
 	host: HTMLElement;
 	key?: string;
@@ -79,6 +95,10 @@ export interface PosterDisplayPopoverOptions<L extends string = string> {
 	showTitle?: PosterToggleOption;
 	/** Optional Show Subtitle toggle row. */
 	showSubtitle?: PosterToggleOption;
+	/** Optional extra segmented controls (e.g. Row density). */
+	extraSegmented?: PosterSegmentedOption[];
+	/** Optional extra dropdown controls (e.g. Sort order, Min item count). */
+	extraDropdowns?: PosterDropdownOption[];
 	/** Optional extra toggle rows (e.g. Show Covers). */
 	extraToggles?: PosterToggleOption[];
 	/** Live callback fired during slider dragging and on every control change. */
@@ -166,6 +186,8 @@ export function openPosterDisplayPopover<L extends string = string>(
 		aspectRatio,
 		showTitle,
 		showSubtitle,
+		extraSegmented,
+		extraDropdowns,
 		extraToggles,
 		onInput,
 		onLiveChange,
@@ -281,6 +303,45 @@ export function openPosterDisplayPopover<L extends string = string>(
 						revealReset();
 						emitLive({ ...state });
 						await onChange?.({ ...state });
+					},
+				});
+			}
+		}
+
+		if (extraSegmented?.length) {
+			for (const seg of extraSegmented) {
+				const segLbl = controlsHost.createDiv({
+					text: seg.label,
+					cls: 'bc-cal-side-lbl bc-mono',
+				});
+				segLbl.classList.add('bc-u-mb-0');
+				createEditorialSegmented<string>({
+					parent: controlsHost,
+					fullWidth: true,
+					value: seg.value,
+					options: seg.options,
+					onChange: async (nextVal) => {
+						await seg.onChange(nextVal);
+					},
+				});
+			}
+		}
+
+		if (extraDropdowns?.length) {
+			for (const dd of extraDropdowns) {
+				const ddLbl = controlsHost.createDiv({
+					text: dd.label,
+					cls: 'bc-cal-side-lbl bc-mono',
+				});
+				ddLbl.classList.add('bc-u-mb-0');
+				createEditorialDropdown<string>({
+					parent: controlsHost,
+					value: dd.value,
+					options: dd.options,
+					fullWidth: true,
+					mono: dd.mono ?? true,
+					onChange: async (nextVal) => {
+						await dd.onChange(nextVal);
 					},
 				});
 			}

@@ -1,12 +1,14 @@
 import type { CurioSettings, FilterOperator, PropertyDescriptor, SpaceConfig, TagsViewMode, VaultRecord } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
 import { FormulaEngine } from '../core/FormulaEngine';
+import { countFilterRules, QueryEngine } from '../core/QueryEngine';
 import { resolveRecordCoverSrc } from '../core/CoverResolver';
+import { renderFilterPopoverButton } from './records/RecordsToolbarPopovers';
+import { renderViewSwitcherButton, resolveCollectionViewState } from './records/RecordsViewConfig';
 import {
 	closePopoverForHost,
 	computeCardGridColumns,
 	createCompactUtilButton,
-	createCompactUtilMenuButton,
 	createCompactUtilRow,
 	createCompactUtilSearch,
 	createIcon,
@@ -14,6 +16,7 @@ import {
 	renderPaginationBar,
 	renderVirtualPosterGrid,
 } from '../ui/primitives';
+import { openPosterDisplayPopover } from '../ui/primitives/PosterDisplayPopover';
 import { formatLocaleNumber, t } from '../i18n';
 import { renderPageHeroBand } from '../ui/PageHeroBand';
 import { getCategoryCandidateFields } from './home/HomeHelpers';
@@ -230,61 +233,118 @@ export class TagsPane {
 			},
 		});
 
-		// 2. Min-Count Filter icon button
-		createCompactUtilMenuButton<MinCountFilter>({
+		const { views: colViews, globalFilters: colGlobalFilters, activeView: shelvesActiveView } = resolveCollectionViewState(space, 'shelvesActiveViewId');
+
+		// 1b. Shared Collection Views & Record Filter icon buttons
+		renderViewSwitcherButton({
 			parent: utilRow,
-			key: 'tags-min',
-			icon: 'filter',
-			label: t('base_filter'),
-			menuTitle: t('base_filter'),
-			width: '188px',
-			mono: true,
-			options: minCountOptions,
-			getValue: () => this.minCount,
-			defaultValue: '0',
-			onSelect: (val) => {
-				this.minCount = val;
+			space,
+			activeView: shelvesActiveView,
+			schema: singleSchema,
+			views: colViews,
+			hideLayoutConfig: true,
+			compactIcon: true,
+			popKey: `tags-view-${space.id}`,
+			onSelectViewId: (id) => {
+				space.features.shelvesActiveViewId = id;
+				this.aggCache.clear();
 				this.currentPage = 1;
-				renderGrid();
+			},
+			onSave: async (fullRefresh) => {
+				await this.cb.onSave(fullRefresh);
+			},
+			rerender: () => {
+				container.empty();
+				this.render(container, heroRightHost);
 			},
 		});
 
-		// 3. Sort icon button
-		createCompactUtilMenuButton<TagsSortMode>({
-			parent: utilRow,
-			key: 'tags-sort',
-			icon: 'arrow-up-down',
-			label: t('base_sort'),
-			menuTitle: t('base_sort'),
-			width: '196px',
-			mono: true,
-			options: sortOptions,
-			getValue: () => this.sortMode,
-			defaultValue: 'count',
-			onSelect: (val) => {
-				this.sortMode = val;
+		renderFilterPopoverButton(
+			utilRow,
+			space,
+			shelvesActiveView,
+			singleSchema,
+			singleRecords,
+			async () => {
+				await this.cb.onSave(false);
+				this.aggCache.clear();
 				this.currentPage = 1;
+				recomputeAggregation();
 				renderGrid();
 			},
-		});
+			{ globalFiltersOverride: colGlobalFilters, compactIcon: true, key: `tags-record-filter-${space.id}` },
+		);
 
-		// 4. View Toggle icon button (Dense Index ↔ Visual Cards)
-		const getViewTip = () => {
+		// 2. Unified Display / Options Popover (Layout + Sort + Min Items)
+		const isDisplayCustomized = (): boolean =>
+			getViewMode() !== 'dense' || this.sortMode !== 'count' || this.minCount !== '0';
+
+		const getDisplayTip = (): string => {
 			const mode = getViewMode();
-			return `${t('base_layout')}: ${mode === 'dense' ? t('tags_view_dense') : t('tags_view_cards')}`;
+			return `${t('hist_display_btn')}: ${mode === 'dense' ? t('tags_view_dense') : t('tags_view_cards')}`;
 		};
-		createCompactUtilButton({
+
+		const dispBtn = createCompactUtilButton({
 			parent: utilRow,
-			icon: getViewMode() === 'dense' ? 'layout-list' : 'layout-grid',
-			label: t('base_layout'),
-			tooltip: getViewTip(),
-			onClick: (_e, handle) => {
-				const nextMode: TagsViewMode = getViewMode() === 'dense' ? 'cards' : 'dense';
-				space.features.tagsViewMode = nextMode;
-				handle.setIcon(nextMode === 'dense' ? 'layout-list' : 'layout-grid');
-				handle.setTooltip(getViewTip());
-				renderGrid();
-				void this.cb.onSave(false);
+			icon: 'sliders-horizontal',
+			label: t('hist_display_btn'),
+			tooltip: getDisplayTip(),
+			active: isDisplayCustomized(),
+			hasMenu: true,
+			onClick: (e) => {
+				e.stopPropagation();
+				const syncDisp = () => {
+					dispBtn.setActive(isDisplayCustomized());
+					dispBtn.setTooltip(getDisplayTip());
+				};
+				openPosterDisplayPopover<TagsViewMode>({
+					host: dispBtn.el,
+					key: `tags-display-${space.id}`,
+					align: 'right',
+					width: '256px',
+					value: { cardSize: 160, imageFit: 'cover', aspectRatio: 0.67 },
+					showPosterControls: false,
+					layoutMode: {
+						label: t('base_layout'),
+						value: getViewMode(),
+						options: [
+							{ value: 'dense', label: t('tags_view_dense') },
+							{ value: 'cards', label: t('tags_view_cards') },
+						],
+						onChange: async (nextMode) => {
+							space.features.tagsViewMode = nextMode;
+							syncDisp();
+							renderGrid();
+							await this.cb.onSave(false);
+						},
+					},
+					extraSegmented: [
+						{
+							label: t('base_sort'),
+							value: this.sortMode,
+							options: sortOptions,
+							onChange: (val) => {
+								this.sortMode = val as TagsSortMode;
+								this.currentPage = 1;
+								syncDisp();
+								renderGrid();
+							},
+						},
+					],
+					extraDropdowns: [
+						{
+							label: t('tags_min_all'),
+							value: this.minCount,
+							options: minCountOptions,
+							onChange: (val) => {
+								this.minCount = val as MinCountFilter;
+								this.currentPage = 1;
+								syncDisp();
+								renderGrid();
+							},
+						},
+					],
+				});
 			},
 		});
 
@@ -736,7 +796,16 @@ export class TagsPane {
 		const map = new Map<string, AggregatedTag>();
 		const isTagMode = propKey === 'file.tags';
 
-		const records = spaceIndex.getBaseRecords(sp);
+		const rawRecords = spaceIndex.getBaseRecords(sp);
+		const { globalFilters: colGlobalFilters, activeView: shelvesActiveView } = resolveCollectionViewState(sp, 'shelvesActiveViewId');
+		const hasFilter = (countFilterRules(colGlobalFilters) + countFilterRules(shelvesActiveView.filters)) > 0;
+		const records = hasFilter
+			? QueryEngine.filterRecords(rawRecords, {
+				globalFilters: colGlobalFilters,
+				viewFilters: shelvesActiveView.filters,
+				formulas: sp.formulas,
+			})
+			: rawRecords;
 
 		for (const rec of records) {
 			const rawVal = FormulaEngine.getRecordValue(rec, propKey, sp.formulas);

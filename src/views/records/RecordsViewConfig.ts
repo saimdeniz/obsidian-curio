@@ -1,9 +1,11 @@
-import type { BaseLayoutType, PropertyDescriptor, SavedBaseView, ShelfViewMode, SpaceConfig } from '../../types';
+import type { BaseLayoutType, FilterGroup, PropertyDescriptor, SavedBaseView, ShelfViewMode, SpaceConfig } from '../../types';
 import { cloneFilterGroup } from '../../core/QueryEngine';
 import { uid } from '../../core/utils';
 import {
+	attachPointerListReorder,
 	closePopoverForHost,
 	createAnchoredPopover,
+	createCompactUtilButton,
 	createEditorialDropdown,
 	createEditorialSegmented,
 	createEditorialSlider,
@@ -65,33 +67,88 @@ export function applyRecordsCardVars(
 	);
 }
 
+/** Ensures Space-level Collection views & global filter group exist and returns the tab's active view. */
+export function resolveCollectionViewState(
+	space: SpaceConfig,
+	activeKey: 'ratingsActiveViewId' | 'favoritesActiveViewId' | 'notesActiveViewId' | 'shelvesActiveViewId',
+): { views: SavedBaseView[]; globalFilters: FilterGroup; activeView: SavedBaseView } {
+	if (!space.features.collectionViews?.length) {
+		space.features.collectionViews = [createDefaultBaseView('All', space.roles.coverImage ?? '')];
+	}
+	if (!space.features.collectionGlobalFilters) {
+		space.features.collectionGlobalFilters = { logic: 'and', rules: [] };
+	}
+	const views = space.features.collectionViews;
+	const activeId = space.features[activeKey];
+	const activeView = views.find(v => v.id === activeId) ?? views[0];
+	return { views, globalFilters: space.features.collectionGlobalFilters, activeView };
+}
+
 /** Saved Views Switcher + Configure View Popover (Cards/Table, Card Size, Image Property, Fit, Aspect Ratio). */
 export function renderViewSwitcherButton(params: {
 	parent: HTMLElement;
 	space: SpaceConfig;
 	activeView: SavedBaseView;
 	schema: PropertyDescriptor[];
+	views?: SavedBaseView[];
 	hideShelfLayout?: boolean;
+	hideLayoutConfig?: boolean;
+	compactIcon?: boolean;
+	popKey?: string;
+	align?: 'left' | 'right';
+	onSelectViewId?: (viewId: string | undefined) => void;
 	onSave: (fullRefresh?: boolean) => Promise<void>;
-	onLiveCardStyle: (cardSize: number, aspectRatio: number, imageFit?: 'cover' | 'contain') => void;
+	onLiveCardStyle?: (cardSize: number, aspectRatio: number, imageFit?: 'cover' | 'contain') => void;
 	rerender: () => void;
 }): void {
-	const { parent, space, activeView, schema, hideShelfLayout, onSave, onLiveCardStyle, rerender } = params;
-
-	const wrap = parent.createDiv('bc-dropdown');
-	const btn = wrap.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-view-switcher-btn', attr: { 'aria-label': activeView.name } });
+	const {
+		parent, space, activeView, schema, views, hideShelfLayout, hideLayoutConfig,
+		compactIcon, popKey = 'records-view', align,
+		onSelectViewId, onSave, onLiveCardStyle, rerender,
+	} = params;
+	const targetViews = views ?? space.baseViews;
+	const selectView = (id: string | undefined) => {
+		if (onSelectViewId) onSelectViewId(id);
+		else space.activeBaseViewId = id;
+	};
 
 	const layoutIcon = (l: BaseLayoutType) => l === 'cards' ? 'layout-grid' : l === 'shelf' ? 'library' : 'table';
-	const leftPart = btn.createSpan('bc-view-pick-inner');
-	createIcon(leftPart, layoutIcon(activeView.layout), 15);
-	leftPart.createSpan({ text: activeView.name, cls: 'bc-view-pick-label' });
-	const chev = createIcon(btn, 'chevron-down', 13);
-	chev.classList.add('bc-s-135');
+	let hostEl: HTMLElement;
+	let triggerEl: HTMLButtonElement;
 
-	btn.onclick = (e) => {
+	if (compactIcon) {
+		const isNonDefault = targetViews.length > 0 && activeView.id !== targetViews[0].id;
+		const handle = createCompactUtilButton({
+			parent,
+			icon: 'layout-grid',
+			label: activeView.name,
+			tooltip: `${t('rec_view_default')}: ${activeView.name}`,
+			active: isNonDefault,
+			hasMenu: true,
+		});
+		hostEl = handle.el;
+		triggerEl = handle.el;
+	} else {
+		const wrap = parent.createDiv('bc-dropdown');
+		const btn = wrap.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-view-switcher-btn', attr: { 'aria-label': activeView.name } });
+		const leftPart = btn.createSpan('bc-view-pick-inner');
+		createIcon(leftPart, layoutIcon(activeView.layout), 15);
+		leftPart.createSpan({ text: activeView.name, cls: 'bc-view-pick-label' });
+		const chev = createIcon(btn, 'chevron-down', 13);
+		chev.classList.add('bc-s-135');
+		hostEl = wrap;
+		triggerEl = btn;
+	}
+
+	triggerEl.onclick = (e) => {
 		e.stopPropagation();
-		if (closePopoverForHost(wrap, 'records-view')) return;
-		const pop = createAnchoredPopover({ host: wrap, key: 'records-view', width: '268px' });
+		if (closePopoverForHost(hostEl, popKey)) return;
+		const pop = createAnchoredPopover({
+			host: hostEl,
+			key: popKey,
+			align: align ?? (compactIcon ? 'right' : 'left'),
+			width: '268px',
+		});
 		pop.el.addClass('bc-views-popover');
 
 		const showList = () => {
@@ -99,7 +156,7 @@ export function renderViewSwitcherButton(params: {
 			pop.el.empty();
 
 			let viewFilter = '';
-			if (space.baseViews.length >= 3) {
+			if (targetViews.length >= 3) {
 				const searchBox = pop.el.createDiv('bc-views-search-wrap');
 				createIcon(searchBox, 'search', 13, 'bc-views-search-ico');
 				const searchIn = searchBox.createEl('input', {
@@ -117,10 +174,28 @@ export function renderViewSwitcherButton(params: {
 			const renderViewRows = () => {
 				list.empty();
 				const matching = viewFilter
-					? space.baseViews.filter(sv => sv.name.toLowerCase().includes(viewFilter))
-					: space.baseViews;
-				for (const sv of matching) {
+					? targetViews.filter(sv => sv.name.toLowerCase().includes(viewFilter))
+					: targetViews;
+				const canReorder = !viewFilter && targetViews.length > 1;
+				matching.forEach((sv, idx) => {
 					const row = list.createDiv('bc-view-row');
+					if (canReorder) {
+						row.classList.add('is-reorderable');
+						attachPointerListReorder({
+							container: list,
+							el: row,
+							index: idx,
+							itemSelector: '.bc-view-row',
+							ignoreSelector: '.bc-view-cfg-btn',
+							onReorder: async (fromIdx, toIdx) => {
+								if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return;
+								const [moved] = targetViews.splice(fromIdx, 1);
+								targetViews.splice(toIdx, 0, moved);
+								renderViewRows();
+								await onSave(false);
+							},
+						});
+					}
 
 					const pick = row.createEl('button', {
 						type: 'button',
@@ -132,7 +207,7 @@ export function renderViewSwitcherButton(params: {
 					createIcon(pickLeft, layoutIcon(sv.layout), 14);
 					pickLeft.createSpan({ text: sv.name, cls: 'bc-view-pick-label', attr: { 'aria-label': sv.name } });
 					pick.onclick = async () => {
-						space.activeBaseViewId = sv.id;
+						selectView(sv.id);
 						pop.close();
 						await onSave(false);
 						rerender();
@@ -140,22 +215,22 @@ export function renderViewSwitcherButton(params: {
 
 					const cfgBtn = row.createEl('button', {
 						type: 'button',
-						cls: 'bc-btn bc-btn-ghost',
+						cls: 'bc-btn bc-btn-ghost bc-view-cfg-btn',
 						attr: { 'aria-label': t('base_configure_view') },
 					});
 					createIcon(cfgBtn, 'chevron-right', 13);
 					cfgBtn.classList.add('bc-s-219');
 					cfgBtn.onclick = async (ev) => {
 						ev.stopPropagation();
-						const switched = space.activeBaseViewId !== sv.id;
-						space.activeBaseViewId = sv.id;
+						const switched = activeView.id !== sv.id;
+						selectView(sv.id);
 						if (switched) {
 							await onSave(false);
 							rerender();
 						}
 						showConfigure(sv);
 					};
-				}
+				});
 			};
 			renderViewRows();
 
@@ -164,9 +239,9 @@ export function renderViewSwitcherButton(params: {
 			const addBtn = foot.createEl('button', { type: 'button', text: t('base_add_view'), cls: 'bc-dropdown-item bc-mono' });
 			addBtn.classList.add('bc-u-accent');
 			addBtn.onclick = async () => {
-				const nv = createDefaultBaseView(`${t('rec_view_default')} ${space.baseViews.length + 1}`, space.roles.coverImage ?? '');
-				space.baseViews.push(nv);
-				space.activeBaseViewId = nv.id;
+				const nv = createDefaultBaseView(`${t('rec_view_default')} ${targetViews.length + 1}`, space.roles.coverImage ?? '');
+				targetViews.push(nv);
+				selectView(nv.id);
 				await onSave(false);
 				rerender();
 				showConfigure(nv);
@@ -197,14 +272,14 @@ export function renderViewSwitcherButton(params: {
 			dupHeadBtn.classList.add('bc-s-222');
 			dupHeadBtn.onclick = async () => {
 				const copy = cloneBaseView(v);
-				space.baseViews.push(copy);
-				space.activeBaseViewId = copy.id;
+				targetViews.push(copy);
+				selectView(copy.id);
 				await onSave(false);
 				rerender();
 				showConfigure(copy);
 			};
 
-			if (space.baseViews.length > 1) {
+			if (targetViews.length > 1) {
 				const delBtn = headActions.createEl('button', {
 					type: 'button',
 					cls: 'bc-btn bc-btn-ghost bc-btn-danger',
@@ -213,9 +288,10 @@ export function renderViewSwitcherButton(params: {
 				createIcon(delBtn, 'trash-2', 13);
 				delBtn.classList.add('bc-s-222');
 				delBtn.onclick = async () => {
-					const idx = space.baseViews.findIndex(x => x.id === v.id);
-					if (idx > -1) space.baseViews.splice(idx, 1);
-					space.activeBaseViewId = space.baseViews[0]?.id;
+					const idx = targetViews.findIndex(x => x.id === v.id);
+					if (idx > -1) targetViews.splice(idx, 1);
+					selectView(targetViews[0]?.id);
+					if (!views && space.activeBaseViewId === v.id) space.activeBaseViewId = targetViews[0]?.id;
 					pop.close();
 					await onSave(false);
 					rerender();
@@ -228,6 +304,8 @@ export function renderViewSwitcherButton(params: {
 				v.name = nameIn.value.trim() || t('rec_view_default');
 				void onSave(false).then(() => rerender());
 			});
+
+			if (hideLayoutConfig) return;
 
 			const lLbl = sec.createDiv({ text: t('base_layout') });
 			lLbl.classList.add('bc-s-15');
@@ -305,11 +383,11 @@ export function renderViewSwitcherButton(params: {
 					formatValue: (val) => `${val}px`,
 					onInput: (val) => {
 						v.cardSize = val;
-						onLiveCardStyle(v.cardSize, v.aspectRatio, v.imageFit);
+						onLiveCardStyle?.(v.cardSize, v.aspectRatio, v.imageFit);
 					},
 					onChange: async (val) => {
 						v.cardSize = val;
-						onLiveCardStyle(v.cardSize, v.aspectRatio, v.imageFit);
+						onLiveCardStyle?.(v.cardSize, v.aspectRatio, v.imageFit);
 						await onSave(false);
 					},
 				});
@@ -326,7 +404,7 @@ export function renderViewSwitcherButton(params: {
 					],
 					onChange: async (fit) => {
 						v.imageFit = fit;
-						onLiveCardStyle(v.cardSize, v.aspectRatio, v.imageFit);
+						onLiveCardStyle?.(v.cardSize, v.aspectRatio, v.imageFit);
 						await onSave(false);
 					},
 				});
@@ -341,11 +419,11 @@ export function renderViewSwitcherButton(params: {
 					formatValue: (val) => val.toFixed(2),
 					onInput: (val) => {
 						v.aspectRatio = val;
-						onLiveCardStyle(v.cardSize, v.aspectRatio, v.imageFit);
+						onLiveCardStyle?.(v.cardSize, v.aspectRatio, v.imageFit);
 					},
 					onChange: async (val) => {
 						v.aspectRatio = val;
-						onLiveCardStyle(v.cardSize, v.aspectRatio, v.imageFit);
+						onLiveCardStyle?.(v.cardSize, v.aspectRatio, v.imageFit);
 						await onSave(false);
 					},
 				});

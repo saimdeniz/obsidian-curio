@@ -1,4 +1,5 @@
 import type {
+	FilterGroup,
 	PropertyDescriptor,
 	SavedBaseView,
 	SpaceConfig,
@@ -8,6 +9,7 @@ import {
 	attachListDragReorder,
 	closePopoverForHost,
 	createAnchoredPopover,
+	createCompactUtilButton,
 	createEditorialCheckbox,
 	createEditorialDropdown,
 	createEditorialToggle,
@@ -21,27 +23,56 @@ import { openFormulaModal } from '../../ui/FormulaModal';
 import { uid } from '../../settings/SettingsRenderer';
 import { t } from '../../i18n';
 
-/** Multi-level Sort Popover Button (Obsidian Bases style: zero-shift button, smart direction labels, drag reorder). */
+/** Multi-level Sort Popover Button (Obsidian Bases style: zero-shift button or compact square icon, drag reorder). */
 export function renderSortPopoverButton(
 	parent: HTMLElement,
-	view: SavedBaseView,
+	view: Pick<SavedBaseView, 'sorts'>,
 	schema: PropertyDescriptor[],
 	onChanged: () => Promise<void>,
 	isOverriddenByDrill = false,
+	opts?: { compactIcon?: boolean; key?: string },
 ): void {
-	const wrap = parent.createDiv('bc-dropdown');
-	const btn = wrap.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-tb-signal-btn' });
-	btn.dataset.signal = String(!isOverriddenByDrill && view.sorts.length > 0);
-	setButtonContent(btn, 'arrow-up-down', t('base_sort'), 14);
+	const popKey = opts?.key ?? 'records-sort';
+	const isActive = () => !isOverriddenByDrill && view.sorts.length > 0;
+	let hostEl: HTMLElement;
+	let syncSignal: () => void;
 
-	btn.onclick = (e) => {
+	if (opts?.compactIcon) {
+		const handle = createCompactUtilButton({
+			parent,
+			icon: 'arrow-up-down',
+			label: t('base_sort'),
+			active: isActive(),
+			hasMenu: true,
+		});
+		hostEl = handle.el;
+		syncSignal = () => {
+			const on = isActive();
+			handle.setActive(on);
+			handle.setTooltip(on ? `${t('base_sort')} (${view.sorts.length})` : t('base_sort'));
+		};
+		syncSignal();
+	} else {
+		const wrap = parent.createDiv('bc-dropdown');
+		const btn = wrap.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-tb-signal-btn' });
+		setButtonContent(btn, 'arrow-up-down', t('base_sort'), 14);
+		hostEl = wrap;
+		syncSignal = () => {
+			btn.dataset.signal = String(isActive());
+		};
+		syncSignal();
+	}
+
+	const triggerEl = opts?.compactIcon ? hostEl : hostEl.querySelector<HTMLButtonElement>('button')!;
+	triggerEl.onclick = (e) => {
 		e.stopPropagation();
-		if (closePopoverForHost(wrap, 'records-sort')) return;
-		const pop = createAnchoredPopover({ host: wrap, key: 'records-sort', align: 'right', width: '348px' });
+		if (closePopoverForHost(hostEl, popKey)) return;
+		const pop = createAnchoredPopover({ host: hostEl, key: popKey, align: 'right', width: '348px' });
 		const schemaMap = new Map(schema.map(p => [p.key, p]));
 		let draggedId: string | null = null;
 
 		const draw = () => {
+			syncSignal();
 			pop.el.empty();
 			const sec = pop.el.createDiv('bc-pop-section bc-bases-pop-compact');
 			sec.createDiv({ text: t('base_sort_by'), cls: 'bc-pop-title' });
@@ -311,7 +342,7 @@ export function renderGroupPopoverButton(
 	};
 }
 
-/** All-Views & This-View Filter Builder Popover Button (zero-shift signal button + Typed Boolean/Date + Live Autocomplete). */
+/** All-Views & This-View Filter Builder Popover Button (zero-shift signal button or compact square icon + Typed Boolean/Date + Live Autocomplete). */
 export function renderFilterPopoverButton(
 	parent: HTMLElement,
 	space: SpaceConfig,
@@ -319,33 +350,72 @@ export function renderFilterPopoverButton(
 	schema: PropertyDescriptor[],
 	records: VaultRecord[],
 	onChanged: () => Promise<void>,
-	opts?: { hideGlobalFilters?: boolean; isPausedDuringDrill?: boolean },
+	opts?: {
+		hideGlobalFilters?: boolean;
+		isPausedDuringDrill?: boolean;
+		globalFiltersOverride?: FilterGroup;
+		compactIcon?: boolean;
+		key?: string;
+	},
 ): void {
 	const hideGlobal = Boolean(opts?.hideGlobalFilters);
-	const wrap = parent.createDiv('bc-dropdown');
-	const count = (hideGlobal ? 0 : countFilterRules(space.globalFilters)) + countFilterRules(view.filters);
-	const btn = wrap.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-tb-signal-btn' });
-	btn.dataset.signal = String(count > 0 && !opts?.isPausedDuringDrill);
-	setButtonContent(btn, 'list-filter', t('base_filter'), 14);
+	const globalGroup = opts?.globalFiltersOverride ?? space.globalFilters;
+	const popKey = opts?.key ?? 'records-filter';
+	const getCount = () => (hideGlobal ? 0 : countFilterRules(globalGroup)) + countFilterRules(view.filters);
 
-	btn.onclick = (e) => {
+	let hostEl: HTMLElement;
+	let syncSignal: () => void;
+
+	if (opts?.compactIcon) {
+		const handle = createCompactUtilButton({
+			parent,
+			icon: 'list-filter',
+			label: t('base_filter'),
+			active: getCount() > 0 && !opts?.isPausedDuringDrill,
+			hasMenu: true,
+		});
+		hostEl = handle.el;
+		syncSignal = () => {
+			const c = getCount();
+			const on = c > 0 && !opts?.isPausedDuringDrill;
+			handle.setActive(on);
+			handle.setTooltip(on ? `${t('base_filter')} (${c})` : t('base_filter'));
+		};
+		syncSignal();
+	} else {
+		const wrap = parent.createDiv('bc-dropdown');
+		const btn = wrap.createEl('button', { type: 'button', cls: 'bc-btn bc-btn-ghost bc-tb-signal-btn' });
+		setButtonContent(btn, 'list-filter', t('base_filter'), 14);
+		hostEl = wrap;
+		syncSignal = () => {
+			btn.dataset.signal = String(getCount() > 0 && !opts?.isPausedDuringDrill);
+		};
+		syncSignal();
+	}
+
+	const triggerEl = opts?.compactIcon ? hostEl : hostEl.querySelector<HTMLButtonElement>('button')!;
+	triggerEl.onclick = (e) => {
 		e.stopPropagation();
-		if (closePopoverForHost(wrap, 'records-filter')) return;
-		const pop = createAnchoredPopover({ host: wrap, key: 'records-filter', align: 'right', width: '510px' });
+		if (closePopoverForHost(hostEl, popKey)) return;
+		const pop = createAnchoredPopover({ host: hostEl, key: popKey, align: 'right', width: '510px' });
 		const suggestionCache = new Map<string, string[]>();
 
 		const draw = () => {
+			syncSignal();
 			pop.el.empty();
 			if (!hideGlobal) {
 				renderFilterGroupEditor({
 					host: pop.el,
-					title: `${t('base_all_views')} (${countFilterRules(space.globalFilters)})`,
-					group: space.globalFilters,
+					title: `${t('base_all_views')} (${countFilterRules(globalGroup)})`,
+					group: globalGroup,
 					schema,
 					records,
 					formulas: space.formulas,
 					suggestionCache,
-					onChanged,
+					onChanged: async () => {
+						syncSignal();
+						await onChanged();
+					},
 					onRedraw: draw,
 				});
 			}
@@ -358,7 +428,10 @@ export function renderFilterPopoverButton(
 				records,
 				formulas: space.formulas,
 				suggestionCache,
-				onChanged,
+				onChanged: async () => {
+					syncSignal();
+					await onChanged();
+				},
 				onRedraw: draw,
 			});
 		};

@@ -159,11 +159,12 @@ export function ensureStudioPersistentPanes(
 		panes.ratingsPane = new RatingsPane({
 			settings,
 			spaceIndex,
+			onSave,
 			onOpenInspector,
 			onOpenSettings: () => onOpenSettingsTab('spaces'),
 		});
 	} else {
-		panes.ratingsPane.updateCallbacks({ settings, onOpenInspector });
+		panes.ratingsPane.updateCallbacks({ settings, onSave, onOpenInspector });
 	}
 
 	if (!panes.awardsPane) {
@@ -212,6 +213,7 @@ export function ensureStudioPersistentPanes(
 			listsPane: panes.listsPane,
 			notesPane: panes.notesPane,
 			tagsPane: panes.tagsPane,
+			onSave,
 			onOpenInspector,
 			onSubNavChanged,
 		});
@@ -223,6 +225,7 @@ export function ensureStudioPersistentPanes(
 			listsPane: panes.listsPane,
 			notesPane: panes.notesPane,
 			tagsPane: panes.tagsPane,
+			onSave,
 			onOpenInspector,
 			onSubNavChanged,
 		});

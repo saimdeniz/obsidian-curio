@@ -42,6 +42,7 @@ export interface CompactUtilMenuItem<T extends string = string> {
 	meta?: string;
 	active?: boolean;
 	disabled?: boolean;
+	sectionBefore?: string;
 }
 
 export interface CompactUtilMenuOptions<T extends string = string> {
@@ -248,6 +249,9 @@ export function openCompactUtilMenu<T extends string = string>(
 	const itemButtons: HTMLButtonElement[] = [];
 
 	for (const item of opts.items) {
+		if (item.sectionBefore) {
+			listEl.createDiv({ text: item.sectionBefore, cls: 'bc-util-menu-sec bc-mono' });
+		}
 		const isActive = item.active ?? (isSelectable && item.value === opts.selectedValue);
 		const btn = listEl.createEl('button', {
 			type: 'button',

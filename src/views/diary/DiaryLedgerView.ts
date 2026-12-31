@@ -26,9 +26,11 @@ export interface DiaryLedgerViewParams {
 	hasSpanCol: boolean;
 	hasRatingCol: boolean;
 	coverKey?: string;
+	showCovers?: boolean;
 	ratingScale: number;
 	timelineMode: DiaryTimelineMode;
 	sortMode: DiarySortMode;
+	isCustomSort?: boolean;
 	selectedYear: number | 'all';
 	selectedMonth: number | null;
 	isPaginated: boolean;
@@ -68,9 +70,11 @@ export function renderDiaryLedgerView(params: DiaryLedgerViewParams): void {
 		hasSpanCol,
 		hasRatingCol,
 		coverKey,
+		showCovers = true,
 		ratingScale,
 		timelineMode,
 		sortMode,
+		isCustomSort = false,
 		selectedYear,
 		selectedMonth,
 		isPaginated,
@@ -113,7 +117,7 @@ export function renderDiaryLedgerView(params: DiaryLedgerViewParams): void {
 	headRow.createDiv({ cls: 'bc-diary-lh-cell' });
 
 	const rowsHost = ledger.createDiv('bc-diary-ledger-rows');
-	const forceStampEveryRow = sortMode === 'rating-desc' || sortMode === 'rating-asc';
+	const forceStampEveryRow = isCustomSort || (sortMode !== 'date-desc' && sortMode !== 'date-asc');
 
 	const getYm = (ev: DiaryEventRow): string => {
 		const yr = ev.anchorDate.getUTCFullYear();
@@ -188,7 +192,7 @@ export function renderDiaryLedgerView(params: DiaryLedgerViewParams): void {
 		// 3. ENTRY
 		const entryCell = createDiv();
 		entryCell.className = 'bc-diary-entry-cell';
-		if (coverKey || hasSpaceCoverRole(space)) {
+		if (showCovers && (coverKey || hasSpaceCoverRole(space))) {
 			const src = resolveRecordCoverSrc(space, ev.rec, spaceIndex);
 			if (src) {
 				const img = createEl('img');

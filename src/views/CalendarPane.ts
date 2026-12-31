@@ -3,12 +3,13 @@ import type { CurioSettings, CalendarDimMode, CalendarLayoutMode, PosterDisplayC
 import type { SpaceIndex } from '../core/SpaceIndex';
 import type { CurioActiveSelectionSource } from '../core/ExtensionRegistry';
 import { FormulaEngine } from '../core/FormulaEngine';
+import { cloneFilterGroup, countFilterRules } from '../core/QueryEngine';
 import { hasSpaceCoverRole } from '../core/CoverResolver';
 import { extractDate, formatDateUTC } from '../core/DateUtils';
 import { scrollElementInsideContainer } from '../core/utils';
 import { closeAllPopovers, createCompactUtilButton, createEditorialSegmented } from '../ui/primitives';
 import { t, tList } from '../i18n';
-import { matchesDimRule, resolveSpacePosterStyle } from './calendar/CalendarHelpers';
+import { filterCalendarRecords, matchesDimRule, resolveSpacePosterStyle } from './calendar/CalendarHelpers';
 import { openHomeDisplayPopover } from './home/HomeHelpers';
 import { renderCalendarSidebar, type CalendarSidebarHandle } from './calendar/CalendarSidebar';
 import {
@@ -276,12 +277,12 @@ export class CalendarPane {
 			return space.secondaryDateField && space.secondaryDateField !== af ? space.secondaryDateField : '';
 		};
 		const buildActiveIndex = (): Map<string, VaultRecord[]> =>
-			this.buildDateIndex(singleRecords, space, resolveActiveDateField());
+			this.buildDateIndex(filterCalendarRecords(singleRecords, space), space, resolveActiveDateField());
 
 		const buildSecondaryLayer = (): CalendarSecondaryLayer | undefined => {
 			const sf = resolveSecondaryField();
 			return sf
-				? { fieldName: sf, byIso: this.buildSecondaryIndex(singleRecords, space, resolveActiveDateField(), sf) }
+				? { fieldName: sf, byIso: this.buildSecondaryIndex(filterCalendarRecords(singleRecords, space), space, resolveActiveDateField(), sf) }
 				: undefined;
 		};
 
@@ -352,6 +353,7 @@ export class CalendarPane {
 					void this.cb.onSave(false);
 				},
 				onApplyPreset: async (preset) => {
+					space.activeCalendarPresetId = preset.id;
 					space.calendarDateField = preset.dateField;
 					space.secondaryDateField = preset.secondaryDateField && preset.secondaryDateField !== preset.dateField
 						? preset.secondaryDateField
@@ -360,6 +362,9 @@ export class CalendarPane {
 					if (preset.showCovers !== undefined) space.calendarShowCovers = preset.showCovers;
 					if (preset.hideEmptyDays !== undefined) space.calendarHideEmptyDays = preset.hideEmptyDays;
 					space.calendarDimRule = preset.dimRule ? { ...preset.dimRule } : undefined;
+					space.calendarFilters = preset.filters && countFilterRules(preset.filters) > 0
+						? cloneFilterGroup(preset.filters, true)
+						: undefined;
 					await this.cb.onSave(false);
 				},
 				onSavePreset: async (name) => {
@@ -367,6 +372,7 @@ export class CalendarPane {
 					const curSec = resolveSecondaryField();
 					const presets = [...(space.calendarPresets ?? [])];
 					const existingIdx = presets.findIndex(p => p.name.toLowerCase() === name.toLowerCase());
+					const hasCalFilters = Boolean(space.calendarFilters && countFilterRules(space.calendarFilters) > 0);
 					const entry = {
 						id: existingIdx >= 0 ? presets[existingIdx].id : `cp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
 						name,
@@ -376,22 +382,27 @@ export class CalendarPane {
 						showCovers: space.calendarShowCovers ?? hasCoverRole,
 						hideEmptyDays: space.calendarHideEmptyDays ?? false,
 						dimRule: space.calendarDimRule ? { ...space.calendarDimRule } : undefined,
+						filters: hasCalFilters && space.calendarFilters ? cloneFilterGroup(space.calendarFilters, true) : undefined,
 					};
 					if (existingIdx >= 0) presets[existingIdx] = entry;
 					else presets.push(entry);
 					space.calendarPresets = presets.slice(0, 16);
+					space.activeCalendarPresetId = entry.id;
 					await this.cb.onSave(false);
 				},
 				onDeletePreset: async (presetId) => {
 					space.calendarPresets = (space.calendarPresets ?? []).filter(p => p.id !== presetId);
+					if (space.activeCalendarPresetId === presetId) space.activeCalendarPresetId = undefined;
 					if (!space.calendarPresets.length) space.calendarPresets = undefined;
 					await this.cb.onSave(false);
 				},
 				onResetFilters: async () => {
 					this.searchQuery = '';
+					space.activeCalendarPresetId = undefined;
 					space.calendarDateField = defaultDateField;
 					space.secondaryDateField = undefined;
 					space.calendarDimRule = undefined;
+					space.calendarFilters = undefined;
 					space.calendarHideEmptyDays = false;
 					space.calendarShowCovers = hasCoverRole;
 					space.calendarMetaFields = undefined;
@@ -427,6 +438,7 @@ export class CalendarPane {
 		sidebarHandle = renderCalendarSidebar({
 			parent: shell,
 			space,
+			records: singleRecords,
 			year: y,
 			month: m,
 			dateProps,
@@ -491,6 +503,7 @@ export class CalendarPane {
 			onChangeLayout: async (nextLayout) => {
 				this.navAnim = 'rise';
 				space.calendarLayout = nextLayout;
+				space.activeCalendarPresetId = undefined;
 				if (this.mode === 'year') this.mode = 'month';
 				await this.cb.onSave(false);
 				this.rerender(container);
@@ -498,6 +511,7 @@ export class CalendarPane {
 			onChangeDateField: async (prop) => {
 				this.navAnim = 'rise';
 				space.calendarDateField = prop;
+				space.activeCalendarPresetId = undefined;
 				await this.cb.onSave(false);
 				this.rerender(container);
 			},
@@ -505,6 +519,7 @@ export class CalendarPane {
 			onChangeSecondaryDateField: async (val) => {
 				this.navAnim = 'rise';
 				space.secondaryDateField = val || undefined;
+				space.activeCalendarPresetId = undefined;
 				await this.cb.onSave(false);
 				this.rerender(container);
 			},
@@ -519,14 +534,28 @@ export class CalendarPane {
 					}
 				}, 150);
 			},
+			onFiltersChange: async (syncSidebar) => {
+				space.activeCalendarPresetId = undefined;
+				await this.cb.onSave(false);
+				if (syncSidebar) {
+					this.rerender(container);
+					return;
+				}
+				if (bodyHost.isConnected) {
+					renderMainBody();
+					this.scheduleRaf(syncFocusFrame, win);
+				}
+			},
 			onToggleCovers: async (show) => {
 				this.navAnim = 'rise';
 				space.calendarShowCovers = show;
+				space.activeCalendarPresetId = undefined;
 				await this.cb.onSave(false);
 				this.rerender(container);
 			},
 			onApplyPreset: async (preset) => {
 				this.navAnim = 'rise';
+				space.activeCalendarPresetId = preset.id;
 				space.calendarDateField = preset.dateField;
 				space.secondaryDateField = preset.secondaryDateField && preset.secondaryDateField !== preset.dateField
 					? preset.secondaryDateField
@@ -538,12 +567,16 @@ export class CalendarPane {
 				if (preset.showCovers !== undefined) space.calendarShowCovers = preset.showCovers;
 				if (preset.hideEmptyDays !== undefined) space.calendarHideEmptyDays = preset.hideEmptyDays;
 				space.calendarDimRule = preset.dimRule ? { ...preset.dimRule } : undefined;
+				space.calendarFilters = preset.filters && countFilterRules(preset.filters) > 0
+					? cloneFilterGroup(preset.filters, true)
+					: undefined;
 				await this.cb.onSave(false);
 				this.rerender(container);
 			},
 			onSavePreset: async (name) => {
 				const presets = [...(space.calendarPresets ?? [])];
 				const existingIdx = presets.findIndex(p => p.name.toLowerCase() === name.toLowerCase());
+				const hasCalFilters = Boolean(space.calendarFilters && countFilterRules(space.calendarFilters) > 0);
 				const entry = {
 					id: existingIdx >= 0 ? presets[existingIdx].id : `cp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
 					name,
@@ -553,15 +586,18 @@ export class CalendarPane {
 					showCovers,
 					hideEmptyDays,
 					dimRule: space.calendarDimRule ? { ...space.calendarDimRule } : undefined,
+					filters: hasCalFilters && space.calendarFilters ? cloneFilterGroup(space.calendarFilters, true) : undefined,
 				};
 				if (existingIdx >= 0) presets[existingIdx] = entry;
 				else presets.push(entry);
 				space.calendarPresets = presets.slice(0, 16);
+				space.activeCalendarPresetId = entry.id;
 				await this.cb.onSave(false);
 				this.rerender(container);
 			},
 			onDeletePreset: async (presetId) => {
 				space.calendarPresets = (space.calendarPresets ?? []).filter(p => p.id !== presetId);
+				if (space.activeCalendarPresetId === presetId) space.activeCalendarPresetId = undefined;
 				if (!space.calendarPresets.length) space.calendarPresets = undefined;
 				await this.cb.onSave(false);
 				this.rerender(container);
@@ -569,11 +605,13 @@ export class CalendarPane {
 			onToggleHideEmpty: async (hide) => {
 				this.navAnim = 'rise';
 				space.calendarHideEmptyDays = hide;
+				space.activeCalendarPresetId = undefined;
 				await this.cb.onSave(false);
 				this.rerender(container);
 			},
 			onChangeDimRule: async (property, value, mode: CalendarDimMode) => {
 				space.calendarDimRule = property ? { property, value, mode } : undefined;
+				space.activeCalendarPresetId = undefined;
 				await this.cb.onSave(false);
 				this.rerender(container);
 			},

@@ -2,7 +2,10 @@ import { TFile, type App } from 'obsidian';
 import type { CurioSettings, SpaceConfig, VaultRecord } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { FormulaEngine } from '../../core/FormulaEngine';
+import { countFilterRules, QueryEngine } from '../../core/QueryEngine';
 import { resolveRecordCoverSrc } from '../../core/CoverResolver';
+import { renderFilterPopoverButton } from '../records/RecordsToolbarPopovers';
+import { renderViewSwitcherButton, resolveCollectionViewState } from '../records/RecordsViewConfig';
 import { extractDate, formatDateUTC } from '../../core/DateUtils';
 import { extractRecordRating, getSpaceRatingConfig } from '../../core/RatingUtils';
 import { isRecordFavorite } from '../../core/FavoritesUtils';
@@ -37,6 +40,7 @@ export interface CollectionPaneCallbacks {
 	listsPane: ListsPane;
 	notesPane: NotesPane;
 	tagsPane: TagsPane;
+	onSave?: (fullRefresh?: boolean) => Promise<void>;
 	onOpenInspector: (space: SpaceConfig, records: VaultRecord[], filePath: string) => void;
 	onSubNavChanged?: () => void;
 }
@@ -326,6 +330,8 @@ export class CollectionPane {
 			});
 
 		if (this.activeSub === 'favorites') {
+			const favSchema = spaceIndex.getSchema(space);
+			const { views: colViews, globalFilters: colGlobalFilters, activeView: favActiveView } = resolveCollectionViewState(space, 'favoritesActiveViewId');
 			const utilRow = createCompactUtilRow(heroRightEl);
 			createCompactUtilSearch({
 				parent: utilRow,
@@ -342,13 +348,57 @@ export class CollectionPane {
 				},
 			});
 
+			renderViewSwitcherButton({
+				parent: utilRow,
+				space,
+				activeView: favActiveView,
+				schema: favSchema,
+				views: colViews,
+				hideLayoutConfig: true,
+				compactIcon: true,
+				popKey: `favs-view-${space.id}`,
+				onSelectViewId: (id) => {
+					space.features.favoritesActiveViewId = id;
+					this.favPage = 1;
+				},
+				onSave: async (fullRefresh) => {
+					await this.cb.onSave?.(fullRefresh);
+				},
+				rerender: () => {
+					container.empty();
+					this.render(container);
+				},
+			});
+
+			renderFilterPopoverButton(
+				utilRow,
+				space,
+				favActiveView,
+				favSchema,
+				favRecords,
+				async () => {
+					await this.cb.onSave?.(false);
+					this.favPage = 1;
+					paintFavGrid();
+				},
+				{ globalFiltersOverride: colGlobalFilters, compactIcon: true, key: `favs-filter-${space.id}` },
+			);
+
 			const favHost = bodyHost.createDiv();
 			const paintFavGrid = () => {
 				for (const obs of this.observers) obs.disconnect();
 				this.observers = [];
 				favHost.empty();
+				const hasFavFilter = (countFilterRules(colGlobalFilters) + countFilterRules(favActiveView.filters)) > 0;
+				const baseFavs = hasFavFilter
+					? QueryEngine.filterRecords(favRecords, {
+						globalFilters: colGlobalFilters,
+						viewFilters: favActiveView.filters,
+						formulas: space.formulas,
+					})
+					: favRecords;
 				const q = this.favSearch.trim().toLowerCase();
-				const filtered = q ? favRecords.filter(r => r.title.toLowerCase().includes(q)) : favRecords;
+				const filtered = q ? baseFavs.filter(r => r.title.toLowerCase().includes(q)) : baseFavs;
 				this.lastFavRecords = { spaceId: space.id, records: filtered };
 				if (!filtered.length) {
 					favHost.createDiv({ text: t('fav_empty_heart'), cls: 'bc-empty-state bc-empty-desc' });

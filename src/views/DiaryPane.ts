@@ -1,5 +1,7 @@
 import type { CurioSettings, DiaryLayoutMode, SpaceConfig, VaultRecord } from '../types';
 import type { SpaceIndex } from '../core/SpaceIndex';
+import { QueryEngine } from '../core/QueryEngine';
+import { createDefaultBaseView } from '../settings/SettingsRenderer';
 import {
 	closePopoverForHost,
 	createCompactUtilButton,
@@ -17,6 +19,8 @@ import {
 } from '../ui/primitives/PosterDisplayPopover';
 import { t, tList } from '../i18n';
 import { resolveSpacePosterStyle } from './calendar/CalendarHelpers';
+import { renderViewSwitcherButton } from './records/RecordsViewConfig';
+import { renderFilterPopoverButton, renderSortPopoverButton } from './records/RecordsToolbarPopovers';
 import {
 	buildDiaryEventStream,
 	MAX_DIARY_COLUMNS,
@@ -146,6 +150,18 @@ export class DiaryPane {
 		const layout: DiaryLayoutMode = space.features.diaryLayout ?? 'ledger';
 		const ratingKey = space.features.diaryRatingField;
 		const ratingScale = space.features.diaryRatingScale ?? 10;
+		let ledgerDensity: 'cozy' | 'compact' = space.features.diaryLedgerDensity ?? 'cozy';
+		let showLedgerCovers = space.features.diaryShowCovers ?? true;
+
+		if (!space.features.diaryViews?.length) {
+			space.features.diaryViews = [createDefaultBaseView('All', space.roles.coverImage ?? '')];
+		}
+		if (!space.features.diaryGlobalFilters) {
+			space.features.diaryGlobalFilters = { logic: 'and', rules: [] };
+		}
+		const diaryViews = space.features.diaryViews;
+		const diaryGlobalFilters = space.features.diaryGlobalFilters;
+		const activeView = diaryViews.find(v => v.id === space.features.diaryActiveViewId) ?? diaryViews[0];
 
 		const wrap = container.createDiv('bc-diary-container');
 		const datePairSub = startKey && endKey ? `${startKey} → ${endKey}` : (endKey || startKey || '');
@@ -162,7 +178,8 @@ export class DiaryPane {
 		});
 
 		const subbar = wrap.createDiv('bc-subbar bc-diary-subbar bc-action-band bc-fullbleed-band');
-		const subLeft = subbar.createDiv('bc-subbar-left');
+		const viewSlot = subbar.createDiv('bc-diary-view-slot');
+		const segSlot = subbar.createDiv('bc-diary-seg-slot');
 
 		if (!startKey && !endKey) {
 			const empty = wrap.createDiv('bc-empty-state');
@@ -175,16 +192,45 @@ export class DiaryPane {
 		if (!startKey && this.timelineMode !== 'completed') this.timelineMode = 'completed';
 		if (!endKey && startKey) this.timelineMode = 'started';
 
-		const records = spaceIndex.getBaseRecords(space);
+		const schema = spaceIndex.getSchema(space);
+		const allSpaceRecords = spaceIndex.getBaseRecords(space);
+		let records = QueryEngine.filterRecords(allSpaceRecords, {
+			globalFilters: diaryGlobalFilters,
+			viewFilters: activeView.filters,
+			formulas: space.formulas,
+		});
 		const initialIdx = this.ensureIndex(space, records, startKey, endKey);
 		let activeParsed = initialIdx.parsed;
 		let activeColumns = initialIdx.columns;
 
+		const mobileLayout = isMobileMode();
 		const subRight = subbar.createDiv('bc-subbar-right bc-diary-tools');
+
+		// Independent History Views Switcher (reuses Library Views UI with History's own diaryViews)
+		renderViewSwitcherButton({
+			parent: viewSlot,
+			space,
+			activeView,
+			schema,
+			views: diaryViews,
+			hideLayoutConfig: true,
+			onSelectViewId: (id) => {
+				space.features.diaryActiveViewId = id;
+				this.cacheKey = '';
+				this.currentPage = 1;
+			},
+			onSave: async (fullRefresh) => {
+				await this.cb.onSave?.(fullRefresh);
+			},
+			rerender: () => {
+				container.empty();
+				this.render(container);
+			},
+		});
 
 		if (startKey && endKey) {
 			createEditorialSegmented<DiaryTimelineMode>({
-				parent: subLeft,
+				parent: segSlot,
 				value: this.timelineMode,
 				options: [
 					{ value: 'completed', label: t('diary_mode_completed') },
@@ -195,63 +241,95 @@ export class DiaryPane {
 			});
 		}
 
-		const sortOptions: { value: DiarySortMode; label: string }[] = [
-			{ value: 'date-desc', label: t('hist_sort_date_desc') },
-			{ value: 'date-asc',  label: t('hist_sort_date_asc') },
-			...(ratingKey ? [
-				{ value: 'rating-desc' as DiarySortMode, label: t('hist_sort_rating_desc') },
-				{ value: 'rating-asc' as DiarySortMode,  label: t('hist_sort_rating_asc') },
-			] : []),
-		];
-		if (!ratingKey && (this.sortMode === 'rating-desc' || this.sortMode === 'rating-asc')) {
-			this.sortMode = 'date-desc';
+		// On mobile, match Collection tabs: Search + all 5 compact icons sit side-by-side in Hero right!
+		const utilRow = mobileLayout
+			? createCompactUtilRow(heroRightEl)
+			: createCompactUtilRow(subRight, 'is-end');
+
+		if (mobileLayout) {
+			createCompactUtilSearch({
+				parent: utilRow,
+				cls: 'bc-diary-search',
+				placeholder: t('base_search'),
+				value: this.searchQuery,
+				debounceMs: 0,
+				onInput: (val) => {
+					this.searchQuery = val;
+					this.currentPage = 1;
+					renderBody();
+				},
+				registerCleanup: (fn) => {
+					this.cancelSearch = fn;
+				},
+			});
 		}
 
-		const utilRow = createCompactUtilRow(subRight, 'is-end');
+		// Shared Library Filter Popover (compact icon matching Year / Columns / Display)
+		renderFilterPopoverButton(
+			utilRow,
+			space,
+			activeView,
+			schema,
+			allSpaceRecords,
+			async () => {
+				await this.cb.onSave?.(false);
+				records = QueryEngine.filterRecords(allSpaceRecords, {
+					globalFilters: diaryGlobalFilters,
+					viewFilters: activeView.filters,
+					formulas: space.formulas,
+				});
+				this.cacheKey = '';
+				const next = this.ensureIndex(space, records, startKey, endKey);
+				activeParsed = next.parsed;
+				activeColumns = next.columns;
+				cachedStream = null;
+				this.currentPage = 1;
+				rebuildAll();
+			},
+			{ globalFiltersOverride: diaryGlobalFilters, compactIcon: true, key: 'diary-filter' },
+		);
 
-		createCompactUtilMenuButton<DiarySortMode>({
-			parent: utilRow,
-			key: 'diary-sort',
-			icon: 'arrow-up-down',
-			label: t('base_sort'),
-			menuTitle: t('base_sort'),
-			width: '216px',
-			mono: true,
-			options: sortOptions,
-			getValue: () => this.sortMode,
-			defaultValue: 'date-desc',
-			onSelect: (val) => {
-				this.sortMode = val;
+		// Shared Library Sort Popover (compact icon matching Year / Columns / Display)
+		renderSortPopoverButton(
+			utilRow,
+			activeView,
+			schema,
+			async () => {
+				await this.cb.onSave?.(false);
+				cachedStream = null;
 				this.currentPage = 1;
 				renderBody();
 			},
-		});
+			false,
+			{ compactIcon: true, key: 'diary-sort' },
+		);
 
 		const yearHost = utilRow.createDiv('bc-diary-year-slot');
 
-		createCompactUtilSearch({
-			parent: heroRightEl,
-			cls: 'bc-diary-search bc-mobile-search-slot',
-			placeholder: t('base_search'),
-			value: this.searchQuery,
-			debounceMs: 0,
-			onInput: (val) => {
-				this.searchQuery = val;
-				this.currentPage = 1;
-				renderBody();
-			},
-			registerCleanup: (fn) => {
-				this.cancelSearch = fn;
-			},
-		});
+		if (!mobileLayout) {
+			createCompactUtilSearch({
+				parent: heroRightEl,
+				cls: 'bc-diary-search bc-mobile-search-slot',
+				placeholder: t('base_search'),
+				value: this.searchQuery,
+				debounceMs: 0,
+				onInput: (val) => {
+					this.searchQuery = val;
+					this.currentPage = 1;
+					renderBody();
+				},
+				registerCleanup: (fn) => {
+					this.cancelSearch = fn;
+				},
+			});
+		}
 
 		const heatmapHost = wrap.createEl('section', { cls: 'bc-diary-hm-host bc-stats-band bc-fullbleed-band bc-diary-band' });
 		heatmapHost.dataset.tint = 'indigo';
-		const ledgerHost = wrap.createDiv('bc-diary-bands');
+		const ledgerHost = wrap.createDiv(`bc-diary-bands${ledgerDensity === 'compact' ? ' is-compact' : ''}`);
 
 		// Customizable Ledger Columns picker (up to 4 user-chosen note/formula properties)
 		if (layout === 'ledger') {
-			const schema = spaceIndex.getSchema(space);
 			const candidateCols = schema.filter(p =>
 				(p.kind === 'note' || p.kind === 'formula') &&
 				p.key !== startKey &&
@@ -317,9 +395,12 @@ export class DiaryPane {
 			});
 		}
 
-		// Unified Display Popover (Ledger <-> Poster History + live Card Size, Cover/Contain, Aspect Ratio!)
+		// Unified Display Popover (Ledger <-> Posters + Ledger density & mini covers + Poster Card Size/Fit/Ratio)
 		const isDisplayCustomized = () =>
-			(space.features.diaryLayout ?? 'ledger') !== 'ledger' || Boolean(space.features.diaryPosterStyle);
+			(space.features.diaryLayout ?? 'ledger') !== 'ledger'
+			|| Boolean(space.features.diaryPosterStyle)
+			|| (space.features.diaryLedgerDensity ?? 'cozy') !== 'cozy'
+			|| (space.features.diaryShowCovers ?? true) === false;
 		const dispTooltip = `${t('hist_display_btn')}: ${layout === 'posters' ? t('hist_layout_posters') : t('hist_layout_ledger')}`;
 		createCompactUtilButton({
 			parent: utilRow,
@@ -356,6 +437,32 @@ export class DiaryPane {
 						},
 					},
 					showPosterControls: curLayout === 'posters',
+					extraSegmented: curLayout === 'ledger' ? [{
+						label: t('hist_ledger_density'),
+						value: ledgerDensity,
+						options: [
+							{ value: 'compact', label: t('hist_density_compact') },
+							{ value: 'cozy',    label: t('hist_density_cozy') },
+						],
+						onChange: async (nextDens) => {
+							ledgerDensity = nextDens === 'compact' ? 'compact' : 'cozy';
+							space.features.diaryLedgerDensity = ledgerDensity;
+							ledgerHost.classList.toggle('is-compact', ledgerDensity === 'compact');
+							handle.setActive(isDisplayCustomized());
+							await this.cb.onSave?.(false);
+						},
+					}] : undefined,
+					extraToggles: curLayout === 'ledger' ? [{
+						label: t('hist_show_covers'),
+						checked: showLedgerCovers,
+						onChange: async (checked) => {
+							showLedgerCovers = checked;
+							space.features.diaryShowCovers = checked;
+							handle.setActive(isDisplayCustomized());
+							renderBody();
+							await this.cb.onSave?.(false);
+						},
+					}] : undefined,
 					cardSize: { min: 100, max: 220, step: 4 },
 					aspectRatio: { min: 0.6, max: 2.0, step: 0.05 },
 					onInput: (next) => {
@@ -426,10 +533,18 @@ export class DiaryPane {
 		let cachedStreamKey = '';
 		let cachedStream: DiaryEventStream | null = null;
 		const getStream = (): DiaryEventStream => {
-			const key = `${this.timelineMode}|${this.sortMode}`;
+			const sortsSig = activeView.sorts.map(s => `${s.property}:${s.direction}`).join(',');
+			const key = `${this.timelineMode}|${this.sortMode}|${sortsSig}|${activeColumns.map(c => c.key).join(',')}`;
 			if (!cachedStream || cachedStreamKey !== key) {
 				cachedStreamKey = key;
-				cachedStream = buildDiaryEventStream(activeParsed, this.timelineMode, this.sortMode);
+				cachedStream = buildDiaryEventStream(
+					activeParsed,
+					this.timelineMode,
+					this.sortMode,
+					activeColumns,
+					activeView.sorts,
+					space.formulas,
+				);
 			}
 			return cachedStream;
 		};
@@ -530,6 +645,7 @@ export class DiaryPane {
 					hits: onThisDayRes.hits,
 					dateField: onThisDayRes.field,
 					coverKey,
+					showCovers: showLedgerCovers,
 					collapsed: this.onThisDayCollapsed,
 					today,
 					ledgerGridTemplate: getLedgerGridTemplate(),
@@ -573,6 +689,7 @@ export class DiaryPane {
 					inProgress,
 					allOrdered,
 					coverKey,
+					showCovers: showLedgerCovers,
 					ruleLabel: resolveDiaryInProgressRuleLabel(space, startKey),
 					collapsed: this.inProgressCollapsed,
 					showAllInProgress: this.showAllInProgress,
@@ -648,6 +765,9 @@ export class DiaryPane {
 				return;
 			}
 
+			const hasCustomNonDateSort = activeView.sorts.some(
+				s => Boolean(s.property) && s.property !== startKey && s.property !== endKey,
+			);
 			renderDiaryLedgerView({
 				parent: historyBand,
 				space,
@@ -660,9 +780,11 @@ export class DiaryPane {
 				hasSpanCol,
 				hasRatingCol,
 				coverKey,
+				showCovers: showLedgerCovers,
 				ratingScale,
 				timelineMode: this.timelineMode,
 				sortMode: this.sortMode,
+				isCustomSort: hasCustomNonDateSort,
 				selectedYear: this.selectedYear,
 				selectedMonth: this.selectedMonth,
 				isPaginated,

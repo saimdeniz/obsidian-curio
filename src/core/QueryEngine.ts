@@ -209,6 +209,16 @@ export function isValueEmpty(val: unknown): boolean {
  * Recursively deep-clones a `FilterGroup` (both `rules` and nested `groups`).
  * Pass `regenerateIds = true` when duplicating saved views/widgets so cloned rules receive fresh IDs.
  */
+/** Counts total active filter rules across a group and its nested sub-groups. */
+export function countFilterRules(group?: FilterGroup): number {
+	if (!group) return 0;
+	let total = group.rules.length;
+	if (group.groups) {
+		for (const sub of group.groups) total += countFilterRules(sub);
+	}
+	return total;
+}
+
 export function cloneFilterGroup(g: FilterGroup, regenerateIds = false): FilterGroup {
 	return {
 		logic: g.logic,
@@ -228,6 +238,17 @@ export function cloneFilterGroup(g: FilterGroup, regenerateIds = false): FilterG
  * - Grouping with direction
  * - Column summaries
  */
+/** Compares two raw property values with the same empty-last, typed semantics as QueryEngine.sortRecords. */
+export function comparePropertyValues(a: unknown, b: unknown, direction: 'asc' | 'desc'): number {
+	const ka = buildSortKey(a);
+	const kb = buildSortKey(b);
+	if (ka.empty && kb.empty) return 0;
+	if (ka.empty) return 1;
+	if (kb.empty) return -1;
+	const cmp = compareSortKeys(ka, kb);
+	return direction === 'desc' ? -cmp : cmp;
+}
+
 export class QueryEngine {
 	static compileRule(rule: FilterRule): CompiledFilterRule {
 		let targetLower = '';

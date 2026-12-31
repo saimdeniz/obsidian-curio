@@ -5,12 +5,14 @@ import { clamp } from '../core/utils';
 import { resolveRecordCoverSrc } from '../core/CoverResolver';
 import { extractDate, toNumber } from '../core/DateUtils';
 import { FormulaEngine } from '../core/FormulaEngine';
+import { countFilterRules, QueryEngine } from '../core/QueryEngine';
+import { renderFilterPopoverButton } from './records/RecordsToolbarPopovers';
+import { renderViewSwitcherButton, resolveCollectionViewState } from './records/RecordsViewConfig';
 import {
 	attachBatchLoader,
 	closePopoverForHost,
 	createAnchoredPopover,
 	createCompactUtilButton,
-	createCompactUtilMenuButton,
 	createCompactUtilRow,
 	createCompactUtilSearch,
 	createIcon,
@@ -479,6 +481,7 @@ export class NotesPane {
 
 		const isDisplayCustomized = (): boolean =>
 			(space.features.notesLayout ?? 'feed') !== 'feed'
+			|| this.sortMode !== 'mtime'
 			|| space.features.notesShowCovers === false
 			|| Boolean(space.features.notesPosterStyle)
 			|| Boolean(space.features.notesDisplayByLayout && Object.keys(space.features.notesDisplayByLayout).length > 0);
@@ -495,6 +498,9 @@ export class NotesPane {
 
 		const utilRow = createCompactUtilRow(subRight);
 
+		const notesSchema = spaceIndex.getSchema(space);
+		const { views: colViews, globalFilters: colGlobalFilters, activeView: notesActiveView } = resolveCollectionViewState(space, 'notesActiveViewId');
+
 		createCompactUtilSearch({
 			parent: utilRow,
 			placeholder: t('notes_search_ph'),
@@ -510,23 +516,41 @@ export class NotesPane {
 			},
 		});
 
-		createCompactUtilMenuButton<NotesSortMode>({
+		renderViewSwitcherButton({
 			parent: utilRow,
-			key: 'notes-sort',
-			icon: 'arrow-up-down',
-			label: t('base_sort'),
-			menuTitle: t('base_sort'),
-			width: '216px',
-			mono: true,
-			options: sortOpts,
-			getValue: () => this.sortMode,
-			defaultValue: 'mtime',
-			onSelect: (val) => {
-				this.sortMode = val;
+			space,
+			activeView: notesActiveView,
+			schema: notesSchema,
+			views: colViews,
+			hideLayoutConfig: true,
+			compactIcon: true,
+			popKey: `notes-view-${space.id}`,
+			onSelectViewId: (id) => {
+				space.features.notesActiveViewId = id;
 				this.currentPage = 1;
-				renderFiltered();
+			},
+			onSave: async (fullRefresh) => {
+				await this.cb.onSave?.(fullRefresh);
+			},
+			rerender: () => {
+				container.empty();
+				this.render(container, heroRightHost);
 			},
 		});
+
+		renderFilterPopoverButton(
+			utilRow,
+			space,
+			notesActiveView,
+			notesSchema,
+			records,
+			async () => {
+				await this.cb.onSave?.(false);
+				this.currentPage = 1;
+				if (listHost.isConnected) renderFiltered();
+			},
+			{ globalFiltersOverride: colGlobalFilters, compactIcon: true, key: `notes-filter-${space.id}` },
+		);
 
 		const dispBtn = createCompactUtilButton({
 			parent: utilRow,
@@ -545,6 +569,7 @@ export class NotesPane {
 			createCompactUtilButton({
 				parent: utilRow,
 				icon: 'plus',
+				accent: true,
 				label: t('notes_add_new_btn'),
 				tooltip: t('notes_add_pick_title', { source: srcLabel }),
 				onClick: () => openAddNoteFlow(),
@@ -600,6 +625,19 @@ export class NotesPane {
 					max: 1.75,
 					step: 0.05,
 				},
+				extraDropdowns: [
+					{
+						label: t('base_sort'),
+						value: this.sortMode,
+						options: sortOpts,
+						onChange: (val) => {
+							this.sortMode = val as NotesSortMode;
+							this.currentPage = 1;
+							syncDisplayBtn();
+							renderFiltered();
+						},
+					},
+				],
 				extraToggles: [
 					{
 						label: t('notes_show_covers'),
@@ -683,8 +721,20 @@ export class NotesPane {
 			this.listComponent = null;
 			listHost.empty();
 
+			const hasPropFilter = (countFilterRules(colGlobalFilters) + countFilterRules(notesActiveView.filters)) > 0;
+			let baseEntries = allEntries;
+			if (hasPropFilter) {
+				const matchedPaths = new Set(
+					QueryEngine.filterRecords(allEntries.map(e => e.rec), {
+						globalFilters: colGlobalFilters,
+						viewFilters: notesActiveView.filters,
+						formulas: space.formulas,
+					}).map(r => r.filePath),
+				);
+				baseEntries = allEntries.filter(e => matchedPaths.has(e.rec.filePath));
+			}
 			const q = this.searchQuery.trim().toLowerCase();
-			const filtered = q ? allEntries.filter(e => e.haystack.includes(q)) : [...allEntries];
+			const filtered = q ? baseEntries.filter(e => e.haystack.includes(q)) : [...baseEntries];
 
 			if (this.sortMode === 'mtime') {
 				filtered.sort((a, b) => b.mtime - a.mtime);

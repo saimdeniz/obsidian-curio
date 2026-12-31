@@ -2,13 +2,16 @@ import type {
 	CalendarDimMode,
 	CalendarLayoutMode,
 	CalendarPreset,
+	FilterGroup,
 	PropertyDescriptor,
 	SpaceConfig,
 	VaultRecord,
 } from '../../types';
 import { formatDateUTC } from '../../core/DateUtils';
+import { countFilterRules, renderFilterGroupEditor } from '../../ui/FilterGroupEditor';
 import {
 	closePopoverForHost,
+	createAnchoredPopover,
 	createEditorialDropdown,
 	createEditorialSegmented,
 	createEditorialToggle,
@@ -17,10 +20,12 @@ import {
 	setLucideIcon,
 } from '../../ui/primitives';
 import { t, tList } from '../../i18n';
+import { collectPropertyValueCounts, resolveActiveCalendarPresetId } from './CalendarHelpers';
 
 export interface CalendarSidebarParams {
 	parent: HTMLElement;
 	space: SpaceConfig | null;
+	records?: VaultRecord[];
 	year: number;
 	month: number;
 	dateProps: string[];
@@ -44,6 +49,7 @@ export interface CalendarSidebarParams {
 	secondaryDateField?: string;
 	onChangeSecondaryDateField: (field: string) => void | Promise<void>;
 	onSearchChange: (q: string) => void;
+	onFiltersChange?: (syncSidebar?: boolean) => void | Promise<void>;
 	onToggleCovers: (show: boolean) => void | Promise<void>;
 	onToggleHideEmpty: (hide: boolean) => void | Promise<void>;
 	onChangeDimRule: (prop: string, value: string, mode: CalendarDimMode) => void | Promise<void>;
@@ -74,12 +80,12 @@ export interface CalendarSidebarHandle {
  */
 export function renderCalendarSidebar(params: CalendarSidebarParams): CalendarSidebarHandle {
 	const {
-		parent, space,
+		parent, space, records = [],
 		year, month, dateProps, schema, activeDateField, layout, viewMode,
 		searchQuery, showCovers, hasCoverRole, hideEmptyDays, collapsed, byIso,
 		onCollapseToggle, onStepPeriod, onJumpToday, onSelectDay, onChangeLayout, onChangeDateField,
 		secondaryDateField, onChangeSecondaryDateField,
-		onSearchChange, onToggleCovers, onToggleHideEmpty, onChangeDimRule, onToggleMetaField,
+		onSearchChange, onFiltersChange, onToggleCovers, onToggleHideEmpty, onChangeDimRule, onToggleMetaField,
 		onApplyPreset, onSavePreset, onDeletePreset,
 	} = params;
 
@@ -253,35 +259,107 @@ export function renderCalendarSidebar(params: CalendarSidebarParams): CalendarSi
 		};
 
 		if (presets.length > 0) {
-			const listEl = presetBlock.createDiv('bc-cal-preset-list');
-			for (const pr of presets) {
-				const isMatch =
-					pr.dateField === activeDateField &&
-					(pr.secondaryDateField ?? '') === (secondaryDateField ?? '') &&
-					(!pr.layout || pr.layout === layout);
-				const chip = listEl.createDiv('bc-cal-preset-chip');
-				chip.dataset.active = String(isMatch);
-				const pickBtn = chip.createEl('button', {
-					type: 'button',
-					cls: 'bc-cal-preset-pick',
-					text: pr.name,
-					attr: { 'aria-label': pr.secondaryDateField ? `${pr.dateField} + ${pr.secondaryDateField}` : pr.dateField },
-				});
-				pickBtn.onclick = () => void onApplyPreset(pr);
+			const currentPresetState = {
+				dateField: activeDateField,
+				secondaryDateField: secondaryDateField || undefined,
+				layout,
+				showCovers,
+				hideEmptyDays,
+				dimRule: space.calendarDimRule,
+				filters: space.calendarFilters,
+			};
+			const activePresetId = resolveActiveCalendarPresetId(
+				presets,
+				space.activeCalendarPresetId,
+				currentPresetState,
+			);
+			const activePreset = activePresetId ? presets.find(p => p.id === activePresetId) : undefined;
 
-				if (onDeletePreset) {
-					const delBtn = chip.createEl('button', {
-						type: 'button',
-						cls: 'bc-cal-preset-del',
-						attr: { 'aria-label': t('remove_widget') },
-					});
-					createIcon(delBtn, 'x', 10);
-					delBtn.onclick = (e) => {
-						e.stopPropagation();
-						void onDeletePreset(pr.id);
-					};
-				}
-			}
+			const triggerBtn = presetBlock.createEl('button', {
+				type: 'button',
+				cls: 'bc-btn bc-cal-meta-trigger bc-cal-preset-trigger',
+			});
+			const trigLeft = triggerBtn.createSpan('bc-cal-preset-trigger-left');
+			createIcon(trigLeft, 'bookmark', 12, 'bc-cal-preset-ico');
+			const trigLbl = trigLeft.createSpan({
+				text: activePreset ? activePreset.name : t('cal_preset_pick_ph'),
+				cls: `bc-cal-meta-trigger-val${activePreset ? '' : ' is-empty'}`,
+			});
+			const trigRight = triggerBtn.createSpan('bc-cal-meta-trigger-right');
+			const trigCnt = trigRight.createSpan({
+				text: String(presets.length),
+				cls: 'bc-cal-meta-count bc-mono',
+			});
+			trigCnt.dataset.active = String(Boolean(activePreset));
+			createIcon(trigRight, 'chevron-down', 13);
+
+			triggerBtn.onclick = (e) => {
+				e.stopPropagation();
+				const popKey = `cal-presets-${space.id}`;
+				if (closePopoverForHost(triggerBtn, popKey)) return;
+				const pop = createAnchoredPopover({
+					host: triggerBtn,
+					key: popKey,
+					align: 'left',
+					width: '252px',
+				});
+				const listEl = pop.el.createDiv('bc-cal-preset-pop-list bc-scroll');
+				const drawPresetRows = () => {
+					listEl.empty();
+					const livePresets = space.calendarPresets ?? [];
+					if (!livePresets.length) {
+						listEl.createDiv({ text: t('cal_preset_empty'), cls: 'bc-cal-preset-empty' });
+						trigLbl.textContent = t('cal_preset_pick_ph');
+						trigLbl.classList.add('is-empty');
+						trigCnt.textContent = '0';
+						trigCnt.dataset.active = 'false';
+						return;
+					}
+					for (const pr of livePresets) {
+						const matched = pr.id === activePresetId;
+						const row = listEl.createDiv('bc-cal-preset-pop-row');
+						row.dataset.active = String(matched);
+
+						const pickBtn = row.createEl('button', {
+							type: 'button',
+							cls: 'bc-cal-preset-pop-main',
+						});
+						const nameLine = pickBtn.createDiv('bc-cal-preset-pop-name');
+						nameLine.createSpan({ text: pr.name });
+
+						const datePart = pr.secondaryDateField
+							? `${pr.dateField} + ${pr.secondaryDateField}`
+							: pr.dateField;
+						const prFilters = pr.filters ? countFilterRules(pr.filters) : 0;
+						const metaParts = [datePart];
+						if (prFilters > 0) metaParts.push(t('cal_filter_active', { count: prFilters }));
+						if (pr.dimRule?.property && pr.dimRule.mode !== 'show') {
+							metaParts.push(`${pr.dimRule.mode}:${pr.dimRule.property}`);
+						}
+						pickBtn.createDiv({ text: metaParts.join(' · '), cls: 'bc-cal-preset-pop-meta bc-mono' });
+
+						pickBtn.onclick = () => {
+							pop.close();
+							void onApplyPreset(pr);
+						};
+
+						if (onDeletePreset) {
+							const delBtn = row.createEl('button', {
+								type: 'button',
+								cls: 'bc-cal-preset-del',
+								attr: { 'aria-label': t('remove_widget') },
+							});
+							createIcon(delBtn, 'x', 11);
+							delBtn.onclick = (ev) => {
+								ev.stopPropagation();
+								void onDeletePreset(pr.id);
+								pop.close();
+							};
+						}
+					}
+				};
+				drawPresetRows();
+			};
 		}
 	}
 
@@ -308,6 +386,7 @@ export function renderCalendarSidebar(params: CalendarSidebarParams): CalendarSi
 			parent: dfBlock,
 			fullWidth: true,
 			mono: true,
+			searchable: true,
 			value: activeDateField,
 			options: dateProps.length
 				? dateProps.map(dp => ({ value: dp, label: dp }))
@@ -329,6 +408,7 @@ export function renderCalendarSidebar(params: CalendarSidebarParams): CalendarSi
 			parent: secBlock,
 			fullWidth: true,
 			mono: true,
+			searchable: true,
 			value: activeSecondary,
 			options: [{ value: '', label: t('cal_secondary_none') }, ...secOptions],
 			onChange: (val) => onChangeSecondaryDateField(val),
@@ -360,11 +440,96 @@ export function renderCalendarSidebar(params: CalendarSidebarParams): CalendarSi
 	srchInput.classList.add('bc-w-full');
 	srchInput.addEventListener('input', () => onSearchChange(srchInput.value));
 
-	// 6. Dynamic Visibility Rule (Single-Space only)
+	// 5b. Shared Property Filter (reuses Library's FilterGroupEditor; saved inside Calendar Presets)
+	if (space && onFiltersChange) {
+		const ensureCalFilterGroup = (): FilterGroup => {
+			if (!space.calendarFilters) {
+				space.calendarFilters = { logic: 'and', rules: [] };
+			}
+			return space.calendarFilters;
+		};
+
+		const filtBlock = expandedBody.createDiv('bc-cal-side-block');
+		const filtHead = filtBlock.createDiv('bc-cal-presets-head');
+		filtHead.createDiv({ text: t('cal_filter_label'), cls: 'bc-cal-side-lbl bc-mono' });
+
+		const clearFiltBtn = filtHead.createEl('button', {
+			type: 'button',
+			cls: 'bc-cal-preset-add-btn bc-mono',
+			text: t('dp_clear'),
+		});
+
+		const filtTrigger = filtBlock.createEl('button', {
+			type: 'button',
+			cls: 'bc-btn bc-cal-meta-trigger',
+		});
+		const filtLeft = filtTrigger.createSpan('bc-cal-preset-trigger-left');
+		createIcon(filtLeft, 'list-filter', 12, 'bc-cal-preset-ico');
+		const filtVal = filtLeft.createSpan({ cls: 'bc-cal-meta-trigger-val bc-mono' });
+		const filtRight = filtTrigger.createSpan('bc-cal-meta-trigger-right');
+		const filtBadge = filtRight.createSpan({ cls: 'bc-cal-meta-count bc-mono' });
+		createIcon(filtRight, 'chevron-down', 13);
+
+		const syncCalFilterTrigger = () => {
+			const cnt = space.calendarFilters ? countFilterRules(space.calendarFilters) : 0;
+			filtVal.textContent = cnt > 0 ? t('cal_filter_active', { count: cnt }) : t('cal_filter_none');
+			filtVal.classList.toggle('is-empty', cnt === 0);
+			filtBadge.textContent = String(cnt);
+			filtBadge.dataset.active = String(cnt > 0);
+			clearFiltBtn.classList.toggle('bc-hidden', cnt === 0);
+		};
+		syncCalFilterTrigger();
+
+		clearFiltBtn.onclick = () => {
+			space.calendarFilters = undefined;
+			syncCalFilterTrigger();
+			void onFiltersChange(true);
+		};
+
+		filtTrigger.onclick = (e) => {
+			e.stopPropagation();
+			const popKey = `cal-filter-${space.id}`;
+			if (closePopoverForHost(filtTrigger, popKey)) return;
+			let dirty = false;
+			const pop = createAnchoredPopover({
+				host: filtTrigger,
+				key: popKey,
+				align: 'left',
+				width: '490px',
+				onClose: () => {
+					if (dirty) void onFiltersChange(true);
+				},
+			});
+			const suggestionCache = new Map<string, string[]>();
+			const draw = () => {
+				pop.el.empty();
+				const grp = ensureCalFilterGroup();
+				renderFilterGroupEditor({
+					host: pop.el,
+					title: `${t('cal_filter_label')} (${countFilterRules(grp)})`,
+					group: grp,
+					schema,
+					records,
+					formulas: space.formulas,
+					suggestionCache,
+					onChanged: async () => {
+						dirty = true;
+						if (countFilterRules(grp) === 0) space.calendarFilters = undefined;
+						syncCalFilterTrigger();
+						await onFiltersChange(false);
+					},
+					onRedraw: draw,
+				});
+			};
+			draw();
+		};
+	}
+
+	// 6. Dynamic Visibility Rule (Single-Space only, with live Space value autocomplete)
 	const dimCandidates = space
 		? schema.filter(p =>
 			p.kind === 'note' &&
-			(p.type === 'boolean' || (p.type === 'text' && (p.distinctCount ?? 99) <= 20)),
+			(p.type === 'boolean' || ((p.type === 'text' || p.type === 'list') && (p.distinctCount ?? 99) <= 30)),
 		)
 		: [];
 	if (space && dimCandidates.length > 0) {
@@ -376,6 +541,7 @@ export function renderCalendarSidebar(params: CalendarSidebarParams): CalendarSi
 			parent: visBlock,
 			fullWidth: true,
 			mono: true,
+			searchable: true,
 			value: curRule.property,
 			options: [
 				{ value: '', label: t('none') },
@@ -391,16 +557,92 @@ export function renderCalendarSidebar(params: CalendarSidebarParams): CalendarSi
 		if (curRule.property) {
 			const picked = dimCandidates.find(p => p.key === curRule.property);
 			if (picked && picked.type !== 'boolean') {
-				const valInput = visBlock.createEl('input', {
+				const allValueCounts = collectPropertyValueCounts(records, space, curRule.property, 60);
+				const combo = visBlock.createDiv('bc-cal-vis-combo');
+				const valInput = combo.createEl('input', {
 					type: 'text',
-					cls: 'bc-input bc-mono',
+					cls: 'bc-input bc-mono bc-cal-vis-input',
 					placeholder: t('base_val_placeholder'),
 					value: curRule.value,
 				});
-				valInput.classList.add('bc-s-166');
+				const dropBtn = combo.createEl('button', {
+					type: 'button',
+					cls: 'bc-btn bc-btn-ghost bc-cal-vis-drop-btn',
+					attr: { 'aria-label': t('cal_visibility_rule') },
+				});
+				createIcon(dropBtn, 'chevron-down', 12);
+
+				const suggKey = `cal-vis-sugg-${space.id}`;
+				let activePop: { el: HTMLElement; close: () => void } | null = null;
+				const renderSuggList = (query: string) => {
+					if (!activePop) return;
+					activePop.el.empty();
+					const listEl = activePop.el.createDiv('bc-cal-vis-sugg-list bc-scroll');
+					const q = query.trim().toLowerCase();
+					const filtered = q
+						? allValueCounts.filter(v => v.value.toLowerCase().includes(q))
+						: allValueCounts;
+					if (!filtered.length) {
+						listEl.createDiv({ text: t('cal_vis_val_empty'), cls: 'bc-cal-preset-empty' });
+						return;
+					}
+					for (const item of filtered) {
+						const btn = listEl.createEl('button', {
+							type: 'button',
+							cls: 'bc-cal-vis-sugg-row bc-mono',
+						});
+						btn.dataset.active = String(item.value.toLowerCase() === valInput.value.trim().toLowerCase());
+						btn.createSpan({ text: item.value, cls: 'bc-cal-vis-sugg-val' });
+						btn.createSpan({ text: String(item.count), cls: 'bc-cal-vis-sugg-cnt' });
+						btn.onmousedown = (ev) => {
+							ev.preventDefault();
+							valInput.value = item.value;
+							activePop?.close();
+							activePop = null;
+							void onChangeDimRule(curRule.property, item.value, curRule.mode);
+						};
+					}
+				};
+				const openSugg = (query: string) => {
+					if (!allValueCounts.length) return;
+					if (!activePop) {
+						activePop = createAnchoredPopover({
+							host: combo,
+							key: suggKey,
+							align: 'left',
+							width: '228px',
+							onClose: () => { activePop = null; },
+						});
+					}
+					renderSuggList(query);
+				};
+
+				valInput.addEventListener('focus', () => openSugg(valInput.value));
+				valInput.addEventListener('input', () => openSugg(valInput.value));
+				valInput.addEventListener('keydown', (ev) => {
+					if (ev.key === 'Enter') {
+						ev.preventDefault();
+						activePop?.close();
+						activePop = null;
+						void onChangeDimRule(curRule.property, valInput.value.trim(), curRule.mode);
+					} else if (ev.key === 'Escape') {
+						activePop?.close();
+						activePop = null;
+					}
+				});
 				valInput.addEventListener('change', () => {
 					void onChangeDimRule(curRule.property, valInput.value.trim(), curRule.mode);
 				});
+				dropBtn.onclick = (ev) => {
+					ev.stopPropagation();
+					if (activePop) {
+						activePop.close();
+						activePop = null;
+					} else {
+						openSugg('');
+						valInput.focus();
+					}
+				};
 			}
 
 			const modeWrap = visBlock.createDiv();

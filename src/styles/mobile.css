@@ -1269,20 +1269,91 @@ body.is-mobile .curio-studio[data-ui-mode="mobile"] .bc-mob-drawer-foot {
 	width: 132px;
 }
 
-/* 6b. Library (RecordsPane: Cards, Bases Table, Bookshelf) */
-.curio-studio[data-ui-mode="mobile"] .bc-bases-toolbar {
-	gap: 8px;
+/* 6b. Library (RecordsPane: Cards, Bases Table, Bookshelf) — Collection-Parity Mobile Chrome */
+.curio-studio[data-ui-mode="mobile"] .bc-records-slot > .bc-page-band,
+.curio-root.bc-mobile-mode .bc-records-slot > .bc-page-band {
+	padding: 8px 14px;
+	gap: 6px;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-lib-row,
+.curio-root.bc-mobile-mode .bc-mob-lib-row {
+	width: 100%;
+	display: flex;
+	align-items: center;
+	flex-wrap: nowrap;
+	gap: 5px;
+	min-width: 0;
+}
+
+.curio-root.curio-root.curio-studio[data-ui-mode="mobile"] input.bc-mob-lib-search,
+.curio-root.curio-root.bc-mobile-mode input.bc-mob-lib-search {
+	flex: 1 1 0;
+	width: 0;
+	min-width: 72px;
+	max-width: none;
+	height: 32px;
+	min-height: 32px;
+	padding: 0 10px;
+	font-size: 13px;
+}
+
+.curio-root.curio-root.curio-studio[data-ui-mode="mobile"] .bc-mob-lib-row button.bc-tb-signal-btn,
+.curio-root.curio-root.bc-mobile-mode .bc-mob-lib-row button.bc-tb-signal-btn {
+	width: 32px;
+	min-width: 32px;
+	height: 32px;
+	min-height: 32px;
+	padding: 0;
+	justify-content: center;
+	border: 1px solid var(--bc-border);
+	border-radius: var(--bc-radius, 7px);
+}
+
+.curio-root.curio-root.curio-studio[data-ui-mode="mobile"] .bc-mob-lib-row button.bc-tb-signal-btn[data-signal="true"],
+.curio-root.curio-root.bc-mobile-mode .bc-mob-lib-row button.bc-tb-signal-btn[data-signal="true"] {
+	color: var(--bc-accent);
+	border-color: color-mix(in srgb, var(--bc-accent) 45%, transparent);
+	background: var(--bc-accent-soft);
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-mob-lib-row button.bc-tb-signal-btn > span:not(.bc-icon),
+.curio-root.bc-mobile-mode .bc-mob-lib-row button.bc-tb-signal-btn > span:not(.bc-icon) {
+	display: none;
+}
+
+.curio-studio[data-ui-mode="mobile"] .bc-bases-toolbar,
+.curio-root.bc-mobile-mode .bc-bases-toolbar {
+	padding: 6px 14px;
+	gap: 6px;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	align-items: center;
 }
 
 .curio-studio[data-ui-mode="mobile"] .bc-bases-left,
-.curio-studio[data-ui-mode="mobile"] .bc-bases-right {
-	gap: 5px;
+.curio-root.bc-mobile-mode .bc-bases-left {
+	flex: 1 1 auto;
+	width: auto;
+	gap: 6px;
+	min-width: 0;
 }
 
-.curio-root.curio-studio[data-ui-mode="mobile"] .bc-bases-toolbar button.bc-btn {
-	min-height: 36px;
-	height: 36px;
-	padding: 0 9px;
+.curio-studio[data-ui-mode="mobile"] .bc-bases-right,
+.curio-root.bc-mobile-mode .bc-bases-right {
+	flex: 0 0 auto;
+	width: auto;
+	justify-content: flex-end;
+	flex-wrap: nowrap;
+	gap: 4px;
+	min-width: 0;
+}
+
+.curio-root.curio-root.curio-studio[data-ui-mode="mobile"] .bc-bases-toolbar button.bc-btn,
+.curio-root.curio-root.bc-mobile-mode .bc-bases-toolbar button.bc-btn {
+	min-height: 30px;
+	height: 30px;
+	padding: 0 8px;
 }
 
 .curio-studio[data-ui-mode="mobile"] .bc-cards-grid {

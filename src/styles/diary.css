@@ -322,6 +322,58 @@
 	flex: 0 1 auto;
 	min-width: 0;
 	max-width: 100%;
+	gap: 8px;
+}
+
+.bc-diary-view-slot {
+	display: inline-flex;
+	align-items: center;
+	flex-shrink: 0;
+}
+
+.bc-diary-seg-slot {
+	display: inline-flex;
+	align-items: center;
+	margin-right: auto;
+}
+
+.bc-diary-seg-slot:empty {
+	display: none;
+}
+
+/* Ledger Compact Density Mode */
+.bc-diary-bands.is-compact .bc-diary-ledger-row {
+	padding: 4px 6px;
+	contain-intrinsic-size: auto 38px;
+}
+
+.bc-diary-bands.is-compact .bc-diary-thumb {
+	width: 22px;
+	height: 30px;
+}
+
+.bc-diary-bands.is-compact .bc-diary-stamp {
+	width: 48px;
+}
+
+.curio-root.curio-root .bc-diary-bands.is-compact button.bc-diary-stamp-mo {
+	height: 16px;
+	min-height: 16px;
+	font-size: 10px;
+}
+
+.curio-root.curio-root .bc-diary-bands.is-compact button.bc-diary-stamp-yr {
+	height: 14px;
+	min-height: 14px;
+	font-size: 9.5px;
+}
+
+.bc-diary-bands.is-compact .bc-diary-day-num {
+	font-size: 16px;
+}
+
+.bc-diary-bands.is-compact .bc-diary-entry-title {
+	font-size: 13.5px;
 }
 
 .bc-diary-span-text {
@@ -544,9 +596,9 @@
 	max-width: none;
 	min-height: 0;
 	margin-inline: -14px;
-	padding: 10px 14px;
+	padding: 8px 14px;
 	margin-bottom: 0;
-	gap: 8px;
+	gap: 6px;
 }
 
 .curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-container .bc-page-band-r,
@@ -554,17 +606,31 @@
 	gap: 6px;
 }
 
-.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-container input.bc-mobile-search-slot,
-.curio-root.bc-mobile-mode .bc-diary-container input.bc-mobile-search-slot {
-	order: 1;
-	flex: 1 1 100%;
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-container .bc-page-band-r .bc-util-row,
+.curio-root.bc-mobile-mode .bc-diary-container .bc-page-band-r .bc-util-row {
 	width: 100%;
+	flex-wrap: nowrap;
+	gap: 5px;
+}
+
+.curio-root.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-container .bc-page-band-r input.bc-diary-search,
+.curio-root.curio-root.bc-mobile-mode .bc-diary-container .bc-page-band-r input.bc-diary-search {
+	flex: 1 1 0;
+	width: 0;
+	min-width: 72px;
 	max-width: none;
-	min-width: 0;
-	height: 36px;
-	min-height: 36px;
-	margin: 0;
-	border-radius: var(--bc-radius);
+	height: 32px;
+	min-height: 32px;
+	order: 0;
+}
+
+.curio-root.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-container .bc-page-band-r button.bc-util-btn,
+.curio-root.curio-root.bc-mobile-mode .bc-diary-container .bc-page-band-r button.bc-util-btn {
+	flex: 0 0 32px;
+	width: 32px;
+	min-width: 32px;
+	height: 32px;
+	min-height: 32px;
 }
 
 .curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-container .bc-diary-filter-pill-host,
@@ -578,20 +644,39 @@
 	width: auto;
 	max-width: none;
 	margin-inline: -14px;
-	padding: 7px 14px;
-	gap: 6px;
+	padding: 6px 14px;
+	gap: 8px;
+	flex-wrap: nowrap;
+	align-items: center;
 }
 
-.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-subbar .bc-subbar-left,
-.curio-root.bc-mobile-mode .bc-diary-subbar .bc-subbar-left {
-	flex: 1 1 100%;
-	width: 100%;
+/* Single sleek subbar row on mobile: Views dropdown (left) + Completed | Started | Both (right) */
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-subbar .bc-diary-view-slot,
+.curio-root.bc-mobile-mode .bc-diary-subbar .bc-diary-view-slot {
+	order: 1;
+	flex: 0 0 auto;
 	min-width: 0;
 }
 
-.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-subbar .bc-subbar-left:empty,
-.curio-root.bc-mobile-mode .bc-diary-subbar .bc-subbar-left:empty {
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-tools,
+.curio-root.bc-mobile-mode .bc-diary-tools {
 	display: none;
+}
+
+.curio-root.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-view-slot button.bc-view-switcher-btn,
+.curio-root.curio-root.bc-mobile-mode .bc-diary-view-slot button.bc-view-switcher-btn {
+	height: 30px;
+	min-height: 30px;
+	padding: 0 8px;
+}
+
+.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-subbar .bc-diary-seg-slot,
+.curio-root.bc-mobile-mode .bc-diary-subbar .bc-diary-seg-slot {
+	order: 2;
+	flex: 1 1 auto;
+	width: auto;
+	margin-right: 0;
+	min-width: 0;
 }
 
 .curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-subbar .bc-seg,
@@ -609,16 +694,6 @@
 	min-height: 28px;
 	padding: 0 6px;
 	font-size: 11.5px;
-}
-
-.curio-root.curio-studio[data-ui-mode="mobile"] .bc-diary-tools,
-.curio-root.bc-mobile-mode .bc-diary-tools {
-	flex: 1 1 100%;
-	width: 100%;
-	flex-wrap: nowrap;
-	align-items: center;
-	gap: 6px;
-	min-width: 0;
 }
 
 /* 2. Fixed Mobile Heatmap Card (Single Header Row + Mono Stats + Scrollable Grid + 4x3 Chips) */

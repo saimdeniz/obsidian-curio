@@ -1576,46 +1576,166 @@ body.is-mobile .curio-studio[data-ui-mode="mobile"] .bc-workspace[data-view="cal
 	flex-shrink: 0;
 }
 
-.bc-cal-preset-list {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 5px;
+.bc-cal-preset-trigger {
 	margin-top: 6px;
 }
 
-.bc-cal-preset-chip {
+.bc-cal-preset-trigger-left {
 	display: inline-flex;
 	align-items: center;
-	max-width: 100%;
-	border: 1px solid var(--bc-border);
-	border-radius: var(--bc-radius, 7px);
-	background: color-mix(in srgb, var(--bc-surface-elevated) 78%, var(--bc-bg));
-	transition: border-color 0.12s ease, background-color 0.12s ease;
+	gap: 6px;
+	min-width: 0;
+	flex: 1 1 auto;
 }
 
-.bc-cal-preset-chip[data-active="true"] {
-	border-color: color-mix(in srgb, var(--bc-accent) 45%, transparent);
+.bc-cal-preset-ico {
+	color: var(--bc-ink-faint);
+	flex-shrink: 0;
+}
+
+.bc-cal-preset-pop-list {
+	max-height: 260px;
+	overflow-y: auto;
+	padding: 5px;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.bc-cal-preset-pop-row {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	border-radius: var(--bc-radius, 7px);
+	transition: background-color 0.12s ease;
+}
+
+.bc-cal-preset-pop-row:hover {
+	background: var(--bc-surface-elevated);
+}
+
+.bc-cal-preset-pop-row[data-active="true"] {
 	background: var(--bc-accent-soft);
 }
 
-.curio-root.curio-root button.bc-cal-preset-pick {
+.curio-root.curio-root button.bc-cal-preset-pop-main {
+	flex: 1 1 0;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 2px;
+	padding: 6px 8px;
 	background: transparent;
 	border: none;
-	padding: 3px 7px;
-	min-height: 22px;
-	font-size: 11px;
-	color: var(--bc-ink-muted);
-	cursor: pointer;
 	box-shadow: none;
-	max-width: 170px;
+	text-align: left;
+	cursor: pointer;
+	color: var(--bc-ink);
+}
+
+.bc-cal-preset-pop-name {
+	width: 100%;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px;
+	font-size: 12px;
+	font-weight: 500;
+}
+
+.bc-cal-preset-pop-row[data-active="true"] .bc-cal-preset-pop-name {
+	color: var(--bc-accent);
+}
+
+.bc-cal-preset-pop-meta {
+	max-width: 100%;
+	font-size: 10.5px;
+	color: var(--bc-ink-faint);
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
-.bc-cal-preset-chip[data-active="true"] button.bc-cal-preset-pick {
+.bc-cal-preset-empty {
+	padding: 10px 8px;
+	font-size: 11.5px;
+	color: var(--bc-ink-faint);
+	text-align: center;
+}
+
+/* Visibility Rule Value Autocomplete */
+.bc-cal-vis-combo {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	margin-top: 6px;
+}
+
+.curio-root input.bc-cal-vis-input {
+	flex: 1 1 0;
+	min-width: 0;
+	height: 28px;
+	font-size: 11.5px;
+}
+
+.curio-root.curio-root button.bc-cal-vis-drop-btn {
+	width: 28px;
+	height: 28px;
+	min-height: 28px;
+	padding: 0;
+	flex-shrink: 0;
+	border: 1px solid var(--bc-border);
+	border-radius: var(--bc-radius, 7px);
+}
+
+.bc-cal-vis-sugg-list {
+	max-height: 210px;
+	overflow-y: auto;
+	padding: 4px;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.curio-root.curio-root button.bc-cal-vis-sugg-row {
+	width: 100%;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 5px 8px;
+	min-height: 26px;
+	background: transparent;
+	border: none;
+	border-radius: var(--bc-radius, 6px);
+	box-shadow: none;
+	font-size: 11.5px;
+	color: var(--bc-ink);
+	cursor: pointer;
+	text-align: left;
+}
+
+.curio-root.curio-root button.bc-cal-vis-sugg-row:hover {
+	background: var(--bc-surface-elevated);
+}
+
+.curio-root.curio-root button.bc-cal-vis-sugg-row[data-active="true"] {
+	background: var(--bc-accent-soft);
 	color: var(--bc-accent);
 	font-weight: 500;
+}
+
+.bc-cal-vis-sugg-val {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.bc-cal-vis-sugg-cnt {
+	font-size: 10.5px;
+	color: var(--bc-ink-faint);
+	flex-shrink: 0;
 }
 
 .curio-root.curio-root button.bc-cal-preset-del {

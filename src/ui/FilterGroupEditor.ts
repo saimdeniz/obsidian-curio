@@ -5,7 +5,8 @@ import type {
 	VaultRecord,
 } from '../types';
 import { FormulaEngine } from '../core/FormulaEngine';
-import { getFilterRuleValues, isMultiValueOperator, isValueEmpty } from '../core/QueryEngine';
+import { countFilterRules, getFilterRuleValues, isMultiValueOperator, isValueEmpty } from '../core/QueryEngine';
+export { countFilterRules };
 import { uid } from '../settings/SettingsRenderer';
 import {
 	attachEditorialSuggester,
@@ -39,16 +40,6 @@ const RELATIVE_DATE_CHIPS: readonly { token: string; key: I18nKey; isRange: bool
 	{ token: 'this_year',    key: 'rel_this_year',  isRange: true },
 	{ token: 'next_30_days', key: 'rel_next_30',    isRange: true },
 ];
-
-/** Counts total active filter rules across a group and its nested sub-groups. */
-export function countFilterRules(group?: FilterGroup): number {
-	if (!group) return 0;
-	let total = group.rules.length;
-	if (group.groups) {
-		for (const sub of group.groups) total += countFilterRules(sub);
-	}
-	return total;
-}
 
 function collectPropertySuggestions(
 	records: VaultRecord[],

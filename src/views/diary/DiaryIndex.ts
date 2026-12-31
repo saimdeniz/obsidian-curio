@@ -1,12 +1,68 @@
-import type { PropertyDescriptor, PropertyType, SpaceConfig, VaultRecord } from '../../types';
+import type { PropertyDescriptor, PropertyType, SortRule, SpaceConfig, VaultRecord } from '../../types';
 import { FormulaEngine } from '../../core/FormulaEngine';
 import { daysBetweenInclusive, extractDate, formatDateUTC, toNumber } from '../../core/DateUtils';
 import { safeStr } from '../../core/utils';
-import { isValueEmpty } from '../../core/QueryEngine';
+import { comparePropertyValues, isValueEmpty } from '../../core/QueryEngine';
 import { normalizeToFiveStars } from '../../core/RatingUtils';
 
 export type DiaryTimelineMode = 'completed' | 'started' | 'both';
-export type DiarySortMode = 'date-desc' | 'date-asc' | 'rating-desc' | 'rating-asc';
+export type DiarySortMode =
+	| 'date-desc'
+	| 'date-asc'
+	| 'rating-desc'
+	| 'rating-asc'
+	| `col:${string}:asc`
+	| `col:${string}:desc`;
+
+const diaryNaturalCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
+function parseColumnSortMode(sort: DiarySortMode): { key: string; dir: 'asc' | 'desc' } | null {
+	if (!sort.startsWith('col:')) return null;
+	const lastColon = sort.lastIndexOf(':');
+	if (lastColon <= 4) return null;
+	const dir = sort.slice(lastColon + 1);
+	if (dir !== 'asc' && dir !== 'desc') return null;
+	return { key: sort.slice(4, lastColon), dir };
+}
+
+function compareDiaryColumnValues(aRaw: unknown, bRaw: unknown, colType: PropertyType, dir: 'asc' | 'desc'): number {
+	const aEmpty = isValueEmpty(aRaw);
+	const bEmpty = isValueEmpty(bRaw);
+	if (aEmpty && bEmpty) return 0;
+	if (aEmpty) return 1;
+	if (bEmpty) return -1;
+
+	const mul = dir === 'asc' ? 1 : -1;
+	if (colType === 'boolean') {
+		const ab = aRaw === true || String(aRaw).trim().toLowerCase() === 'true' ? 1 : 0;
+		const bb = bRaw === true || String(bRaw).trim().toLowerCase() === 'true' ? 1 : 0;
+		// Standard boolean ascending: true first (matches QueryEngine / Bases convention)
+		return (bb - ab) * mul;
+	}
+	if (colType === 'number') {
+		const an = toNumber(aRaw);
+		const bn = toNumber(bRaw);
+		const aOk = Number.isFinite(an);
+		const bOk = Number.isFinite(bn);
+		if (!aOk && !bOk) return 0;
+		if (!aOk) return 1;
+		if (!bOk) return -1;
+		return (an - bn) * mul;
+	}
+	if (colType === 'date') {
+		const ad = extractDate(aRaw)?.getTime() ?? NaN;
+		const bd = extractDate(bRaw)?.getTime() ?? NaN;
+		const aOk = Number.isFinite(ad);
+		const bOk = Number.isFinite(bd);
+		if (!aOk && !bOk) return 0;
+		if (!aOk) return 1;
+		if (!bOk) return -1;
+		return (ad - bd) * mul;
+	}
+	const as = Array.isArray(aRaw) ? aRaw.map(v => safeStr(v)).join(', ') : safeStr(aRaw);
+	const bs = Array.isArray(bRaw) ? bRaw.map(v => safeStr(v)).join(', ') : safeStr(bRaw);
+	return diaryNaturalCollator.compare(as, bs) * mul;
+}
 
 export interface DiaryColumnMeta {
 	key: string;
@@ -156,11 +212,14 @@ export function parseDiaryRecords(
 	return { parsed, columns };
 }
 
-/** Projects parsed History records into sorted In Progress list + chronological/rating-sorted Event Stream. */
+/** Projects parsed History records into sorted In Progress list + chronological/rating/multi-rule Event Stream. */
 export function buildDiaryEventStream(
 	parsed: ParsedDiaryRecord[],
 	mode: DiaryTimelineMode,
 	sort: DiarySortMode = 'date-desc',
+	columns: DiaryColumnMeta[] = [],
+	sortRules?: SortRule[],
+	formulas?: Record<string, string>,
 ): { inProgress: ParsedDiaryRecord[]; events: DiaryEventRow[]; yearCounts: Map<number, number> } {
 	const inProgress: ParsedDiaryRecord[] = [];
 	const events: DiaryEventRow[] = [];
@@ -232,7 +291,31 @@ export function buildDiaryEventStream(
 
 	inProgress.sort((a, b) => (b.start?.getTime() ?? 0) - (a.start?.getTime() ?? 0));
 
-	if (sort === 'date-asc') {
+	const activeSortRules = (sortRules ?? []).filter(r => Boolean(r.property));
+	const colSort = parseColumnSortMode(sort);
+	if (activeSortRules.length > 0) {
+		events.sort((a, b) => {
+			for (const rule of activeSortRules) {
+				const av = FormulaEngine.getRecordValue(a.rec, rule.property, formulas);
+				const bv = FormulaEngine.getRecordValue(b.rec, rule.property, formulas);
+				const cmp = comparePropertyValues(av, bv, rule.direction);
+				if (cmp !== 0) return cmp;
+			}
+			return b.anchorDate.getTime() - a.anchorDate.getTime();
+		});
+	} else if (colSort) {
+		const colIdx = columns.findIndex(c => c.key === colSort.key);
+		if (colIdx >= 0) {
+			const colType = columns[colIdx].type;
+			events.sort((a, b) => {
+				const cmp = compareDiaryColumnValues(a.colRawValues[colIdx], b.colRawValues[colIdx], colType, colSort.dir);
+				if (cmp !== 0) return cmp;
+				return b.anchorDate.getTime() - a.anchorDate.getTime();
+			});
+		} else {
+			events.sort((a, b) => b.anchorDate.getTime() - a.anchorDate.getTime());
+		}
+	} else if (sort === 'date-asc') {
 		events.sort((a, b) => a.anchorDate.getTime() - b.anchorDate.getTime());
 	} else if (sort === 'rating-desc') {
 		events.sort((a, b) => {

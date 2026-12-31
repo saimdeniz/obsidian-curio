@@ -1166,6 +1166,17 @@
 	margin-bottom: 3px;
 }
 
+.curio-root .bc-util-menu-sec {
+	padding: 7px 9px 3px;
+	margin-top: 4px;
+	font-size: 10px;
+	font-weight: 600;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--bc-ink-faint);
+	border-top: 1px solid var(--bc-border);
+}
+
 .curio-root .bc-util-menu-list {
 	max-height: 260px;
 	overflow-y: auto;

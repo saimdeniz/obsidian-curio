@@ -1,6 +1,15 @@
-import type { CalendarDimRule, PosterDisplayConfig, SpaceConfig, VaultRecord } from '../../types';
+import type {
+	CalendarDimRule,
+	CalendarLayoutMode,
+	CalendarPreset,
+	FilterGroup,
+	PosterDisplayConfig,
+	SpaceConfig,
+	VaultRecord,
+} from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { FormulaEngine } from '../../core/FormulaEngine';
+import { countFilterRules, QueryEngine } from '../../core/QueryEngine';
 import { resolveRecordCoverSrc } from '../../core/CoverResolver';
 import { appendStarRating } from '../../core/RatingUtils';
 import { safeStr } from '../../core/utils';
@@ -40,6 +49,108 @@ export function matchesDimRule(
 	const str = safeStr(raw).trim().toLowerCase();
 	if (!target) return Boolean(str);
 	return str === target;
+}
+
+/** Filters a Space's records through its Calendar-scoped FilterGroup (if any rules are active). */
+export function filterCalendarRecords(records: VaultRecord[], space: SpaceConfig): VaultRecord[] {
+	if (!space.calendarFilters || countFilterRules(space.calendarFilters) === 0) return records;
+	return QueryEngine.filterRecords(records, {
+		viewFilters: space.calendarFilters,
+		formulas: space.formulas,
+	});
+}
+
+/** Normalizes a FilterGroup for semantic equality comparison (ignoring random rule IDs). */
+export function normalizeFilterGroupForCompare(group?: FilterGroup): unknown {
+	if (!group || countFilterRules(group) === 0) return null;
+	return {
+		logic: group.logic,
+		rules: group.rules.map(r => ({
+			property: r.property,
+			operator: r.operator,
+			value: r.value ?? '',
+			values: r.values ? [...r.values] : undefined,
+		})),
+		groups: (group.groups ?? [])
+			.map(g => normalizeFilterGroupForCompare(g))
+			.filter(Boolean),
+	};
+}
+
+function normalizeDimRuleForCompare(rule?: CalendarDimRule): string {
+	if (!rule || !rule.property) return '';
+	return `${rule.property}|${(rule.value ?? '').trim().toLowerCase()}|${rule.mode}`;
+}
+
+export interface CalendarPresetComparableState {
+	dateField: string;
+	secondaryDateField?: string;
+	layout: CalendarLayoutMode;
+	showCovers: boolean;
+	hideEmptyDays: boolean;
+	dimRule?: CalendarDimRule;
+	filters?: FilterGroup;
+}
+
+/** Semantic comparison between a saved CalendarPreset and the live Calendar state (ignores rule IDs). */
+export function doesCalendarStateMatchPreset(
+	preset: CalendarPreset,
+	state: CalendarPresetComparableState,
+): boolean {
+	if (preset.dateField !== state.dateField) return false;
+	if ((preset.secondaryDateField ?? '') !== (state.secondaryDateField ?? '')) return false;
+	if (preset.layout && preset.layout !== state.layout) return false;
+	if (preset.showCovers !== undefined && preset.showCovers !== state.showCovers) return false;
+	if (preset.hideEmptyDays !== undefined && preset.hideEmptyDays !== state.hideEmptyDays) return false;
+	if (normalizeDimRuleForCompare(preset.dimRule) !== normalizeDimRuleForCompare(state.dimRule)) return false;
+	return JSON.stringify(normalizeFilterGroupForCompare(preset.filters))
+		=== JSON.stringify(normalizeFilterGroupForCompare(state.filters));
+}
+
+/** Resolves at most ONE active preset ID, prioritizing the explicitly selected/saved preset when still matching. */
+export function resolveActiveCalendarPresetId(
+	presets: readonly CalendarPreset[],
+	preferredId: string | undefined,
+	state: CalendarPresetComparableState,
+): string | undefined {
+	if (preferredId) {
+		const exact = presets.find(p => p.id === preferredId);
+		if (exact && doesCalendarStateMatchPreset(exact, state)) return exact.id;
+	}
+	return presets.find(p => doesCalendarStateMatchPreset(p, state))?.id;
+}
+
+/** Collects unique non-empty values and record counts for a Space property (for autocomplete pickers). */
+export function collectPropertyValueCounts(
+	records: VaultRecord[],
+	space: SpaceConfig,
+	property: string,
+	maxItems = 50,
+): { value: string; count: number }[] {
+	if (!property) return [];
+	const counts = new Map<string, { value: string; count: number }>();
+	const addVal = (raw: string) => {
+		const trimmed = raw.trim();
+		if (!trimmed) return;
+		const key = trimmed.toLowerCase();
+		const existing = counts.get(key);
+		if (existing) existing.count++;
+		else counts.set(key, { value: trimmed, count: 1 });
+	};
+	for (const r of records) {
+		const raw = FormulaEngine.getRecordValue(r, property, space.formulas);
+		if (raw === undefined || raw === null || raw === '') continue;
+		if (Array.isArray(raw)) {
+			for (const item of raw) {
+				if (item !== undefined && item !== null) addVal(safeStr(item));
+			}
+		} else {
+			addVal(safeStr(raw));
+		}
+	}
+	return [...counts.values()]
+		.sort((a, b) => (b.count - a.count) || a.value.localeCompare(b.value))
+		.slice(0, maxItems);
 }
 
 /** Formats up to 2 compact metadata snippets for a Calendar card or row. */

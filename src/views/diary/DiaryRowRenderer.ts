@@ -123,6 +123,7 @@ export function renderDiaryInProgressSection(params: {
 	inProgress: ParsedDiaryRecord[];
 	allOrdered: VaultRecord[];
 	coverKey: string | undefined;
+	showCovers?: boolean;
 	ruleLabel: string;
 	collapsed?: boolean;
 	showAllInProgress: boolean;
@@ -146,6 +147,7 @@ export function renderDiaryInProgressSection(params: {
 		inProgress,
 		allOrdered,
 		coverKey,
+		showCovers = true,
 		ruleLabel,
 		collapsed = false,
 		showAllInProgress,
@@ -391,7 +393,7 @@ export function renderDiaryInProgressSection(params: {
 		// 3. ENTRY (Thumb + Title + Day-N / Active micro-pill)
 		const entryCell = createDiv();
 		entryCell.className = 'bc-diary-entry-cell';
-		if (coverKey || hasSpaceCoverRole(space)) {
+		if (showCovers && (coverKey || hasSpaceCoverRole(space))) {
 			const src = resolveRecordCoverSrc(space, item.rec, spaceIndex);
 			if (src) {
 				const img = createEl('img');
@@ -477,6 +479,7 @@ export function renderDiaryOnThisDaySection(params: {
 	hits: OnThisDayHit[];
 	dateField: string | undefined;
 	coverKey: string | undefined;
+	showCovers?: boolean;
 	collapsed: boolean;
 	today: Date;
 	ledgerGridTemplate: string;
@@ -499,6 +502,7 @@ export function renderDiaryOnThisDaySection(params: {
 		hits,
 		dateField,
 		coverKey,
+		showCovers = true,
 		collapsed,
 		today,
 		ledgerGridTemplate,
@@ -697,7 +701,7 @@ export function renderDiaryOnThisDaySection(params: {
 		// 3. ENTRY (Thumb + Title + Years-Ago Pill)
 		const entryCell = createDiv();
 		entryCell.className = 'bc-diary-entry-cell';
-		if (coverKey || hasSpaceCoverRole(space)) {
+		if (showCovers && (coverKey || hasSpaceCoverRole(space))) {
 			const src = resolveRecordCoverSrc(space, hit.rec, spaceIndex);
 			if (src) {
 				const img = createEl('img');

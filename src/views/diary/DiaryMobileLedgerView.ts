@@ -52,9 +52,11 @@ export function renderDiaryMobileLedgerView(params: DiaryLedgerViewParams): void
 		hasSpanCol,
 		hasRatingCol,
 		coverKey,
+		showCovers = true,
 		ratingScale,
 		timelineMode,
 		sortMode,
+		isCustomSort = false,
 		selectedYear,
 		selectedMonth,
 		isPaginated,
@@ -66,7 +68,7 @@ export function renderDiaryMobileLedgerView(params: DiaryLedgerViewParams): void
 
 	const monthsFull = tList('months_full');
 	const monthsShort = tList('months_short');
-	const isRatingSort = sortMode === 'rating-desc' || sortMode === 'rating-asc';
+	const isRatingSort = isCustomSort || (sortMode !== 'date-desc' && sortMode !== 'date-asc');
 	const primaryDateKey = space.roles.primaryDate;
 	const startKey = space.features.diaryStartDate;
 	const endKey = space.features.diaryEndDate;
@@ -121,7 +123,7 @@ export function renderDiaryMobileLedgerView(params: DiaryLedgerViewParams): void
 		dayBox.createSpan({ text: dayStr, cls: 'bc-diary-mob-day-num' });
 
 		// 2. 36x52 Rounded Poster Thumbnail (when Space configures a cover property)
-		if (coverKey || hasSpaceCoverRole(space)) {
+		if (showCovers && (coverKey || hasSpaceCoverRole(space))) {
 			const poster = row.createDiv('bc-diary-mob-poster');
 			const src = resolveRecordCoverSrc(space, ev.rec, spaceIndex);
 			if (src) {

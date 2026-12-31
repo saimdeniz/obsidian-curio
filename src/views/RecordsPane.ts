@@ -374,39 +374,63 @@ export class RecordsPane {
 		this.rafWin = container.ownerDocument.defaultView ?? window;
 
 		// ── Unified Editorial Hero Band: Compact Metrics + Live Inline Search (Option B) ──
+		container.addClass('bc-records-slot');
+		const isMobileLayout = container.closest<HTMLElement>('.curio-studio')?.dataset.uiMode === 'mobile'
+			|| Boolean(container.closest('.bc-mobile-mode'));
 		let filteredMetricCell: HTMLElement | null = null;
 		let filteredMetricValEl: HTMLElement | null = null;
 		let runSearchHandler: (() => void) | null = null;
+		let mobHeroRow: HTMLElement | null = null;
 		renderPageHeroBand({
 			parent: container,
 			title: t('nav_records'),
 			subtitle: activeView.name,
 			renderRight: (r) => {
-				const mRow = r.createDiv('bc-page-band-metrics is-compact');
-				const totCell = mRow.createDiv('bc-page-band-metric');
-				totCell.createDiv({ text: formatLocaleNumber(allRecords.length), cls: 'bc-page-band-mval' });
-				totCell.createDiv({ text: t('home_total_records'), cls: 'bc-page-band-mlbl bc-mono' });
+				if (!isMobileLayout) {
+					const mRow = r.createDiv('bc-page-band-metrics is-compact');
+					const totCell = mRow.createDiv('bc-page-band-metric');
+					totCell.createDiv({ text: formatLocaleNumber(allRecords.length), cls: 'bc-page-band-mval' });
+					totCell.createDiv({ text: t('home_total_records'), cls: 'bc-page-band-mlbl bc-mono' });
 
-				filteredMetricCell = mRow.createDiv('bc-page-band-metric');
-				filteredMetricValEl = filteredMetricCell.createDiv({ text: formatLocaleNumber(sorted.length), cls: 'bc-page-band-mval is-accent' });
-				filteredMetricCell.createDiv({ text: t('base_filtered_lbl'), cls: 'bc-page-band-mlbl bc-mono' });
-				filteredMetricCell.classList.toggle('bc-hidden', sorted.length === allRecords.length);
+					filteredMetricCell = mRow.createDiv('bc-page-band-metric');
+					filteredMetricValEl = filteredMetricCell.createDiv({ text: formatLocaleNumber(sorted.length), cls: 'bc-page-band-mval is-accent' });
+					filteredMetricCell.createDiv({ text: t('base_filtered_lbl'), cls: 'bc-page-band-mlbl bc-mono' });
+					filteredMetricCell.classList.toggle('bc-hidden', sorted.length === allRecords.length);
 
-				createCompactUtilSearch({
-					parent: r,
-					cls: 'bc-mobile-search-slot',
-					placeholder: t('base_search'),
-					value: this.searchQuery,
-					debounceMs: 0,
-					onInput: (val) => {
-						this.searchQuery = val;
-						this.currentPage = 1;
-						runSearchHandler?.();
-					},
-					registerCleanup: (fn) => {
-						this.cancelSearch = fn;
-					},
-				});
+					createCompactUtilSearch({
+						parent: r,
+						cls: 'bc-mobile-search-slot',
+						placeholder: t('base_search'),
+						value: this.searchQuery,
+						debounceMs: 0,
+						onInput: (val) => {
+							this.searchQuery = val;
+							this.currentPage = 1;
+							runSearchHandler?.();
+						},
+						registerCleanup: (fn) => {
+							this.cancelSearch = fn;
+						},
+					});
+				} else {
+					// Collection-parity Mobile Hero Row: Search + Sort/Group/Filter/Properties side-by-side!
+					mobHeroRow = r.createDiv('bc-mob-lib-row');
+					createCompactUtilSearch({
+						parent: mobHeroRow,
+						cls: 'bc-mob-lib-search',
+						placeholder: t('base_search'),
+						value: this.searchQuery,
+						debounceMs: 0,
+						onInput: (val) => {
+							this.searchQuery = val;
+							this.currentPage = 1;
+							runSearchHandler?.();
+						},
+						registerCleanup: (fn) => {
+							this.cancelSearch = fn;
+						},
+					});
+				}
 			},
 		});
 
@@ -440,7 +464,7 @@ export class RecordsPane {
 			rerender,
 		});
 
-		const countEl = left.createSpan({ text: t('results_count', { count: sorted.length }), cls: 'bc-mono' });
+		const countEl = left.createSpan({ text: t('results_count', { count: sorted.length }), cls: 'bc-mono bc-bases-count-lbl' });
 		countEl.classList.add('bc-s-225');
 
 		if (hasTransientFilter && this.transientFilter) {
@@ -609,23 +633,24 @@ export class RecordsPane {
 			};
 		}
 
-		renderSortPopoverButton(right, activeView, schema, async () => {
+		const primaryControlsHost = mobHeroRow ?? right;
+		renderSortPopoverButton(primaryControlsHost, activeView, schema, async () => {
 			this.allowSortDuringDrill = true;
 			await saveAndRerender();
 		}, isSortOverridden);
-		renderGroupPopoverButton(right, activeView, schema, async () => {
+		renderGroupPopoverButton(primaryControlsHost, activeView, schema, async () => {
 			this.allowGroupDuringDrill = true;
 			await saveAndRerender();
 		}, isDrillActive && !this.allowGroupDuringDrill, {
 			onCollapseAll: collapseAllGroups,
 			onExpandAll: expandAllGroups,
 		});
-		renderFilterPopoverButton(right, space, activeView, schema, allRecords, async () => {
+		renderFilterPopoverButton(primaryControlsHost, space, activeView, schema, allRecords, async () => {
 			this.allowFilterDuringDrill = true;
 			await saveAndRerender();
 		}, { isPausedDuringDrill: isDrillActive && !this.allowFilterDuringDrill });
 		renderPropertiesPopoverButton({
-			parent: right,
+			parent: primaryControlsHost,
 			studioRoot: this.cb.studioRoot,
 			space,
 			view: activeView,

@@ -209,6 +209,7 @@ export interface CalendarPreset {
 	showCovers?: boolean;
 	hideEmptyDays?: boolean;
 	dimRule?: CalendarDimRule;
+	filters?: FilterGroup;
 }
 
 export interface CanvasBackgroundConfig {
@@ -253,6 +254,17 @@ export interface SpaceFeatures {
 	diaryEndDate?: string;         // Dedicated History completion/entry date (e.g. endDate)
 	diaryDisplayFields?: string[]; // Up to 4 user-chosen metadata columns on History Ledger rows
 	diaryLayout?: DiaryLayoutMode; // 'ledger' (default) | 'posters'
+	diaryViews?: SavedBaseView[];  // Independent History-scoped saved views (separate from Library baseViews)
+	diaryGlobalFilters?: FilterGroup; // Independent History-scoped "All views" filter group
+	diaryActiveViewId?: string;    // Active History SavedBaseView ID
+	collectionViews?: SavedBaseView[]; // Shared Collection-scoped saved views (Ratings, Favorites, Notes, Shelves)
+	collectionGlobalFilters?: FilterGroup; // Shared Collection-scoped "All views" filter group
+	ratingsActiveViewId?: string;
+	favoritesActiveViewId?: string;
+	notesActiveViewId?: string;
+	shelvesActiveViewId?: string;
+	diaryLedgerDensity?: 'cozy' | 'compact'; // Ledger row spacing density (default: 'cozy')
+	diaryShowCovers?: boolean;     // Show mini poster thumbnails on Ledger rows (default: true)
 	diaryRatingField?: string;     // Dynamic discovered numeric rating field (e.g. personalRating)
 	diaryRatingScale?: number;     // Max rating scale (5 | 10 | 100 | custom) -> normalized to 5★
 	favoriteProperty?: string;     // Optional YAML property for two-way Favorites sync
@@ -510,7 +522,9 @@ export interface SpaceConfig {
 	calendarSidebarCollapsed?: boolean;
 	calendarMetaFields?: string[];   // Up to 2 optional metadata fields on Calendar cards/rows
 	calendarDimRule?: CalendarDimRule;
+	calendarFilters?: FilterGroup;
 	calendarPresets?: CalendarPreset[];
+	activeCalendarPresetId?: string;
 	calendarPosterStyle?: PosterDisplayConfig; // Optional Space override for Calendar poster cards
 	pinnedFavorites?: string[];      // Up to 6 pinned record filePaths (zero YAML required)
 	homePinnedViewIds?: string[];    // Legacy SavedBaseView ids (auto-migrated into homeBlocks)
