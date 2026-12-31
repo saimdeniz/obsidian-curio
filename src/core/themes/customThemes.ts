@@ -5,7 +5,9 @@ import type {
 	CustomThemeParticlePreset,
 	ResolvedSeasonTheme,
 	SeasonTheme,
+	VisualPreset,
 } from '../../types';
+import { DEFAULT_PROFILE } from '../../types';
 import { hexToHsl, hslToHex } from '../ColorEngine';
 import {
 	clearAtmosphereThemesByGroup,
@@ -755,4 +757,50 @@ export function parseImportedCustomThemeJson(raw: string): CustomThemeConfig | n
 	if (!isPlainObject(parsed)) return null;
 	const candidate = isPlainObject(parsed.theme) ? parsed.theme : parsed;
 	return sanitizeCustomThemeConfig(candidate, { generateMissingId: true });
+}
+
+/**
+ * Transitions `settings.visualPreset` between `'studio'` and `'native'` while preserving
+ * the user's pre-native Profile Banner & Mascot toggles in `settings.nativePresetSnapshot`.
+ *
+ * - Entering `'native'` saves the current banner/mascot state and disables both cleanly.
+ * - Leaving `'native'` restores any toggle that was enabled prior to entering `'native'`
+ *   without clobbering manual re-enables made while in `'native'`, then clears the snapshot.
+ * - Returns `true` when the visual preset actually changed.
+ */
+export function applyVisualPresetTransition(
+	settings: CurioSettings,
+	nextPreset: VisualPreset,
+): boolean {
+	const prevPreset: VisualPreset = settings.visualPreset ?? 'studio';
+	settings.visualPreset = nextPreset;
+	if (prevPreset === nextPreset) return false;
+
+	if (nextPreset === 'native') {
+		const curProfile = settings.profile;
+		const prevShowBanner = curProfile?.showBanner !== false;
+		const hasSticker = Boolean(curProfile?.bannerSticker);
+		const prevStickerEnabled = hasSticker ? Boolean(curProfile?.bannerSticker?.enabled) : undefined;
+		settings.nativePresetSnapshot = {
+			showBanner: prevShowBanner,
+			...(prevStickerEnabled !== undefined ? { stickerEnabled: prevStickerEnabled } : {}),
+		};
+		settings.profile = { ...DEFAULT_PROFILE, ...(curProfile ?? {}), showBanner: false };
+		if (settings.profile.bannerSticker) {
+			settings.profile.bannerSticker = { ...settings.profile.bannerSticker, enabled: false };
+		}
+		return true;
+	}
+
+	const snap = settings.nativePresetSnapshot;
+	if (snap) {
+		if (snap.showBanner && settings.profile?.showBanner === false) {
+			settings.profile = { ...DEFAULT_PROFILE, ...(settings.profile ?? {}), showBanner: true };
+		}
+		if (snap.stickerEnabled && settings.profile?.bannerSticker && !settings.profile.bannerSticker.enabled) {
+			settings.profile.bannerSticker = { ...settings.profile.bannerSticker, enabled: true };
+		}
+		delete settings.nativePresetSnapshot;
+	}
+	return true;
 }

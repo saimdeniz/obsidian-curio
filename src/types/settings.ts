@@ -592,6 +592,11 @@ export interface SavedDashboardTemplate {
 	indexStrip: IndexMetricConfig[];
 }
 
+export interface NativePresetProfileSnapshot {
+	showBanner: boolean;
+	stickerEnabled?: boolean;
+}
+
 export interface AddonUserConfig {
 	enabled: boolean;
 	/** When undefined, Curio uses the addon's default space matcher; when set, explicitly restricts to these space IDs. */
@@ -611,6 +616,8 @@ export interface CurioSettings {
 	pageWidth?: PageWidthMode;     // 'full' (edge-to-edge) | 'centered' (editorial max-width, Calendar & Banner stay full-bleed)
 	archiveBannerMode?: ArchiveBannerMode; // 'default' (Profile+sub-tabs) | 'profile_only' | 'hidden'
 	visualPreset?: VisualPreset;   // 'studio' (Editorial Studio default) | 'native' (Obsidian Native minimal preset)
+	/** Temporary snapshot of profile banner/mascot toggles saved when entering Obsidian Native, restored on exit. */
+	nativePresetSnapshot?: NativePresetProfileSnapshot;
 	inspectorSortMode?: InspectorSortMode; // Side Inspector property ordering ('note' | 'type' | 'alpha')
 	inspectorViewMode?: InspectorViewMode; // Side Inspector mode ('studio' | 'yaml')
 	listNavigationMode?: ListPaginationMode; // 'scroll' (default) | 'pagination'

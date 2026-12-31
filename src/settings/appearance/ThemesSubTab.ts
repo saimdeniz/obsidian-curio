@@ -8,7 +8,7 @@ import type {
 	SeasonDecorMode,
 	SeasonTheme,
 } from '../../types';
-import { DEFAULT_AMBIENT, DEFAULT_PROFILE } from '../../types';
+import { DEFAULT_AMBIENT } from '../../types';
 import type { SpaceIndex } from '../../core/SpaceIndex';
 import { downloadJsonFile, pickJsonFileText } from '../../core/ExportUtils';
 import {
@@ -19,6 +19,7 @@ import {
 	resolveSeasonDecor,
 } from '../../core/SeasonalDecor';
 import {
+	applyVisualPresetTransition,
 	exportCustomThemeJson,
 	getAtmosphereTheme,
 	listAtmosphereThemes,
@@ -277,8 +278,7 @@ export function renderThemesSubTab(params: ThemesSubTabParams): void {
 		card.dataset.season = seasonId;
 
 		const selectCustomTheme = async () => {
-			const presetChanged = settings.visualPreset === 'native';
-			settings.visualPreset = 'studio';
+			const presetChanged = applyVisualPresetTransition(settings, 'studio');
 			ambient.season = seasonId;
 			syncCustomThemesToRegistry(app, ambient.customThemes);
 			applyLiveTheme();
@@ -468,21 +468,15 @@ export function renderThemesSubTab(params: ThemesSubTabParams): void {
 
 			tile.onclick = () => {
 				void (async () => {
-					const prevPreset = settings.visualPreset ?? 'studio';
-					if (s.id === 'obsidian_native') {
-						settings.visualPreset = 'native';
-						if (prevPreset !== 'native') {
-							settings.profile = { ...DEFAULT_PROFILE, ...(settings.profile ?? {}), showBanner: false };
-							if (settings.profile.bannerSticker) {
-								settings.profile.bannerSticker = { ...settings.profile.bannerSticker, enabled: false };
-							}
-						}
-					} else {
-						settings.visualPreset = 'studio';
+					const presetChanged = applyVisualPresetTransition(
+						settings,
+						s.id === 'obsidian_native' ? 'native' : 'studio',
+					);
+					if (s.id !== 'obsidian_native') {
 						ambient.season = s.id;
 					}
 					applyLiveTheme();
-					await onSave(prevPreset !== settings.visualPreset);
+					await onSave(presetChanged);
 					rerender();
 				})();
 			};

@@ -3,6 +3,7 @@ export {
 	BUILT_IN_THEME_ACCENTS,
 	CUSTOM_THEME_PREFIX,
 	MAX_CUSTOM_THEMES,
+	applyVisualPresetTransition,
 	exportCustomThemeJson,
 	extractImagePalette,
 	extractThemeMediaPalette,

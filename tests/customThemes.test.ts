@@ -41,6 +41,7 @@ import {
 	BUILT_IN_THEME_ACCENTS,
 	CUSTOM_THEME_PREFIX,
 	MAX_CUSTOM_THEMES,
+	applyVisualPresetTransition,
 	exportCustomThemeJson,
 	findCustomTheme,
 	isCustomThemeSeasonId,
@@ -621,5 +622,76 @@ describe('Backup Sanitization: customThemes, autoApplyAccent, space.icon, notesD
 
 		// Space 3: overlong icon (>48 chars) stripped
 		expect(clean.spaces[2].icon).toBeUndefined();
+	});
+});
+
+describe('Obsidian Native visual preset snapshot & restore', () => {
+	const baseSticker = { path: 'mascot.png', x: 85, y: 0, height: 140 };
+
+	it('saves and restores banner & mascot toggles when switching to native and back', () => {
+		const s = makeSettings({
+			visualPreset: 'studio',
+			profile: {
+				displayName: 'Test',
+				showBanner: true,
+				bannerSticker: { ...baseSticker, enabled: true },
+			},
+		});
+
+		expect(applyVisualPresetTransition(s, 'native')).toBe(true);
+		expect(s.visualPreset).toBe('native');
+		expect(s.profile?.showBanner).toBe(false);
+		expect(s.profile?.bannerSticker?.enabled).toBe(false);
+		expect(s.nativePresetSnapshot).toEqual({ showBanner: true, stickerEnabled: true });
+
+		// Re-clicking native is idempotent and does not clobber the snapshot
+		expect(applyVisualPresetTransition(s, 'native')).toBe(false);
+		expect(s.nativePresetSnapshot).toEqual({ showBanner: true, stickerEnabled: true });
+
+		// Switching back to any studio/custom theme restores both and clears snapshot
+		expect(applyVisualPresetTransition(s, 'studio')).toBe(true);
+		expect(s.visualPreset).toBe('studio');
+		expect(s.profile?.showBanner).toBe(true);
+		expect(s.profile?.bannerSticker?.enabled).toBe(true);
+		expect(s.nativePresetSnapshot).toBeUndefined();
+	});
+
+	it('does not force-enable toggles that were already off before native', () => {
+		const s = makeSettings({
+			visualPreset: 'studio',
+			profile: {
+				displayName: 'Test',
+				showBanner: false,
+				bannerSticker: { ...baseSticker, enabled: false },
+			},
+		});
+
+		expect(applyVisualPresetTransition(s, 'native')).toBe(true);
+		expect(s.nativePresetSnapshot).toEqual({ showBanner: false, stickerEnabled: false });
+
+		expect(applyVisualPresetTransition(s, 'studio')).toBe(true);
+		expect(s.profile?.showBanner).toBe(false);
+		expect(s.profile?.bannerSticker?.enabled).toBe(false);
+		expect(s.nativePresetSnapshot).toBeUndefined();
+	});
+
+	it('preserves manual re-enable made while inside native mode', () => {
+		const s = makeSettings({
+			visualPreset: 'studio',
+			profile: {
+				displayName: 'Test',
+				showBanner: false,
+				bannerSticker: { ...baseSticker, enabled: true },
+			},
+		});
+
+		applyVisualPresetTransition(s, 'native');
+		// User manually turns banner ON while still in Obsidian Native
+		s.profile = { displayName: 'Test', ...(s.profile ?? {}), showBanner: true };
+
+		applyVisualPresetTransition(s, 'studio');
+		expect(s.profile?.showBanner).toBe(true);
+		expect(s.profile?.bannerSticker?.enabled).toBe(true);
+		expect(s.nativePresetSnapshot).toBeUndefined();
 	});
 });
